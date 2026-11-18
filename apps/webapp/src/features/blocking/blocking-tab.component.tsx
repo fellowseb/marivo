@@ -2,9 +2,12 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useScriptContext } from "../script/script.context";
 import { getLineContentForDisplayWithInfo } from "../script/script.utils";
+import { usePlayContext } from "../play-admin/play.context";
 import BlockingScriptStrip from "./blocking-script-strip.component";
 import BlockingTimeline from "./blocking-timeline.component";
+import BlockingStageEditor from "./blocking-stage-editor.component";
 import BlockingStageViewer from "./blocking-stage-viewer.component";
+import { useStagePlan } from "./use-stage-plan";
 import { buildInitialTracks, timelineDurationMs } from "./blocking-timeline.lib";
 import { CUE_KIND_ORDER, type CueKind } from "./blocking.models";
 import { PRELOAD_MS, TIMELINE_PX_PER_MS } from "./blocking.config";
@@ -18,6 +21,9 @@ import styles from "./blocking-tab.module.css";
 function BlockingTab() {
   const { t } = useTranslation("blocking");
   const scriptContext = useScriptContext();
+  const playContext = usePlayContext();
+  const playUri = playContext?.dataOr(undefined)?.details.uri ?? "";
+  const canWriteStage = Boolean(playContext?.dataOr(undefined)?.permissions?.blockingWrite);
   const [playheadMs, setPlayheadMs] = useState(0);
   const [playing, setPlaying] = useState(false);
   const [viewWindow, setViewWindow] = useState({ startMs: 0, endMs: PRELOAD_MS * 2 });
@@ -162,16 +168,12 @@ function BlockingTab() {
     );
   };
 
-  const stageElements = useMemo(
-    () =>
-      Object.entries(scriptContext.characters).map(([id, name], index) => ({
-        id,
-        label: name,
-        x: 0.2 + 0.6 * ((index * 0.37) % 1),
-        y: 0.3 + 0.4 * ((index * 0.61) % 1),
-      })),
+  const scriptCharacters = useMemo(
+    () => Object.entries(scriptContext.characters).map(([id, label]) => ({ id, label })),
     [scriptContext.characters],
   );
+
+  const stage = useStagePlan(playUri, scriptCharacters, canWriteStage);
 
   return (
     <div className={styles.container}>
@@ -202,7 +204,28 @@ function BlockingTab() {
         />
       </div>
       <div className={styles.stageSection}>
-        <BlockingStageViewer elements={stageElements} />
+        {stage.state ? (
+          canWriteStage ? (
+            <BlockingStageEditor
+              state={stage.state}
+              characters={scriptCharacters}
+              selectedId={stage.selectedId}
+              onSelect={stage.setSelectedId}
+              onCommit={stage.commit}
+              onUndo={stage.undo}
+              onRedo={stage.redo}
+              canUndo={stage.canUndo}
+              canRedo={stage.canRedo}
+              snapEnabled={stage.snapEnabled}
+              onToggleSnap={stage.toggleSnap}
+              gridMm={stage.gridMm}
+              saving={stage.saving}
+              saveError={stage.saveError}
+            />
+          ) : (
+            <BlockingStageViewer state={stage.state} />
+          )
+        ) : null}
       </div>
     </div>
   );

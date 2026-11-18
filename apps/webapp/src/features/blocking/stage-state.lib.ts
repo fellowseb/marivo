@@ -1,0 +1,262 @@
+import type { StageElement, StagePlanState } from "./stage-plan.models";
+
+/** Default stage size: 12 m x 8 m, integer millimeters (#208 model). */
+export const DEFAULT_PLAN_DIMENSIONS_MM = { width: 12_000, height: 8_000 };
+
+/** Stage snap grid in millimeters (25 cm). The 500 ms grid is timeline-only. */
+export const DEFAULT_STAGE_GRID_MM = 250;
+
+/** Default footprint of a character marker / a free-form prop, in mm. */
+export const CHARACTER_RADIUS_MM = 400;
+export const PROP_DEFAULT_SIZE_MM = { width: 800, height: 600 };
+
+/** Max number of undo steps kept. */
+export const HISTORY_LIMIT = 100;
+
+/** Name of the plan auto-created client-side when the play has none yet. */
+export const DEFAULT_PLAN_NAME = "Blocking";
+
+export function createEmptyStagePlanState(name: string): StagePlanState {
+  return {
+    schemaVersion: 1,
+    plan: {
+      name,
+      dimensionsMm: { ...DEFAULT_PLAN_DIMENSIONS_MM },
+      background: { locked: true, elements: [] },
+    },
+    elements: [],
+    groups: [],
+  };
+}
+
+/** Snap an integer-mm value to the pixel grid (stage snap, not the timeline grid). */
+export function snapMmToGrid(valueMm: number, gridMm: number): number {
+  if (gridMm <= 0) return Math.max(0, Math.round(valueMm));
+  return Math.max(0, Math.round(valueMm / gridMm) * gridMm);
+}
+
+/** Fit scale (px per mm) so the plan fits a CSS box, preserving aspect ratio. */
+export function fitScalePxPerMm(
+  dims: { width: number; height: number },
+  cssWidth: number,
+  cssHeight: number,
+): number {
+  if (dims.width <= 0 || dims.height <= 0 || cssWidth <= 0 || cssHeight <= 0) return 1;
+  return Math.min(cssWidth / dims.width, cssHeight / dims.height);
+}
+
+export function findElement(state: StagePlanState, id: string): StageElement | undefined {
+  return state.elements.find((el) => el.id === id);
+}
+
+export function elementsOfLayer(state: StagePlanState, layer: StageElement["layer"]) {
+  return state.elements.filter((el) => el.layer === layer);
+}
+
+export function addElement(state: StagePlanState, el: StageElement): StagePlanState {
+  return { ...state, elements: [...state.elements, el] };
+}
+
+export function updateElement(
+  state: StagePlanState,
+  id: string,
+  patch: Partial<StageElement>,
+): StagePlanState {
+  return {
+    ...state,
+    elements: state.elements.map((el) => (el.id === id ? { ...el, ...patch, id: el.id } : el)),
+  };
+}
+
+/** Move an element, optionally snapping to the stage grid. */
+export function moveElement(
+  state: StagePlanState,
+  id: string,
+  xMm: number,
+  yMm: number,
+  gridMm: number,
+): StagePlanState {
+  return updateElement(state, id, {
+    xMm: snapMmToGrid(xMm, gridMm),
+    yMm: snapMmToGrid(yMm, gridMm),
+  });
+}
+
+export function setRotation(
+  state: StagePlanState,
+  id: string,
+  rotationDeg: number,
+): StagePlanState {
+  return updateElement(state, id, { rotationDeg: Math.round(rotationDeg) });
+}
+
+export function resizeElement(
+  state: StagePlanState,
+  id: string,
+  widthMm: number,
+  heightMm: number,
+  gridMm: number,
+): StagePlanState {
+  return updateElement(state, id, {
+    widthMm: Math.max(gridMm, snapMmToGrid(widthMm, gridMm)),
+    heightMm: Math.max(gridMm, snapMmToGrid(heightMm, gridMm)),
+  });
+}
+
+/** Remove an element, its group memberships and any parent links to it. */
+export function removeElement(state: StagePlanState, id: string): StagePlanState {
+  return {
+    ...state,
+    elements: state.elements
+      .filter((el) => el.id !== id)
+      .map((el) => (el.parentId === id ? { ...el, parentId: null } : el)),
+    groups: (state.groups ?? [])
+      .map((g) => ({ ...g, elementIds: g.elementIds.filter((eid) => eid !== id) }))
+      .filter((g) => g.elementIds.length > 0),
+  };
+}
+
+export interface ScriptCharacter {
+  id: string;
+  label: string;
+}
+
+/** Characters of the script that have no marker on stage yet. */
+export function missingCharacters(
+  state: StagePlanState,
+  characters: ScriptCharacter[],
+): ScriptCharacter[] {
+  const onStage = new Set(
+    state.elements.filter((el) => el.kind === "character").map((el) => el.refId),
+  );
+  return characters.filter((c) => !onStage.has(c.id));
+}
+
+/**
+ * Place every script character that has no marker yet, spread on a row
+ * downstage (bottom of the stage, y down). Existing placements are kept.
+ */
+export function ensureCharactersOnStage(
+  state: StagePlanState,
+  characters: ScriptCharacter[],
+): StagePlanState {
+  const missing = missingCharacters(state, characters);
+  if (missing.length === 0) return state;
+  const { width, height } = state.plan.dimensionsMm;
+  const rowY = Math.round(height * 0.75);
+  const step = Math.round(width / (missing.length + 1));
+  let next = state;
+  missing.forEach((c, i) => {
+    next = addElement(next, {
+      id: `char-${c.id}`,
+      kind: "character",
+      refId: c.id,
+      label: c.label,
+      parentId: null,
+      xMm: Math.round(step * (i + 1)),
+      yMm: rowY,
+      widthMm: CHARACTER_RADIUS_MM * 2,
+      heightMm: CHARACTER_RADIUS_MM * 2,
+      layer: "characters",
+    });
+  });
+  return next;
+}
+
+export function createProp(state: StagePlanState, label: string, gridMm: number): StagePlanState {
+  const { width, height } = state.plan.dimensionsMm;
+  const el: StageElement = {
+    id: `prop-${crypto.randomUUID()}`,
+    kind: "prop",
+    label,
+    parentId: null,
+    xMm: snapMmToGrid(Math.round(width / 2), gridMm),
+    yMm: snapMmToGrid(Math.round(height / 2), gridMm),
+    widthMm: PROP_DEFAULT_SIZE_MM.width,
+    heightMm: PROP_DEFAULT_SIZE_MM.height,
+    layer: "props",
+  };
+  return addElement(state, el);
+}
+
+/** Group elements under a shared parent so transforms apply to the group (#208). */
+export function createGroup(state: StagePlanState, elementIds: string[]): StagePlanState {
+  const id = `group-${crypto.randomUUID()}`;
+  return {
+    ...state,
+    elements: state.elements.map((el) =>
+      elementIds.includes(el.id) ? { ...el, parentId: id } : el,
+    ),
+    groups: [...(state.groups ?? []), { id, elementIds }],
+  };
+}
+
+export function removeGroup(state: StagePlanState, groupId: string): StagePlanState {
+  return {
+    ...state,
+    elements: state.elements.map((el) =>
+      el.parentId === groupId ? { ...el, parentId: null } : el,
+    ),
+    groups: (state.groups ?? []).filter((g) => g.id !== groupId),
+  };
+}
+
+/* ------------------------------------------------------------------ */
+/* Undo/redo: plain state stack (command pattern at the state level). */
+/* ------------------------------------------------------------------ */
+
+export interface StageHistory {
+  past: StagePlanState[];
+  present: StagePlanState;
+  future: StagePlanState[];
+}
+
+export function initHistory(present: StagePlanState): StageHistory {
+  return { past: [], present, future: [] };
+}
+
+export function commitHistory(history: StageHistory, next: StagePlanState): StageHistory {
+  if (next === history.present) return history;
+  return {
+    past: [...history.past, history.present].slice(-HISTORY_LIMIT),
+    present: next,
+    future: [],
+  };
+}
+
+export function undoHistory(history: StageHistory): StageHistory {
+  const prev = history.past[history.past.length - 1];
+  if (!prev) return history;
+  return {
+    past: history.past.slice(0, -1),
+    present: prev,
+    future: [history.present, ...history.future].slice(0, HISTORY_LIMIT),
+  };
+}
+
+export function redoHistory(history: StageHistory): StageHistory {
+  const next = history.future[0];
+  if (!next) return history;
+  return {
+    past: [...history.past, history.present],
+    present: next,
+    future: history.future.slice(1),
+  };
+}
+
+/** Place a single script character at the stage center (grid-snapped). */
+export function addCharacter(state: StagePlanState, c: ScriptCharacter): StagePlanState {
+  const { width, height } = state.plan.dimensionsMm;
+  return addElement(state, {
+    id: `char-${c.id}`,
+    kind: "character",
+    refId: c.id,
+    label: c.label,
+    parentId: null,
+    xMm: snapMmToGrid(Math.round(width / 2), DEFAULT_STAGE_GRID_MM),
+    yMm: snapMmToGrid(Math.round(height / 2), DEFAULT_STAGE_GRID_MM),
+    widthMm: CHARACTER_RADIUS_MM * 2,
+    heightMm: CHARACTER_RADIUS_MM * 2,
+    layer: "characters",
+  });
+}

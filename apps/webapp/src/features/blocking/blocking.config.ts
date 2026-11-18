@@ -17,3 +17,18 @@ export const MAX_CANVAS_WIDTH_PX = 4096;
 export const DEFAULT_WPM = 140;
 
 /** Max height of the vertical-scrollable track list, in px. */
+
+/** Stage editor colors (Konva needs concrete colors, not CSS vars). */
+export const STAGE_COLORS = {
+  floorFill: "#ffffff",
+  floorStroke: "#9ca3af",
+  backgroundStroke: "#6b7280",
+  backgroundFill: "rgba(107, 114, 128, 0.08)",
+  character: "#3b82f6",
+  prop: "#f97316",
+  selected: "#e11d48",
+  label: "#111827",
+} as const;
+
+/** Character marker radius in mm (displayed as a circle). */
+export const STAGE_CHARACTER_RADIUS_MM = 400;

@@ -21,7 +21,22 @@
   },
   "stage": {
     "label": "Scène",
-    "title": "Visualiseur de scène"
+    "title": "Visualiseur de scène",
+    "editorTitle": "Éditeur de scène",
+    "addCharacter": "Ajouter un personnage",
+    "addProp": "Ajouter un accessoire",
+    "delete": "Supprimer",
+    "undo": "Annuler",
+    "redo": "Rétablir",
+    "snap": "Aimanter à la grille",
+    "selectCharacter": "Sélectionner un personnage à ajouter",
+    "noCharacters": "Tous les personnages sont sur scène",
+    "propLabel": "Accessoire",
+    "saving": "Enregistrement…",
+    "saveError": "Échec de l'enregistrement : {{message}}",
+    "elementsList": "Éléments de la scène",
+    "emptyList": "Aucun élément sur la scène",
+    "selected": "Sélection : {{label}}"
   },
   "scriptStrip": {
     "label": "Réplique en cours"

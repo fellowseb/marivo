@@ -21,7 +21,22 @@
   },
   "stage": {
     "label": "Stage",
-    "title": "Stage viewer"
+    "title": "Stage viewer",
+    "editorTitle": "Stage editor",
+    "addCharacter": "Add character",
+    "addProp": "Add prop",
+    "delete": "Delete",
+    "undo": "Undo",
+    "redo": "Redo",
+    "snap": "Snap to grid",
+    "selectCharacter": "Select a character to add",
+    "noCharacters": "All characters are on stage",
+    "propLabel": "Prop",
+    "saving": "Saving…",
+    "saveError": "Save failed: {{message}}",
+    "elementsList": "Stage elements",
+    "emptyList": "No elements on stage",
+    "selected": "Selected: {{label}}"
   },
   "scriptStrip": {
     "label": "Current line"
