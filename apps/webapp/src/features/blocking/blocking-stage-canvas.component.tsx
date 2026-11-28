@@ -10,6 +10,7 @@ import {
   Transformer,
 } from "react-konva";
 import type Konva from "konva";
+import DotsLoader from "../../components/dots-loader.component";
 import { STAGE_COLORS, STAGE_VIEW_MARGIN_PX } from "./blocking.config";
 import { fitScalePxPerMm } from "./stage-state.lib";
 import type { StagePlanState } from "./stage-plan.models";
@@ -47,7 +48,9 @@ export function BlockingStageCanvas(props: StageCanvasProps) {
   const wrapRef = useRef<HTMLDivElement>(null);
   const stageRef = useRef<Konva.Stage>(null);
   const transformerRef = useRef<Konva.Transformer>(null);
-  const [size, setSize] = useState({ width: 800, height: 300 });
+  // null until the first real measurement: the Konva stage is only mounted
+  // once the container size is known, so the plan never renders mis-scaled
+  const [size, setSize] = useState<{ width: number; height: number } | null>(null);
 
   // measure the container; Konva needs explicit pixel sizes
   useEffect(() => {
@@ -72,14 +75,16 @@ export function BlockingStageCanvas(props: StageCanvasProps) {
 
   const { state, editable, selectedId } = props;
   // fit with a margin around the scene, then center the plan in the viewport
+  // (view is a placeholder until the first measurement; the Stage only mounts then)
+  const view = size ?? { width: 800, height: 300 };
   const scale = fitScalePxPerMm(
     state.plan.dimensionsMm,
-    size.width - 2 * STAGE_VIEW_MARGIN_PX,
-    size.height - 2 * STAGE_VIEW_MARGIN_PX,
+    view.width - 2 * STAGE_VIEW_MARGIN_PX,
+    view.height - 2 * STAGE_VIEW_MARGIN_PX,
   );
   const { width: planW, height: planH } = state.plan.dimensionsMm;
-  const worldX = (size.width - planW * scale) / 2;
-  const worldY = (size.height - planH * scale) / 2;
+  const worldX = (view.width - planW * scale) / 2;
+  const worldY = (view.height - planH * scale) / 2;
 
   // attach the transformer to the selected node
   useEffect(() => {
@@ -316,33 +321,40 @@ export function BlockingStageCanvas(props: StageCanvasProps) {
       tabIndex={editable ? 0 : -1}
       onKeyDown={props.onKeyDown}
     >
-      <Stage
-        ref={stageRef}
-        width={size.width}
-        height={size.height}
-        onMouseDown={handleStageMouseDown}
-        onTouchStart={handleStageMouseDown}
-      >
-        <Layer>
-          <KonvaGroup x={worldX} y={worldY} scaleX={scale} scaleY={scale}>
-            {/* stage floor */}
-            <Rect
-              x={0}
-              y={0}
-              width={planW}
-              height={planH}
-              fill={STAGE_COLORS.floorFill}
-              stroke={STAGE_COLORS.floorStroke}
-              strokeWidth={40}
-              listening={false}
-            />
-            {renderBackground()}
-            {propsLayer.map(renderElement)}
-            {charactersLayer.map(renderElement)}
-          </KonvaGroup>
-          {editable ? <Transformer ref={transformerRef} rotateEnabled /> : null}
-        </Layer>
-      </Stage>
+      {!size ? (
+        // container not measured yet: show a loader instead of a mis-scaled plan
+        <div className={styles.loader}>
+          <DotsLoader size="xlarge" />
+        </div>
+      ) : (
+        <Stage
+          ref={stageRef}
+          width={size.width}
+          height={size.height}
+          onMouseDown={handleStageMouseDown}
+          onTouchStart={handleStageMouseDown}
+        >
+          <Layer>
+            <KonvaGroup x={worldX} y={worldY} scaleX={scale} scaleY={scale}>
+              {/* stage floor */}
+              <Rect
+                x={0}
+                y={0}
+                width={planW}
+                height={planH}
+                fill={STAGE_COLORS.floorFill}
+                stroke={STAGE_COLORS.floorStroke}
+                strokeWidth={40}
+                listening={false}
+              />
+              {renderBackground()}
+              {propsLayer.map(renderElement)}
+              {charactersLayer.map(renderElement)}
+            </KonvaGroup>
+            {editable ? <Transformer ref={transformerRef} rotateEnabled /> : null}
+          </Layer>
+        </Stage>
+      )}
     </div>
   );
 }
