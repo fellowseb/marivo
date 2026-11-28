@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import {
   Circle,
-  Ellipse,
   Group as KonvaGroup,
   Layer,
   Line,
@@ -331,25 +330,26 @@ export function BlockingStageCanvas(props: StageCanvasProps) {
           {/* invisible symmetric rect: keeps the group bbox centered on the
               origin so rotation pivots exactly at the marker center */}
           <Rect x={-r} y={-r} width={2 * r} height={2 * r} fill="transparent" listening={false} />
-          {/* shoulders: wider than the head, toward the facing side (+y at rotation 0) */}
-          <Ellipse
-            x={0}
-            y={r * 0.55}
-            radiusX={r * 0.8}
-            radiusY={r * 0.35}
+          {/* pill-shaped body (capsule), carrying the hover/selection edge */}
+          <Rect
+            x={-r * 0.35}
+            y={-r * 0.7}
+            width={r * 0.7}
+            height={r * 1.4}
+            cornerRadius={r * 0.35}
             fill={STAGE_COLORS.character}
             stroke={stroke}
             strokeWidth={strokeWidth}
-            listening={false}
           />
-          {/* head, seen from above: the marker itself, carrying the hover/selection edge */}
+          {/* head, centered on top of the body, a bit wider than the pill */}
           <Circle
             x={0}
-            y={-r * 0.1}
-            radius={r * 0.55}
-            fill={STAGE_COLORS.character}
-            stroke={stroke}
-            strokeWidth={strokeWidth}
+            y={0}
+            radius={r * 0.45}
+            fill="#ffffff"
+            stroke={STAGE_COLORS.label}
+            strokeWidth={20}
+            listening={false}
           />
           {/* orientation marker: a small filled triangle at the front edge,
               pointing downstage (+y) at rotation 0. Kept inside the circle so
