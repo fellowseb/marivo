@@ -17,8 +17,9 @@ export function stageDepthMm(heightMm: number): number {
 }
 
 /**
- * Default floor plan: thick walls at the back, on both sides and in front
- * (downstage), then 3 rows of spectator armchairs in the audience area.
+ * Default floor plan: thick walls at the back and on both sides (the
+ * downstage edge is open — no front wall), then 3 rows of spectator
+ * armchairs in the audience area.
  */
 export function createDefaultBackground(dims: {
   width: number;
@@ -37,12 +38,11 @@ export function createDefaultBackground(dims: {
     semantics: { type: "wall" },
     geometry: { kind: "rect", xMm, yMm, widthMm, heightMm },
   });
+  // no front wall: the downstage edge is open
   const elements: BackgroundElement[] = [
     wall("wall-back", 0, 0, width, WALL_THICKNESS_MM),
     wall("wall-left", 0, 0, WALL_THICKNESS_MM, depth),
     wall("wall-right", width - WALL_THICKNESS_MM, 0, WALL_THICKNESS_MM, depth),
-    // front (downstage) wall sits inside the stage area, at its edge
-    wall("wall-front", 0, depth - WALL_THICKNESS_MM, width, WALL_THICKNESS_MM),
   ];
   let n = 0;
   for (let row = 0; row < ARMCHAIR_ROWS; row++) {

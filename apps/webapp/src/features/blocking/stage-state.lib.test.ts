@@ -48,15 +48,11 @@ describe("stage-state lib (#210)", () => {
     expect(s.elements).toEqual([]);
   });
 
-  it("createDefaultBackground: 4 thick walls + 3 rows of armchairs in the audience strip", () => {
+  it("createDefaultBackground: 3 thick walls (no front wall) + 3 rows of armchairs in the audience strip", () => {
     const bg = createDefaultBackground({ width: 12_000, height: 8_000 });
     const walls = bg.filter((el) => el.semantics.type === "wall");
-    expect(walls.map((w) => w.id).sort()).toEqual([
-      "wall-back",
-      "wall-front",
-      "wall-left",
-      "wall-right",
-    ]);
+    // downstage edge is open: back + left + right only, no wall-front
+    expect(walls.map((w) => w.id).sort()).toEqual(["wall-back", "wall-left", "wall-right"]);
     // walls are thick and frame the stage area (audience strip excluded)
     for (const w of walls) {
       const g = w.geometry;
@@ -65,15 +61,6 @@ describe("stage-state lib (#210)", () => {
         expect(Math.min(g.widthMm, g.heightMm)).toBe(WALL_THICKNESS_MM);
       }
     }
-    // front (downstage) wall is inside the stage area, at its edge
-    const front = walls.find((w) => w.id === "wall-front")!;
-    expect(front.geometry).toMatchObject({
-      kind: "rect",
-      xMm: 0,
-      yMm: 5_700,
-      widthMm: 12_000,
-      heightMm: 300,
-    });
     // 3 rows of armchairs, all inside the audience strip (below y=6000), none on the stage
     const chairs = bg.filter((el) => el.style?.role === "armchair");
     expect(chairs.length).toBe(ARMCHAIR_ROWS * 14);

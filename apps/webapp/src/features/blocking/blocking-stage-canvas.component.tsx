@@ -94,43 +94,52 @@ export function BlockingStageCanvas(props: StageCanvasProps) {
     if (e.target === e.target.getStage()) props.onSelect(null);
   };
 
-  /** Armchair glyph: backrest + seat + two armrests, drawn inside the element's rect. */
+  /**
+   * Armchair glyph, seen from above: the backrest is on the downstage side
+   * (bottom of the rect, away from the stage) since the audience faces
+   * upstage; seat cushion and two armrests in front of it.
+   */
   const renderArmchair = (
     el: StagePlanState["plan"]["background"]["elements"][number],
     g: { xMm: number; yMm: number; widthMm: number; heightMm: number },
   ) => (
     <KonvaGroup key={el.id} x={g.xMm} y={g.yMm} listening={false}>
+      {/* seat cushion */}
       <Rect
-        x={g.widthMm * 0.08}
-        y={0}
-        width={g.widthMm * 0.84}
-        height={g.heightMm * 0.3}
-        fill={STAGE_COLORS.armchairBack}
-        cornerRadius={40}
-      />
-      <Rect
-        x={0}
-        y={g.heightMm * 0.22}
-        width={g.widthMm}
-        height={g.heightMm * 0.78}
+        x={g.widthMm * 0.14}
+        y={g.heightMm * 0.18}
+        width={g.widthMm * 0.72}
+        height={g.heightMm * 0.55}
         fill={STAGE_COLORS.armchairSeat}
-        cornerRadius={60}
+        cornerRadius={50}
       />
+      {/* armrests */}
       <Rect
         x={0}
-        y={g.heightMm * 0.22}
+        y={g.heightMm * 0.18}
         width={g.widthMm * 0.14}
-        height={g.heightMm * 0.78}
+        height={g.heightMm * 0.62}
         fill={STAGE_COLORS.armchairBack}
         cornerRadius={30}
       />
       <Rect
         x={g.widthMm * 0.86}
-        y={g.heightMm * 0.22}
+        y={g.heightMm * 0.18}
         width={g.widthMm * 0.14}
-        height={g.heightMm * 0.78}
+        height={g.heightMm * 0.62}
         fill={STAGE_COLORS.armchairBack}
         cornerRadius={30}
+      />
+      {/* backrest on the downstage side (bottom) */}
+      <Rect
+        x={g.widthMm * 0.05}
+        y={g.heightMm * 0.72}
+        width={g.widthMm * 0.9}
+        height={g.heightMm * 0.28}
+        fill={STAGE_COLORS.armchairBack}
+        cornerRadius={40}
+        stroke={STAGE_COLORS.wallStroke}
+        strokeWidth={20}
       />
     </KonvaGroup>
   );
