@@ -24,6 +24,7 @@ export const STAGE_COLORS = {
   floorStroke: "#9ca3af",
   backgroundStroke: "#6b7280",
   backgroundFill: "rgba(107, 114, 128, 0.08)",
+  armchairFill: "#c9b8a3",
   character: "#3b82f6",
   prop: "#f97316",
   selected: "#e11d48",

@@ -93,6 +93,8 @@ export function BlockingStageCanvas(props: StageCanvasProps) {
   const renderBackground = () =>
     state.plan.background.elements.map((el) => {
       const g = el.geometry;
+      const fill =
+        el.style?.role === "armchair" ? STAGE_COLORS.armchairFill : STAGE_COLORS.backgroundFill;
       if (g.kind === "rect") {
         return (
           <Rect
@@ -102,7 +104,7 @@ export function BlockingStageCanvas(props: StageCanvasProps) {
             width={g.widthMm}
             height={g.heightMm}
             stroke={STAGE_COLORS.backgroundStroke}
-            fill={STAGE_COLORS.backgroundFill}
+            fill={fill}
             listening={false}
           />
         );
@@ -114,7 +116,7 @@ export function BlockingStageCanvas(props: StageCanvasProps) {
             points={g.points.flatMap((p) => [p.xMm, p.yMm])}
             closed
             stroke={STAGE_COLORS.backgroundStroke}
-            fill={STAGE_COLORS.backgroundFill}
+            fill={fill}
             listening={false}
           />
         );

@@ -1,7 +1,68 @@
-import type { StageElement, StagePlanState } from "./stage-plan.models";
+import type { BackgroundElement, StageElement, StagePlanState } from "./stage-plan.models";
 
 /** Default stage size: 12 m x 8 m, integer millimeters (#208 model). */
 export const DEFAULT_PLAN_DIMENSIONS_MM = { width: 12_000, height: 8_000 };
+
+/** Default background geometry: wall thickness, audience strip, armchairs. */
+export const WALL_THICKNESS_MM = 300;
+export const AUDIENCE_DEPTH_MM = 2_000;
+export const ARMCHAIR_ROWS = 3;
+export const ARMCHAIR_SIZE_MM = { width: 600, height: 450 };
+export const ARMCHAIR_PITCH_MM = 800; // horizontal center-to-center
+export const ARMCHAIR_ROW_PITCH_MM = 550; // vertical center-to-center
+
+/** Stage depth = plan height minus the audience strip at the front (downstage). */
+export function stageDepthMm(heightMm: number): number {
+  return heightMm - AUDIENCE_DEPTH_MM;
+}
+
+/**
+ * Default floor plan: thick walls at the back, on both sides and in front
+ * (downstage), then 3 rows of spectator armchairs in the audience area.
+ */
+export function createDefaultBackground(dims: {
+  width: number;
+  height: number;
+}): BackgroundElement[] {
+  const { width, height } = dims;
+  const depth = stageDepthMm(height);
+  const wall = (
+    id: string,
+    xMm: number,
+    yMm: number,
+    widthMm: number,
+    heightMm: number,
+  ): BackgroundElement => ({
+    id,
+    semantics: { type: "wall" },
+    geometry: { kind: "rect", xMm, yMm, widthMm, heightMm },
+  });
+  const elements: BackgroundElement[] = [
+    wall("wall-back", 0, 0, width, WALL_THICKNESS_MM),
+    wall("wall-left", 0, 0, WALL_THICKNESS_MM, depth),
+    wall("wall-right", width - WALL_THICKNESS_MM, 0, WALL_THICKNESS_MM, depth),
+    wall("wall-front", 0, depth, width, WALL_THICKNESS_MM),
+  ];
+  let n = 0;
+  for (let row = 0; row < ARMCHAIR_ROWS; row++) {
+    const yMm = depth + WALL_THICKNESS_MM + 100 + row * ARMCHAIR_ROW_PITCH_MM;
+    for (let xMm = 400; xMm + ARMCHAIR_SIZE_MM.width <= width - 400; xMm += ARMCHAIR_PITCH_MM) {
+      elements.push({
+        id: `armchair-${n++}`,
+        semantics: { type: "generic" },
+        geometry: {
+          kind: "rect",
+          xMm,
+          yMm,
+          widthMm: ARMCHAIR_SIZE_MM.width,
+          heightMm: ARMCHAIR_SIZE_MM.height,
+        },
+        style: { role: "armchair" },
+      });
+    }
+  }
+  return elements;
+}
 
 /** Stage snap grid in millimeters (25 cm). The 500 ms grid is timeline-only. */
 export const DEFAULT_STAGE_GRID_MM = 250;
@@ -22,7 +83,7 @@ export function createEmptyStagePlanState(name: string): StagePlanState {
     plan: {
       name,
       dimensionsMm: { ...DEFAULT_PLAN_DIMENSIONS_MM },
-      background: { locked: true, elements: [] },
+      background: { locked: true, elements: createDefaultBackground(DEFAULT_PLAN_DIMENSIONS_MM) },
     },
     elements: [],
     groups: [],
@@ -143,7 +204,8 @@ export function ensureCharactersOnStage(
   const missing = missingCharacters(state, characters);
   if (missing.length === 0) return state;
   const { width, height } = state.plan.dimensionsMm;
-  const rowY = Math.round(height * 0.75);
+  // downstage row, upstage of the front wall / audience strip
+  const rowY = Math.round(stageDepthMm(height) * 0.75);
   const step = Math.round(width / (missing.length + 1));
   let next = state;
   missing.forEach((c, i) => {
