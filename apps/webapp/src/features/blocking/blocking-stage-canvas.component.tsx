@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import {
   Circle,
+  Ellipse,
   Group as KonvaGroup,
   Layer,
   Line,
@@ -327,17 +328,29 @@ export function BlockingStageCanvas(props: StageCanvasProps) {
       const r = w / 2;
       return (
         <KonvaGroup key={el.id} {...common}>
+          {/* body disc: defines the bbox and carries the hover/selection edge */}
           <Circle
             radius={r}
             fill={STAGE_COLORS.character}
             stroke={stroke}
             strokeWidth={strokeWidth}
           />
-          {/* orientation marker: a small filled triangle at the circle edge,
+          {/* head */}
+          <Circle x={0} y={-r * 0.38} radius={r * 0.3} fill="#ffffff" listening={false} />
+          {/* shoulders */}
+          <Ellipse
+            x={0}
+            y={r * 0.42}
+            radiusX={r * 0.52}
+            radiusY={r * 0.3}
+            fill="#ffffff"
+            listening={false}
+          />
+          {/* orientation marker: a small filled triangle at the front edge,
               pointing downstage (+y) at rotation 0. Kept inside the circle so
               the group bbox stays centered on the origin. */}
           <Line
-            points={[0, r * 0.95, -r * 0.35, r * 0.4, r * 0.35, r * 0.4]}
+            points={[0, r * 0.98, -r * 0.22, r * 0.72, r * 0.22, r * 0.72]}
             closed
             fill={STAGE_COLORS.label}
             listening={false}

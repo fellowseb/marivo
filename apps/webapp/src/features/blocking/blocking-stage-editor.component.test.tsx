@@ -21,6 +21,7 @@ vi.mock("react-konva", async () => {
     Group: mk("Group"),
     Rect: mk("Rect"),
     Circle: mk("Circle"),
+    Ellipse: mk("Ellipse"),
     Text: mk("Text"),
     Line: mk("Line"),
     Arrow: mk("Arrow"),
