@@ -355,6 +355,13 @@ export function BlockingStageCanvas(props: StageCanvasProps) {
     );
   };
 
+  // y of the stage-front line: separates the grey stage area from the audience
+  const frontEl = state.plan.background.elements.find((el) => el.style?.role === "stageFront");
+  const stageFrontY =
+    frontEl && frontEl.geometry.kind === "path"
+      ? (frontEl.geometry.points[0]?.yMm ?? planH)
+      : planH;
+
   const propsLayer = state.elements.filter((el) => el.layer === "props");
   const charactersLayer = state.elements.filter((el) => el.layer === "characters");
 
@@ -382,7 +389,7 @@ export function BlockingStageCanvas(props: StageCanvasProps) {
         >
           <Layer>
             <KonvaGroup x={worldX} y={worldY} scaleX={scale} scaleY={scale}>
-              {/* stage floor */}
+              {/* floor: whole plan in the audience color… */}
               <Rect
                 x={0}
                 y={0}
@@ -391,6 +398,15 @@ export function BlockingStageCanvas(props: StageCanvasProps) {
                 fill={STAGE_COLORS.floorFill}
                 stroke={STAGE_COLORS.floorStroke}
                 strokeWidth={40}
+                listening={false}
+              />
+              {/* …then the stage playing area (above the stage-front line) in grey */}
+              <Rect
+                x={0}
+                y={0}
+                width={planW}
+                height={stageFrontY}
+                fill={STAGE_COLORS.stageFloorFill}
                 listening={false}
               />
               {renderBackground()}

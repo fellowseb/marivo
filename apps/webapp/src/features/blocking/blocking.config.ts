@@ -20,7 +20,8 @@ export const DEFAULT_WPM = 140;
 
 /** Stage editor colors (Konva needs concrete colors, not CSS vars). */
 export const STAGE_COLORS = {
-  floorFill: "#f7f3ea",
+  floorFill: "#f7f3ea", // audience area
+  stageFloorFill: "#d4d4d8", // stage playing area, between the walls
   floorStroke: "#9ca3af",
   wallFill: "#000000",
   wallStroke: "#000000",
