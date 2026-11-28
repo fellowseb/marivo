@@ -328,31 +328,28 @@ export function BlockingStageCanvas(props: StageCanvasProps) {
       const r = w / 2;
       return (
         <KonvaGroup key={el.id} {...common}>
-          {/* body disc: defines the bbox and carries the hover/selection edge */}
-          <Circle
-            radius={r}
-            fill={STAGE_COLORS.character}
-            stroke={stroke}
-            strokeWidth={strokeWidth}
-          />
+          {/* invisible symmetric rect: keeps the group bbox centered on the
+              origin so rotation pivots exactly at the marker center */}
+          <Rect x={-r} y={-r} width={2 * r} height={2 * r} fill="transparent" listening={false} />
           {/* shoulders: wider than the head, toward the facing side (+y at rotation 0) */}
           <Ellipse
             x={0}
-            y={r * 0.28}
-            radiusX={r * 0.62}
-            radiusY={r * 0.42}
-            fill="#ffffff"
+            y={r * 0.55}
+            radiusX={r * 0.8}
+            radiusY={r * 0.35}
+            fill={STAGE_COLORS.character}
+            stroke={stroke}
+            strokeWidth={strokeWidth}
             listening={false}
           />
-          {/* head, seen from above, centered on the body */}
+          {/* head, seen from above: the marker itself, carrying the hover/selection edge */}
           <Circle
             x={0}
-            y={-r * 0.08}
-            radius={r * 0.34}
-            fill="#ffffff"
-            stroke={STAGE_COLORS.label}
-            strokeWidth={20}
-            listening={false}
+            y={-r * 0.1}
+            radius={r * 0.55}
+            fill={STAGE_COLORS.character}
+            stroke={stroke}
+            strokeWidth={strokeWidth}
           />
           {/* orientation marker: a small filled triangle at the front edge,
               pointing downstage (+y) at rotation 0. Kept inside the circle so
