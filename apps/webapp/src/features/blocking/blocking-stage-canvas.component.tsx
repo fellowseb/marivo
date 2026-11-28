@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import {
-  Arrow,
   Circle,
   Group as KonvaGroup,
   Layer,
@@ -316,16 +315,13 @@ export function BlockingStageCanvas(props: StageCanvasProps) {
             stroke={isSelected ? STAGE_COLORS.selected : "transparent"}
             strokeWidth={isSelected ? 60 : 0}
           />
-          {/* orientation arrow: at rotation 0 the character faces downstage (+y).
-              Kept inside the circle so the group bbox stays centered on the
-              origin and Konva rotates around the element center. */}
-          <Arrow
-            points={[0, 0, 0, r * 0.85]}
-            pointerLength={120}
-            pointerWidth={120}
+          {/* orientation marker: a small filled triangle at the circle edge,
+              pointing downstage (+y) at rotation 0. Kept inside the circle so
+              the group bbox stays centered on the origin. */}
+          <Line
+            points={[0, r * 0.95, -r * 0.35, r * 0.4, r * 0.35, r * 0.4]}
+            closed
             fill={STAGE_COLORS.label}
-            stroke={STAGE_COLORS.label}
-            strokeWidth={30}
             listening={false}
           />
         </KonvaGroup>

@@ -86,7 +86,7 @@ export function createDefaultBackground(dims: {
 export const DEFAULT_STAGE_GRID_MM = 250;
 
 /** Default footprint of a character marker / a free-form prop, in mm. */
-export const CHARACTER_RADIUS_MM = 200;
+export const CHARACTER_RADIUS_MM = 100;
 export const PROP_DEFAULT_SIZE_MM = { width: 800, height: 600 };
 
 /** Max number of undo steps kept. */
