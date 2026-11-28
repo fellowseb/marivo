@@ -23,6 +23,7 @@ vi.mock("react-konva", async () => {
     Circle: mk("Circle"),
     Text: mk("Text"),
     Line: mk("Line"),
+    Arrow: mk("Arrow"),
     Transformer: mk("Transformer"),
   };
 });

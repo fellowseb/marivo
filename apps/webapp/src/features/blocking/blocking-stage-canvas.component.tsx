@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import {
+  Arrow,
   Circle,
   Group as KonvaGroup,
   Layer,
@@ -244,10 +245,17 @@ export function BlockingStageCanvas(props: StageCanvasProps) {
 
   const renderElement = (el: StagePlanState["elements"][number]) => {
     const isSelected = el.id === selectedId;
+    // the model stores the top-left corner (xMm, yMm); Konva rotates around
+    // the node origin, so we place the origin at the element CENTER via
+    // offsetX/offsetY — rotation and resize then pivot around the center
+    const w = el.widthMm ?? 800;
+    const h = el.heightMm ?? 600;
     const common = {
       id: el.id,
-      x: el.xMm,
-      y: el.yMm,
+      x: el.xMm + w / 2,
+      y: el.yMm + h / 2,
+      offsetX: w / 2,
+      offsetY: h / 2,
       rotation: el.rotationDeg ?? 0,
       draggable: editable && !el.locked,
       // live snapping during the drag (not only on release). Konva calls
@@ -263,10 +271,15 @@ export function BlockingStageCanvas(props: StageCanvasProps) {
         props.onSelect(el.id);
       },
       onDragEnd: (e: Konva.KonvaEventObject<DragEvent>) => {
-        props.onMove(el.id, Math.round(e.target.x()), Math.round(e.target.y()));
+        // node x/y is the center; the model stores the top-left corner
+        props.onMove(el.id, Math.round(e.target.x()) - w / 2, Math.round(e.target.y()) - h / 2);
       },
       onTransformEnd: (e: Konva.KonvaEventObject<Event>) => {
         const node = e.target as Konva.Shape;
+        const newW =
+          el.widthMm !== undefined ? Math.max(1, Math.round(el.widthMm * node.scaleX())) : w;
+        const newH =
+          el.heightMm !== undefined ? Math.max(1, Math.round(el.heightMm * node.scaleY())) : h;
         const patch: {
           xMm?: number;
           yMm?: number;
@@ -274,21 +287,19 @@ export function BlockingStageCanvas(props: StageCanvasProps) {
           widthMm?: number;
           heightMm?: number;
         } = {
-          xMm: Math.round(node.x()),
-          yMm: Math.round(node.y()),
+          xMm: Math.round(node.x()) - newW / 2,
+          yMm: Math.round(node.y()) - newH / 2,
           rotationDeg: Math.round(node.rotation()),
         };
-        if (el.widthMm !== undefined)
-          patch.widthMm = Math.max(1, Math.round(el.widthMm * node.scaleX()));
-        if (el.heightMm !== undefined)
-          patch.heightMm = Math.max(1, Math.round(el.heightMm * node.scaleY()));
+        if (el.widthMm !== undefined) patch.widthMm = newW;
+        if (el.heightMm !== undefined) patch.heightMm = newH;
         node.scaleX(1);
         node.scaleY(1);
         props.onTransformEnd(el.id, patch);
       },
     };
     if (el.kind === "character") {
-      const r = (el.widthMm ?? 800) / 2;
+      const r = w / 2;
       return (
         <KonvaGroup key={el.id} {...common}>
           <Circle
@@ -297,13 +308,14 @@ export function BlockingStageCanvas(props: StageCanvasProps) {
             stroke={isSelected ? STAGE_COLORS.selected : "transparent"}
             strokeWidth={isSelected ? 60 : 0}
           />
-          <Text
-            text={el.label}
-            fontSize={280}
+          {/* orientation arrow: at rotation 0 the character faces downstage (+y) */}
+          <Arrow
+            points={[0, 0, 0, r + 300]}
+            pointerLength={180}
+            pointerWidth={180}
             fill={STAGE_COLORS.label}
-            y={r + 60}
-            width={r * 4}
-            align="center"
+            stroke={STAGE_COLORS.label}
+            strokeWidth={40}
             listening={false}
           />
         </KonvaGroup>
@@ -312,8 +324,10 @@ export function BlockingStageCanvas(props: StageCanvasProps) {
     return (
       <KonvaGroup key={el.id} {...common}>
         <Rect
-          width={el.widthMm ?? 800}
-          height={el.heightMm ?? 600}
+          x={-w / 2}
+          y={-h / 2}
+          width={w}
+          height={h}
           fill={el.color ?? STAGE_COLORS.prop}
           stroke={isSelected ? STAGE_COLORS.selected : "transparent"}
           strokeWidth={isSelected ? 60 : 0}
@@ -323,8 +337,10 @@ export function BlockingStageCanvas(props: StageCanvasProps) {
           text={el.label}
           fontSize={260}
           fill="#ffffff"
-          width={el.widthMm ?? 800}
-          height={el.heightMm ?? 600}
+          x={-w / 2}
+          y={-h / 2}
+          width={w}
+          height={h}
           align="center"
           verticalAlign="middle"
           listening={false}
