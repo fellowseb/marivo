@@ -53,6 +53,15 @@ describe("stage-state lib (#210)", () => {
     const walls = bg.filter((el) => el.semantics.type === "wall");
     // downstage edge is open: back + left + right only, no wall-front
     expect(walls.map((w) => w.id).sort()).toEqual(["wall-back", "wall-left", "wall-right"]);
+    // but a line delimits the front of the stage at the downstage edge
+    const frontLine = bg.find((el) => el.style?.role === "stageFront");
+    expect(frontLine?.geometry).toEqual({
+      kind: "path",
+      points: [
+        { xMm: 0, yMm: 6_000 },
+        { xMm: 12_000, yMm: 6_000 },
+      ],
+    });
     // walls are thick and frame the stage area (audience strip excluded)
     for (const w of walls) {
       const g = w.geometry;
@@ -61,14 +70,15 @@ describe("stage-state lib (#210)", () => {
         expect(Math.min(g.widthMm, g.heightMm)).toBe(WALL_THICKNESS_MM);
       }
     }
-    // 3 rows of armchairs, all inside the audience strip (below y=6000), none on the stage
+    // 3 rows of armchairs in the audience strip, with an aisle gap below the
+    // stage-front line (first row at y=6400), none on the stage
     const chairs = bg.filter((el) => el.style?.role === "armchair");
     expect(chairs.length).toBe(ARMCHAIR_ROWS * 14);
     const rows = new Set(chairs.map((c) => (c.geometry as { yMm: number }).yMm));
     expect(rows.size).toBe(ARMCHAIR_ROWS);
     for (const c of chairs) {
       const g = c.geometry as { yMm: number; heightMm: number };
-      expect(g.yMm).toBeGreaterThanOrEqual(6_000);
+      expect(g.yMm).toBeGreaterThanOrEqual(6_400);
       expect(g.yMm + g.heightMm).toBeLessThanOrEqual(8_000);
     }
   });

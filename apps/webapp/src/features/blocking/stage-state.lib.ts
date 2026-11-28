@@ -10,6 +10,8 @@ export const ARMCHAIR_ROWS = 3;
 export const ARMCHAIR_SIZE_MM = { width: 600, height: 450 };
 export const ARMCHAIR_PITCH_MM = 800; // horizontal center-to-center
 export const ARMCHAIR_ROW_PITCH_MM = 550; // vertical center-to-center
+/** Aisle between the stage-front line and the first row of seats. */
+export const AUDIENCE_GAP_MM = 400;
 
 /** Stage depth = plan height minus the audience strip at the front (downstage). */
 export function stageDepthMm(heightMm: number): number {
@@ -38,15 +40,27 @@ export function createDefaultBackground(dims: {
     semantics: { type: "wall" },
     geometry: { kind: "rect", xMm, yMm, widthMm, heightMm },
   });
-  // no front wall: the downstage edge is open
+  // no front wall: the downstage edge is open, delimited by a line
   const elements: BackgroundElement[] = [
     wall("wall-back", 0, 0, width, WALL_THICKNESS_MM),
     wall("wall-left", 0, 0, WALL_THICKNESS_MM, depth),
     wall("wall-right", width - WALL_THICKNESS_MM, 0, WALL_THICKNESS_MM, depth),
+    {
+      id: "stage-front",
+      semantics: { type: "generic" },
+      geometry: {
+        kind: "path",
+        points: [
+          { xMm: 0, yMm: depth },
+          { xMm: width, yMm: depth },
+        ],
+      },
+      style: { role: "stageFront" },
+    },
   ];
   let n = 0;
   for (let row = 0; row < ARMCHAIR_ROWS; row++) {
-    const yMm = depth + 100 + row * ARMCHAIR_ROW_PITCH_MM;
+    const yMm = depth + AUDIENCE_GAP_MM + row * ARMCHAIR_ROW_PITCH_MM;
     for (let xMm = 400; xMm + ARMCHAIR_SIZE_MM.width <= width - 400; xMm += ARMCHAIR_PITCH_MM) {
       elements.push({
         id: `armchair-${n++}`,

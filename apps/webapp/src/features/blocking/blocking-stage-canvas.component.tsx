@@ -178,6 +178,19 @@ export function BlockingStageCanvas(props: StageCanvasProps) {
         );
       }
       if (g.kind === "path") {
+        // the stage-front line delimits the downstage edge: open, thick, dark
+        if (el.style?.role === "stageFront") {
+          return (
+            <Line
+              key={el.id}
+              points={g.points.flatMap((p) => [p.xMm, p.yMm])}
+              closed={false}
+              stroke={STAGE_COLORS.wallStroke}
+              strokeWidth={80}
+              listening={false}
+            />
+          );
+        }
         return (
           <Line
             key={el.id}
