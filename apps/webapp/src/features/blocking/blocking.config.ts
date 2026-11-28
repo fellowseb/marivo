@@ -22,8 +22,8 @@ export const DEFAULT_WPM = 140;
 export const STAGE_COLORS = {
   floorFill: "#f7f3ea",
   floorStroke: "#9ca3af",
-  wallFill: "#4b5563",
-  wallStroke: "#111827",
+  wallFill: "#000000",
+  wallStroke: "#000000",
   backgroundStroke: "#6b7280",
   backgroundFill: "rgba(107, 114, 128, 0.08)",
   armchairSeat: "#b91c1c", // velvet red
