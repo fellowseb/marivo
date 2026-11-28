@@ -78,6 +78,7 @@ export function BlockingStageCanvas(props: StageCanvasProps) {
   // null until the first real measurement: the Konva stage is only mounted
   // once the container size is known, so the plan never renders mis-scaled
   const [size, setSize] = useState<{ width: number; height: number } | null>(null);
+  const [hoveredId, setHoveredId] = useState<string | null>(null);
 
   // measure the container; Konva needs explicit pixel sizes
   useEffect(() => {
@@ -252,6 +253,13 @@ export function BlockingStageCanvas(props: StageCanvasProps) {
 
   const renderElement = (el: StagePlanState["elements"][number]) => {
     const isSelected = el.id === selectedId;
+    const isHovered = el.id === hoveredId;
+    const stroke = isSelected
+      ? STAGE_COLORS.selected
+      : isHovered
+        ? STAGE_COLORS.hover
+        : "transparent";
+    const strokeWidth = isSelected ? 60 : isHovered ? 30 : 0;
     // the model stores the top-left corner (xMm, yMm); Konva rotates around
     // the node origin, so we place the origin at the element CENTER via
     // offsetX/offsetY — rotation and resize then pivot around the center
@@ -269,6 +277,12 @@ export function BlockingStageCanvas(props: StageCanvasProps) {
       // dragBoundFunc with ABSOLUTE (stage px) positions, so convert to the
       // world group's mm space, snap there, and convert back.
       dragBoundFunc: editable && props.snapEnabled ? makeSnapDragBound(props.gridMm) : undefined,
+      onMouseEnter: () => {
+        if (editable) setHoveredId(el.id);
+      },
+      onMouseLeave: () => {
+        if (editable) setHoveredId(null);
+      },
       onClick: (e: Konva.KonvaEventObject<MouseEvent>) => {
         e.cancelBubble = true;
         props.onSelect(el.id);
@@ -316,8 +330,8 @@ export function BlockingStageCanvas(props: StageCanvasProps) {
           <Circle
             radius={r}
             fill={STAGE_COLORS.character}
-            stroke={isSelected ? STAGE_COLORS.selected : "transparent"}
-            strokeWidth={isSelected ? 60 : 0}
+            stroke={stroke}
+            strokeWidth={strokeWidth}
           />
           {/* orientation marker: a small filled triangle at the circle edge,
               pointing downstage (+y) at rotation 0. Kept inside the circle so
@@ -339,8 +353,8 @@ export function BlockingStageCanvas(props: StageCanvasProps) {
           width={w}
           height={h}
           fill={el.color ?? STAGE_COLORS.prop}
-          stroke={isSelected ? STAGE_COLORS.selected : "transparent"}
-          strokeWidth={isSelected ? 60 : 0}
+          stroke={stroke}
+          strokeWidth={strokeWidth}
           cornerRadius={80}
         />
         <Text

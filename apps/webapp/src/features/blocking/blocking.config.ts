@@ -32,6 +32,7 @@ export const STAGE_COLORS = {
   character: "#3b82f6",
   prop: "#f97316",
   selected: "#666666",
+  hover: "#374151",
   label: "#111827",
 } as const;
 
