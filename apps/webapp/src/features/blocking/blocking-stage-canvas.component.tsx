@@ -20,7 +20,9 @@ import styles from "./blocking-stage-viewer.module.css";
 /**
  * Build a Konva dragBoundFunc that snaps in the parent (mm) coordinate space:
  * Konva passes/returns absolute stage-px positions, so we convert through the
- * parent's absolute transform, snap in mm, and convert back.
+ * parent's absolute transform, snap in mm, and convert back. We snap the
+ * TOP-LEFT corner (the model's xMm/yMm = origin minus offset), so the snap on
+ * release (moveElement) is idempotent and the element does not jump.
  */
 function makeSnapDragBound(gridMm: number) {
   return function (this: Konva.Node, pos: { x: number; y: number }) {
@@ -28,8 +30,14 @@ function makeSnapDragBound(gridMm: number) {
     if (!parent) return pos;
     const abs = parent.getAbsoluteTransform();
     const local = abs.copy().invert().point(pos);
-    const snapped = { x: snapMmToGrid(local.x, gridMm), y: snapMmToGrid(local.y, gridMm) };
-    return abs.point(snapped);
+    const snappedTopLeft = {
+      x: snapMmToGrid(local.x - this.offsetX(), gridMm),
+      y: snapMmToGrid(local.y - this.offsetY(), gridMm),
+    };
+    return abs.point({
+      x: snappedTopLeft.x + this.offsetX(),
+      y: snappedTopLeft.y + this.offsetY(),
+    });
   };
 }
 
