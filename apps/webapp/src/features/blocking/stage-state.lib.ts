@@ -1,10 +1,13 @@
 import type { BackgroundElement, StageElement, StagePlanState } from "./stage-plan.models";
 
-/** Default plan size: 7 m wide x 5 m deep (incl. the audience strip), integer mm (#208 model). */
-export const DEFAULT_PLAN_DIMENSIONS_MM = { width: 7_000, height: 5_000 };
+/**
+ * Default plan size: 7 m wide x 7 m deep = 7 m x 5 m playing area plus a
+ * 2 m audience strip, integer millimeters (#208 model).
+ */
+export const DEFAULT_PLAN_DIMENSIONS_MM = { width: 7_000, height: 7_000 };
 
-/** Default background geometry: wall thickness, audience strip, armchairs. */
-export const WALL_THICKNESS_MM = 300;
+/** Default background geometry: wall thickness (10 cm), audience strip, armchairs. */
+export const WALL_THICKNESS_MM = 100;
 export const AUDIENCE_DEPTH_MM = 2_000;
 export const ARMCHAIR_ROWS = 3;
 export const ARMCHAIR_SIZE_MM = { width: 600, height: 450 };

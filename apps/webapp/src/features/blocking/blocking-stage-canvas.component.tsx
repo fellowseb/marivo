@@ -16,6 +16,22 @@ import { fitScalePxPerMm, snapMmToGrid } from "./stage-state.lib";
 import type { StagePlanState } from "./stage-plan.models";
 import styles from "./blocking-stage-viewer.module.css";
 
+/**
+ * Build a Konva dragBoundFunc that snaps in the parent (mm) coordinate space:
+ * Konva passes/returns absolute stage-px positions, so we convert through the
+ * parent's absolute transform, snap in mm, and convert back.
+ */
+function makeSnapDragBound(gridMm: number) {
+  return function (this: Konva.Node, pos: { x: number; y: number }) {
+    const parent = this.getParent();
+    if (!parent) return pos;
+    const abs = parent.getAbsoluteTransform();
+    const local = abs.copy().invert().point(pos);
+    const snapped = { x: snapMmToGrid(local.x, gridMm), y: snapMmToGrid(local.y, gridMm) };
+    return abs.point(snapped);
+  };
+}
+
 export interface StageCanvasProps {
   state: StagePlanState;
   /** accessible name for the canvas region */
@@ -166,7 +182,7 @@ export function BlockingStageCanvas(props: StageCanvasProps) {
             height={g.heightMm}
             stroke={STAGE_COLORS.wallStroke}
             fill={STAGE_COLORS.wallFill}
-            strokeWidth={40}
+            strokeWidth={20}
             listening={false}
           />
         );
@@ -188,13 +204,14 @@ export function BlockingStageCanvas(props: StageCanvasProps) {
       if (g.kind === "path") {
         // the stage-front line delimits the downstage edge: open, thick, dark
         if (el.style?.role === "stageFront") {
+          // non-wall delimitation: 5 cm thick line
           return (
             <Line
               key={el.id}
               points={g.points.flatMap((p) => [p.xMm, p.yMm])}
               closed={false}
               stroke={STAGE_COLORS.wallStroke}
-              strokeWidth={80}
+              strokeWidth={50}
               listening={false}
             />
           );
@@ -233,15 +250,10 @@ export function BlockingStageCanvas(props: StageCanvasProps) {
       y: el.yMm,
       rotation: el.rotationDeg ?? 0,
       draggable: editable && !el.locked,
-      // live snapping during the drag (not only on release); coordinates are
-      // in mm because the world group is scaled
-      dragBoundFunc:
-        editable && props.snapEnabled
-          ? (pos: { x: number; y: number }) => ({
-              x: snapMmToGrid(pos.x, props.gridMm),
-              y: snapMmToGrid(pos.y, props.gridMm),
-            })
-          : undefined,
+      // live snapping during the drag (not only on release). Konva calls
+      // dragBoundFunc with ABSOLUTE (stage px) positions, so convert to the
+      // world group's mm space, snap there, and convert back.
+      dragBoundFunc: editable && props.snapEnabled ? makeSnapDragBound(props.gridMm) : undefined,
       onClick: (e: Konva.KonvaEventObject<MouseEvent>) => {
         e.cancelBubble = true;
         props.onSelect(el.id);
