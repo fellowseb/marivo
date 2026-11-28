@@ -20,16 +20,22 @@ export const DEFAULT_WPM = 140;
 
 /** Stage editor colors (Konva needs concrete colors, not CSS vars). */
 export const STAGE_COLORS = {
-  floorFill: "#ffffff",
+  floorFill: "#f7f3ea",
   floorStroke: "#9ca3af",
+  wallFill: "#4b5563",
+  wallStroke: "#111827",
   backgroundStroke: "#6b7280",
   backgroundFill: "rgba(107, 114, 128, 0.08)",
-  armchairFill: "#c9b8a3",
+  armchairSeat: "#c9b8a3",
+  armchairBack: "#a08b73",
   character: "#3b82f6",
   prop: "#f97316",
   selected: "#e11d48",
   label: "#111827",
 } as const;
+
+/** Empty margin kept around the plan when fitting it to the viewport, in px. */
+export const STAGE_VIEW_MARGIN_PX = 16;
 
 /** Character marker radius in mm (displayed as a circle). */
 export const STAGE_CHARACTER_RADIUS_MM = 400;

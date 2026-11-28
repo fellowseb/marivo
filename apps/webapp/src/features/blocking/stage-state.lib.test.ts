@@ -65,22 +65,23 @@ describe("stage-state lib (#210)", () => {
         expect(Math.min(g.widthMm, g.heightMm)).toBe(WALL_THICKNESS_MM);
       }
     }
+    // front (downstage) wall is inside the stage area, at its edge
     const front = walls.find((w) => w.id === "wall-front")!;
     expect(front.geometry).toMatchObject({
       kind: "rect",
       xMm: 0,
-      yMm: 6_000,
+      yMm: 5_700,
       widthMm: 12_000,
       heightMm: 300,
     });
-    // 3 rows of armchairs, all inside the audience strip (y > 6300), none on the stage
+    // 3 rows of armchairs, all inside the audience strip (below y=6000), none on the stage
     const chairs = bg.filter((el) => el.style?.role === "armchair");
     expect(chairs.length).toBe(ARMCHAIR_ROWS * 14);
     const rows = new Set(chairs.map((c) => (c.geometry as { yMm: number }).yMm));
     expect(rows.size).toBe(ARMCHAIR_ROWS);
     for (const c of chairs) {
       const g = c.geometry as { yMm: number; heightMm: number };
-      expect(g.yMm).toBeGreaterThan(6_300);
+      expect(g.yMm).toBeGreaterThanOrEqual(6_000);
       expect(g.yMm + g.heightMm).toBeLessThanOrEqual(8_000);
     }
   });

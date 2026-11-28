@@ -10,7 +10,7 @@ import {
   Transformer,
 } from "react-konva";
 import type Konva from "konva";
-import { STAGE_COLORS } from "./blocking.config";
+import { STAGE_COLORS, STAGE_VIEW_MARGIN_PX } from "./blocking.config";
 import { fitScalePxPerMm } from "./stage-state.lib";
 import type { StagePlanState } from "./stage-plan.models";
 import styles from "./blocking-stage-viewer.module.css";
@@ -71,9 +71,13 @@ export function BlockingStageCanvas(props: StageCanvasProps) {
   }, []);
 
   const { state, editable, selectedId } = props;
-  const scale = fitScalePxPerMm(state.plan.dimensionsMm, size.width, size.height);
+  // fit with a margin around the scene, then center the plan in the viewport
+  const scale = fitScalePxPerMm(
+    state.plan.dimensionsMm,
+    size.width - 2 * STAGE_VIEW_MARGIN_PX,
+    size.height - 2 * STAGE_VIEW_MARGIN_PX,
+  );
   const { width: planW, height: planH } = state.plan.dimensionsMm;
-  // center the plan in the viewport
   const worldX = (size.width - planW * scale) / 2;
   const worldY = (size.height - planH * scale) / 2;
 
@@ -90,11 +94,66 @@ export function BlockingStageCanvas(props: StageCanvasProps) {
     if (e.target === e.target.getStage()) props.onSelect(null);
   };
 
+  /** Armchair glyph: backrest + seat + two armrests, drawn inside the element's rect. */
+  const renderArmchair = (
+    el: StagePlanState["plan"]["background"]["elements"][number],
+    g: { xMm: number; yMm: number; widthMm: number; heightMm: number },
+  ) => (
+    <KonvaGroup key={el.id} x={g.xMm} y={g.yMm} listening={false}>
+      <Rect
+        x={g.widthMm * 0.08}
+        y={0}
+        width={g.widthMm * 0.84}
+        height={g.heightMm * 0.3}
+        fill={STAGE_COLORS.armchairBack}
+        cornerRadius={40}
+      />
+      <Rect
+        x={0}
+        y={g.heightMm * 0.22}
+        width={g.widthMm}
+        height={g.heightMm * 0.78}
+        fill={STAGE_COLORS.armchairSeat}
+        cornerRadius={60}
+      />
+      <Rect
+        x={0}
+        y={g.heightMm * 0.22}
+        width={g.widthMm * 0.14}
+        height={g.heightMm * 0.78}
+        fill={STAGE_COLORS.armchairBack}
+        cornerRadius={30}
+      />
+      <Rect
+        x={g.widthMm * 0.86}
+        y={g.heightMm * 0.22}
+        width={g.widthMm * 0.14}
+        height={g.heightMm * 0.78}
+        fill={STAGE_COLORS.armchairBack}
+        cornerRadius={30}
+      />
+    </KonvaGroup>
+  );
+
   const renderBackground = () =>
     state.plan.background.elements.map((el) => {
       const g = el.geometry;
-      const fill =
-        el.style?.role === "armchair" ? STAGE_COLORS.armchairFill : STAGE_COLORS.backgroundFill;
+      if (el.style?.role === "armchair" && g.kind === "rect") return renderArmchair(el, g);
+      if (el.semantics.type === "wall" && g.kind === "rect") {
+        return (
+          <Rect
+            key={el.id}
+            x={g.xMm}
+            y={g.yMm}
+            width={g.widthMm}
+            height={g.heightMm}
+            stroke={STAGE_COLORS.wallStroke}
+            fill={STAGE_COLORS.wallFill}
+            strokeWidth={40}
+            listening={false}
+          />
+        );
+      }
       if (g.kind === "rect") {
         return (
           <Rect
@@ -104,7 +163,7 @@ export function BlockingStageCanvas(props: StageCanvasProps) {
             width={g.widthMm}
             height={g.heightMm}
             stroke={STAGE_COLORS.backgroundStroke}
-            fill={fill}
+            fill={STAGE_COLORS.backgroundFill}
             listening={false}
           />
         );
@@ -116,7 +175,7 @@ export function BlockingStageCanvas(props: StageCanvasProps) {
             points={g.points.flatMap((p) => [p.xMm, p.yMm])}
             closed
             stroke={STAGE_COLORS.backgroundStroke}
-            fill={fill}
+            fill={STAGE_COLORS.backgroundFill}
             listening={false}
           />
         );

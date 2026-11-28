@@ -41,11 +41,12 @@ export function createDefaultBackground(dims: {
     wall("wall-back", 0, 0, width, WALL_THICKNESS_MM),
     wall("wall-left", 0, 0, WALL_THICKNESS_MM, depth),
     wall("wall-right", width - WALL_THICKNESS_MM, 0, WALL_THICKNESS_MM, depth),
-    wall("wall-front", 0, depth, width, WALL_THICKNESS_MM),
+    // front (downstage) wall sits inside the stage area, at its edge
+    wall("wall-front", 0, depth - WALL_THICKNESS_MM, width, WALL_THICKNESS_MM),
   ];
   let n = 0;
   for (let row = 0; row < ARMCHAIR_ROWS; row++) {
-    const yMm = depth + WALL_THICKNESS_MM + 100 + row * ARMCHAIR_ROW_PITCH_MM;
+    const yMm = depth + 100 + row * ARMCHAIR_ROW_PITCH_MM;
     for (let xMm = 400; xMm + ARMCHAIR_SIZE_MM.width <= width - 400; xMm += ARMCHAIR_PITCH_MM) {
       elements.push({
         id: `armchair-${n++}`,
