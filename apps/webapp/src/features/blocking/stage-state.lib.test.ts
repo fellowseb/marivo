@@ -113,7 +113,8 @@ describe("stage-state lib (#210)", () => {
   it("moveElement snaps coordinates to the grid", () => {
     const s1 = addElement(createEmptyStagePlanState("p"), char("e1", "c1"));
     const s2 = moveElement(s1, "e1", 1126, 2124, DEFAULT_STAGE_GRID_MM);
-    expect(findElement(s2, "e1")).toMatchObject({ xMm: 1250, yMm: 2000 });
+    // 500mm grid: 1126 -> 1000, 2124 -> 2000
+    expect(findElement(s2, "e1")).toMatchObject({ xMm: 1000, yMm: 2000 });
   });
 
   it("setRotation rounds degrees, resizeElement snaps and has a minimum", () => {

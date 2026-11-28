@@ -79,8 +79,8 @@ export function createDefaultBackground(dims: {
   return elements;
 }
 
-/** Stage snap grid in millimeters (25 cm). The 500 ms grid is timeline-only. */
-export const DEFAULT_STAGE_GRID_MM = 250;
+/** Stage snap grid in millimeters (50 cm). The 500 ms grid is timeline-only. */
+export const DEFAULT_STAGE_GRID_MM = 500;
 
 /** Default footprint of a character marker / a free-form prop, in mm. */
 export const CHARACTER_RADIUS_MM = 400;
