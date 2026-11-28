@@ -335,15 +335,23 @@ export function BlockingStageCanvas(props: StageCanvasProps) {
             stroke={stroke}
             strokeWidth={strokeWidth}
           />
-          {/* head */}
-          <Circle x={0} y={-r * 0.38} radius={r * 0.3} fill="#ffffff" listening={false} />
-          {/* shoulders */}
+          {/* shoulders: wider than the head, toward the facing side (+y at rotation 0) */}
           <Ellipse
             x={0}
-            y={r * 0.42}
-            radiusX={r * 0.52}
-            radiusY={r * 0.3}
+            y={r * 0.28}
+            radiusX={r * 0.62}
+            radiusY={r * 0.42}
             fill="#ffffff"
+            listening={false}
+          />
+          {/* head, seen from above, centered on the body */}
+          <Circle
+            x={0}
+            y={-r * 0.08}
+            radius={r * 0.34}
+            fill="#ffffff"
+            stroke={STAGE_COLORS.label}
+            strokeWidth={20}
             listening={false}
           />
           {/* orientation marker: a small filled triangle at the front edge,
