@@ -1,7 +1,8 @@
-import { useMemo, useState } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import Button from "../../components/button.component";
 import Panel from "../../components/panel.component";
+import Tabs from "../../components/tabs.component";
 import { findElement, missingCharacters, type ScriptCharacter } from "./stage-state.lib";
 import type { StageElement, StagePlanState } from "./stage-plan.models";
 import styles from "./blocking-stage-directions-panel.module.css";
@@ -20,10 +21,10 @@ interface BlockingStageDirectionsPanelProps {
 type Tab = "characters" | "props";
 
 /**
- * Stage directions panel: tabs for Characters and Props. List entries are
- * selectable and stay in sync with the 2D stage selection (both ways); Add /
- * Delete act on the current tab; the bottom half shows the selected item's
- * details (currently just its name).
+ * Stage directions panel: tabs for Characters and Props (shared Tabs
+ * component). List entries are selectable and stay in sync with the 2D stage
+ * selection (both ways); Add / Delete act on the current tab; the bottom
+ * half shows the selected item's details (currently just its name).
  */
 export function BlockingStageDirectionsPanel(props: BlockingStageDirectionsPanelProps) {
   const { t } = useTranslation("blocking");
@@ -69,26 +70,50 @@ export function BlockingStageDirectionsPanel(props: BlockingStageDirectionsPanel
 
   const detailsLabel = selectedEl ? selectedEl.label : selectedCharacter?.label;
 
+  const charactersList: ReactNode = (
+    <ul className={styles.list}>
+      {characters.map((c) => {
+        const markerId = charMarkerId(c.id);
+        const onStage = Boolean(findElement(state, markerId));
+        const isSel = selectedId === markerId || (pendingCharId === c.id && !onStage);
+        return (
+          <li key={c.id}>
+            <button
+              type="button"
+              className={isSel ? styles.itemActive : styles.item}
+              aria-pressed={isSel}
+              onClick={() => handleCharacterClick(c.id)}
+            >
+              {c.label}
+              {!onStage ? ` (${t("panels.notOnStage")})` : ""}
+            </button>
+          </li>
+        );
+      })}
+    </ul>
+  );
+
+  const propsList: ReactNode = (
+    <ul className={styles.list}>
+      {state.elements
+        .filter((el): el is StageElement & { kind: "prop" } => el.kind === "prop")
+        .map((el) => (
+          <li key={el.id}>
+            <button
+              type="button"
+              className={selectedId === el.id ? styles.itemActive : styles.item}
+              aria-pressed={selectedId === el.id}
+              onClick={() => handlePropClick(el.id)}
+            >
+              {el.label}
+            </button>
+          </li>
+        ))}
+    </ul>
+  );
+
   return (
     <Panel title={t("panels.stageDirections")} icon="staging" onClose={props.onClose}>
-      <div className={styles.tabs} role="tablist" aria-label={t("panels.stageDirections")}>
-        <button
-          role="tab"
-          aria-selected={tab === "characters"}
-          className={tab === "characters" ? styles.tabActive : styles.tab}
-          onClick={() => setTab("characters")}
-        >
-          {t("panels.charactersTab")}
-        </button>
-        <button
-          role="tab"
-          aria-selected={tab === "props"}
-          className={tab === "props" ? styles.tabActive : styles.tab}
-          onClick={() => setTab("props")}
-        >
-          {t("panels.propsTab")}
-        </button>
-      </div>
       <div className={styles.actions}>
         <Button
           icon="new"
@@ -103,41 +128,14 @@ export function BlockingStageDirectionsPanel(props: BlockingStageDirectionsPanel
           disabled={!canDelete}
         />
       </div>
-      <ul className={styles.list}>
-        {tab === "characters"
-          ? characters.map((c) => {
-              const markerId = charMarkerId(c.id);
-              const onStage = Boolean(findElement(state, markerId));
-              const isSel = selectedId === markerId || (pendingCharId === c.id && !onStage);
-              return (
-                <li key={c.id}>
-                  <button
-                    type="button"
-                    className={isSel ? styles.itemActive : styles.item}
-                    aria-pressed={isSel}
-                    onClick={() => handleCharacterClick(c.id)}
-                  >
-                    {c.label}
-                    {!onStage ? ` (${t("panels.notOnStage")})` : ""}
-                  </button>
-                </li>
-              );
-            })
-          : state.elements
-              .filter((el): el is StageElement & { kind: "prop" } => el.kind === "prop")
-              .map((el) => (
-                <li key={el.id}>
-                  <button
-                    type="button"
-                    className={selectedId === el.id ? styles.itemActive : styles.item}
-                    aria-pressed={selectedId === el.id}
-                    onClick={() => handlePropClick(el.id)}
-                  >
-                    {el.label}
-                  </button>
-                </li>
-              ))}
-      </ul>
+      <Tabs
+        activeTab={tab === "characters" ? 0 : 1}
+        onTabChange={(i) => setTab(i === 0 ? "characters" : "props")}
+        tabs={[
+          { name: t("panels.charactersTab"), ContentComponent: charactersList },
+          { name: t("panels.propsTab"), ContentComponent: propsList },
+        ]}
+      />
       <div className={styles.details}>
         <div className={styles.detailsTitle}>{t("panels.details")}</div>
         <div>{detailsLabel ?? t("panels.nothingSelected")}</div>

@@ -63,7 +63,7 @@ describe("BlockingStageDirectionsPanel (#210)", () => {
   it("props tab lists stage props, selects them, and add prop works", () => {
     const withProp = createProp(createEmptyStagePlanState("Acte I"), "Table", 250);
     const props = renderPanel({ state: withProp });
-    fireEvent.click(screen.getByRole("tab", { name: "Props" }));
+    fireEvent.click(screen.getByText("Props"));
     fireEvent.click(screen.getByRole("button", { name: "Table" }));
     expect(props.onSelect).toHaveBeenCalledWith(withProp.elements[0].id);
     fireEvent.click(screen.getByRole("button", { name: "Add prop" }));
