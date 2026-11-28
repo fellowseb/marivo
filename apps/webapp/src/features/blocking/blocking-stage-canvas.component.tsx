@@ -316,14 +316,16 @@ export function BlockingStageCanvas(props: StageCanvasProps) {
             stroke={isSelected ? STAGE_COLORS.selected : "transparent"}
             strokeWidth={isSelected ? 60 : 0}
           />
-          {/* orientation arrow: at rotation 0 the character faces downstage (+y) */}
+          {/* orientation arrow: at rotation 0 the character faces downstage (+y).
+              Kept inside the circle so the group bbox stays centered on the
+              origin and Konva rotates around the element center. */}
           <Arrow
-            points={[0, 0, 0, r + 300]}
-            pointerLength={180}
-            pointerWidth={180}
+            points={[0, 0, 0, r * 0.85]}
+            pointerLength={120}
+            pointerWidth={120}
             fill={STAGE_COLORS.label}
             stroke={STAGE_COLORS.label}
-            strokeWidth={40}
+            strokeWidth={30}
             listening={false}
           />
         </KonvaGroup>

@@ -10,7 +10,7 @@ import {
   moveElement,
   removeElement,
   resizeElement,
-  setRotation,
+  updateElement,
   type ScriptCharacter,
 } from "./stage-state.lib";
 import type { StagePlanState } from "./stage-plan.models";
@@ -66,17 +66,15 @@ export function BlockingStageEditor(props: BlockingStageEditorProps) {
       heightMm?: number;
     },
   ) => {
-    let next = state;
-    if (patch.xMm !== undefined || patch.yMm !== undefined) {
-      next = moveElement(
-        next,
-        id,
-        patch.xMm ?? findElement(next, id)?.xMm ?? 0,
-        patch.yMm ?? findElement(next, id)?.yMm ?? 0,
-        props.snapEnabled ? props.gridMm : 0,
-      );
-    }
-    if (patch.rotationDeg !== undefined) next = setRotation(next, id, patch.rotationDeg);
+    // position from a transform (rotate/resize around the center) is NOT
+    // grid-snapped — snapping it here would make the element jump on release;
+    // only the size is snapped
+    const el = findElement(state, id);
+    let next = updateElement(state, id, {
+      xMm: patch.xMm ?? el?.xMm ?? 0,
+      yMm: patch.yMm ?? el?.yMm ?? 0,
+      rotationDeg: patch.rotationDeg ?? el?.rotationDeg ?? 0,
+    });
     if (patch.widthMm !== undefined && patch.heightMm !== undefined) {
       next = resizeElement(
         next,
