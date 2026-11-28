@@ -284,9 +284,13 @@ export function BlockingStageCanvas(props: StageCanvasProps) {
       onTransformEnd: (e: Konva.KonvaEventObject<Event>) => {
         const node = e.target as Konva.Shape;
         const newW =
-          el.widthMm !== undefined ? Math.max(1, Math.round(el.widthMm * node.scaleX())) : w;
+          el.kind !== "character" && el.widthMm !== undefined
+            ? Math.max(1, Math.round(el.widthMm * node.scaleX()))
+            : w;
         const newH =
-          el.heightMm !== undefined ? Math.max(1, Math.round(el.heightMm * node.scaleY())) : h;
+          el.kind !== "character" && el.heightMm !== undefined
+            ? Math.max(1, Math.round(el.heightMm * node.scaleY()))
+            : h;
         const patch: {
           xMm?: number;
           yMm?: number;
@@ -298,8 +302,8 @@ export function BlockingStageCanvas(props: StageCanvasProps) {
           yMm: Math.round(node.y()) - newH / 2,
           rotationDeg: Math.round(node.rotation()),
         };
-        if (el.widthMm !== undefined) patch.widthMm = newW;
-        if (el.heightMm !== undefined) patch.heightMm = newH;
+        if (el.kind !== "character" && el.widthMm !== undefined) patch.widthMm = newW;
+        if (el.kind !== "character" && el.heightMm !== undefined) patch.heightMm = newH;
         node.scaleX(1);
         node.scaleY(1);
         props.onTransformEnd(el.id, patch);
@@ -413,7 +417,16 @@ export function BlockingStageCanvas(props: StageCanvasProps) {
               {propsLayer.map(renderElement)}
               {charactersLayer.map(renderElement)}
             </KonvaGroup>
-            {editable ? <Transformer ref={transformerRef} rotateEnabled /> : null}
+            {editable ? (
+              <Transformer
+                ref={transformerRef}
+                rotateEnabled
+                // characters rotate but never resize
+                resizeEnabled={
+                  state.elements.find((el) => el.id === selectedId)?.kind !== "character"
+                }
+              />
+            ) : null}
           </Layer>
         </Stage>
       )}
