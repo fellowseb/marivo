@@ -39,17 +39,17 @@ const char = (id: string, refId: string): StageElement => ({
 });
 
 describe("stage-state lib (#210)", () => {
-  it("createEmptyStagePlanState: schemaVersion 1, default 12m x 8m plan, locked default background", () => {
+  it("createEmptyStagePlanState: schemaVersion 1, default 7m x 5m plan, locked default background", () => {
     const s = createEmptyStagePlanState("Acte I");
     expect(s.schemaVersion).toBe(1);
     expect(s.plan.name).toBe("Acte I");
-    expect(s.plan.dimensionsMm).toEqual({ width: 12_000, height: 8_000 });
+    expect(s.plan.dimensionsMm).toEqual({ width: 7_000, height: 5_000 });
     expect(s.plan.background.locked).toBe(true);
     expect(s.elements).toEqual([]);
   });
 
   it("createDefaultBackground: 3 thick walls (no front wall) + 3 rows of armchairs in the audience strip", () => {
-    const bg = createDefaultBackground({ width: 12_000, height: 8_000 });
+    const bg = createDefaultBackground({ width: 7_000, height: 5_000 });
     const walls = bg.filter((el) => el.semantics.type === "wall");
     // downstage edge is open: back + left + right only, no wall-front
     expect(walls.map((w) => w.id).sort()).toEqual(["wall-back", "wall-left", "wall-right"]);
@@ -58,8 +58,8 @@ describe("stage-state lib (#210)", () => {
     expect(frontLine?.geometry).toEqual({
       kind: "path",
       points: [
-        { xMm: 0, yMm: 6_000 },
-        { xMm: 12_000, yMm: 6_000 },
+        { xMm: 0, yMm: 3_000 },
+        { xMm: 7_000, yMm: 3_000 },
       ],
     });
     // walls are thick and frame the stage area (audience strip excluded)
@@ -71,15 +71,15 @@ describe("stage-state lib (#210)", () => {
       }
     }
     // 3 rows of armchairs in the audience strip, with an aisle gap below the
-    // stage-front line (first row at y=6400), none on the stage
+    // stage-front line (first row at y=3400), none on the stage
     const chairs = bg.filter((el) => el.style?.role === "armchair");
-    expect(chairs.length).toBe(ARMCHAIR_ROWS * 14);
+    expect(chairs.length).toBe(ARMCHAIR_ROWS * 8); // 8 chairs fit in 7m at 800mm pitch
     const rows = new Set(chairs.map((c) => (c.geometry as { yMm: number }).yMm));
     expect(rows.size).toBe(ARMCHAIR_ROWS);
     for (const c of chairs) {
       const g = c.geometry as { yMm: number; heightMm: number };
-      expect(g.yMm).toBeGreaterThanOrEqual(6_400);
-      expect(g.yMm + g.heightMm).toBeLessThanOrEqual(8_000);
+      expect(g.yMm).toBeGreaterThanOrEqual(3_400);
+      expect(g.yMm + g.heightMm).toBeLessThanOrEqual(5_000);
     }
   });
 
@@ -160,10 +160,10 @@ describe("stage-state lib (#210)", () => {
     expect(missingCharacters(s, chars)).toEqual([]);
     const els = s.elements.filter((el) => el.kind === "character");
     expect(els).toHaveLength(2);
-    // placed on a row at 75% of the 6000mm stage depth (upstage of the front wall)
-    expect(els.every((el) => el.yMm === 4500)).toBe(true);
-    expect(els[0].xMm).toBe(4000);
-    expect(els[1].xMm).toBe(8000);
+    // placed on a row at 75% of the 3000mm stage depth (upstage of the front wall)
+    expect(els.every((el) => el.yMm === 2250)).toBe(true);
+    expect(els[0].xMm).toBe(2333);
+    expect(els[1].xMm).toBe(4666);
     expect(els[0].widthMm).toBe(CHARACTER_RADIUS_MM * 2);
     // idempotent: existing placements are kept
     const s2 = moveElement(s, "char-c1", 500, 500, 0);
@@ -177,7 +177,7 @@ describe("stage-state lib (#210)", () => {
     const prop = s.elements[0];
     expect(prop.kind).toBe("prop");
     expect(prop.layer).toBe("props");
-    expect(prop).toMatchObject({ xMm: 6000, yMm: 4000, widthMm: 800, heightMm: 600 });
+    expect(prop).toMatchObject({ xMm: 3500, yMm: 2500, widthMm: 800, heightMm: 600 });
   });
 
   it("history: commit pushes past, undo/redo walk the stacks, new commit clears future", () => {

@@ -1,7 +1,7 @@
 import type { BackgroundElement, StageElement, StagePlanState } from "./stage-plan.models";
 
-/** Default stage size: 12 m x 8 m, integer millimeters (#208 model). */
-export const DEFAULT_PLAN_DIMENSIONS_MM = { width: 12_000, height: 8_000 };
+/** Default plan size: 7 m wide x 5 m deep (incl. the audience strip), integer mm (#208 model). */
+export const DEFAULT_PLAN_DIMENSIONS_MM = { width: 7_000, height: 5_000 };
 
 /** Default background geometry: wall thickness, audience strip, armchairs. */
 export const WALL_THICKNESS_MM = 300;
