@@ -330,12 +330,13 @@ export function BlockingStageCanvas(props: StageCanvasProps) {
           {/* invisible symmetric rect: keeps the group bbox centered on the
               origin so rotation pivots exactly at the marker center */}
           <Rect x={-r} y={-r} width={2 * r} height={2 * r} fill="transparent" listening={false} />
-          {/* pill-shaped body (capsule), carrying the hover/selection edge */}
+          {/* pill-shaped body (capsule), stretched toward the facing direction
+              (+y at rotation 0, same as the arrow), carrying the hover/selected edge */}
           <Rect
             x={-r * 0.35}
-            y={-r * 0.7}
+            y={-r * 0.6}
             width={r * 0.7}
-            height={r * 1.4}
+            height={r * 1.5}
             cornerRadius={r * 0.35}
             fill={STAGE_COLORS.character}
             stroke={stroke}
@@ -344,7 +345,7 @@ export function BlockingStageCanvas(props: StageCanvasProps) {
           {/* head, centered on top of the body, a bit wider than the pill */}
           <Circle
             x={0}
-            y={0}
+            y={r * 0.05}
             radius={r * 0.45}
             fill="#ffffff"
             stroke={STAGE_COLORS.label}
