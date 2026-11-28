@@ -1,0 +1,72 @@
+import { describe, it, expect, vi, afterEach } from "vitest";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import BlockingStageDirectionsPanel from "./blocking-stage-directions-panel.component";
+import { addCharacter, createEmptyStagePlanState, createProp } from "./stage-state.lib";
+
+const characters = [
+  { id: "c1", label: "DORANTE" },
+  { id: "c2", label: "CLÉON" },
+];
+
+function renderPanel(overrides: Partial<Parameters<typeof BlockingStageDirectionsPanel>[0]> = {}) {
+  const props = {
+    state: createEmptyStagePlanState("Acte I"),
+    characters,
+    selectedId: null,
+    onSelect: vi.fn(),
+    onAddCharacter: vi.fn(),
+    onAddProp: vi.fn(),
+    onDeleteSelected: vi.fn(),
+    ...overrides,
+  };
+  render(<BlockingStageDirectionsPanel {...props} />);
+  return props;
+}
+
+describe("BlockingStageDirectionsPanel (#210)", () => {
+  afterEach(() => cleanup());
+
+  it("characters tab lists script characters and syncs selection with the stage marker", () => {
+    const withChar = addCharacter(createEmptyStagePlanState("Acte I"), characters[0]);
+    const props = renderPanel({ state: withChar });
+    // DORANTE is on stage: clicking its row selects the canvas marker
+    fireEvent.click(screen.getByRole("button", { name: "DORANTE" }));
+    expect(props.onSelect).toHaveBeenCalledWith("char-c1");
+    // CLÉON is not on stage: clicking selects nothing on canvas
+    fireEvent.click(screen.getByRole("button", { name: /CLÉON/ }));
+    expect(props.onSelect).toHaveBeenCalledWith(null);
+  });
+
+  it("add character button adds the selected (not yet on stage) character", () => {
+    const props = renderPanel();
+    fireEvent.click(screen.getByRole("button", { name: /CLÉON/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Add character" }));
+    expect(props.onAddCharacter).toHaveBeenCalledWith(characters[1]);
+  });
+
+  it("delete is enabled when a character marker is selected and calls onDeleteSelected", () => {
+    const withChar = addCharacter(createEmptyStagePlanState("Acte I"), characters[0]);
+    const props = renderPanel({ state: withChar, selectedId: "char-c1" });
+    const del = screen.getByRole("button", { name: "Delete" });
+    expect(del.disabled).toBe(false);
+    fireEvent.click(del);
+    expect(props.onDeleteSelected).toHaveBeenCalled();
+  });
+
+  it("details section shows the selected item name", () => {
+    const withChar = addCharacter(createEmptyStagePlanState("Acte I"), characters[0]);
+    renderPanel({ state: withChar, selectedId: "char-c1" });
+    const details = screen.getByText("Details").parentElement!;
+    expect(within(details).getByText("DORANTE")).toBeTruthy();
+  });
+
+  it("props tab lists stage props, selects them, and add prop works", () => {
+    const withProp = createProp(createEmptyStagePlanState("Acte I"), "Table", 250);
+    const props = renderPanel({ state: withProp });
+    fireEvent.click(screen.getByRole("tab", { name: "Props" }));
+    fireEvent.click(screen.getByRole("button", { name: "Table" }));
+    expect(props.onSelect).toHaveBeenCalledWith(withProp.elements[0].id);
+    fireEvent.click(screen.getByRole("button", { name: "Add prop" }));
+    expect(props.onAddProp).toHaveBeenCalled();
+  });
+});

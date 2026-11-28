@@ -40,5 +40,25 @@
   },
   "scriptStrip": {
     "label": "Current line"
+  },
+  "toolbar": {
+    "undo": "Undo",
+    "redo": "Redo",
+    "playback": "Playback",
+    "stageDirections": "Stage directions",
+    "viewer": "Viewer"
+  },
+  "panels": {
+    "playback": "Playback",
+    "stageDirections": "Stage directions",
+    "viewer": "Viewer",
+    "snapToGrid": "Snap to grid",
+    "on": "on",
+    "off": "off",
+    "charactersTab": "Characters",
+    "propsTab": "Props",
+    "notOnStage": "not on stage",
+    "details": "Details",
+    "nothingSelected": "Nothing selected"
   }
 }

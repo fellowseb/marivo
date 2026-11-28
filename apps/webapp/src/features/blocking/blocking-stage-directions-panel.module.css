@@ -1,0 +1,75 @@
+.tabs {
+  display: flex;
+  flex-direction: row;
+  gap: 4px;
+}
+
+.tab,
+.tabActive {
+  flex: 1;
+  padding: 2px 6px;
+  border: 1px solid var(--color-border-strong);
+  border-radius: 6px;
+  background: var(--color-surface);
+  color: var(--color-text);
+  cursor: pointer;
+  font-size: 0.85em;
+}
+
+.tabActive {
+  background: var(--color-accent-a13);
+  font-weight: 600;
+}
+
+.actions {
+  display: flex;
+  flex-direction: row;
+  gap: 4px;
+}
+
+.list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  overflow-y: auto;
+  min-height: 60px;
+  max-height: 30vh;
+}
+
+.item,
+.itemActive {
+  width: 100%;
+  text-align: left;
+  padding: 2px 6px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--color-text);
+  cursor: pointer;
+  font-size: 0.9em;
+}
+
+.item:hover {
+  border-color: var(--color-border-strong);
+}
+
+.itemActive {
+  background: var(--color-accent-a13);
+  border-color: var(--color-accent);
+}
+
+.details {
+  border-top: 1px solid var(--color-border-strong);
+  padding-top: 4px;
+  font-size: 0.85em;
+  color: var(--color-text);
+  min-height: 3ch;
+}
+
+.detailsTitle {
+  color: var(--color-text-muted);
+  font-size: 0.9em;
+}

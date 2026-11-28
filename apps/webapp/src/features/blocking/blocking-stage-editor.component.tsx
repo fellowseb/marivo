@@ -1,55 +1,37 @@
-import { useMemo, useState, type KeyboardEvent } from "react";
+import { type KeyboardEvent } from "react";
 import { useTranslation } from "react-i18next";
-import Button from "../../components/button.component";
 import BlockingStageCanvas from "./blocking-stage-canvas.component";
 import {
-  addCharacter,
-  createProp,
   findElement,
-  missingCharacters,
   moveElement,
   removeElement,
   resizeElement,
   updateElement,
-  type ScriptCharacter,
 } from "./stage-state.lib";
 import type { StagePlanState } from "./stage-plan.models";
 import styles from "./blocking-stage-editor.module.css";
 
 export interface BlockingStageEditorProps {
   state: StagePlanState;
-  characters: ScriptCharacter[];
   selectedId: string | null;
   onSelect: (id: string | null) => void;
   /** apply a new plan state (undo stack + autosave) */
   onCommit: (next: StagePlanState) => void;
-  onUndo: () => void;
-  onRedo: () => void;
-  canUndo: boolean;
-  canRedo: boolean;
   snapEnabled: boolean;
-  onToggleSnap: () => void;
   gridMm: number;
   saving: boolean;
   saveError: string | null;
 }
 
 /**
- * Stage editor (#210): Konva canvas + toolbar. Add script characters and
- * props, drag to position (snap to grid), resize/rotate via the
- * transformer, undo/redo, keyboard operability (arrows nudge, Delete
- * removes, Escape deselects) and a visually-hidden element list for
- * screen readers / Tab navigation.
+ * Stage editor (#210): the Konva canvas plus keyboard operability (arrows
+ * nudge, Delete removes, Escape deselects) and a visually-hidden element
+ * list for screen readers / Tab navigation. Add/Delete/undo/redo/snap live
+ * in the page toolbar and the right-side panels.
  */
 export function BlockingStageEditor(props: BlockingStageEditorProps) {
   const { t } = useTranslation("blocking");
   const { state, selectedId } = props;
-  const [charToAdd, setCharToAdd] = useState("");
-  const missing = useMemo(
-    () => missingCharacters(state, props.characters),
-    [state, props.characters],
-  );
-
   const selected = selectedId ? findElement(state, selectedId) : undefined;
 
   const handleMove = (id: string, xMm: number, yMm: number) => {
@@ -143,80 +125,10 @@ export function BlockingStageEditor(props: BlockingStageEditorProps) {
     if (next) props.onCommit(next);
   };
 
-  const handleAddCharacter = () => {
-    const c = props.characters.find((ch) => ch.id === charToAdd);
-    if (!c) return;
-    props.onCommit(addCharacter(state, c));
-    setCharToAdd("");
-  };
-
-  const propCounter = state.elements.filter((el) => el.kind === "prop").length + 1;
-
   return (
     <div className={styles.container}>
       <div className={styles.header}>
         <div className={styles.title}>{t("stage.editorTitle")}</div>
-        <div className={styles.toolbar} role="toolbar" aria-label={t("stage.editorTitle")}>
-          <select
-            className={styles.select}
-            aria-label={t("stage.selectCharacter")}
-            value={charToAdd}
-            onChange={(e) => setCharToAdd(e.target.value)}
-            disabled={missing.length === 0}
-          >
-            <option value="" disabled>
-              {missing.length === 0 ? t("stage.noCharacters") : t("stage.selectCharacter")}
-            </option>
-            {missing.map((c) => (
-              <option key={c.id} value={c.id}>
-                {c.label}
-              </option>
-            ))}
-          </select>
-          <Button
-            icon="new"
-            ariaLabel={t("stage.addCharacter")}
-            onClick={handleAddCharacter}
-            disabled={!charToAdd}
-          />
-          <Button
-            icon="new"
-            ariaLabel={t("stage.addProp")}
-            onClick={() =>
-              props.onCommit(
-                createProp(state, `${t("stage.propLabel")} ${propCounter}`, props.gridMm),
-              )
-            }
-          />
-          <Button
-            icon="delete"
-            ariaLabel={t("stage.delete")}
-            onClick={() => {
-              if (selected) {
-                props.onCommit(removeElement(state, selected.id));
-                props.onSelect(null);
-              }
-            }}
-            disabled={!selected}
-          />
-          <Button
-            icon="undo"
-            ariaLabel={t("stage.undo")}
-            onClick={props.onUndo}
-            disabled={!props.canUndo}
-          />
-          <Button
-            icon="redo"
-            ariaLabel={t("stage.redo")}
-            onClick={props.onRedo}
-            disabled={!props.canRedo}
-          />
-          <Button
-            icon={props.snapEnabled ? "accept" : "close"}
-            ariaLabel={t("stage.snap")}
-            onClick={props.onToggleSnap}
-          />
-        </div>
         <div className={styles.status} aria-live="polite">
           {props.saving
             ? t("stage.saving")

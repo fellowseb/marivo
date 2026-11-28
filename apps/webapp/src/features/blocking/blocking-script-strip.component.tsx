@@ -1,6 +1,5 @@
 import { forwardRef } from "react";
 import { useTranslation } from "react-i18next";
-import Button from "../../components/button.component";
 import styles from "./blocking-script-strip.module.css";
 
 export interface StripLine {
@@ -19,10 +18,6 @@ interface BlockingScriptStripProps {
   /** visible time window — only lines intersecting it are rendered */
   windowStartMs: number;
   windowEndMs: number;
-  playing: boolean;
-  onPlayPause: () => void;
-  onStop: () => void;
-  onJumpToLine: () => void;
   onLineScroll?: (scrollLeft: number, clientWidth: number) => void;
 }
 
@@ -30,7 +25,7 @@ interface BlockingScriptStripProps {
  * Script strip (wireframe v3): the whole script rendered as ONE continuous
  * line, full width, horizontal scrolling synced with the timeline. Only the
  * lines inside the visible window (+ preload) are in the DOM. The speaker
- * name above and the inline play/stop/jump controls sit in a fixed column.
+ * name sits in a fixed column; playback controls live in the Playback panel.
  */
 export const BlockingScriptStrip = forwardRef<HTMLDivElement, BlockingScriptStripProps>(
   function BlockingScriptStrip(props, lineScrollRef) {
@@ -44,13 +39,6 @@ export const BlockingScriptStrip = forwardRef<HTMLDivElement, BlockingScriptStri
       <div className={styles.strip} aria-label={t("scriptStrip.label")}>
         <div className={styles.fixedCol}>
           <div className={styles.speaker}>{currentLine?.speaker ?? ""}</div>
-          <div className={styles.controls}>
-            <Button onClick={props.onPlayPause} icon="next">
-              {props.playing ? t("controls.pause") : t("controls.play")}
-            </Button>
-            <Button onClick={props.onStop}>{t("controls.stop")}</Button>
-            <Button onClick={props.onJumpToLine}>{t("controls.jumpToLine")}</Button>
-          </div>
         </div>
         <div
           ref={lineScrollRef}

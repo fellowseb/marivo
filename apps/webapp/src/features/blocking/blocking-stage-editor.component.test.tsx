@@ -24,15 +24,9 @@ vi.mock("react-konva", async () => {
     Ellipse: mk("Ellipse"),
     Text: mk("Text"),
     Line: mk("Line"),
-    Arrow: mk("Arrow"),
     Transformer: mk("Transformer"),
   };
 });
-
-const characters = [
-  { id: "c1", label: "DORANTE" },
-  { id: "c2", label: "CLÉON" },
-];
 
 function baseState() {
   return createEmptyStagePlanState("Acte I");
@@ -41,16 +35,10 @@ function baseState() {
 function renderEditor(overrides: Partial<Parameters<typeof BlockingStageEditor>[0]> = {}) {
   const props = {
     state: baseState(),
-    characters,
     selectedId: null,
     onSelect: vi.fn(),
     onCommit: vi.fn(),
-    onUndo: vi.fn(),
-    onRedo: vi.fn(),
-    canUndo: false,
-    canRedo: false,
     snapEnabled: true,
-    onToggleSnap: vi.fn(),
     gridMm: 250,
     saving: false,
     saveError: null,
@@ -63,48 +51,15 @@ function renderEditor(overrides: Partial<Parameters<typeof BlockingStageEditor>[
 describe("BlockingStageEditor (#210)", () => {
   afterEach(() => cleanup());
 
-  it("renders the toolbar with add/delete/undo/redo/snap controls", () => {
+  it("renders the stage canvas with an accessible label and no toolbar buttons", () => {
     renderEditor();
-    expect(screen.getByRole("button", { name: "Add character" })).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Add prop" })).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Delete" }).disabled).toBe(true);
-    expect(screen.getByRole("button", { name: "Undo" }).disabled).toBe(true);
-    expect(screen.getByRole("button", { name: "Redo" }).disabled).toBe(true);
-    expect(screen.getByRole("button", { name: "Snap to grid" })).toBeTruthy();
     expect(screen.getByRole("application", { name: "Stage" })).toBeTruthy();
-  });
-
-  it("add prop commits a new prop element", () => {
-    const props = renderEditor();
-    fireEvent.click(screen.getByRole("button", { name: "Add prop" }));
-    expect(props.onCommit).toHaveBeenCalledTimes(1);
-    const next = props.onCommit.mock.calls[0][0];
-    expect(next.elements).toHaveLength(1);
-    expect(next.elements[0]).toMatchObject({ kind: "prop", layer: "props", label: "Prop 1" });
-  });
-
-  it("add character commits the selected script character", () => {
-    const props = renderEditor();
-    fireEvent.change(screen.getByLabelText("Select a character to add"), {
-      target: { value: "c2" },
-    });
-    fireEvent.click(screen.getByRole("button", { name: "Add character" }));
-    const next = props.onCommit.mock.calls[0][0];
-    expect(next.elements[0]).toMatchObject({ kind: "character", refId: "c2", label: "CLÉON" });
-  });
-
-  it("delete button removes the selected element", () => {
-    const withChar = addCharacter(baseState(), characters[0]);
-    const props = renderEditor({ state: withChar, selectedId: "char-c1" });
-    const del = screen.getByRole("button", { name: "Delete" });
-    expect(del.disabled).toBe(false);
-    fireEvent.click(del);
-    expect(props.onCommit).toHaveBeenCalledWith(removeElement(withChar, "char-c1"));
-    expect(props.onSelect).toHaveBeenCalledWith(null);
+    expect(screen.queryByRole("button", { name: "Undo" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Add prop" })).toBeNull();
   });
 
   it("keyboard: arrows nudge the selected element, Escape deselects, Delete removes", () => {
-    const withChar = addCharacter(baseState(), characters[0]);
+    const withChar = addCharacter(baseState(), { id: "c1", label: "DORANTE" });
     const props = renderEditor({ state: withChar, selectedId: "char-c1" });
     const canvas = screen.getByRole("application", { name: "Stage" });
     fireEvent.keyDown(canvas, { key: "ArrowRight" });
