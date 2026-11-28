@@ -136,6 +136,9 @@ export function addElement(state: StagePlanState, el: StageElement): StagePlanSt
   return { ...state, elements: [...state.elements, el] };
 }
 
+/** The persisted model is integer millimeters — enforce it on every write. */
+const intMm = (v: number) => Math.max(0, Math.round(v));
+
 export function updateElement(
   state: StagePlanState,
   id: string,
@@ -143,7 +146,18 @@ export function updateElement(
 ): StagePlanState {
   return {
     ...state,
-    elements: state.elements.map((el) => (el.id === id ? { ...el, ...patch, id: el.id } : el)),
+    elements: state.elements.map((el) => {
+      if (el.id !== id) return el;
+      const next = { ...el, ...patch, id: el.id };
+      // drag/transform handlers can produce float mm (e.g. center minus half
+      // of an odd width) — the API schema rejects non-int, so round here
+      for (const key of ["xMm", "yMm", "widthMm", "heightMm"] as const) {
+        const v = next[key];
+        if (typeof v === "number") next[key] = intMm(v) as never;
+      }
+      if (typeof next.rotationDeg === "number") next.rotationDeg = Math.round(next.rotationDeg);
+      return next;
+    }),
   };
 }
 

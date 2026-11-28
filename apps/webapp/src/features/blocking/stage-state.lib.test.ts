@@ -110,6 +110,23 @@ describe("stage-state lib (#210)", () => {
     expect(findElement(s3, "e1")).toBeTruthy();
   });
 
+  it("updateElement enforces integer mm (API schema rejects floats)", () => {
+    const s1 = addElement(createEmptyStagePlanState("p"), char("e1", "c1"));
+    // e.g. center minus half of an odd width produces x.5
+    const s2 = updateElement(s1, "e1", {
+      xMm: 1000.5,
+      yMm: 2000.4,
+      widthMm: 801.6,
+      rotationDeg: 45.4,
+    });
+    expect(findElement(s2, "e1")).toMatchObject({
+      xMm: 1001,
+      yMm: 2000,
+      widthMm: 802,
+      rotationDeg: 45,
+    });
+  });
+
   it("moveElement snaps coordinates to the grid", () => {
     const s1 = addElement(createEmptyStagePlanState("p"), char("e1", "c1"));
     const s2 = moveElement(s1, "e1", 1126, 2124, DEFAULT_STAGE_GRID_MM);

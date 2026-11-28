@@ -31,7 +31,7 @@ export const STAGE_COLORS = {
   armchairBack: "#7f1d1d", // darker velvet red
   character: "#3b82f6",
   prop: "#f97316",
-  selected: "#333333",
+  selected: "#666666",
   label: "#111827",
 } as const;
 
