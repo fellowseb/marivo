@@ -12,7 +12,7 @@ import {
 import type Konva from "konva";
 import DotsLoader from "../../components/dots-loader.component";
 import { STAGE_COLORS, STAGE_VIEW_MARGIN_PX } from "./blocking.config";
-import { fitScalePxPerMm } from "./stage-state.lib";
+import { fitScalePxPerMm, snapMmToGrid } from "./stage-state.lib";
 import type { StagePlanState } from "./stage-plan.models";
 import styles from "./blocking-stage-viewer.module.css";
 
@@ -20,6 +20,9 @@ export interface StageCanvasProps {
   state: StagePlanState;
   /** accessible name for the canvas region */
   label: string;
+  /** live snap-to-grid while dragging (editor only) */
+  snapEnabled: boolean;
+  gridMm: number;
   /** edit mode: drag & drop, selection, transformer */
   editable: boolean;
   selectedId: string | null;
@@ -230,6 +233,15 @@ export function BlockingStageCanvas(props: StageCanvasProps) {
       y: el.yMm,
       rotation: el.rotationDeg ?? 0,
       draggable: editable && !el.locked,
+      // live snapping during the drag (not only on release); coordinates are
+      // in mm because the world group is scaled
+      dragBoundFunc:
+        editable && props.snapEnabled
+          ? (pos: { x: number; y: number }) => ({
+              x: snapMmToGrid(pos.x, props.gridMm),
+              y: snapMmToGrid(pos.y, props.gridMm),
+            })
+          : undefined,
       onClick: (e: Konva.KonvaEventObject<MouseEvent>) => {
         e.cancelBubble = true;
         props.onSelect(el.id);

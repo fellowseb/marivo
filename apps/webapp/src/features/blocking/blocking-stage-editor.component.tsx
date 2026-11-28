@@ -231,6 +231,8 @@ export function BlockingStageEditor(props: BlockingStageEditorProps) {
         state={state}
         label={t("stage.label")}
         editable
+        snapEnabled={props.snapEnabled}
+        gridMm={props.gridMm}
         selectedId={props.selectedId}
         onSelect={props.onSelect}
         onMove={handleMove}

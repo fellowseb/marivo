@@ -20,6 +20,8 @@ export function BlockingStageViewer(props: BlockingStageViewerProps) {
         state={props.state}
         label={t("stage.label")}
         editable={false}
+        snapEnabled={false}
+        gridMm={0}
         selectedId={null}
         onSelect={() => undefined}
         onMove={() => undefined}
