@@ -8,7 +8,7 @@ services:
       dockerfile: Dockerfile.api
       target: dev
     ports:
-      - 3001:3001
+      - 127.0.0.1:3001:3001
     depends_on:
       - postgres
       - garage
@@ -42,7 +42,7 @@ services:
       context: ./apps/worker
       target: dev
     ports:
-      - 8081:8081
+      - 127.0.0.1:8081:8081
     depends_on:
       - redis
     env_file: "./apps/worker/.env.development.docker"
@@ -54,7 +54,7 @@ services:
       - network
     image: postgres:18
     ports:
-      - 5432:5432
+      - 127.0.0.1:5432:5432
     env_file: "./.env.development.docker"
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
@@ -68,7 +68,7 @@ services:
   pgadmin:
     image: dpage/pgadmin4:9.19
     ports:
-      - 5050:80
+      - 127.0.0.1:5050:80
     env_file: "./.env.development.docker"
     networks:
       - network
@@ -76,7 +76,7 @@ services:
     restart: unless-stopped
     image: redis:alpine
     ports:
-      - 6379:6379
+      - 127.0.0.1:6379:6379
     healthcheck:
       test: ["CMD", "redis-cli", "ping"]
       interval: 10s
@@ -89,7 +89,7 @@ services:
   redisinsight:
     image: redis/redisinsight:latest
     ports:
-      - 5540:5540
+      - 127.0.0.1:5540:5540
     volumes:
       - redisinsight_data:/data
     networks:
@@ -97,10 +97,10 @@ services:
   garage:
     image: dxflrs/garage:v2.5.0
     ports:
-      - "3900:3900"
-      - "3901:3901"
-      - "3902:3902"
-      - "3903:3903"
+      - "127.0.0.1:3900:3900"
+      - "127.0.0.1:3901:3901"
+      - "127.0.0.1:3902:3902"
+      - "127.0.0.1:3903:3903"
     restart: unless-stopped
     env_file: "./.env.development.docker"
     # no --default-bucket/--default-access-key: the api provisions its own
@@ -119,7 +119,7 @@ services:
     volumes:
       - ./apps/api/dev/garage.toml:/etc/garage.toml:ro
     ports:
-      - 3909:3909
+      - 127.0.0.1:3909:3909
     env_file: "./.env.development.docker"
     networks:
       - network
