@@ -31,18 +31,22 @@ function Select(props: SelectProps) {
   const { items, onSelect, className, ariaLabel } = props;
   const rows = props.rows ?? 5;
   const heightPx = rows * SELECT_ROW_HEIGHT_PX + SELECT_LIST_PADDING_PX;
+  // roving tabindex: Tab enters the list on the selected item (or the first)
+  const selectedIndex = items.findIndex((item) => item.selected);
+  const tabStopIndex = selectedIndex === -1 ? 0 : selectedIndex;
   return (
     <ul
       className={className ? `${styles.list} ${className}` : styles.list}
       aria-label={ariaLabel}
       style={{ minHeight: heightPx, maxHeight: heightPx }}
     >
-      {items.map((item) => (
+      {items.map((item, idx) => (
         <li key={item.id} className={styles.listItem}>
           <button
             type="button"
             className={item.selected ? styles.itemActive : styles.item}
             aria-pressed={item.selected ?? false}
+            tabIndex={idx === tabStopIndex ? 0 : -1}
             onClick={onSelect ? () => onSelect(item.id) : undefined}
           >
             {item.prefix}
