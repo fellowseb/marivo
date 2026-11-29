@@ -5,6 +5,8 @@ import styles from "./blocking-playback-panel.module.css";
 
 interface BlockingPlaybackPanelProps {
   playing: boolean;
+  /** current playhead position in ms */
+  playheadMs: number;
   onPlayPause: () => void;
   onStop: () => void;
   onJumpToLine: () => void;
@@ -17,6 +19,8 @@ export function BlockingPlaybackPanel(props: BlockingPlaybackPanelProps) {
   const playLabel = props.playing ? t("controls.pause") : t("controls.play");
   const stopLabel = t("controls.stop");
   const jumpLabel = t("controls.jumpToLine");
+  // second precision is enough for the timestamp
+  const seconds = Math.round(props.playheadMs / 1000);
   return (
     <Panel
       title={t("panels.playback")}
@@ -40,6 +44,7 @@ export function BlockingPlaybackPanel(props: BlockingPlaybackPanelProps) {
           onClick={props.onJumpToLine}
         />
       </div>
+      <div className={styles.timestamp}>{t("controls.timestamp", { seconds })}</div>
     </Panel>
   );
 }

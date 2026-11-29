@@ -85,6 +85,8 @@ describe("BlockingTab layout (issue #215)", () => {
     expect(screen.getByRole("button", { name: "Play" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Stop" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Jump to line" })).toBeTruthy();
+    // current timestamp on its own line in the playback panel
+    expect(screen.getByText("t = 0s")).toBeTruthy();
     // multi-track timeline with group headers
     expect(screen.getByRole("button", { name: /Collapse Line audio/ })).toBeTruthy();
     expect(screen.getByRole("button", { name: /Collapse Movements/ })).toBeTruthy();

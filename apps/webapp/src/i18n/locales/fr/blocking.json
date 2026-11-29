@@ -3,7 +3,8 @@
     "play": "Lecture",
     "pause": "Pause",
     "stop": "Stop",
-    "jumpToLine": "Aller à la réplique"
+    "jumpToLine": "Aller à la réplique",
+    "timestamp": "t = {{seconds}} s"
   },
   "tracks": {
     "lineAudio": "Audio des répliques",

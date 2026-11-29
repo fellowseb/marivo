@@ -281,6 +281,7 @@ function BlockingTab() {
         {showPlaybackPanel ? (
           <BlockingPlaybackPanel
             playing={playing}
+            playheadMs={playheadMs}
             onPlayPause={handlePlayPause}
             onStop={handleStop}
             onJumpToLine={handleJumpToLine}

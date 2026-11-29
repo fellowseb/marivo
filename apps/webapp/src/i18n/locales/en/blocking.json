@@ -3,7 +3,8 @@
     "play": "Play",
     "pause": "Pause",
     "stop": "Stop",
-    "jumpToLine": "Jump to line"
+    "jumpToLine": "Jump to line",
+    "timestamp": "t = {{seconds}}s"
   },
   "tracks": {
     "lineAudio": "Line audio",
