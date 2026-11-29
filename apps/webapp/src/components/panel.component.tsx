@@ -6,6 +6,7 @@ import styles from "./panel.module.css";
 interface PanelProps {
   title: string;
   icon: IconValue;
+  closeLabel?: string;
   onClose?: () => void;
 }
 
@@ -20,6 +21,8 @@ function Panel(props: PropsWithChildren<PanelProps>) {
         <Button
           icon="close"
           variant="discrete"
+          ariaLabel={props.closeLabel}
+          title={props.closeLabel}
           iconCustomClassNames={[styles.closeButton]}
           onClick={props.onClose}
         />

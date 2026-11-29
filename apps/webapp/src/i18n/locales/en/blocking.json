@@ -24,6 +24,8 @@
     "title": "Stage viewer",
     "editorTitle": "Stage editor",
     "addCharacter": "Add character",
+    "createCharacter": "Create character",
+    "newCharacter": "New character {{n}}",
     "addProp": "Add prop",
     "delete": "Delete",
     "undo": "Undo",
@@ -57,6 +59,7 @@
     "propsTab": "Props",
     "notOnStage": "not on stage",
     "details": "Details",
-    "nothingSelected": "Nothing selected"
+    "nothingSelected": "Nothing selected",
+    "closePanel": "Close panel"
   }
 }

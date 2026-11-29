@@ -29,7 +29,13 @@ export function ToggleButton(props: ToggleButtonProps) {
     }
   };
   return (
-    <label className={styles.switch} tabIndex={0} onKeyUp={handleKeyUp} onKeyDown={handleKeyDown}>
+    <label
+      className={styles.switch}
+      tabIndex={0}
+      title={props.label}
+      onKeyUp={handleKeyUp}
+      onKeyDown={handleKeyDown}
+    >
       <input type="checkbox" onChange={handleChange} ref={checkboxRef} checked={toggled} />
       <span className={styles.slider}></span>
       {props.label}

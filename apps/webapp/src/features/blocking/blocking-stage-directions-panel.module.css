@@ -1,3 +1,9 @@
+.tabContent {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
 .actions {
   display: flex;
   flex-direction: row;

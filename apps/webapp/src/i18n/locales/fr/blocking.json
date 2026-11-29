@@ -24,6 +24,8 @@
     "title": "Visualiseur de scène",
     "editorTitle": "Éditeur de scène",
     "addCharacter": "Ajouter un personnage",
+    "createCharacter": "Créer un personnage",
+    "newCharacter": "Nouveau personnage {{n}}",
     "addProp": "Ajouter un accessoire",
     "delete": "Supprimer",
     "undo": "Annuler",
@@ -57,6 +59,7 @@
     "propsTab": "Accessoires",
     "notOnStage": "pas sur scène",
     "details": "Détails",
-    "nothingSelected": "Aucune sélection"
+    "nothingSelected": "Aucune sélection",
+    "closePanel": "Fermer le panneau"
   }
 }

@@ -18,7 +18,12 @@ export function BlockingPlaybackPanel(props: BlockingPlaybackPanelProps) {
   const stopLabel = t("controls.stop");
   const jumpLabel = t("controls.jumpToLine");
   return (
-    <Panel title={t("panels.playback")} icon="voiceRecording" onClose={props.onClose}>
+    <Panel
+      title={t("panels.playback")}
+      icon="voiceRecording"
+      closeLabel={t("panels.closePanel")}
+      onClose={props.onClose}
+    >
       <div className={styles.controls}>
         <Button
           icon="play"

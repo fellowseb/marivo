@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import Button from "../../components/button.component";
 import Panel from "../../components/panel.component";
@@ -23,20 +23,27 @@ type Tab = "characters" | "props";
 
 /**
  * Stage directions panel: tabs for Characters and Props (shared Tabs
- * component). List entries are selectable and stay in sync with the 2D stage
- * selection (both ways); Add / Delete act on the current tab; the bottom
- * half shows the selected item's details (currently just its name).
+ * component). Each tab owns its action buttons (Add / Create / Delete), its
+ * selectable list and its Details section. List entries stay in sync with
+ * the 2D stage selection (both ways). "Create" adds a brand-new character
+ * that is not part of the script.
  */
 export function BlockingStageDirectionsPanel(props: BlockingStageDirectionsPanelProps) {
   const { t } = useTranslation("blocking");
   const [tab, setTab] = useState<Tab>("characters");
   // character selected in the list that has no marker on stage yet
   const [pendingCharId, setPendingCharId] = useState<string | null>(null);
+  // characters created from this panel (not present in the script)
+  const [createdCharacters, setCreatedCharacters] = useState<ScriptCharacter[]>([]);
 
   const { state, characters, selectedId, onSelect, onAddCharacter } = props;
   const selectedEl = selectedId ? findElement(state, selectedId) : undefined;
 
   const charMarkerId = (charId: string) => `char-${charId}`;
+  const allCharacters = useMemo(
+    () => [...characters, ...createdCharacters],
+    [characters, createdCharacters],
+  );
   const missing = useMemo(() => missingCharacters(state, characters), [state, characters]);
 
   const handleCharacterClick = (charId: string) => {
@@ -52,12 +59,12 @@ export function BlockingStageDirectionsPanel(props: BlockingStageDirectionsPanel
 
   const selectedCharacter =
     selectedEl?.kind === "character" && selectedEl.refId
-      ? characters.find((c) => c.id === selectedEl.refId)
-      : (pendingCharId && characters.find((c) => c.id === pendingCharId)) || undefined;
+      ? allCharacters.find((c) => c.id === selectedEl.refId)
+      : (pendingCharId && allCharacters.find((c) => c.id === pendingCharId)) || undefined;
 
-  const canAddCharacter =
-    tab === "characters" &&
-    (selectedCharacter ? missing.some((c) => c.id === selectedCharacter.id) : missing.length > 0);
+  const canAddCharacter = selectedCharacter
+    ? missing.some((c) => c.id === selectedCharacter.id)
+    : missing.length > 0;
   const handleAddCharacter = () => {
     const target =
       selectedCharacter && missing.some((c) => c.id === selectedCharacter.id)
@@ -65,13 +72,25 @@ export function BlockingStageDirectionsPanel(props: BlockingStageDirectionsPanel
         : missing[0];
     if (target) onAddCharacter(target);
   };
-  const canDelete =
-    selectedEl !== undefined &&
-    (tab === "props" ? selectedEl.kind === "prop" : selectedEl.kind === "character");
 
-  const detailsLabel = selectedEl ? selectedEl.label : selectedCharacter?.label;
+  const handleCreateCharacter = () => {
+    const c: ScriptCharacter = {
+      id: crypto.randomUUID(),
+      label: t("stage.newCharacter", { n: allCharacters.length + 1 }),
+    };
+    setCreatedCharacters((prev) => [...prev, c]);
+    setPendingCharId(null);
+    onAddCharacter(c);
+    onSelect(charMarkerId(c.id));
+  };
 
-  const charactersItems: SelectItem[] = characters.map((c) => {
+  const canDeleteCharacter = selectedEl?.kind === "character";
+  const canDeleteProp = selectedEl?.kind === "prop";
+  const characterDetails =
+    selectedEl?.kind === "character" ? selectedEl.label : selectedCharacter?.label;
+  const propDetails = selectedEl?.kind === "prop" ? selectedEl.label : undefined;
+
+  const charactersItems: SelectItem[] = allCharacters.map((c) => {
     const markerId = charMarkerId(c.id);
     const onStage = Boolean(findElement(state, markerId));
     const isSel = selectedId === markerId || (pendingCharId === c.id && !onStage);
@@ -86,41 +105,78 @@ export function BlockingStageDirectionsPanel(props: BlockingStageDirectionsPanel
     .filter((el): el is StageElement & { kind: "prop" } => el.kind === "prop")
     .map((el) => ({ id: el.id, label: el.label, selected: selectedId === el.id }));
 
-  const charactersList = (
-    <Select className={styles.select} items={charactersItems} onSelect={handleCharacterClick} />
-  );
-  const propsList = (
-    <Select className={styles.select} items={propsItems} onSelect={handlePropClick} />
-  );
-
-  return (
-    <Panel title={t("panels.stageDirections")} icon="staging" onClose={props.onClose}>
+  const charactersContent: ReactNode = (
+    <div className={styles.tabContent}>
       <div className={styles.actions}>
         <Button
           icon="new"
-          ariaLabel={tab === "characters" ? t("stage.addCharacter") : t("stage.addProp")}
-          onClick={tab === "characters" ? handleAddCharacter : props.onAddProp}
-          disabled={tab === "characters" ? !canAddCharacter : false}
+          ariaLabel={t("stage.addCharacter")}
+          title={t("stage.addCharacter")}
+          onClick={handleAddCharacter}
+          disabled={!canAddCharacter}
+        />
+        <Button
+          icon="user"
+          ariaLabel={t("stage.createCharacter")}
+          title={t("stage.createCharacter")}
+          onClick={handleCreateCharacter}
         />
         <Button
           icon="delete"
           ariaLabel={t("stage.delete")}
+          title={t("stage.delete")}
           onClick={props.onDeleteSelected}
-          disabled={!canDelete}
+          disabled={!canDeleteCharacter}
         />
       </div>
+      <Select className={styles.select} items={charactersItems} onSelect={handleCharacterClick} />
+      <div className={styles.details}>
+        <div className={styles.detailsTitle}>{t("panels.details")}</div>
+        <div>{characterDetails ?? t("panels.nothingSelected")}</div>
+      </div>
+    </div>
+  );
+
+  const propsContent: ReactNode = (
+    <div className={styles.tabContent}>
+      <div className={styles.actions}>
+        <Button
+          icon="new"
+          ariaLabel={t("stage.addProp")}
+          title={t("stage.addProp")}
+          onClick={props.onAddProp}
+        />
+        <Button
+          icon="delete"
+          ariaLabel={t("stage.delete")}
+          title={t("stage.delete")}
+          onClick={props.onDeleteSelected}
+          disabled={!canDeleteProp}
+        />
+      </div>
+      <Select className={styles.select} items={propsItems} onSelect={handlePropClick} />
+      <div className={styles.details}>
+        <div className={styles.detailsTitle}>{t("panels.details")}</div>
+        <div>{propDetails ?? t("panels.nothingSelected")}</div>
+      </div>
+    </div>
+  );
+
+  return (
+    <Panel
+      title={t("panels.stageDirections")}
+      icon="staging"
+      closeLabel={t("panels.closePanel")}
+      onClose={props.onClose}
+    >
       <Tabs
         activeTab={tab === "characters" ? 0 : 1}
         onTabChange={(i) => setTab(i === 0 ? "characters" : "props")}
         tabs={[
-          { name: t("panels.charactersTab"), ContentComponent: charactersList },
-          { name: t("panels.propsTab"), ContentComponent: propsList },
+          { name: t("panels.charactersTab"), ContentComponent: charactersContent },
+          { name: t("panels.propsTab"), ContentComponent: propsContent },
         ]}
       />
-      <div className={styles.details}>
-        <div className={styles.detailsTitle}>{t("panels.details")}</div>
-        <div>{detailsLabel ?? t("panels.nothingSelected")}</div>
-      </div>
     </Panel>
   );
 }

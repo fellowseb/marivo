@@ -12,7 +12,12 @@ interface BlockingViewerPanelProps {
 export function BlockingViewerPanel(props: BlockingViewerPanelProps) {
   const { t } = useTranslation("blocking");
   return (
-    <Panel title={t("panels.viewer")} icon="web" onClose={props.onClose}>
+    <Panel
+      title={t("panels.viewer")}
+      icon="web"
+      closeLabel={t("panels.closePanel")}
+      onClose={props.onClose}
+    >
       <ToggleButton
         label={t("panels.snapToGrid")}
         value={props.snapEnabled}

@@ -7,7 +7,7 @@ interface ToolbarItemProps {
   label: string;
   icon: IconValue;
   disabled: boolean;
-  // tooltip: string; // TODO
+  tooltip?: string;
   onAction: () => void;
 }
 
@@ -19,6 +19,7 @@ function ToolbarItem(props: ToolbarItemProps) {
         [styles.disabled]: !!props.disabled,
       })}
       disabled={props.disabled}
+      title={props.tooltip ?? props.label}
       onClick={props.onAction}
     >
       <div className={styles.iconContainer}>
@@ -35,6 +36,7 @@ export interface ToolbarDefinition {
     label: string;
     icon: IconValue;
     disabled: boolean;
+    tooltip?: string;
     onAction: () => void;
   }[];
 }
@@ -46,8 +48,15 @@ export interface ToolbarProps {
 function Toolbar(props: ToolbarProps) {
   return (
     <div className={styles.container}>
-      {props.definition.items.map(({ id, label, icon, disabled, onAction }) => (
-        <ToolbarItem key={id} label={label} icon={icon} disabled={disabled} onAction={onAction} />
+      {props.definition.items.map(({ id, label, icon, disabled, tooltip, onAction }) => (
+        <ToolbarItem
+          key={id}
+          label={label}
+          icon={icon}
+          disabled={disabled}
+          tooltip={tooltip}
+          onAction={onAction}
+        />
       ))}
     </div>
   );

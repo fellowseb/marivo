@@ -44,6 +44,27 @@ describe("BlockingStageDirectionsPanel (#210)", () => {
     expect(props.onAddCharacter).toHaveBeenCalledWith(characters[1]);
   });
 
+  it("create character button creates a new (non-script) character, adds it and selects its marker", () => {
+    const props = renderPanel();
+    fireEvent.click(screen.getByRole("button", { name: "Create character" }));
+    const created = props.onAddCharacter.mock.calls[0][0] as { id: string; label: string };
+    expect(created.label).toBe("New character 3");
+    expect(props.onSelect).toHaveBeenCalledWith(`char-${created.id}`);
+    // the created character now appears in the characters list
+    expect(screen.getByRole("button", { name: /New character 3/ })).toBeTruthy();
+  });
+
+  it("action buttons expose native tooltips (title)", () => {
+    renderPanel();
+    expect(screen.getByRole("button", { name: "Add character" }).getAttribute("title")).toBe(
+      "Add character",
+    );
+    expect(screen.getByRole("button", { name: "Create character" }).getAttribute("title")).toBe(
+      "Create character",
+    );
+    expect(screen.getByRole("button", { name: "Delete" }).getAttribute("title")).toBe("Delete");
+  });
+
   it("delete is enabled when a character marker is selected and calls onDeleteSelected", () => {
     const withChar = addCharacter(createEmptyStagePlanState("Acte I"), characters[0]);
     const props = renderPanel({ state: withChar, selectedId: "char-c1" });
