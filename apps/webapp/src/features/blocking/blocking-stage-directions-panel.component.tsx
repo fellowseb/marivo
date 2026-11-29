@@ -74,6 +74,13 @@ export function BlockingStageDirectionsPanel(props: BlockingStageDirectionsPanel
     listSelectRef.current = false;
   }, [selectedId]);
 
+  // Selecting a character/prop on the 2D view switches to the matching tab
+  useEffect(() => {
+    const el = selectedId ? findElement(state, selectedId) : undefined;
+    if (el?.kind === "character") setTab("characters");
+    else if (el?.kind === "prop") setTab("props");
+  }, [selectedId, state]);
+
   const selectedCharacter =
     selectedEl?.kind === "character" && selectedEl.refId
       ? allCharacters.find((c) => c.id === selectedEl.refId)
@@ -235,6 +242,7 @@ export function BlockingStageDirectionsPanel(props: BlockingStageDirectionsPanel
       onClose={props.onClose}
     >
       <Tabs
+        key={tab}
         activeTab={tab === "characters" ? 0 : 1}
         onTabChange={(i) => setTab(i === 0 ? "characters" : "props")}
         tabs={[

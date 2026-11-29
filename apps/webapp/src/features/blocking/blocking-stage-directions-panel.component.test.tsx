@@ -161,6 +161,26 @@ describe("BlockingStageDirectionsPanel (#210)", () => {
     expect(within(details).getByText("Nothing selected")).toBeTruthy();
   });
 
+  it("selecting a prop on the 2D view switches the panel to the Props tab", () => {
+    const withProp = createProp(createEmptyStagePlanState("Acte I"), "Table", 250);
+    const props = {
+      state: withProp,
+      characters,
+      selectedId: null as string | null,
+      onSelect: vi.fn(),
+      onAddCharacter: vi.fn(),
+      onCreateProp: vi.fn(),
+      onDeleteSelected: vi.fn(),
+    };
+    const { rerender } = render(<BlockingStageDirectionsPanel {...props} />);
+    // characters tab by default
+    expect(screen.getByRole("button", { name: "Create character" })).toBeTruthy();
+    // select the prop marker on the 2D view
+    rerender(<BlockingStageDirectionsPanel {...props} selectedId={withProp.elements[0].id} />);
+    expect(screen.getByRole("button", { name: "Create prop" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Table" })).toBeTruthy();
+  });
+
   it("props tab lists stage props, selects them, and create prop works", () => {
     const withProp = createProp(createEmptyStagePlanState("Acte I"), "Table", 250);
     const props = renderPanel({ state: withProp });
