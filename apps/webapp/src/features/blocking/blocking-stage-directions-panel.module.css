@@ -61,10 +61,3 @@
   flex-direction: row;
   gap: 2px;
 }
-
-.itemSuffix {
-  display: flex;
-  flex-direction: row;
-  align-items: center;
-  gap: 2px;
-}

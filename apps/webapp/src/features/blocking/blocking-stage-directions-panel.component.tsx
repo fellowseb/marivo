@@ -257,7 +257,24 @@ export function BlockingStageDirectionsPanel(props: BlockingStageDirectionsPanel
             {configs.length > 0 ? (
               <Combobox
                 ariaLabel={t("panels.configuration")}
-                options={configs.map((c) => ({ id: c.id, label: c.name }))}
+                options={configs.map((c) => ({
+                  id: c.id,
+                  label: c.name,
+                  // mini rendering of the configuration on the far right of each option
+                  suffix: (
+                    <VisualPreview
+                      kind={el.kind}
+                      visualId={c.visualId}
+                      color={
+                        c.color ??
+                        (el.kind === "character" ? STAGE_COLORS.character : STAGE_COLORS.prop)
+                      }
+                      widthMm={c.widthMm}
+                      heightMm={c.heightMm}
+                      sizePx={22}
+                    />
+                  ),
+                }))}
                 value={el.activeConfigurationId ?? configs[0].id}
                 onChange={(configurationId) => props.onSwitchConfiguration(el.id, configurationId)}
               />
@@ -270,51 +287,22 @@ export function BlockingStageDirectionsPanel(props: BlockingStageDirectionsPanel
     );
   };
 
-  // mini rendering of the element's active configuration, shown as the
-  // far-right suffix of each Select row (#238)
-  const configSuffix = (el: StageElement) => {
-    const cfg = activeConfiguration(el);
-    return (
-      <VisualPreview
-        kind={el.kind}
-        visualId={cfg?.visualId ?? (el.kind === "character" ? "character-base" : "prop-rect")}
-        color={
-          cfg?.color ??
-          (el.kind === "character" ? STAGE_COLORS.character : (el.color ?? STAGE_COLORS.prop))
-        }
-        widthMm={cfg?.widthMm ?? el.widthMm ?? 800}
-        heightMm={cfg?.heightMm ?? el.heightMm ?? 600}
-        sizePx={22}
-      />
-    );
-  };
-
   const charactersItems: SelectItem[] = allCharacters.map((c) => {
     const markerId = charMarkerId(c.id);
-    const marker = findElement(state, markerId);
-    const onStage = Boolean(marker);
+    const onStage = Boolean(findElement(state, markerId));
     const isSel = selectedId === markerId || (pendingCharId === c.id && !onStage);
     return {
       id: c.id,
       label: c.label,
       selected: isSel,
-      suffix: marker ? (
-        <span className={styles.itemSuffix}>
-          <Icon value="layerSingle" size="small" mode="primary" />
-          {configSuffix(marker)}
-        </span>
-      ) : undefined,
+      // layer icon on the far right when the character has a marker in the 2D view
+      suffix: onStage ? <Icon value="layerSingle" size="small" mode="primary" /> : undefined,
     };
   });
 
   const propsItems: SelectItem[] = state.elements
     .filter((el): el is StageElement & { kind: "prop" } => el.kind === "prop")
-    .map((el) => ({
-      id: el.id,
-      label: el.label,
-      selected: selectedId === el.id,
-      suffix: <span className={styles.itemSuffix}>{configSuffix(el)}</span>,
-    }));
+    .map((el) => ({ id: el.id, label: el.label, selected: selectedId === el.id }));
 
   const charactersContent: ReactNode = (
     <div className={styles.tabContent}>

@@ -61,11 +61,8 @@ describe("BlockingStageDirectionsPanel (#210)", () => {
     renderPanel({ state: withChar });
     const onStageRow = screen.getByRole("button", { name: "DORANTE" });
     expect(onStageRow.querySelector('[class*="layerSingle"]')).toBeTruthy();
-    // each row shows a mini rendering of the active configuration on the far right
-    expect(within(onStageRow).getByTestId("visual-preview")).toBeTruthy();
     const offStageRow = screen.getByRole("button", { name: "CLÉON" });
     expect(offStageRow.querySelector('[class*="layerSingle"]')).toBeNull();
-    expect(within(offStageRow).queryByTestId("visual-preview")).toBeNull();
     expect(screen.queryByText(/not on stage/)).toBeNull();
   });
 
@@ -305,10 +302,7 @@ describe("BlockingStageDirectionsPanel (#210)", () => {
     const withProp = createProp(createEmptyStagePlanState("Acte I"), "Table", 250);
     const props = renderPanel({ state: withProp });
     fireEvent.click(screen.getByText("Props"));
-    const propRow = screen.getByRole("button", { name: "Table" });
-    // prop rows show the active configuration visual on the far right
-    expect(within(propRow).getByTestId("visual-preview")).toBeTruthy();
-    fireEvent.click(propRow);
+    fireEvent.click(screen.getByRole("button", { name: "Table" }));
     expect(props.onSelect).toHaveBeenCalledWith(withProp.elements[0].id);
     // props have no off-stage pool: "Add to stage" is disabled, Create does the creation
     expect(screen.getByRole("button", { name: "Add to stage" }).disabled).toBe(true);
@@ -358,6 +352,11 @@ describe("configuration switcher in Details (#238)", () => {
     expect(screen.getByRole("option", { name: "Default" }).getAttribute("aria-selected")).toBe(
       "true",
     );
+    // each option shows a mini rendering of its configuration on the far right
+    expect(within(option).getByTestId("visual-preview")).toBeTruthy();
+    expect(
+      within(screen.getByRole("option", { name: "Default" })).getByTestId("visual-preview"),
+    ).toBeTruthy();
     fireEvent.click(option);
     expect(props.onSwitchConfiguration).toHaveBeenCalledWith(propId, folded.id);
     expect(findElement(state, propId)!.activeConfigurationId).not.toBe(folded.id);

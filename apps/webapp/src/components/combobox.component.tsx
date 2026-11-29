@@ -1,10 +1,12 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import Icon from "./icon.component";
 import styles from "./combobox.module.css";
 
 export interface ComboboxOption<T> {
   id: T;
   label: string;
+  /** rendered at the far right of the option row (e.g. a mini visual) */
+  suffix?: ReactNode;
 }
 
 interface ComboboxProps<T> {
@@ -69,7 +71,8 @@ function Combobox<T extends string>(props: ComboboxProps<T>) {
                   setOpen(false);
                 }}
               >
-                {o.label}
+                <span className={styles.optionLabel}>{o.label}</span>
+                {o.suffix ? <span className={styles.optionSuffix}>{o.suffix}</span> : null}
               </button>
             </li>
           ))}
