@@ -1,7 +1,8 @@
 .backdrop {
   position: fixed;
   inset: 0;
-  z-index: 100;
+  /* above tab.active (1000), below the notifications panel (99999) */
+  z-index: 10000;
   display: flex;
   align-items: center;
   justify-content: center;
