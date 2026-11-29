@@ -101,6 +101,7 @@ export function ConfigurationDialog(props: ConfigurationDialogProps) {
     <Dialog
       title={title}
       icon="staging"
+      onBackdropClick={props.onCancel}
       actions={
         <>
           <Button variant="discrete" onClick={props.onCancel}>

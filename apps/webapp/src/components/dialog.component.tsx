@@ -13,6 +13,8 @@ interface DialogProps {
   title?: string;
   actions: ReactNode;
   onKeyUp?: KeyboardEventHandler;
+  /** called when the blurred backdrop is clicked (e.g. to cancel) */
+  onBackdropClick?: () => void;
   customClassNames?: string[];
   icon?: IconValue;
 }
@@ -22,7 +24,7 @@ export function Dialog(props: PropsWithChildren<DialogProps>) {
     event.stopPropagation();
   };
   return (
-    <div className={styles.backdrop}>
+    <div className={styles.backdrop} onClick={props.onBackdropClick}>
       <dialog
         className={classNames([styles.dialog].concat(props.customClassNames ?? []))}
         open={true}

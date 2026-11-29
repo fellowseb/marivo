@@ -126,6 +126,16 @@ describe("BlockingStageDirectionsPanel (#210)", () => {
     expect(props.onCreateProp).not.toHaveBeenCalled();
   });
 
+  it("clicking the blurred backdrop cancels the configuration dialog", () => {
+    const props = renderPanel();
+    fireEvent.click(screen.getByText("Props"));
+    fireEvent.click(screen.getByRole("button", { name: "Create prop" }));
+    expect(screen.getByText("New prop configuration")).toBeTruthy();
+    fireEvent.click(document.querySelector('[class*="backdrop"]')!);
+    expect(screen.queryByText("New prop configuration")).toBeNull();
+    expect(props.onCreateProp).not.toHaveBeenCalled();
+  });
+
   it("the Details pane can reopen the configuration dialog to edit the active configuration", () => {
     const withProp = createProp(createEmptyStagePlanState("Acte I"), "Table", 250);
     const propId = withProp.elements[0].id;
