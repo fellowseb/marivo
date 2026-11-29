@@ -1,5 +1,6 @@
 .controls {
   display: flex;
   flex-direction: row;
+  justify-content: center;
   gap: 4px;
 }
