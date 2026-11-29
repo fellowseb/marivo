@@ -6,7 +6,6 @@
 .modalContainer {
   position: fixed;
   top: 80px;
-  backdrop-filter: blur(4px);
   width: 100%;
   height: calc(100% - 80px);
   padding: 1ch;

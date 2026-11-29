@@ -114,6 +114,18 @@ describe("BlockingStageDirectionsPanel (#210)", () => {
     expect(config.heightMm).toBe(1000);
   });
 
+  it("ESC in the configuration dialog behaves like Cancel, and the backdrop is blurred", () => {
+    const props = renderPanel();
+    fireEvent.click(screen.getByText("Props"));
+    fireEvent.click(screen.getByRole("button", { name: "Create prop" }));
+    expect(screen.getByText("New prop configuration")).toBeTruthy();
+    // the shared Dialog wraps the modal in a blurred backdrop
+    expect(document.querySelector('[class*="backdrop"]')).toBeTruthy();
+    fireEvent.keyDown(window, { key: "Escape" });
+    expect(screen.queryByText("New prop configuration")).toBeNull();
+    expect(props.onCreateProp).not.toHaveBeenCalled();
+  });
+
   it("the Details pane can reopen the configuration dialog to edit the active configuration", () => {
     const withProp = createProp(createEmptyStagePlanState("Acte I"), "Table", 250);
     const propId = withProp.elements[0].id;

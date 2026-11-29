@@ -22,18 +22,20 @@ export function Dialog(props: PropsWithChildren<DialogProps>) {
     event.stopPropagation();
   };
   return (
-    <dialog
-      className={classNames([styles.dialog].concat(props.customClassNames ?? []))}
-      open={true}
-      onKeyUp={props.onKeyUp}
-      onClick={handleBackgroundClick}
-    >
-      <div className={styles.header}>
-        {props.icon ? <Icon mode="primary" size="large" value={props.icon} /> : null}
-        {props.title ? <h2 className={styles.title}>{props.title}</h2> : null}
-      </div>
-      {props.children}
-      <div className={styles.actions}>{props.actions}</div>
-    </dialog>
+    <div className={styles.backdrop}>
+      <dialog
+        className={classNames([styles.dialog].concat(props.customClassNames ?? []))}
+        open={true}
+        onKeyUp={props.onKeyUp}
+        onClick={handleBackgroundClick}
+      >
+        <div className={styles.header}>
+          {props.icon ? <Icon mode="primary" size="large" value={props.icon} /> : null}
+          {props.title ? <h2 className={styles.title}>{props.title}</h2> : null}
+        </div>
+        {props.children}
+        <div className={styles.actions}>{props.actions}</div>
+      </dialog>
+    </div>
   );
 }

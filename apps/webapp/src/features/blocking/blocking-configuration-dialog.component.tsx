@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import Button from "../../components/button.component";
 import { Dialog } from "../../components/dialog.component";
@@ -56,6 +56,16 @@ export function ConfigurationDialog(props: ConfigurationDialogProps) {
   const [heightMm, setHeightMm] = useState(
     props.initial?.heightMm ?? defaultVisual.defaultHeightMm,
   );
+
+  // ESC behaves like Cancel
+  useEffect(() => {
+    const onKeyDown = (e: globalThis.KeyboardEvent) => {
+      if (e.key === "Escape") props.onCancel();
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const title =
     props.mode === "edit"

@@ -1,4 +1,15 @@
+.backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  backdrop-filter: blur(4px);
+}
+
 .dialog {
+  margin: auto;
   border: 10px solid var(--color-white-a20);
   min-width: 400px;
   border-radius: var(--radius-sm);
