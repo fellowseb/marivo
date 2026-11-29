@@ -121,6 +121,17 @@ export function BlockingStageDirectionsPanel(props: BlockingStageDirectionsPanel
   const characterDetails =
     selectedEl?.kind === "character" ? selectedEl.label : selectedCharacter?.label;
   const propDetails = selectedEl?.kind === "prop" ? selectedEl.label : undefined;
+  const characterDetailsEl = selectedEl?.kind === "character" ? selectedEl : undefined;
+  const propDetailsEl = selectedEl?.kind === "prop" ? selectedEl : undefined;
+
+  // position (top-left, mm) + orientation (deg) of the selected stage element
+  const detailsMeta = (el: StageElement | undefined) =>
+    el ? (
+      <div className={styles.detailsMeta}>
+        <div>{t("panels.position", { x: el.xMm, y: el.yMm })}</div>
+        <div>{t("panels.orientation", { deg: el.rotationDeg ?? 0 })}</div>
+      </div>
+    ) : null;
 
   const charactersItems: SelectItem[] = allCharacters.map((c) => {
     const markerId = charMarkerId(c.id);
@@ -166,6 +177,7 @@ export function BlockingStageDirectionsPanel(props: BlockingStageDirectionsPanel
       <div className={styles.details}>
         <div className={styles.detailsTitle}>{t("panels.details")}</div>
         <div>{characterDetails ?? t("panels.nothingSelected")}</div>
+        {detailsMeta(characterDetailsEl)}
       </div>
     </div>
   );
@@ -198,6 +210,7 @@ export function BlockingStageDirectionsPanel(props: BlockingStageDirectionsPanel
       <div className={styles.details}>
         <div className={styles.detailsTitle}>{t("panels.details")}</div>
         <div>{propDetails ?? t("panels.nothingSelected")}</div>
+        {detailsMeta(propDetailsEl)}
       </div>
     </div>
   );

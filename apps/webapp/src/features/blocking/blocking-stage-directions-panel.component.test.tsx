@@ -104,11 +104,14 @@ describe("BlockingStageDirectionsPanel (#210)", () => {
     );
   });
 
-  it("details section shows the selected item name", () => {
+  it("details section shows the selected item name, position (mm) and orientation (deg)", () => {
     const withChar = addCharacter(createEmptyStagePlanState("Acte I"), characters[0]);
     renderPanel({ state: withChar, selectedId: "char-c1" });
     const details = screen.getByText("Details").parentElement!;
     expect(within(details).getByText("DORANTE")).toBeTruthy();
+    // addCharacter places the marker at the snapped stage center of a 7000x7000 plan
+    expect(within(details).getByText("Position: 3500 mm, 3500 mm")).toBeTruthy();
+    expect(within(details).getByText("Orientation: 0°")).toBeTruthy();
   });
 
   it("clears the Details section when the canvas selection is cleared (ESC on the 2D view)", () => {

@@ -60,6 +60,8 @@
     "notOnStage": "pas sur scène",
     "details": "Détails",
     "nothingSelected": "Aucune sélection",
+    "position": "Position : {{x}} mm, {{y}} mm",
+    "orientation": "Orientation : {{deg}}°",
     "closePanel": "Fermer le panneau"
   }
 }

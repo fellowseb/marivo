@@ -60,6 +60,8 @@
     "notOnStage": "not on stage",
     "details": "Details",
     "nothingSelected": "Nothing selected",
+    "position": "Position: {{x}} mm, {{y}} mm",
+    "orientation": "Orientation: {{deg}}°",
     "closePanel": "Close panel"
   }
 }
