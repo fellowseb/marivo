@@ -457,10 +457,10 @@ export function BlockingStageCanvas(props: StageCanvasProps) {
               <Transformer
                 ref={transformerRef}
                 rotateEnabled
-                // characters rotate but never resize
-                resizeEnabled={
-                  state.elements.find((el) => el.id === selectedId)?.kind !== "character"
-                }
+                // no resize from the 2D view: dimensions come from the
+                // element's active configuration (#238), edited in the
+                // configuration dialog
+                resizeEnabled={false}
               />
             ) : null}
           </Layer>
