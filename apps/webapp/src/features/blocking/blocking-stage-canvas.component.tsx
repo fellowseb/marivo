@@ -262,6 +262,8 @@ export function BlockingStageCanvas(props: StageCanvasProps) {
         ? STAGE_COLORS.hover
         : "transparent";
     const strokeWidth = isSelected ? 60 : isHovered ? 30 : 0;
+    // labels appear only on hover of an unselected element
+    const showLabel = isHovered && !isSelected;
     // the model stores the top-left corner (xMm, yMm); Konva rotates around
     // the node origin, so we place the origin at the element CENTER via
     // offsetX/offsetY — rotation and resize then pivot around the center
@@ -377,6 +379,18 @@ export function BlockingStageCanvas(props: StageCanvasProps) {
             fill={STAGE_COLORS.label}
             listening={false}
           />
+          {showLabel ? (
+            <Text
+              text={el.label}
+              fontSize={220}
+              fill={STAGE_COLORS.label}
+              x={-w}
+              y={-r - 300}
+              width={2 * w}
+              align="center"
+              listening={false}
+            />
+          ) : null}
         </KonvaGroup>
       );
     }
@@ -392,18 +406,20 @@ export function BlockingStageCanvas(props: StageCanvasProps) {
           strokeWidth={strokeWidth}
           cornerRadius={80}
         />
-        <Text
-          text={el.label}
-          fontSize={260}
-          fill="#ffffff"
-          x={-w / 2}
-          y={-h / 2}
-          width={w}
-          height={h}
-          align="center"
-          verticalAlign="middle"
-          listening={false}
-        />
+        {showLabel ? (
+          <Text
+            text={el.label}
+            fontSize={260}
+            fill="#ffffff"
+            x={-w / 2}
+            y={-h / 2}
+            width={w}
+            height={h}
+            align="center"
+            verticalAlign="middle"
+            listening={false}
+          />
+        ) : null}
       </KonvaGroup>
     );
   };
