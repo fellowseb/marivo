@@ -6,7 +6,7 @@
   --toggle-shadow-offset: 10px;
   --toggle-wider: 3em;
   --toggle-off-bg: var(--color-accent);
-  --toggle-on-bg: lightseagreen;
+  --toggle-on-bg: var(--color-accent-a33);
   display: flex;
   align-items: center;
   gap: 4px;
@@ -17,7 +17,9 @@
   display: inline-block;
   width: var(--button-width);
   height: var(--button-height);
+  box-sizing: border-box;
   background-color: var(--toggle-off-bg);
+  border: 1px solid transparent;
   border-radius: calc(var(--button-height) / 2);
   position: relative;
   transition: 0.1s all ease-in-out;
@@ -39,6 +41,7 @@
 
 .switch input[type="checkbox"]:checked + .slider {
   background-color: var(--toggle-on-bg);
+  border-color: var(--color-accent);
 }
 
 .switch input[type="checkbox"]:checked + .slider::after {
