@@ -42,6 +42,8 @@ describe("BlockingStageDirectionsPanel (#210)", () => {
     fireEvent.click(screen.getByRole("button", { name: /CLÉON/ }));
     fireEvent.click(screen.getByRole("button", { name: "Add to stage" }));
     expect(props.onAddCharacter).toHaveBeenCalledWith(characters[1]);
+    // the new marker becomes the selection (list + canvas)
+    expect(props.onSelect).toHaveBeenCalledWith("char-c2");
   });
 
   it("create character button creates a new (non-script) character, adds it and selects its marker", () => {
@@ -74,6 +76,32 @@ describe("BlockingStageDirectionsPanel (#210)", () => {
     expect(del.disabled).toBe(false);
     fireEvent.click(del);
     expect(props.onDeleteSelected).toHaveBeenCalled();
+  });
+
+  it("remove from stage keeps the character selected in the list", () => {
+    const withChar = addCharacter(createEmptyStagePlanState("Acte I"), characters[0]);
+    const props = {
+      state: withChar,
+      characters,
+      selectedId: "char-c1" as string | null,
+      onSelect: vi.fn(),
+      onAddCharacter: vi.fn(),
+      onCreateProp: vi.fn(),
+      onDeleteSelected: vi.fn(),
+    };
+    const { rerender } = render(<BlockingStageDirectionsPanel {...props} />);
+    fireEvent.click(screen.getByRole("button", { name: "Remove from stage" }));
+    // parent removes the marker and clears the canvas selection
+    rerender(
+      <BlockingStageDirectionsPanel
+        {...props}
+        state={createEmptyStagePlanState("Acte I")}
+        selectedId={null}
+      />,
+    );
+    expect(screen.getByRole("button", { name: /DORANTE/ }).getAttribute("aria-pressed")).toBe(
+      "true",
+    );
   });
 
   it("details section shows the selected item name", () => {

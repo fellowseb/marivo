@@ -85,7 +85,24 @@ export function BlockingStageDirectionsPanel(props: BlockingStageDirectionsPanel
       selectedCharacter && missing.some((c) => c.id === selectedCharacter.id)
         ? selectedCharacter
         : missing[0];
-    if (target) onAddCharacter(target);
+    if (target) {
+      setPendingCharId(null);
+      onAddCharacter(target);
+      onSelect(charMarkerId(target.id));
+    }
+  };
+
+  // Remove from stage: the canvas selection is cleared by the parent, but a
+  // removed character stays selected in the list (it is still listed, now
+  // "not on stage"); a removed prop disappears from the list entirely.
+  const handleRemoveFromStage = () => {
+    listSelectRef.current = true;
+    if (selectedEl?.kind === "character" && selectedEl.refId) {
+      setPendingCharId(selectedEl.refId);
+    } else {
+      setPendingCharId(null);
+    }
+    props.onDeleteSelected();
   };
 
   const handleCreateCharacter = () => {
@@ -135,7 +152,7 @@ export function BlockingStageDirectionsPanel(props: BlockingStageDirectionsPanel
           icon="removeFromStage"
           ariaLabel={t("stage.removeFromStage")}
           title={t("stage.removeFromStage")}
-          onClick={props.onDeleteSelected}
+          onClick={handleRemoveFromStage}
           disabled={!canDeleteCharacter}
         />
         <Button
@@ -167,7 +184,7 @@ export function BlockingStageDirectionsPanel(props: BlockingStageDirectionsPanel
           icon="removeFromStage"
           ariaLabel={t("stage.removeFromStage")}
           title={t("stage.removeFromStage")}
-          onClick={props.onDeleteSelected}
+          onClick={handleRemoveFromStage}
           disabled={!canDeleteProp}
         />
         <Button
