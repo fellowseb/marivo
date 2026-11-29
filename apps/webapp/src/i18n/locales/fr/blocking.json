@@ -44,6 +44,20 @@
   "scriptStrip": {
     "label": "Réplique en cours"
   },
+  "configurationDialog": {
+    "titleCreateProp": "Nouvelle configuration d'accessoire",
+    "titleCreateCharacter": "Nouveau costume",
+    "titleEdit": "Modifier la configuration",
+    "edit": "Modifier la configuration",
+    "name": "Nom",
+    "description": "Description",
+    "visual": "Visuel",
+    "color": "Couleur",
+    "widthMm": "Largeur (mm)",
+    "heightMm": "Hauteur (mm)",
+    "cancel": "Annuler",
+    "save": "Enregistrer"
+  },
   "visuals": {
     "propRect": "Forme générique",
     "propTable": "Table",

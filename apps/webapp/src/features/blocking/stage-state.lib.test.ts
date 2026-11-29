@@ -25,6 +25,7 @@ import {
   setRotation,
   snapMmToGrid,
   undoHistory,
+  updateConfiguration,
   updateElement,
   activeConfiguration,
   addConfiguration,
@@ -276,5 +277,36 @@ describe("element configurations (#238)", () => {
     expect(activeConfiguration(after)?.name).toBe("TABLE REPLIÉE");
     // unknown configuration id is a no-op
     expect(setActiveConfiguration(s, el.id, "cfg-nope")).toBe(s);
+  });
+});
+
+describe("configuration create/edit (#238)", () => {
+  it("createProp with an explicit config uses it as the only active configuration", () => {
+    const cfg = createConfiguration({
+      name: "TABLE DÉPLIÉE",
+      visualId: "prop-table",
+      color: "#8b5a2b",
+      widthMm: 3000,
+      heightMm: 1000,
+    });
+    const s = createProp(createEmptyStagePlanState("P"), "Table", DEFAULT_STAGE_GRID_MM, cfg);
+    const el = s.elements[0];
+    expect(el.configurations).toEqual([cfg]);
+    expect(el.activeConfigurationId).toBe(cfg.id);
+    expect(el.widthMm).toBe(3000);
+    expect(el.heightMm).toBe(1000);
+  });
+
+  it("updateConfiguration patches the config; active config also updates the element dims/color", () => {
+    let s = createProp(createEmptyStagePlanState("P"), "Table", DEFAULT_STAGE_GRID_MM);
+    const el = s.elements[0];
+    const cfgId = el.activeConfigurationId!;
+    s = updateConfiguration(s, el.id, cfgId, { name: "Renamed", widthMm: 1000, color: "#000000" });
+    const after = findElement(s, el.id)!;
+    expect(after.configurations![0].name).toBe("Renamed");
+    expect(after.widthMm).toBe(1000);
+    expect(after.color).toBe("#000000");
+    // unknown config id is a no-op
+    expect(updateConfiguration(s, el.id, "cfg-nope", { name: "x" })).toBe(s);
   });
 });

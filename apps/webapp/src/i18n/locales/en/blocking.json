@@ -44,6 +44,20 @@
   "scriptStrip": {
     "label": "Current line"
   },
+  "configurationDialog": {
+    "titleCreateProp": "New prop configuration",
+    "titleCreateCharacter": "New costume",
+    "titleEdit": "Edit configuration",
+    "edit": "Edit configuration",
+    "name": "Name",
+    "description": "Description",
+    "visual": "Visual",
+    "color": "Color",
+    "widthMm": "Width (mm)",
+    "heightMm": "Height (mm)",
+    "cancel": "Cancel",
+    "save": "Save"
+  },
   "visuals": {
     "propRect": "Generic shape",
     "propTable": "Table",

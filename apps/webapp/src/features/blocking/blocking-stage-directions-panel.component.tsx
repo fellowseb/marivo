@@ -6,25 +6,40 @@ import Panel from "../../components/panel.component";
 import Select, { type SelectItem } from "../../components/select.component";
 import Tabs from "../../components/tabs.component";
 import ConfigurationPreview from "./blocking-configuration-preview.component";
+import ConfigurationDialog, {
+  type ConfigurationDialogValues,
+} from "./blocking-configuration-dialog.component";
 import {
   activeConfiguration,
+  createConfiguration,
   findElement,
   missingCharacters,
   type ScriptCharacter,
 } from "./stage-state.lib";
-import type { StageElement, StagePlanState } from "./stage-plan.models";
+import type { ElementConfiguration, StageElement, StagePlanState } from "./stage-plan.models";
 import styles from "./blocking-stage-directions-panel.module.css";
+
+type DialogState =
+  | { mode: "create"; kind: "prop" | "character" }
+  | { mode: "edit"; elementId: string; configurationId: string }
+  | null;
 
 interface BlockingStageDirectionsPanelProps {
   state: StagePlanState;
   characters: ScriptCharacter[];
   selectedId: string | null;
   onSelect: (id: string | null) => void;
-  onAddCharacter: (c: ScriptCharacter) => void;
-  onCreateProp: () => void;
+  onAddCharacter: (c: ScriptCharacter, config?: ElementConfiguration) => void;
+  onCreateProp: (config?: ElementConfiguration) => void;
   onDeleteSelected: () => void;
   /** switch the element's active configuration (#238) */
   onSwitchConfiguration: (elementId: string, configurationId: string) => void;
+  /** update an existing configuration (#238, edit from the Details pane) */
+  onUpdateConfiguration: (
+    elementId: string,
+    configurationId: string,
+    values: ConfigurationDialogValues,
+  ) => void;
   /** live (uncommitted) position/orientation of the element being dragged */
   livePatch?: { id: string; xMm?: number; yMm?: number; rotationDeg?: number } | null;
   onClose?: () => void;
@@ -46,6 +61,9 @@ export function BlockingStageDirectionsPanel(props: BlockingStageDirectionsPanel
   const [pendingCharId, setPendingCharId] = useState<string | null>(null);
   // characters created from this panel (not present in the script)
   const [createdCharacters, setCreatedCharacters] = useState<ScriptCharacter[]>([]);
+  // configuration dialog (#238): create from a tab's Create button, or edit
+  // the active configuration from the Details pane
+  const [dialog, setDialog] = useState<DialogState>(null);
   // true when the latest selection change came from a click in the list
   // (as opposed to the 2D view, e.g. ESC clearing the canvas selection)
   const listSelectRef = useRef(false);
@@ -123,15 +141,45 @@ export function BlockingStageDirectionsPanel(props: BlockingStageDirectionsPanel
     props.onDeleteSelected();
   };
 
-  const handleCreateCharacter = () => {
+  // Create opens the configuration dialog; the element is only created on save
+  const handleCreateCharacterSave = (values: ConfigurationDialogValues) => {
     const c: ScriptCharacter = {
       id: crypto.randomUUID(),
       label: t("stage.newCharacter", { n: allCharacters.length + 1 }),
     };
+    const config = createConfiguration(values);
     setCreatedCharacters((prev) => [...prev, c]);
     setPendingCharId(null);
-    onAddCharacter(c);
+    onAddCharacter(c, config);
     onSelect(charMarkerId(c.id));
+    setDialog(null);
+  };
+
+  const handleCreatePropSave = (values: ConfigurationDialogValues) => {
+    props.onCreateProp(createConfiguration(values));
+    setDialog(null);
+  };
+
+  const handleEditSave = (values: ConfigurationDialogValues) => {
+    if (dialog?.mode === "edit") {
+      props.onUpdateConfiguration(dialog.elementId, dialog.configurationId, values);
+    }
+    setDialog(null);
+  };
+
+  const editInitialValues = (): ConfigurationDialogValues | undefined => {
+    if (dialog?.mode !== "edit") return undefined;
+    const el = findElement(state, dialog.elementId);
+    const cfg = el?.configurations?.find((c) => c.id === dialog.configurationId);
+    if (!cfg) return undefined;
+    return {
+      name: cfg.name,
+      description: cfg.description,
+      visualId: cfg.visualId,
+      color: cfg.color ?? "#f97316",
+      widthMm: cfg.widthMm,
+      heightMm: cfg.heightMm,
+    };
   };
 
   const canDeleteCharacter = selectedEl?.kind === "character";
@@ -163,8 +211,21 @@ export function BlockingStageDirectionsPanel(props: BlockingStageDirectionsPanel
         <div className={styles.configRow}>
           <ConfigurationPreview el={el} />
           <div className={styles.configInfo}>
-            <div>
-              {t("panels.configuration")}: {cfg?.name ?? "-"}
+            <div className={styles.configNameRow}>
+              <span>
+                {t("panels.configuration")}: {cfg?.name ?? "-"}
+              </span>
+              {cfg ? (
+                <Button
+                  icon="settings"
+                  variant="discrete"
+                  ariaLabel={t("configurationDialog.edit")}
+                  title={t("configurationDialog.edit")}
+                  onClick={() =>
+                    setDialog({ mode: "edit", elementId: el.id, configurationId: cfg.id })
+                  }
+                />
+              ) : null}
             </div>
             {configs.length > 1 ? (
               <Select
@@ -226,7 +287,7 @@ export function BlockingStageDirectionsPanel(props: BlockingStageDirectionsPanel
           customClassNames={[styles.createAction]}
           ariaLabel={t("stage.createCharacter")}
           title={t("stage.createCharacter")}
-          onClick={handleCreateCharacter}
+          onClick={() => setDialog({ mode: "create", kind: "character" })}
         />
       </div>
       <div className={styles.details}>
@@ -259,7 +320,7 @@ export function BlockingStageDirectionsPanel(props: BlockingStageDirectionsPanel
           customClassNames={[styles.createAction]}
           ariaLabel={t("stage.createProp")}
           title={t("stage.createProp")}
-          onClick={props.onCreateProp}
+          onClick={() => setDialog({ mode: "create", kind: "prop" })}
         />
       </div>
       <div className={styles.details}>
@@ -271,22 +332,43 @@ export function BlockingStageDirectionsPanel(props: BlockingStageDirectionsPanel
   );
 
   return (
-    <Panel
-      title={t("panels.stageDirections")}
-      icon="staging"
-      closeLabel={t("panels.closePanel")}
-      onClose={props.onClose}
-    >
-      <Tabs
-        key={tab}
-        activeTab={tab === "characters" ? 0 : 1}
-        onTabChange={(i) => setTab(i === 0 ? "characters" : "props")}
-        tabs={[
-          { name: t("panels.charactersTab"), ContentComponent: charactersContent },
-          { name: t("panels.propsTab"), ContentComponent: propsContent },
-        ]}
-      />
-    </Panel>
+    <>
+      <Panel
+        title={t("panels.stageDirections")}
+        icon="staging"
+        closeLabel={t("panels.closePanel")}
+        onClose={props.onClose}
+      >
+        <Tabs
+          key={tab}
+          activeTab={tab === "characters" ? 0 : 1}
+          onTabChange={(i) => setTab(i === 0 ? "characters" : "props")}
+          tabs={[
+            { name: t("panels.charactersTab"), ContentComponent: charactersContent },
+            { name: t("panels.propsTab"), ContentComponent: propsContent },
+          ]}
+        />
+      </Panel>
+      {dialog ? (
+        <ConfigurationDialog
+          mode={dialog.mode}
+          kind={
+            dialog.mode === "create"
+              ? dialog.kind
+              : (findElement(state, dialog.elementId)?.kind ?? "prop")
+          }
+          initial={editInitialValues()}
+          onSave={
+            dialog.mode === "edit"
+              ? handleEditSave
+              : dialog.kind === "prop"
+                ? handleCreatePropSave
+                : handleCreateCharacterSave
+          }
+          onCancel={() => setDialog(null)}
+        />
+      ) : null}
+    </>
   );
 }
 

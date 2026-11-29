@@ -16,8 +16,11 @@ import {
   createProp,
   removeElement,
   setActiveConfiguration,
+  updateConfiguration,
   type ScriptCharacter,
 } from "./stage-state.lib";
+import type { ElementConfiguration } from "./stage-plan.models";
+import type { ConfigurationDialogValues } from "./blocking-configuration-dialog.component";
 import { useStagePlan } from "./use-stage-plan";
 import { buildInitialTracks, timelineDurationMs } from "./blocking-timeline.lib";
 import { CUE_KIND_ORDER, type CueKind } from "./blocking.models";
@@ -218,18 +221,27 @@ function BlockingTab() {
     });
   }, [setUndoRedo, stage.undo, stage.redo, stage.canUndo, stage.canRedo]);
 
-  const handleAddCharacter = (c: ScriptCharacter) => {
-    if (stage.state) stage.commit(addCharacter(stage.state, c));
+  const handleAddCharacter = (c: ScriptCharacter, config?: ElementConfiguration) => {
+    if (stage.state) stage.commit(addCharacter(stage.state, c, config));
   };
-  const handleCreateProp = () => {
+  const handleCreateProp = (config?: ElementConfiguration) => {
     if (stage.state)
       stage.commit(
         createProp(
           stage.state,
           `${t("stage.propLabel")} ${stage.state.elements.filter((el) => el.kind === "prop").length + 1}`,
           stage.gridMm,
+          config,
         ),
       );
+  };
+  const handleUpdateConfiguration = (
+    elementId: string,
+    configurationId: string,
+    values: ConfigurationDialogValues,
+  ) => {
+    if (stage.state)
+      stage.commit(updateConfiguration(stage.state, elementId, configurationId, values));
   };
   const handleDeleteSelected = () => {
     if (stage.state && stage.selectedId) {
@@ -307,6 +319,7 @@ function BlockingTab() {
             onCreateProp={handleCreateProp}
             onDeleteSelected={handleDeleteSelected}
             onSwitchConfiguration={handleSwitchConfiguration}
+            onUpdateConfiguration={handleUpdateConfiguration}
             livePatch={livePatch}
             onClose={() => setShowStageDirectionsPanel(false)}
           />

@@ -230,6 +230,36 @@ export function addConfiguration(
   };
 }
 
+/** Update a configuration in place; if it is active, the element adopts the new dims/color (#238). */
+export function updateConfiguration(
+  state: StagePlanState,
+  elementId: string,
+  configurationId: string,
+  patch: Partial<Omit<ElementConfiguration, "id">>,
+): StagePlanState {
+  let changed = false;
+  const elements = state.elements.map((el) => {
+    if (el.id !== elementId) return el;
+    if (!(el.configurations ?? []).some((c) => c.id === configurationId)) return el;
+    const configurations = (el.configurations ?? []).map((c) =>
+      c.id === configurationId ? { ...c, ...patch, id: c.id } : c,
+    );
+    changed = true;
+    const cfg = configurations.find((c) => c.id === configurationId)!;
+    if (el.activeConfigurationId === configurationId) {
+      return {
+        ...el,
+        configurations,
+        widthMm: cfg.widthMm,
+        heightMm: cfg.heightMm,
+        color: cfg.color ?? el.color,
+      };
+    }
+    return { ...el, configurations };
+  });
+  return changed ? { ...state, elements } : state;
+}
+
 /** Switch the active configuration; the element adopts its dimensions/color. */
 export function setActiveConfiguration(
   state: StagePlanState,
@@ -372,13 +402,20 @@ export function ensureCharactersOnStage(
 }
 
 /** Character marker element with its default "Main costume" configuration (#238). */
-function characterElement(c: ScriptCharacter, xMm: number, yMm: number): StageElement {
-  const cfg = createConfiguration({
-    name: DEFAULT_CHARACTER_CONFIG_NAME,
-    visualId: DEFAULT_CHARACTER_VISUAL_ID,
-    widthMm: CHARACTER_RADIUS_MM * 2,
-    heightMm: CHARACTER_RADIUS_MM * 2,
-  });
+function characterElement(
+  c: ScriptCharacter,
+  xMm: number,
+  yMm: number,
+  config?: ElementConfiguration,
+): StageElement {
+  const cfg =
+    config ??
+    createConfiguration({
+      name: DEFAULT_CHARACTER_CONFIG_NAME,
+      visualId: DEFAULT_CHARACTER_VISUAL_ID,
+      widthMm: CHARACTER_RADIUS_MM * 2,
+      heightMm: CHARACTER_RADIUS_MM * 2,
+    });
   return {
     id: `char-${c.id}`,
     kind: "character",
@@ -395,14 +432,21 @@ function characterElement(c: ScriptCharacter, xMm: number, yMm: number): StageEl
   };
 }
 
-export function createProp(state: StagePlanState, label: string, gridMm: number): StagePlanState {
+export function createProp(
+  state: StagePlanState,
+  label: string,
+  gridMm: number,
+  config?: ElementConfiguration,
+): StagePlanState {
   const { width, height } = state.plan.dimensionsMm;
-  const cfg = createConfiguration({
-    name: DEFAULT_PROP_CONFIG_NAME,
-    visualId: DEFAULT_PROP_VISUAL_ID,
-    widthMm: PROP_DEFAULT_SIZE_MM.width,
-    heightMm: PROP_DEFAULT_SIZE_MM.height,
-  });
+  const cfg =
+    config ??
+    createConfiguration({
+      name: DEFAULT_PROP_CONFIG_NAME,
+      visualId: DEFAULT_PROP_VISUAL_ID,
+      widthMm: PROP_DEFAULT_SIZE_MM.width,
+      heightMm: PROP_DEFAULT_SIZE_MM.height,
+    });
   const el: StageElement = {
     id: `prop-${crypto.randomUUID()}`,
     kind: "prop",
@@ -485,7 +529,11 @@ export function redoHistory(history: StageHistory): StageHistory {
 }
 
 /** Place a single script character at the stage center (grid-snapped). */
-export function addCharacter(state: StagePlanState, c: ScriptCharacter): StagePlanState {
+export function addCharacter(
+  state: StagePlanState,
+  c: ScriptCharacter,
+  config?: ElementConfiguration,
+): StagePlanState {
   const { width, height } = state.plan.dimensionsMm;
   return addElement(
     state,
@@ -493,6 +541,7 @@ export function addCharacter(state: StagePlanState, c: ScriptCharacter): StagePl
       c,
       snapMmToGrid(Math.round(width / 2), DEFAULT_STAGE_GRID_MM),
       snapMmToGrid(Math.round(height / 2), DEFAULT_STAGE_GRID_MM),
+      config,
     ),
   );
 }
