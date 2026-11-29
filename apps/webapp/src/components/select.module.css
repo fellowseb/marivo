@@ -40,6 +40,13 @@
   border-color: var(--color-border-strong);
 }
 
+.item:focus-visible,
+.itemActive:focus-visible {
+  border-color: var(--color-focus);
+  background-color: var(--color-focus-a60);
+  outline: 1px solid var(--color-focus);
+}
+
 .itemActive {
   background: var(--color-accent-a13);
   border-color: var(--color-accent);
