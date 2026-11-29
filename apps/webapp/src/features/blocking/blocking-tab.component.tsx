@@ -228,15 +228,18 @@ function BlockingTab() {
     if (stage.state) stage.commit(addCharacter(stage.state, c, config));
   };
   const handleCreateProp = (config?: ElementConfiguration) => {
-    if (stage.state)
-      stage.commit(
-        createProp(
-          stage.state,
-          `${t("stage.propLabel")} ${stage.state.elements.filter((el) => el.kind === "prop").length + 1}`,
-          stage.gridMm,
-          config,
-        ),
-      );
+    if (!stage.state) return;
+    const before = new Set(stage.state.elements.map((el) => el.id));
+    const next = createProp(
+      stage.state,
+      `${t("stage.propLabel")} ${stage.state.elements.filter((el) => el.kind === "prop").length + 1}`,
+      stage.gridMm,
+      config,
+    );
+    stage.commit(next);
+    // select the new prop in the 2D view and the panels
+    const added = next.elements.find((el) => !before.has(el.id));
+    if (added) stage.setSelectedId(added.id);
   };
   const handleUpdateConfiguration = (
     elementId: string,
