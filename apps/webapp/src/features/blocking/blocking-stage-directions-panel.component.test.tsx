@@ -33,8 +33,18 @@ describe("BlockingStageDirectionsPanel (#210)", () => {
     fireEvent.click(screen.getByRole("button", { name: "DORANTE" }));
     expect(props.onSelect).toHaveBeenCalledWith("char-c1");
     // CLÉON is not on stage: clicking selects nothing on canvas
-    fireEvent.click(screen.getByRole("button", { name: /CLÉON/ }));
+    fireEvent.click(screen.getByRole("button", { name: "CLÉON" }));
     expect(props.onSelect).toHaveBeenCalledWith(null);
+  });
+
+  it("characters list shows a layer icon only for on-stage characters, no '(not on stage)' text", () => {
+    const withChar = addCharacter(createEmptyStagePlanState("Acte I"), characters[0]);
+    renderPanel({ state: withChar });
+    const onStageRow = screen.getByRole("button", { name: "DORANTE" });
+    expect(onStageRow.querySelector('[class*="layerSingle"]')).toBeTruthy();
+    const offStageRow = screen.getByRole("button", { name: "CLÉON" });
+    expect(offStageRow.querySelector('[class*="layerSingle"]')).toBeNull();
+    expect(screen.queryByText(/not on stage/)).toBeNull();
   });
 
   it("add character button adds the selected (not yet on stage) character", () => {

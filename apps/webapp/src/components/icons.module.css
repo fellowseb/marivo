@@ -186,6 +186,10 @@
   mask-image: url("/src/assets/icons/info-circle.svg");
 }
 
+.layerSingle {
+  mask-image: url("/src/assets/icons/layer-single.svg");
+}
+
 .downloadFile {
   mask-image: url("/src/assets/icons/download-file-03.svg");
 }

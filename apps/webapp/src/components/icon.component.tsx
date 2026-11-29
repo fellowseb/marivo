@@ -30,6 +30,7 @@ const ICON_CLASSES = {
   help: iconsStyles.help,
   import: iconsStyles.import,
   info: iconsStyles.info,
+  layerSingle: iconsStyles.layerSingle,
   memorize: iconsStyles.memorize,
   navigate: iconsStyles.navigate,
   new: iconsStyles.new,

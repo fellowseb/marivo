@@ -20,7 +20,9 @@
 .itemActive {
   align-self: stretch;
   width: 100%;
-  display: inline-block;
+  display: flex;
+  align-items: center;
+  gap: 4px;
   text-align: left;
   white-space: nowrap;
   overflow: hidden;
@@ -53,6 +55,16 @@
 }
 
 .label {
+  flex: 0 1 auto;
+  min-width: 0;
   text-overflow: ellipsis;
   overflow: hidden;
+  white-space: nowrap;
+}
+
+.suffix {
+  flex: none;
+  margin-left: auto;
+  display: flex;
+  align-items: center;
 }

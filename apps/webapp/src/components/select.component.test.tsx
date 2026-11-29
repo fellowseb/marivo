@@ -56,6 +56,19 @@ describe("Select", () => {
     expect(list.style.minHeight).toBe(`${6 * SELECT_ROW_HEIGHT_PX + 8}px`);
   });
 
+  it("renders the suffix at the far right of the row when provided", () => {
+    render(
+      <Select
+        items={[{ id: "x", label: "With icon", suffix: <span data-testid="sfx" /> }]}
+        onSelect={vi.fn()}
+      />,
+    );
+    const btn = screen.getByRole("button", { name: "With icon" });
+    const suffix = screen.getByTestId("sfx");
+    expect(suffix.parentElement!.className).toMatch(/suffix/);
+    expect(btn.lastElementChild).toBe(suffix.parentElement);
+  });
+
   it("is TAB-aware: every item is a tab stop so Tab moves item to item", () => {
     render(<Select items={items} onSelect={vi.fn()} />);
     for (const name of ["├─ Alpha", "Beta", "Gamma"]) {

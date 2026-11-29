@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import Button from "../../components/button.component";
+import Icon from "../../components/icon.component";
 import Panel from "../../components/panel.component";
 import Select, { type SelectItem } from "../../components/select.component";
 import Tabs from "../../components/tabs.component";
@@ -158,8 +159,10 @@ export function BlockingStageDirectionsPanel(props: BlockingStageDirectionsPanel
     const isSel = selectedId === markerId || (pendingCharId === c.id && !onStage);
     return {
       id: c.id,
-      label: onStage ? c.label : `${c.label} (${t("panels.notOnStage")})`,
+      label: c.label,
       selected: isSel,
+      // layer icon on the far right when the character has a marker in the 2D view
+      suffix: onStage ? <Icon value="layerSingle" size="small" mode="primary" /> : undefined,
     };
   });
 

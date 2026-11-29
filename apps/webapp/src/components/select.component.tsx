@@ -6,6 +6,8 @@ export interface SelectItem {
   label: ReactNode;
   selected?: boolean;
   prefix?: ReactNode;
+  /** rendered at the far right of the row (e.g. a status icon) */
+  suffix?: ReactNode;
 }
 
 /** Fixed row height so the visible-rows math below is exact. */
@@ -47,6 +49,7 @@ function Select(props: SelectProps) {
           >
             {item.prefix}
             <span className={styles.label}>{item.label}</span>
+            {item.suffix ? <span className={styles.suffix}>{item.suffix}</span> : null}
           </button>
         </li>
       ))}
