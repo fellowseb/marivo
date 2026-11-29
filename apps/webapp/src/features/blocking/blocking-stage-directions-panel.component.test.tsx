@@ -81,6 +81,29 @@ describe("BlockingStageDirectionsPanel (#210)", () => {
     expect(within(details).getByText("DORANTE")).toBeTruthy();
   });
 
+  it("clears the Details section when the canvas selection is cleared (ESC on the 2D view)", () => {
+    const withChar = addCharacter(createEmptyStagePlanState("Acte I"), characters[0]);
+    const props = {
+      state: withChar,
+      characters,
+      selectedId: null as string | null,
+      onSelect: vi.fn(),
+      onAddCharacter: vi.fn(),
+      onAddProp: vi.fn(),
+      onDeleteSelected: vi.fn(),
+    };
+    const { rerender } = render(<BlockingStageDirectionsPanel {...props} />);
+    // click a not-on-stage character in the list: details show it
+    fireEvent.click(screen.getByRole("button", { name: /CLÉON/ }));
+    let details = screen.getByText("Details").parentElement!;
+    expect(within(details).getByText("CLÉON")).toBeTruthy();
+    // select the marker on the 2D view, then ESC (selection -> null)
+    rerender(<BlockingStageDirectionsPanel {...props} selectedId="char-c1" />);
+    rerender(<BlockingStageDirectionsPanel {...props} selectedId={null} />);
+    details = screen.getByText("Details").parentElement!;
+    expect(within(details).getByText("Nothing selected")).toBeTruthy();
+  });
+
   it("props tab lists stage props, selects them, and add prop works", () => {
     const withProp = createProp(createEmptyStagePlanState("Acte I"), "Table", 250);
     const props = renderPanel({ state: withProp });

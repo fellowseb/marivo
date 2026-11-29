@@ -1,4 +1,4 @@
-import { useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import Button from "../../components/button.component";
 import Panel from "../../components/panel.component";
@@ -35,6 +35,9 @@ export function BlockingStageDirectionsPanel(props: BlockingStageDirectionsPanel
   const [pendingCharId, setPendingCharId] = useState<string | null>(null);
   // characters created from this panel (not present in the script)
   const [createdCharacters, setCreatedCharacters] = useState<ScriptCharacter[]>([]);
+  // true when the latest selection change came from a click in the list
+  // (as opposed to the 2D view, e.g. ESC clearing the canvas selection)
+  const listSelectRef = useRef(false);
 
   const { state, characters, selectedId, onSelect, onAddCharacter } = props;
   const selectedEl = selectedId ? findElement(state, selectedId) : undefined;
@@ -47,15 +50,27 @@ export function BlockingStageDirectionsPanel(props: BlockingStageDirectionsPanel
   const missing = useMemo(() => missingCharacters(state, characters), [state, characters]);
 
   const handleCharacterClick = (charId: string) => {
+    listSelectRef.current = true;
     setPendingCharId(charId);
     const markerId = charMarkerId(charId);
     onSelect(findElement(state, markerId) ? markerId : null);
   };
 
   const handlePropClick = (id: string) => {
+    listSelectRef.current = true;
     setPendingCharId(null);
     onSelect(id === selectedId ? null : id);
   };
+
+  // When the canvas selection is cleared from the 2D view (e.g. ESC), also
+  // drop the pending list selection so the Details section empties. A null
+  // coming from a list click above must keep the pending character.
+  useEffect(() => {
+    if (selectedId === null && !listSelectRef.current) {
+      setPendingCharId(null);
+    }
+    listSelectRef.current = false;
+  }, [selectedId]);
 
   const selectedCharacter =
     selectedEl?.kind === "character" && selectedEl.refId
