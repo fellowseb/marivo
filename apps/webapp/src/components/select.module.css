@@ -31,6 +31,9 @@
   color: var(--color-text);
   cursor: pointer;
   font-size: 0.9em;
+  box-sizing: border-box;
+  height: 26px;
+  line-height: 20px;
 }
 
 .item:hover {

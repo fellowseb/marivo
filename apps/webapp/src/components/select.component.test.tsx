@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, afterEach } from "vitest";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
-import Select, { type SelectItem } from "./select.component";
+import Select, { SELECT_ROW_HEIGHT_PX, type SelectItem } from "./select.component";
 
 const items: SelectItem[] = [
   { id: "a", label: "Alpha", prefix: "├─ " },
@@ -40,5 +40,19 @@ describe("Select", () => {
     const btn = screen.getByRole("button", { name: "Beta" });
     fireEvent.click(btn);
     expect(btn.getAttribute("aria-pressed")).toBe("true");
+  });
+
+  it("reserves space for 5 rows by default and scrolls beyond (min/max height)", () => {
+    render(<Select items={items} onSelect={vi.fn()} />);
+    const list = screen.getByRole("list");
+    const expected = `${5 * SELECT_ROW_HEIGHT_PX + 8}px`;
+    expect(list.style.minHeight).toBe(expected);
+    expect(list.style.maxHeight).toBe(expected);
+  });
+
+  it("honours the rows prop", () => {
+    render(<Select items={items} onSelect={vi.fn()} rows={6} />);
+    const list = screen.getByRole("list");
+    expect(list.style.minHeight).toBe(`${6 * SELECT_ROW_HEIGHT_PX + 8}px`);
   });
 });

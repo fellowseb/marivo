@@ -37,11 +37,7 @@ function ScriptNavigatePanel(props: ScriptNavigatePanelProps) {
       <div className={styles.content}>
         <div className={styles.section}>
           <div className={styles.sectionTitle}>Outline</div>
-          <Select
-            className={styles.outlineContainer}
-            items={outlineItems}
-            onSelect={handleSelect}
-          />
+          <Select rows={6} items={outlineItems} onSelect={handleSelect} />
         </div>
         <div className={styles.section}>
           <div className={styles.sectionTitle}>Review shared drafts: 1</div>

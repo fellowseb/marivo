@@ -122,7 +122,7 @@ export function BlockingStageDirectionsPanel(props: BlockingStageDirectionsPanel
 
   const charactersContent: ReactNode = (
     <div className={styles.tabContent}>
-      <Select className={styles.select} items={charactersItems} onSelect={handleCharacterClick} />
+      <Select items={charactersItems} onSelect={handleCharacterClick} />
       <div className={styles.actions}>
         <Button
           icon="new"
@@ -154,7 +154,7 @@ export function BlockingStageDirectionsPanel(props: BlockingStageDirectionsPanel
 
   const propsContent: ReactNode = (
     <div className={styles.tabContent}>
-      <Select className={styles.select} items={propsItems} onSelect={handlePropClick} />
+      <Select items={propsItems} onSelect={handlePropClick} />
       <div className={styles.actions}>
         <Button
           icon="new"
