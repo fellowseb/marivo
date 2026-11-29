@@ -1,0 +1,44 @@
+import { describe, it, expect, vi, afterEach } from "vitest";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import Select, { type SelectItem } from "./select.component";
+
+const items: SelectItem[] = [
+  { id: "a", label: "Alpha", prefix: "├─ " },
+  { id: "b", label: "Beta", selected: true },
+  { id: "c", label: "Gamma" },
+];
+
+describe("Select", () => {
+  afterEach(() => cleanup());
+
+  it("renders items as buttons with prefix and label", () => {
+    render(<Select items={items} onSelect={vi.fn()} />);
+    expect(screen.getByRole("button", { name: "├─ Alpha" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Beta" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Gamma" })).toBeTruthy();
+  });
+
+  it("calls onSelect with the item id when clicked", () => {
+    const onSelect = vi.fn();
+    render(<Select items={items} onSelect={onSelect} />);
+    fireEvent.click(screen.getByRole("button", { name: "Gamma" }));
+    expect(onSelect).toHaveBeenCalledWith("c");
+  });
+
+  it("marks the selected item with aria-pressed and the active class", () => {
+    render(<Select items={items} onSelect={vi.fn()} />);
+    const selected = screen.getByRole("button", { name: "Beta" });
+    expect(selected.getAttribute("aria-pressed")).toBe("true");
+    expect(selected.className).toMatch(/itemActive/);
+    const other = screen.getByRole("button", { name: "Gamma" });
+    expect(other.getAttribute("aria-pressed")).toBe("false");
+    expect(other.className).not.toMatch(/itemActive/);
+  });
+
+  it("renders without onSelect (non-interactive list)", () => {
+    render(<Select items={items} />);
+    const btn = screen.getByRole("button", { name: "Beta" });
+    fireEvent.click(btn);
+    expect(btn.getAttribute("aria-pressed")).toBe("true");
+  });
+});

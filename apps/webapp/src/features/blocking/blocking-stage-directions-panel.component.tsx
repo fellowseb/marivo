@@ -1,7 +1,8 @@
-import { useMemo, useState, type ReactNode } from "react";
+import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import Button from "../../components/button.component";
 import Panel from "../../components/panel.component";
+import Select, { type SelectItem } from "../../components/select.component";
 import Tabs from "../../components/tabs.component";
 import { findElement, missingCharacters, type ScriptCharacter } from "./stage-state.lib";
 import type { StageElement, StagePlanState } from "./stage-plan.models";
@@ -70,46 +71,26 @@ export function BlockingStageDirectionsPanel(props: BlockingStageDirectionsPanel
 
   const detailsLabel = selectedEl ? selectedEl.label : selectedCharacter?.label;
 
-  const charactersList: ReactNode = (
-    <ul className={styles.list}>
-      {characters.map((c) => {
-        const markerId = charMarkerId(c.id);
-        const onStage = Boolean(findElement(state, markerId));
-        const isSel = selectedId === markerId || (pendingCharId === c.id && !onStage);
-        return (
-          <li key={c.id}>
-            <button
-              type="button"
-              className={isSel ? styles.itemActive : styles.item}
-              aria-pressed={isSel}
-              onClick={() => handleCharacterClick(c.id)}
-            >
-              {c.label}
-              {!onStage ? ` (${t("panels.notOnStage")})` : ""}
-            </button>
-          </li>
-        );
-      })}
-    </ul>
-  );
+  const charactersItems: SelectItem[] = characters.map((c) => {
+    const markerId = charMarkerId(c.id);
+    const onStage = Boolean(findElement(state, markerId));
+    const isSel = selectedId === markerId || (pendingCharId === c.id && !onStage);
+    return {
+      id: c.id,
+      label: onStage ? c.label : `${c.label} (${t("panels.notOnStage")})`,
+      selected: isSel,
+    };
+  });
 
-  const propsList: ReactNode = (
-    <ul className={styles.list}>
-      {state.elements
-        .filter((el): el is StageElement & { kind: "prop" } => el.kind === "prop")
-        .map((el) => (
-          <li key={el.id}>
-            <button
-              type="button"
-              className={selectedId === el.id ? styles.itemActive : styles.item}
-              aria-pressed={selectedId === el.id}
-              onClick={() => handlePropClick(el.id)}
-            >
-              {el.label}
-            </button>
-          </li>
-        ))}
-    </ul>
+  const propsItems: SelectItem[] = state.elements
+    .filter((el): el is StageElement & { kind: "prop" } => el.kind === "prop")
+    .map((el) => ({ id: el.id, label: el.label, selected: selectedId === el.id }));
+
+  const charactersList = (
+    <Select className={styles.select} items={charactersItems} onSelect={handleCharacterClick} />
+  );
+  const propsList = (
+    <Select className={styles.select} items={propsItems} onSelect={handlePropClick} />
   );
 
   return (
