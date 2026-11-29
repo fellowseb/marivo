@@ -169,6 +169,9 @@ export function PropShapeNodes(props: PropShapeNodeProps): ReactNode {
     case "prop-candelabra":
       return (
         <>
+          {/* invisible hit area: the glyph shapes are non-listening, without
+              this the prop could not be hovered/selected in the 2D view */}
+          <Rect x={-w / 2} y={-h / 2} width={w} height={h} fill="transparent" />
           <Line
             points={[0, h * 0.4, 0, -h * 0.1]}
             stroke={color}
