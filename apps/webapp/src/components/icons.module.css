@@ -38,6 +38,14 @@
   mask-image: url("/src/assets/icons/check.svg");
 }
 
+.addToStage {
+  mask-image: url("/src/assets/icons/layer-arrow-in.svg");
+}
+
+.removeFromStage {
+  mask-image: url("/src/assets/icons/layer-arrow-out.svg");
+}
+
 .decline {
   mask-image: url("/src/assets/icons/x.svg");
 }

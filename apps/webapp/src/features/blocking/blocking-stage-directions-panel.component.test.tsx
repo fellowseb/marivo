@@ -40,7 +40,7 @@ describe("BlockingStageDirectionsPanel (#210)", () => {
   it("add character button adds the selected (not yet on stage) character", () => {
     const props = renderPanel();
     fireEvent.click(screen.getByRole("button", { name: /CLÉON/ }));
-    fireEvent.click(screen.getByRole("button", { name: "Add character" }));
+    fireEvent.click(screen.getByRole("button", { name: "Add to stage" }));
     expect(props.onAddCharacter).toHaveBeenCalledWith(characters[1]);
   });
 
@@ -56,19 +56,21 @@ describe("BlockingStageDirectionsPanel (#210)", () => {
 
   it("action buttons expose native tooltips (title)", () => {
     renderPanel();
-    expect(screen.getByRole("button", { name: "Add character" }).getAttribute("title")).toBe(
-      "Add character",
+    expect(screen.getByRole("button", { name: "Add to stage" }).getAttribute("title")).toBe(
+      "Add to stage",
     );
     expect(screen.getByRole("button", { name: "Create character" }).getAttribute("title")).toBe(
       "Create character",
     );
-    expect(screen.getByRole("button", { name: "Delete" }).getAttribute("title")).toBe("Delete");
+    expect(screen.getByRole("button", { name: "Remove from stage" }).getAttribute("title")).toBe(
+      "Remove from stage",
+    );
   });
 
   it("delete is enabled when a character marker is selected and calls onDeleteSelected", () => {
     const withChar = addCharacter(createEmptyStagePlanState("Acte I"), characters[0]);
     const props = renderPanel({ state: withChar, selectedId: "char-c1" });
-    const del = screen.getByRole("button", { name: "Delete" });
+    const del = screen.getByRole("button", { name: "Remove from stage" });
     expect(del.disabled).toBe(false);
     fireEvent.click(del);
     expect(props.onDeleteSelected).toHaveBeenCalled();
@@ -110,7 +112,7 @@ describe("BlockingStageDirectionsPanel (#210)", () => {
     fireEvent.click(screen.getByText("Props"));
     fireEvent.click(screen.getByRole("button", { name: "Table" }));
     expect(props.onSelect).toHaveBeenCalledWith(withProp.elements[0].id);
-    fireEvent.click(screen.getByRole("button", { name: "Add prop" }));
+    fireEvent.click(screen.getByRole("button", { name: "Add to stage" }));
     expect(props.onAddProp).toHaveBeenCalled();
   });
 });

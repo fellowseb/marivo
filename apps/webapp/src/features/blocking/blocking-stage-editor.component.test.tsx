@@ -55,7 +55,7 @@ describe("BlockingStageEditor (#210)", () => {
     renderEditor();
     expect(screen.getByRole("application", { name: "Stage" })).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Undo" })).toBeNull();
-    expect(screen.queryByRole("button", { name: "Add prop" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Add to stage" })).toBeNull();
   });
 
   it("keyboard: arrows nudge the selected element, Escape deselects, Delete removes", () => {

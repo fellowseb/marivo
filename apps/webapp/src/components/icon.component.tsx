@@ -4,6 +4,7 @@ import iconsStyles from "./icons.module.css";
 
 const ICON_CLASSES = {
   accept: iconsStyles.accept,
+  addToStage: iconsStyles.addToStage,
   animatedWaiting: iconsStyles.animatedWaiting,
   archive: iconsStyles.archive,
   asc: iconsStyles.asc,
@@ -41,6 +42,7 @@ const ICON_CLASSES = {
   play: iconsStyles.play,
   previous: iconsStyles.previous,
   redo: iconsStyles.redo,
+  removeFromStage: iconsStyles.removeFromStage,
   save: iconsStyles.save,
   script: iconsStyles.script,
   search: iconsStyles.search,

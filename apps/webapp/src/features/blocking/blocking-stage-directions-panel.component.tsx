@@ -125,9 +125,9 @@ export function BlockingStageDirectionsPanel(props: BlockingStageDirectionsPanel
       <Select items={charactersItems} onSelect={handleCharacterClick} />
       <div className={styles.actions}>
         <Button
-          icon="new"
-          ariaLabel={t("stage.addCharacter")}
-          title={t("stage.addCharacter")}
+          icon="addToStage"
+          ariaLabel={t("stage.addToStage")}
+          title={t("stage.addToStage")}
           onClick={handleAddCharacter}
           disabled={!canAddCharacter}
         />
@@ -138,9 +138,9 @@ export function BlockingStageDirectionsPanel(props: BlockingStageDirectionsPanel
           onClick={handleCreateCharacter}
         />
         <Button
-          icon="delete"
-          ariaLabel={t("stage.delete")}
-          title={t("stage.delete")}
+          icon="removeFromStage"
+          ariaLabel={t("stage.removeFromStage")}
+          title={t("stage.removeFromStage")}
           onClick={props.onDeleteSelected}
           disabled={!canDeleteCharacter}
         />
@@ -157,15 +157,15 @@ export function BlockingStageDirectionsPanel(props: BlockingStageDirectionsPanel
       <Select items={propsItems} onSelect={handlePropClick} />
       <div className={styles.actions}>
         <Button
-          icon="new"
-          ariaLabel={t("stage.addProp")}
-          title={t("stage.addProp")}
+          icon="addToStage"
+          ariaLabel={t("stage.addToStage")}
+          title={t("stage.addToStage")}
           onClick={props.onAddProp}
         />
         <Button
-          icon="delete"
-          ariaLabel={t("stage.delete")}
-          title={t("stage.delete")}
+          icon="removeFromStage"
+          ariaLabel={t("stage.removeFromStage")}
+          title={t("stage.removeFromStage")}
           onClick={props.onDeleteSelected}
           disabled={!canDeleteProp}
         />
