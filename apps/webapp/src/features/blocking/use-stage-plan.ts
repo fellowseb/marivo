@@ -77,6 +77,12 @@ export function useStagePlan(
         queryClient.invalidateQueries({
           queryKey: trpc.blocking.getStagePlan.queryKey({ uri }),
         });
+        // On a version conflict the local versionRef is stale forever (every
+        // retry would conflict again): allow re-initialising from the
+        // refetched server plan — server wins, like a manual reload
+        if (e.message.includes("modified by someone else")) {
+          initializedRef.current = false;
+        }
       },
     }),
   );
