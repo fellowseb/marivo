@@ -32,3 +32,18 @@
   color: var(--color-text-muted);
   font-size: 0.9em;
 }
+
+.configRow {
+  display: flex;
+  flex-direction: row;
+  gap: 8px;
+  align-items: flex-start;
+}
+
+.configInfo {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  flex: 1;
+}

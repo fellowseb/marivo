@@ -11,7 +11,13 @@ import BlockingPlaybackPanel from "./blocking-playback-panel.component";
 import BlockingStageDirectionsPanel from "./blocking-stage-directions-panel.component";
 import BlockingViewerPanel from "./blocking-viewer-panel.component";
 import { useBlockingTabToolbar } from "./blocking-tab-toolbar.context";
-import { addCharacter, createProp, removeElement, type ScriptCharacter } from "./stage-state.lib";
+import {
+  addCharacter,
+  createProp,
+  removeElement,
+  setActiveConfiguration,
+  type ScriptCharacter,
+} from "./stage-state.lib";
 import { useStagePlan } from "./use-stage-plan";
 import { buildInitialTracks, timelineDurationMs } from "./blocking-timeline.lib";
 import { CUE_KIND_ORDER, type CueKind } from "./blocking.models";
@@ -231,6 +237,9 @@ function BlockingTab() {
       stage.setSelectedId(null);
     }
   };
+  const handleSwitchConfiguration = (elementId: string, configurationId: string) => {
+    if (stage.state) stage.commit(setActiveConfiguration(stage.state, elementId, configurationId));
+  };
 
   return (
     <div className={styles.container}>
@@ -297,6 +306,7 @@ function BlockingTab() {
             onAddCharacter={handleAddCharacter}
             onCreateProp={handleCreateProp}
             onDeleteSelected={handleDeleteSelected}
+            onSwitchConfiguration={handleSwitchConfiguration}
             livePatch={livePatch}
             onClose={() => setShowStageDirectionsPanel(false)}
           />

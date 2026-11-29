@@ -1,18 +1,11 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
-import {
-  Circle,
-  Group as KonvaGroup,
-  Layer,
-  Line,
-  Rect,
-  Stage,
-  Text,
-  Transformer,
-} from "react-konva";
+import { Group as KonvaGroup, Layer, Line, Rect, Stage, Text, Transformer } from "react-konva";
 import type Konva from "konva";
 import DotsLoader from "../../components/dots-loader.component";
 import { STAGE_COLORS, STAGE_VIEW_MARGIN_PX } from "./blocking.config";
 import { activeConfiguration, fitScalePxPerMm, snapMmToGrid } from "./stage-state.lib";
+import { findVisual } from "./blocking-visuals.lib";
+import { CharacterMarkerNodes, PropShapeNodes } from "./blocking-visual-render";
 import type { StagePlanState } from "./stage-plan.models";
 import styles from "./blocking-stage-viewer.module.css";
 
@@ -349,41 +342,15 @@ export function BlockingStageCanvas(props: StageCanvasProps) {
     };
     if (el.kind === "character") {
       const r = w / 2;
+      const accessory = findVisual(cfg?.visualId ?? "")?.accessory;
       return (
         <KonvaGroup key={el.id} {...common}>
-          {/* invisible symmetric rect: keeps the group bbox centered on the
-              origin so rotation pivots exactly at the marker center */}
-          <Rect x={-r} y={-r} width={2 * r} height={2 * r} fill="transparent" listening={false} />
-          {/* pill-shaped shoulders, ACROSS the facing direction (long axis in x,
-              90° from the arrow which points +y at rotation 0) */}
-          <Rect
-            x={-r}
-            y={-r * 0.35}
-            width={2 * r}
-            height={r * 0.7}
-            cornerRadius={r * 0.35}
-            fill={bodyColor}
+          <CharacterMarkerNodes
+            r={r}
+            color={bodyColor}
+            accessory={accessory}
             stroke={stroke}
             strokeWidth={strokeWidth}
-          />
-          {/* head, centered on top of the shoulders, a bit wider than the pill is tall */}
-          <Circle
-            x={0}
-            y={0}
-            radius={r * 0.45}
-            fill="#ffffff"
-            stroke={STAGE_COLORS.label}
-            strokeWidth={20}
-            listening={false}
-          />
-          {/* orientation marker: a small filled triangle at the front edge,
-              pointing downstage (+y) at rotation 0. Kept inside the circle so
-              the group bbox stays centered on the origin. */}
-          <Line
-            points={[0, r * 0.98, -r * 0.22, r * 0.72, r * 0.22, r * 0.72]}
-            closed
-            fill={STAGE_COLORS.label}
-            listening={false}
           />
           {showLabel ? (
             <Text
@@ -402,15 +369,13 @@ export function BlockingStageCanvas(props: StageCanvasProps) {
     }
     return (
       <KonvaGroup key={el.id} {...common}>
-        <Rect
-          x={-w / 2}
-          y={-h / 2}
-          width={w}
-          height={h}
-          fill={bodyColor}
+        <PropShapeNodes
+          w={w}
+          h={h}
+          color={bodyColor}
+          visualId={cfg?.visualId ?? "prop-rect"}
           stroke={stroke}
           strokeWidth={strokeWidth}
-          cornerRadius={80}
         />
         {showLabel ? (
           <Text

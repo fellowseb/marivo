@@ -73,6 +73,7 @@
     "propsTab": "Props",
     "details": "Details",
     "nothingSelected": "Nothing selected",
+    "configuration": "Configuration",
     "position": "Position: {{x}} mm, {{y}} mm",
     "orientation": "Orientation: {{deg}}°",
     "closePanel": "Close panel"

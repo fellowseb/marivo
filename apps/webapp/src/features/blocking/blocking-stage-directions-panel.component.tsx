@@ -5,7 +5,13 @@ import Icon from "../../components/icon.component";
 import Panel from "../../components/panel.component";
 import Select, { type SelectItem } from "../../components/select.component";
 import Tabs from "../../components/tabs.component";
-import { findElement, missingCharacters, type ScriptCharacter } from "./stage-state.lib";
+import ConfigurationPreview from "./blocking-configuration-preview.component";
+import {
+  activeConfiguration,
+  findElement,
+  missingCharacters,
+  type ScriptCharacter,
+} from "./stage-state.lib";
 import type { StageElement, StagePlanState } from "./stage-plan.models";
 import styles from "./blocking-stage-directions-panel.module.css";
 
@@ -17,6 +23,8 @@ interface BlockingStageDirectionsPanelProps {
   onAddCharacter: (c: ScriptCharacter) => void;
   onCreateProp: () => void;
   onDeleteSelected: () => void;
+  /** switch the element's active configuration (#238) */
+  onSwitchConfiguration: (elementId: string, configurationId: string) => void;
   /** live (uncommitted) position/orientation of the element being dragged */
   livePatch?: { id: string; xMm?: number; yMm?: number; rotationDeg?: number } | null;
   onClose?: () => void;
@@ -144,14 +152,39 @@ export function BlockingStageDirectionsPanel(props: BlockingStageDirectionsPanel
   const characterDetailsEl = displayEl?.kind === "character" ? displayEl : undefined;
   const propDetailsEl = displayEl?.kind === "prop" ? displayEl : undefined;
 
-  // position (top-left, mm) + orientation (deg) of the selected stage element
-  const detailsMeta = (el: StageElement | undefined) =>
-    el ? (
+  // position (top-left, mm) + orientation (deg) + active configuration (#238)
+  // of the selected stage element
+  const detailsMeta = (el: StageElement | undefined) => {
+    if (!el) return null;
+    const cfg = activeConfiguration(el);
+    const configs = el.configurations ?? [];
+    return (
       <div className={styles.detailsMeta}>
+        <div className={styles.configRow}>
+          <ConfigurationPreview el={el} />
+          <div className={styles.configInfo}>
+            <div>
+              {t("panels.configuration")}: {cfg?.name ?? "-"}
+            </div>
+            {configs.length > 1 ? (
+              <Select
+                ariaLabel={t("panels.configuration")}
+                rows={Math.min(configs.length, 4)}
+                items={configs.map((c) => ({
+                  id: c.id,
+                  label: c.name,
+                  selected: c.id === el.activeConfigurationId,
+                }))}
+                onSelect={(configurationId) => props.onSwitchConfiguration(el.id, configurationId)}
+              />
+            ) : null}
+          </div>
+        </div>
         <div>{t("panels.position", { x: el.xMm, y: el.yMm })}</div>
         <div>{t("panels.orientation", { deg: el.rotationDeg ?? 0 })}</div>
       </div>
-    ) : null;
+    );
+  };
 
   const charactersItems: SelectItem[] = allCharacters.map((c) => {
     const markerId = charMarkerId(c.id);

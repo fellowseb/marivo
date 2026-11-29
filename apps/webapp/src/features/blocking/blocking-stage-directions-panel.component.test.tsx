@@ -1,7 +1,19 @@
 import { describe, it, expect, vi, afterEach } from "vitest";
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import BlockingStageDirectionsPanel from "./blocking-stage-directions-panel.component";
-import { addCharacter, createEmptyStagePlanState, createProp } from "./stage-state.lib";
+import {
+  addCharacter,
+  addConfiguration,
+  createConfiguration,
+  createEmptyStagePlanState,
+  createProp,
+  findElement,
+} from "./stage-state.lib";
+
+// the Details preview mounts a Konva stage; jsdom has no canvas
+vi.mock("./blocking-configuration-preview.component", () => ({
+  default: () => <div data-testid="config-preview" />,
+}));
 
 const characters = [
   { id: "c1", label: "DORANTE" },
@@ -17,6 +29,7 @@ function renderPanel(overrides: Partial<Parameters<typeof BlockingStageDirection
     onAddCharacter: vi.fn(),
     onCreateProp: vi.fn(),
     onDeleteSelected: vi.fn(),
+    onSwitchConfiguration: vi.fn(),
     ...overrides,
   };
   render(<BlockingStageDirectionsPanel {...props} />);
@@ -98,6 +111,7 @@ describe("BlockingStageDirectionsPanel (#210)", () => {
       onAddCharacter: vi.fn(),
       onCreateProp: vi.fn(),
       onDeleteSelected: vi.fn(),
+      onSwitchConfiguration: vi.fn(),
     };
     const { rerender } = render(<BlockingStageDirectionsPanel {...props} />);
     fireEvent.click(screen.getByRole("button", { name: "Remove from stage" }));
@@ -134,6 +148,7 @@ describe("BlockingStageDirectionsPanel (#210)", () => {
       onAddCharacter: vi.fn(),
       onCreateProp: vi.fn(),
       onDeleteSelected: vi.fn(),
+      onSwitchConfiguration: vi.fn(),
     };
     const { rerender } = render(<BlockingStageDirectionsPanel {...props} />);
     // simulate a drag in progress (uncommitted patch coming from the 2D view)
@@ -158,6 +173,7 @@ describe("BlockingStageDirectionsPanel (#210)", () => {
       onAddCharacter: vi.fn(),
       onCreateProp: vi.fn(),
       onDeleteSelected: vi.fn(),
+      onSwitchConfiguration: vi.fn(),
     };
     const { rerender } = render(<BlockingStageDirectionsPanel {...props} />);
     // click a not-on-stage character in the list: details show it
@@ -181,6 +197,7 @@ describe("BlockingStageDirectionsPanel (#210)", () => {
       onAddCharacter: vi.fn(),
       onCreateProp: vi.fn(),
       onDeleteSelected: vi.fn(),
+      onSwitchConfiguration: vi.fn(),
     };
     const { rerender } = render(<BlockingStageDirectionsPanel {...props} />);
     // characters tab by default
@@ -201,5 +218,43 @@ describe("BlockingStageDirectionsPanel (#210)", () => {
     expect(screen.getByRole("button", { name: "Add to stage" }).disabled).toBe(true);
     fireEvent.click(screen.getByRole("button", { name: "Create prop" }));
     expect(props.onCreateProp).toHaveBeenCalled();
+  });
+});
+
+describe("configuration switcher in Details (#238)", () => {
+  afterEach(() => cleanup());
+
+  it("shows the active configuration name, a preview, and switches via the config list", () => {
+    let state = createProp(createEmptyStagePlanState("Acte I"), "Table", 250);
+    const propId = state.elements[0].id;
+    const folded = createConfiguration({
+      name: "TABLE REPLIÉE",
+      visualId: "prop-table-folded",
+      widthMm: 1000,
+      heightMm: 1000,
+    });
+    state = addConfiguration(state, propId, folded);
+    const props = {
+      state,
+      characters,
+      selectedId: propId as string | null,
+      onSelect: vi.fn(),
+      onAddCharacter: vi.fn(),
+      onCreateProp: vi.fn(),
+      onDeleteSelected: vi.fn(),
+      onSwitchConfiguration: vi.fn(),
+    };
+    render(<BlockingStageDirectionsPanel {...props} />);
+    fireEvent.click(screen.getByText("Props"));
+    const details = screen.getByText("Details").parentElement!;
+    // preview shown, and the active config is marked selected in the switcher
+    expect(within(details).getByTestId("config-preview")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Default" }).getAttribute("aria-pressed")).toBe(
+      "true",
+    );
+    // switch to the folded configuration
+    fireEvent.click(screen.getByRole("button", { name: "TABLE REPLIÉE" }));
+    expect(props.onSwitchConfiguration).toHaveBeenCalledWith(propId, folded.id);
+    expect(findElement(state, propId)!.activeConfigurationId).not.toBe(folded.id);
   });
 });
