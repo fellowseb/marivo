@@ -190,7 +190,8 @@ export function BlockingStageDirectionsPanel(props: BlockingStageDirectionsPanel
       name: cfg.name,
       description: cfg.description,
       visualId: cfg.visualId,
-      color: cfg.color ?? "#f97316",
+      // match what the 2D view actually renders for this element kind
+      color: cfg.color ?? (el.kind === "character" ? STAGE_COLORS.character : STAGE_COLORS.prop),
       widthMm: cfg.widthMm,
       heightMm: cfg.heightMm,
     };

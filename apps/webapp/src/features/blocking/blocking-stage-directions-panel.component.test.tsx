@@ -14,9 +14,6 @@ import {
 vi.mock("./blocking-visual-preview.component", () => ({
   default: () => <div data-testid="visual-preview" />,
 }));
-vi.mock("./blocking-configuration-preview.component", () => ({
-  default: () => <div data-testid="config-preview" />,
-}));
 
 const characters = [
   { id: "c1", label: "DORANTE" },
@@ -61,8 +58,11 @@ describe("BlockingStageDirectionsPanel (#210)", () => {
     renderPanel({ state: withChar });
     const onStageRow = screen.getByRole("button", { name: "DORANTE" });
     expect(onStageRow.querySelector('[class*="layerSingle"]')).toBeTruthy();
+    // each on-stage row shows a mini rendering of the active configuration on the far right
+    expect(within(onStageRow).getByTestId("visual-preview")).toBeTruthy();
     const offStageRow = screen.getByRole("button", { name: "CLÉON" });
     expect(offStageRow.querySelector('[class*="layerSingle"]')).toBeNull();
+    expect(within(offStageRow).queryByTestId("visual-preview")).toBeNull();
     expect(screen.queryByText(/not on stage/)).toBeNull();
   });
 
@@ -302,7 +302,10 @@ describe("BlockingStageDirectionsPanel (#210)", () => {
     const withProp = createProp(createEmptyStagePlanState("Acte I"), "Table", 250);
     const props = renderPanel({ state: withProp });
     fireEvent.click(screen.getByText("Props"));
-    fireEvent.click(screen.getByRole("button", { name: "Table" }));
+    const propRow = screen.getByRole("button", { name: "Table" });
+    // prop rows show the active configuration visual on the far right
+    expect(within(propRow).getByTestId("visual-preview")).toBeTruthy();
+    fireEvent.click(propRow);
     expect(props.onSelect).toHaveBeenCalledWith(withProp.elements[0].id);
     // props have no off-stage pool: "Add to stage" is disabled, Create does the creation
     expect(screen.getByRole("button", { name: "Add to stage" }).disabled).toBe(true);
@@ -342,8 +345,8 @@ describe("configuration switcher in Details (#238)", () => {
     render(<BlockingStageDirectionsPanel {...props} />);
     fireEvent.click(screen.getByText("Props"));
     const details = screen.getByText("Details").parentElement!;
-    // preview shown, and the combobox shows the active configuration
-    expect(within(details).getByTestId("config-preview")).toBeTruthy();
+    // no big preview in Details anymore; the combobox shows the active configuration
+    expect(within(details).queryByTestId("config-preview")).toBeNull();
     const combobox = screen.getByRole("button", { name: "Configuration" });
     expect(combobox.textContent).toContain("Default");
     // open the dropdown and switch to the folded configuration
@@ -387,6 +390,14 @@ describe("configuration switcher in Details (#238)", () => {
     // remove: enabled with 2 configs, calls onRemoveConfiguration with the active one
     fireEvent.click(screen.getByRole("button", { name: "Remove configuration" }));
     expect(props.onRemoveConfiguration).toHaveBeenCalledWith(propId, defaultCfgId);
+  });
+
+  it("editing a character configuration shows the character color, not the prop default", () => {
+    const withChar = addCharacter(createEmptyStagePlanState("Acte I"), characters[0]);
+    renderPanel({ state: withChar, selectedId: "char-c1" });
+    fireEvent.click(screen.getByRole("button", { name: "Edit configuration" }));
+    const colorInput = screen.getByLabelText("Color") as HTMLInputElement;
+    expect(colorInput.value).toBe("#3b82f6");
   });
 
   it("remove configuration is disabled when only one configuration remains", () => {
