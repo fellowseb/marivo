@@ -114,6 +114,30 @@ describe("BlockingStageDirectionsPanel (#210)", () => {
     expect(within(details).getByText("Orientation: 0°")).toBeTruthy();
   });
 
+  it("details show live position/orientation while the marker is being dragged", () => {
+    const withChar = addCharacter(createEmptyStagePlanState("Acte I"), characters[0]);
+    const props = {
+      state: withChar,
+      characters,
+      selectedId: "char-c1" as string | null,
+      onSelect: vi.fn(),
+      onAddCharacter: vi.fn(),
+      onCreateProp: vi.fn(),
+      onDeleteSelected: vi.fn(),
+    };
+    const { rerender } = render(<BlockingStageDirectionsPanel {...props} />);
+    // simulate a drag in progress (uncommitted patch coming from the 2D view)
+    rerender(
+      <BlockingStageDirectionsPanel
+        {...props}
+        livePatch={{ id: "char-c1", xMm: 1250, yMm: 2000, rotationDeg: 90 }}
+      />,
+    );
+    const details = screen.getByText("Details").parentElement!;
+    expect(within(details).getByText("Position: 1250 mm, 2000 mm")).toBeTruthy();
+    expect(within(details).getByText("Orientation: 90°")).toBeTruthy();
+  });
+
   it("clears the Details section when the canvas selection is cleared (ESC on the 2D view)", () => {
     const withChar = addCharacter(createEmptyStagePlanState("Acte I"), characters[0]);
     const props = {

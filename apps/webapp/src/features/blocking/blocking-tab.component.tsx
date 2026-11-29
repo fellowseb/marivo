@@ -15,6 +15,7 @@ import { addCharacter, createProp, removeElement, type ScriptCharacter } from ".
 import { useStagePlan } from "./use-stage-plan";
 import { buildInitialTracks, timelineDurationMs } from "./blocking-timeline.lib";
 import { CUE_KIND_ORDER, type CueKind } from "./blocking.models";
+import type { StagePlanState } from "./stage-plan.models";
 import { PRELOAD_MS, TIMELINE_PX_PER_MS } from "./blocking.config";
 import styles from "./blocking-tab.module.css";
 
@@ -79,6 +80,18 @@ function BlockingTab() {
   );
 
   const [tracks, setTracks] = useState(() => buildInitialTracks(lines, trackLabels));
+  // live (uncommitted) position/orientation of the element being dragged or
+  // transformed on the 2D view — shown in the stage directions Details panel
+  const [livePatch, setLivePatch] = useState<{
+    id: string;
+    xMm?: number;
+    yMm?: number;
+    rotationDeg?: number;
+  } | null>(null);
+  const handleCommit = (next: StagePlanState) => {
+    stage.commit(next);
+    setLivePatch(null);
+  };
   const totalMs = timelineDurationMs(tracks);
 
   // the drawn window is exactly centered on the playhead (red line stays in
@@ -251,7 +264,8 @@ function BlockingTab() {
                 state={stage.state}
                 selectedId={stage.selectedId}
                 onSelect={stage.setSelectedId}
-                onCommit={stage.commit}
+                onCommit={handleCommit}
+                onLiveChange={(id, patch) => setLivePatch({ id, ...patch })}
                 snapEnabled={stage.snapEnabled}
                 gridMm={stage.gridMm}
                 saving={stage.saving}
@@ -282,6 +296,7 @@ function BlockingTab() {
             onAddCharacter={handleAddCharacter}
             onCreateProp={handleCreateProp}
             onDeleteSelected={handleDeleteSelected}
+            livePatch={livePatch}
             onClose={() => setShowStageDirectionsPanel(false)}
           />
         ) : null}

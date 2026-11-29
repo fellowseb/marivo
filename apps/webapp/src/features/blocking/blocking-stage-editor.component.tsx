@@ -17,6 +17,8 @@ export interface BlockingStageEditorProps {
   onSelect: (id: string | null) => void;
   /** apply a new plan state (undo stack + autosave) */
   onCommit: (next: StagePlanState) => void;
+  /** live (uncommitted) position/orientation while dragging/transforming */
+  onLiveChange?: (id: string, patch: { xMm?: number; yMm?: number; rotationDeg?: number }) => void;
   snapEnabled: boolean;
   gridMm: number;
   saving: boolean;
@@ -147,6 +149,7 @@ export function BlockingStageEditor(props: BlockingStageEditorProps) {
         onSelect={props.onSelect}
         onMove={handleMove}
         onTransformEnd={handleTransformEnd}
+        onLiveChange={props.onLiveChange}
         onKeyDown={handleKeyDown}
       />
       {/* visually-hidden textual representation: Tab-accessible element list */}

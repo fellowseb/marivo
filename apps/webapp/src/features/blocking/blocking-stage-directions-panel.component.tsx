@@ -16,6 +16,8 @@ interface BlockingStageDirectionsPanelProps {
   onAddCharacter: (c: ScriptCharacter) => void;
   onCreateProp: () => void;
   onDeleteSelected: () => void;
+  /** live (uncommitted) position/orientation of the element being dragged */
+  livePatch?: { id: string; xMm?: number; yMm?: number; rotationDeg?: number } | null;
   onClose?: () => void;
 }
 
@@ -121,8 +123,18 @@ export function BlockingStageDirectionsPanel(props: BlockingStageDirectionsPanel
   const characterDetails =
     selectedEl?.kind === "character" ? selectedEl.label : selectedCharacter?.label;
   const propDetails = selectedEl?.kind === "prop" ? selectedEl.label : undefined;
-  const characterDetailsEl = selectedEl?.kind === "character" ? selectedEl : undefined;
-  const propDetailsEl = selectedEl?.kind === "prop" ? selectedEl : undefined;
+  // while dragging/transforming on the 2D view, show the live position/orientation
+  const displayEl =
+    selectedEl && props.livePatch?.id === selectedEl.id
+      ? {
+          ...selectedEl,
+          xMm: props.livePatch.xMm ?? selectedEl.xMm,
+          yMm: props.livePatch.yMm ?? selectedEl.yMm,
+          rotationDeg: props.livePatch.rotationDeg ?? selectedEl.rotationDeg,
+        }
+      : selectedEl;
+  const characterDetailsEl = displayEl?.kind === "character" ? displayEl : undefined;
+  const propDetailsEl = displayEl?.kind === "prop" ? displayEl : undefined;
 
   // position (top-left, mm) + orientation (deg) of the selected stage element
   const detailsMeta = (el: StageElement | undefined) =>

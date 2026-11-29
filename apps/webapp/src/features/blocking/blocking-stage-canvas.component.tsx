@@ -62,6 +62,8 @@ export interface StageCanvasProps {
       heightMm?: number;
     },
   ) => void;
+  /** live (uncommitted) position/orientation while dragging/transforming */
+  onLiveChange?: (id: string, patch: { xMm?: number; yMm?: number; rotationDeg?: number }) => void;
   onKeyDown?: (e: KeyboardEvent<HTMLDivElement>) => void;
 }
 
@@ -291,9 +293,23 @@ export function BlockingStageCanvas(props: StageCanvasProps) {
         e.cancelBubble = true;
         props.onSelect(el.id);
       },
+      onDragMove: (e: Konva.KonvaEventObject<DragEvent>) => {
+        props.onLiveChange?.(el.id, {
+          xMm: Math.round(e.target.x()) - w / 2,
+          yMm: Math.round(e.target.y()) - h / 2,
+        });
+      },
       onDragEnd: (e: Konva.KonvaEventObject<DragEvent>) => {
         // node x/y is the center; the model stores the top-left corner
         props.onMove(el.id, Math.round(e.target.x()) - w / 2, Math.round(e.target.y()) - h / 2);
+      },
+      onTransform: (e: Konva.KonvaEventObject<Event>) => {
+        const node = e.target as Konva.Shape;
+        props.onLiveChange?.(el.id, {
+          xMm: Math.round(node.x()) - w / 2,
+          yMm: Math.round(node.y()) - h / 2,
+          rotationDeg: Math.round(node.rotation()),
+        });
       },
       onTransformEnd: (e: Konva.KonvaEventObject<Event>) => {
         const node = e.target as Konva.Shape;
