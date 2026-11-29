@@ -44,6 +44,19 @@
   "scriptStrip": {
     "label": "Current line"
   },
+  "visuals": {
+    "propRect": "Generic shape",
+    "propTable": "Table",
+    "propTableFolded": "Folded table",
+    "propChair": "Chair",
+    "propCandelabra": "Candelabra",
+    "characterBase": "Base marker",
+    "characterWig": "Wig",
+    "characterScarf": "Scarf",
+    "characterHat": "Hat",
+    "characterDress": "Dress",
+    "characterWeddingDress": "Wedding dress"
+  },
   "toolbar": {
     "undo": "Undo",
     "redo": "Redo",

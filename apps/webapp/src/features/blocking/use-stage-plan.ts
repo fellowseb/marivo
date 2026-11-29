@@ -8,6 +8,7 @@ import {
   commitHistory,
   createEmptyStagePlanState,
   ensureCharactersOnStage,
+  ensureStateConfigurations,
   initHistory,
   redoHistory,
   undoHistory,
@@ -89,8 +90,10 @@ export function useStagePlan(
     if (serverPlan) {
       initializedRef.current = true;
       versionRef.current = serverPlan.version;
-      savedRef.current = serverPlan.state;
-      setHistory(initHistory(ensureCharactersOnStage(serverPlan.state, characters)));
+      // migrate pre-#238 elements: each gets a default configuration
+      const migrated = ensureStateConfigurations(serverPlan.state);
+      savedRef.current = migrated;
+      setHistory(initHistory(ensureCharactersOnStage(migrated, characters)));
     } else if (planQuery.isError) {
       initializedRef.current = true;
       versionRef.current = 1;

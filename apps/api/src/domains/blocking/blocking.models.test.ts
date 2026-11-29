@@ -1,0 +1,87 @@
+import { describe, it, expect } from "vitest";
+import { ElementConfigurationSchema, StageElementSchema } from "./blocking.models.ts";
+
+const baseElement = {
+  id: "prop-1",
+  kind: "prop" as const,
+  label: "Table",
+  parentId: null,
+  xMm: 1000,
+  yMm: 2000,
+  layer: "props" as const,
+};
+
+describe("ElementConfigurationSchema (#238)", () => {
+  it("accepts a full configuration", () => {
+    const res = ElementConfigurationSchema.safeParse({
+      id: "cfg-1",
+      name: "TABLE DÉPLIÉE",
+      description: "open table",
+      visualId: "prop-table",
+      color: "#8b5a2b",
+      widthMm: 3000,
+      heightMm: 1000,
+    });
+    expect(res.success).toBe(true);
+  });
+
+  it("rejects non-integer or negative dimensions", () => {
+    const res = ElementConfigurationSchema.safeParse({
+      id: "cfg-1",
+      name: "Bad",
+      visualId: "prop-rect",
+      widthMm: 100.5,
+      heightMm: -10,
+    });
+    expect(res.success).toBe(false);
+  });
+});
+
+describe("StageElementSchema configurations (#238)", () => {
+  it("still parses legacy elements without configurations (pre-#238 rows)", () => {
+    const res = StageElementSchema.safeParse(baseElement);
+    expect(res.success).toBe(true);
+    if (res.success) {
+      expect(res.data.configurations).toBeUndefined();
+      expect(res.data.activeConfigurationId).toBeUndefined();
+    }
+  });
+
+  it("parses an element with configurations and an active configuration id", () => {
+    const res = StageElementSchema.safeParse({
+      ...baseElement,
+      configurations: [
+        {
+          id: "cfg-a",
+          name: "TABLE DÉPLIÉE",
+          visualId: "prop-table",
+          widthMm: 3000,
+          heightMm: 1000,
+        },
+        {
+          id: "cfg-b",
+          name: "TABLE REPLIÉE",
+          visualId: "prop-table-folded",
+          widthMm: 1000,
+          heightMm: 1000,
+        },
+      ],
+      activeConfigurationId: "cfg-b",
+    });
+    expect(res.success).toBe(true);
+    if (res.success) {
+      expect(res.data.configurations).toHaveLength(2);
+      expect(res.data.activeConfigurationId).toBe("cfg-b");
+    }
+  });
+
+  it("rejects an element whose configuration is invalid", () => {
+    const res = StageElementSchema.safeParse({
+      ...baseElement,
+      configurations: [
+        { id: "cfg-a", name: "", visualId: "prop-table", widthMm: 3000, heightMm: 1000 },
+      ],
+    });
+    expect(res.success).toBe(false);
+  });
+});

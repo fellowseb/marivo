@@ -12,7 +12,7 @@ import {
 import type Konva from "konva";
 import DotsLoader from "../../components/dots-loader.component";
 import { STAGE_COLORS, STAGE_VIEW_MARGIN_PX } from "./blocking.config";
-import { fitScalePxPerMm, snapMmToGrid } from "./stage-state.lib";
+import { activeConfiguration, fitScalePxPerMm, snapMmToGrid } from "./stage-state.lib";
 import type { StagePlanState } from "./stage-plan.models";
 import styles from "./blocking-stage-viewer.module.css";
 
@@ -267,8 +267,14 @@ export function BlockingStageCanvas(props: StageCanvasProps) {
     // the model stores the top-left corner (xMm, yMm); Konva rotates around
     // the node origin, so we place the origin at the element CENTER via
     // offsetX/offsetY — rotation and resize then pivot around the center
-    const w = el.widthMm ?? 800;
-    const h = el.heightMm ?? 600;
+    // the active configuration (#238) drives the rendered dimensions/color
+    const cfg = activeConfiguration(el);
+    const w = cfg?.widthMm ?? el.widthMm ?? 800;
+    const h = cfg?.heightMm ?? el.heightMm ?? 600;
+    const bodyColor =
+      el.kind === "character"
+        ? (cfg?.color ?? STAGE_COLORS.character)
+        : (cfg?.color ?? el.color ?? STAGE_COLORS.prop);
     const common = {
       id: el.id,
       x: el.xMm + w / 2,
@@ -356,7 +362,7 @@ export function BlockingStageCanvas(props: StageCanvasProps) {
             width={2 * r}
             height={r * 0.7}
             cornerRadius={r * 0.35}
-            fill={STAGE_COLORS.character}
+            fill={bodyColor}
             stroke={stroke}
             strokeWidth={strokeWidth}
           />
@@ -401,7 +407,7 @@ export function BlockingStageCanvas(props: StageCanvasProps) {
           y={-h / 2}
           width={w}
           height={h}
-          fill={el.color ?? STAGE_COLORS.prop}
+          fill={bodyColor}
           stroke={stroke}
           strokeWidth={strokeWidth}
           cornerRadius={80}

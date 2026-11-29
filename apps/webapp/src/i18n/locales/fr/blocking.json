@@ -44,6 +44,19 @@
   "scriptStrip": {
     "label": "Réplique en cours"
   },
+  "visuals": {
+    "propRect": "Forme générique",
+    "propTable": "Table",
+    "propTableFolded": "Table pliée",
+    "propChair": "Chaise",
+    "propCandelabra": "Candelabre",
+    "characterBase": "Marqueur de base",
+    "characterWig": "Perruque",
+    "characterScarf": "Écharpe",
+    "characterHat": "Chapeau",
+    "characterDress": "Robe",
+    "characterWeddingDress": "Robe de mariée"
+  },
   "toolbar": {
     "undo": "Annuler",
     "redo": "Rétablir",

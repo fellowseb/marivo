@@ -4,6 +4,7 @@ import {
   CHARACTER_RADIUS_MM,
   DEFAULT_STAGE_GRID_MM,
   WALL_THICKNESS_MM,
+  addCharacter,
   addElement,
   commitHistory,
   createDefaultBackground,
@@ -20,10 +21,16 @@ import {
   removeElement,
   removeGroup,
   resizeElement,
+  setActiveConfiguration,
   setRotation,
   snapMmToGrid,
   undoHistory,
   updateElement,
+  activeConfiguration,
+  addConfiguration,
+  createConfiguration,
+  ensureStateConfigurations,
+  DEFAULT_CHARACTER_CONFIG_NAME,
   type StageElement,
 } from "./stage-state.lib";
 
@@ -216,5 +223,58 @@ describe("stage-state lib (#210)", () => {
     h = commitHistory(h, s2); // branching clears the future
     expect(h.future).toEqual([]);
     expect(redoHistory(h).present).toBe(s2); // no-op at the top
+  });
+});
+
+describe("element configurations (#238)", () => {
+  it("createProp creates a default configuration and marks it active", () => {
+    const s = createProp(createEmptyStagePlanState("P"), "Table", DEFAULT_STAGE_GRID_MM);
+    const el = s.elements[0];
+    expect(el.configurations).toHaveLength(1);
+    expect(el.activeConfigurationId).toBe(el.configurations![0].id);
+    expect(activeConfiguration(el)?.visualId).toBe("prop-rect");
+    expect(el.widthMm).toBe(el.configurations![0].widthMm);
+  });
+
+  it("addCharacter auto-creates the 'Main costume' configuration", () => {
+    const s = addCharacter(createEmptyStagePlanState("P"), { id: "c1", label: "DORANTE" });
+    const el = findElement(s, "char-c1")!;
+    expect(activeConfiguration(el)?.name).toBe(DEFAULT_CHARACTER_CONFIG_NAME);
+    expect(activeConfiguration(el)?.visualId).toBe("character-base");
+  });
+
+  it("ensureStateConfigurations migrates legacy elements without configurations", () => {
+    const legacy = createEmptyStagePlanState("P");
+    const withLegacyEl = addElement(legacy, char("char-c1", "c1"));
+    const migrated = ensureStateConfigurations(withLegacyEl);
+    const el = findElement(migrated, "char-c1")!;
+    expect(el.configurations).toHaveLength(1);
+    expect(el.activeConfigurationId).toBe(el.configurations![0].id);
+    // already-migrated state is returned unchanged
+    expect(ensureStateConfigurations(migrated)).toBe(migrated);
+  });
+
+  it("setActiveConfiguration switches dims/color of the element", () => {
+    let s = createProp(createEmptyStagePlanState("P"), "Table", DEFAULT_STAGE_GRID_MM);
+    const el = s.elements[0];
+    const folded = createConfiguration({
+      name: "TABLE REPLIÉE",
+      visualId: "prop-table-folded",
+      color: "#111111",
+      widthMm: 1000,
+      heightMm: 1000,
+    });
+    s = addConfiguration(s, el.id, folded);
+    // adding a second config does not change the active one
+    expect(findElement(s, el.id)!.activeConfigurationId).toBe(el.activeConfigurationId);
+    s = setActiveConfiguration(s, el.id, folded.id);
+    const after = findElement(s, el.id)!;
+    expect(after.activeConfigurationId).toBe(folded.id);
+    expect(after.widthMm).toBe(1000);
+    expect(after.heightMm).toBe(1000);
+    expect(after.color).toBe("#111111");
+    expect(activeConfiguration(after)?.name).toBe("TABLE REPLIÉE");
+    // unknown configuration id is a no-op
+    expect(setActiveConfiguration(s, el.id, "cfg-nope")).toBe(s);
   });
 });
