@@ -349,9 +349,9 @@ export function BlockingStageCanvas(props: StageCanvasProps) {
           {/* pill-shaped shoulders, ACROSS the facing direction (long axis in x,
               90° from the arrow which points +y at rotation 0) */}
           <Rect
-            x={-r * 0.75}
+            x={-r}
             y={-r * 0.35}
-            width={r * 1.5}
+            width={2 * r}
             height={r * 0.7}
             cornerRadius={r * 0.35}
             fill={STAGE_COLORS.character}
