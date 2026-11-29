@@ -1,6 +1,7 @@
 import { useTranslation } from "react-i18next";
 import Button from "../../components/button.component";
 import Panel from "../../components/panel.component";
+import styles from "./blocking-playback-panel.module.css";
 
 interface BlockingPlaybackPanelProps {
   playing: boolean;
@@ -10,16 +11,30 @@ interface BlockingPlaybackPanelProps {
   onClose?: () => void;
 }
 
-/** Playback panel: play/pause, stop, jump-to-current-line controls. */
+/** Playback panel: one row of icon-only controls (tooltipped), play/pause shows a pushed state. */
 export function BlockingPlaybackPanel(props: BlockingPlaybackPanelProps) {
   const { t } = useTranslation("blocking");
+  const playLabel = props.playing ? t("controls.pause") : t("controls.play");
+  const stopLabel = t("controls.stop");
+  const jumpLabel = t("controls.jumpToLine");
   return (
     <Panel title={t("panels.playback")} icon="voiceRecording" onClose={props.onClose}>
-      <Button onClick={props.onPlayPause} icon="next">
-        {props.playing ? t("controls.pause") : t("controls.play")}
-      </Button>
-      <Button onClick={props.onStop}>{t("controls.stop")}</Button>
-      <Button onClick={props.onJumpToLine}>{t("controls.jumpToLine")}</Button>
+      <div className={styles.controls}>
+        <Button
+          icon="play"
+          ariaLabel={playLabel}
+          title={playLabel}
+          active={props.playing}
+          onClick={props.onPlayPause}
+        />
+        <Button icon="stop" ariaLabel={stopLabel} title={stopLabel} onClick={props.onStop} />
+        <Button
+          icon="skipBack"
+          ariaLabel={jumpLabel}
+          title={jumpLabel}
+          onClick={props.onJumpToLine}
+        />
+      </div>
     </Panel>
   );
 }

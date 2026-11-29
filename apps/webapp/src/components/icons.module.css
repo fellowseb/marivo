@@ -201,3 +201,19 @@
 .chevronRightDouble {
   mask-image: url("/src/assets/chevron-right-double.svg");
 }
+
+.play {
+  mask-image: url("/src/assets/icons/play.svg");
+}
+
+.stop {
+  mask-image: url("/src/assets/icons/stop.svg");
+}
+
+.skipBack {
+  mask-image: url("/src/assets/icons/skip-back.svg");
+}
+
+.skipForward {
+  mask-image: url("/src/assets/icons/skip-forward.svg");
+}
