@@ -6,7 +6,6 @@ import Panel from "../../components/panel.component";
 import Select, { type SelectItem } from "../../components/select.component";
 import Tabs from "../../components/tabs.component";
 import Combobox from "../../components/combobox.component";
-import ConfigurationPreview from "./blocking-configuration-preview.component";
 import VisualPreview from "./blocking-visual-preview.component";
 import ConfigurationDialog, {
   type ConfigurationDialogValues,
@@ -223,63 +222,51 @@ export function BlockingStageDirectionsPanel(props: BlockingStageDirectionsPanel
     const configs = el.configurations ?? [];
     return (
       <div className={styles.detailsMeta}>
-        <div className={styles.configRow}>
-          <ConfigurationPreview el={el} />
-          <div className={styles.configInfo}>
-            <div className={styles.configNameRow}>
-              <span>{t("panels.configuration")}</span>
-              {cfg ? (
-                <span className={styles.configActions}>
-                  <Button
-                    icon="new"
-                    ariaLabel={t("configurationDialog.add")}
-                    title={t("configurationDialog.add")}
-                    onClick={() => setDialog({ mode: "add", elementId: el.id, kind: el.kind })}
-                  />
-                  <Button
-                    icon="settings"
-                    ariaLabel={t("configurationDialog.edit")}
-                    title={t("configurationDialog.edit")}
-                    onClick={() =>
-                      setDialog({ mode: "edit", elementId: el.id, configurationId: cfg.id })
-                    }
-                  />
-                  <Button
-                    icon="delete"
-                    ariaLabel={t("configurationDialog.remove")}
-                    title={t("configurationDialog.remove")}
-                    disabled={configs.length <= 1}
-                    onClick={() => props.onRemoveConfiguration(el.id, cfg.id)}
-                  />
-                </span>
-              ) : null}
-            </div>
-            {configs.length > 0 ? (
-              <Combobox
-                ariaLabel={t("panels.configuration")}
-                options={configs.map((c) => ({
-                  id: c.id,
-                  label: c.name,
-                  // mini rendering of the configuration on the far right of each option
-                  suffix: (
-                    <VisualPreview
-                      kind={el.kind}
-                      visualId={c.visualId}
-                      color={
-                        c.color ??
-                        (el.kind === "character" ? STAGE_COLORS.character : STAGE_COLORS.prop)
-                      }
-                      widthMm={c.widthMm}
-                      heightMm={c.heightMm}
-                      sizePx={22}
-                    />
-                  ),
-                }))}
-                value={el.activeConfigurationId ?? configs[0].id}
-                onChange={(configurationId) => props.onSwitchConfiguration(el.id, configurationId)}
-              />
+        <div className={styles.configInfo}>
+          <div className={styles.configNameRow}>
+            <span>{t("panels.configuration")}</span>
+            {cfg ? (
+              <span className={styles.configActions}>
+                <Button
+                  icon="new"
+                  size="small"
+                  ariaLabel={t("configurationDialog.add")}
+                  title={t("configurationDialog.add")}
+                  onClick={() => setDialog({ mode: "add", elementId: el.id, kind: el.kind })}
+                />
+                <Button
+                  icon="settings"
+                  size="small"
+                  ariaLabel={t("configurationDialog.edit")}
+                  title={t("configurationDialog.edit")}
+                  onClick={() =>
+                    setDialog({ mode: "edit", elementId: el.id, configurationId: cfg.id })
+                  }
+                />
+                <Button
+                  icon="delete"
+                  size="small"
+                  ariaLabel={t("configurationDialog.remove")}
+                  title={t("configurationDialog.remove")}
+                  disabled={configs.length <= 1}
+                  onClick={() => props.onRemoveConfiguration(el.id, cfg.id)}
+                />
+              </span>
             ) : null}
           </div>
+          {configs.length > 0 ? (
+            <Combobox
+              ariaLabel={t("panels.configuration")}
+              options={configs.map((c) => ({
+                id: c.id,
+                label: c.name,
+                // mini rendering of the configuration on the far right of each option
+                suffix: configVisual(el.kind, c, el),
+              }))}
+              value={el.activeConfigurationId ?? configs[0].id}
+              onChange={(configurationId) => props.onSwitchConfiguration(el.id, configurationId)}
+            />
+          ) : null}
         </div>
         <div>{t("panels.position", { x: el.xMm, y: el.yMm })}</div>
         <div>{t("panels.orientation", { deg: el.rotationDeg ?? 0 })}</div>
@@ -287,22 +274,62 @@ export function BlockingStageDirectionsPanel(props: BlockingStageDirectionsPanel
     );
   };
 
+  // mini rendering of a configuration, used as the far-right suffix of list
+  // rows and combobox options (#238)
+  const configVisual = (
+    kind: "character" | "prop",
+    cfg: { visualId: string; color?: string; widthMm: number; heightMm: number } | undefined,
+    el: StageElement | undefined,
+  ) => (
+    <VisualPreview
+      kind={kind}
+      visualId={cfg?.visualId ?? (kind === "character" ? "character-base" : "prop-rect")}
+      color={
+        cfg?.color ??
+        (el
+          ? el.kind === "character"
+            ? STAGE_COLORS.character
+            : (el.color ?? STAGE_COLORS.prop)
+          : kind === "character"
+            ? STAGE_COLORS.character
+            : STAGE_COLORS.prop)
+      }
+      widthMm={cfg?.widthMm ?? el?.widthMm ?? 800}
+      heightMm={cfg?.heightMm ?? el?.heightMm ?? 600}
+      sizePx={22}
+    />
+  );
+
   const charactersItems: SelectItem[] = allCharacters.map((c) => {
     const markerId = charMarkerId(c.id);
-    const onStage = Boolean(findElement(state, markerId));
+    const marker = findElement(state, markerId);
+    const onStage = Boolean(marker);
     const isSel = selectedId === markerId || (pendingCharId === c.id && !onStage);
     return {
       id: c.id,
       label: c.label,
       selected: isSel,
-      // layer icon on the far right when the character has a marker in the 2D view
-      suffix: onStage ? <Icon value="layerSingle" size="small" mode="primary" /> : undefined,
+      suffix: marker ? (
+        <span className={styles.itemSuffix}>
+          <Icon value="layerSingle" size="small" mode="primary" />
+          {configVisual("character", activeConfiguration(marker), marker)}
+        </span>
+      ) : undefined,
     };
   });
 
   const propsItems: SelectItem[] = state.elements
     .filter((el): el is StageElement & { kind: "prop" } => el.kind === "prop")
-    .map((el) => ({ id: el.id, label: el.label, selected: selectedId === el.id }));
+    .map((el) => ({
+      id: el.id,
+      label: el.label,
+      selected: selectedId === el.id,
+      suffix: (
+        <span className={styles.itemSuffix}>
+          {configVisual("prop", activeConfiguration(el), el)}
+        </span>
+      ),
+    }));
 
   const charactersContent: ReactNode = (
     <div className={styles.tabContent}>
