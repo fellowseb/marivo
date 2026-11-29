@@ -221,3 +221,52 @@ def test_missing_prompt_file_raises_parse_error(monkeypatch):
 
     with pytest.raises(ParseError, match="cannot read prompt file"):
         parser.parse_script("hello", "drama", "modern")
+
+
+def test_parse_script_accepts_list_content_parts(monkeypatch):
+    """The API may return message.content as a list of parts; join the text parts."""
+    parser, _, client = build_parser(monkeypatch)
+    response = MagicMock()
+    response.choices = [
+        MagicMock(message=MagicMock(content=[{"type": "text", "text": GOOD_CONTENT}]))
+    ]
+    client.chat.complete.return_value = response
+
+    metadata, csv_data = parser.parse_script("hello script", "drama, comedy", "modern")
+
+    assert metadata["title"] == "T"
+    assert "chartext" in csv_data
+
+
+def test_parse_script_accepts_string_list_content(monkeypatch):
+    """Content parts may also arrive as plain strings."""
+    parser, _, client = build_parser(monkeypatch)
+    response = MagicMock()
+    response.choices = [MagicMock(message=MagicMock(content=[GOOD_CONTENT]))]
+    client.chat.complete.return_value = response
+
+    metadata, _ = parser.parse_script("hello script", "drama, comedy", "modern")
+    assert metadata["title"] == "T"
+
+
+def test_parse_script_accepts_chunk_objects_with_text_attr(monkeypatch):
+    """Content parts may be pydantic chunks (TextChunk has .text; ThinkChunk is skipped)."""
+    parser, _, client = build_parser(monkeypatch)
+
+    class TextChunk:
+        def __init__(self, text):
+            self.text = text
+
+    class ThinkChunk:
+        def __init__(self):
+            self.thinking = "reasoning..."
+
+    response = MagicMock()
+    response.choices = [
+        MagicMock(message=MagicMock(content=[ThinkChunk(), TextChunk(GOOD_CONTENT)]))
+    ]
+    client.chat.complete.return_value = response
+
+    metadata, csv_data = parser.parse_script("hello script", "drama, comedy", "modern")
+    assert metadata["title"] == "T"
+    assert "chartext" in csv_data

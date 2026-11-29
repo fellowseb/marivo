@@ -254,6 +254,21 @@ class MistralParser:
                 )
                 choices = getattr(response, "choices", None)
                 content = choices[0].message.content if choices else None
+                # the API may return content as a list of parts: plain strings,
+                # dicts ([{"type": "text", "text": ...}]) or pydantic chunks
+                # (TextChunk with .text, ThinkChunk to skip)
+                if isinstance(content, list):
+                    parts = []
+                    for part in content:
+                        if isinstance(part, str):
+                            parts.append(part)
+                        elif isinstance(part, dict):
+                            parts.append(str(part.get("text") or ""))
+                        else:
+                            text = getattr(part, "text", None)
+                            if text:
+                                parts.append(str(text))
+                    content = "".join(parts)
                 if not content:
                     raise ParseError(f"empty response content for chunk {chunk_count}")
 
