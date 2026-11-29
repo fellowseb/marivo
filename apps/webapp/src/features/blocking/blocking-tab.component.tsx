@@ -2,11 +2,20 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useScriptContext } from "../script/script.context";
 import { getLineContentForDisplayWithInfo } from "../script/script.utils";
+import { usePlayContext } from "../play-admin/play.context";
 import BlockingScriptStrip from "./blocking-script-strip.component";
 import BlockingTimeline from "./blocking-timeline.component";
+import BlockingStageEditor from "./blocking-stage-editor.component";
 import BlockingStageViewer from "./blocking-stage-viewer.component";
+import BlockingPlaybackPanel from "./blocking-playback-panel.component";
+import BlockingStageDirectionsPanel from "./blocking-stage-directions-panel.component";
+import BlockingViewerPanel from "./blocking-viewer-panel.component";
+import { useBlockingTabToolbar } from "./blocking-tab-toolbar.context";
+import { addCharacter, createProp, removeElement, type ScriptCharacter } from "./stage-state.lib";
+import { useStagePlan } from "./use-stage-plan";
 import { buildInitialTracks, timelineDurationMs } from "./blocking-timeline.lib";
 import { CUE_KIND_ORDER, type CueKind } from "./blocking.models";
+import type { StagePlanState } from "./stage-plan.models";
 import { PRELOAD_MS, TIMELINE_PX_PER_MS } from "./blocking.config";
 import styles from "./blocking-tab.module.css";
 
@@ -18,6 +27,9 @@ import styles from "./blocking-tab.module.css";
 function BlockingTab() {
   const { t } = useTranslation("blocking");
   const scriptContext = useScriptContext();
+  const playContext = usePlayContext();
+  const playUri = playContext?.dataOr(undefined)?.details.uri ?? "";
+  const canWriteStage = Boolean(playContext?.dataOr(undefined)?.permissions?.blockingWrite);
   const [playheadMs, setPlayheadMs] = useState(0);
   const [playing, setPlaying] = useState(false);
   const [viewWindow, setViewWindow] = useState({ startMs: 0, endMs: PRELOAD_MS * 2 });
@@ -68,6 +80,18 @@ function BlockingTab() {
   );
 
   const [tracks, setTracks] = useState(() => buildInitialTracks(lines, trackLabels));
+  // live (uncommitted) position/orientation of the element being dragged or
+  // transformed on the 2D view — shown in the stage directions Details panel
+  const [livePatch, setLivePatch] = useState<{
+    id: string;
+    xMm?: number;
+    yMm?: number;
+    rotationDeg?: number;
+  } | null>(null);
+  const handleCommit = (next: StagePlanState) => {
+    stage.commit(next);
+    setLivePatch(null);
+  };
   const totalMs = timelineDurationMs(tracks);
 
   // the drawn window is exactly centered on the playhead (red line stays in
@@ -162,47 +186,128 @@ function BlockingTab() {
     );
   };
 
-  const stageElements = useMemo(
-    () =>
-      Object.entries(scriptContext.characters).map(([id, name], index) => ({
-        id,
-        label: name,
-        x: 0.2 + 0.6 * ((index * 0.37) % 1),
-        y: 0.3 + 0.4 * ((index * 0.61) % 1),
-      })),
+  const scriptCharacters = useMemo(
+    () => Object.entries(scriptContext.characters).map(([id, label]) => ({ id, label })),
     [scriptContext.characters],
   );
 
+  const stage = useStagePlan(playUri, scriptCharacters, canWriteStage);
+
+  // global undo/redo for the stage plan, exposed to the page toolbar
+  const {
+    setUndoRedo,
+    showPlaybackPanel,
+    setShowPlaybackPanel,
+    showStageDirectionsPanel,
+    setShowStageDirectionsPanel,
+    showViewerPanel,
+    setShowViewerPanel,
+  } = useBlockingTabToolbar();
+  useEffect(() => {
+    setUndoRedo({
+      undo: stage.undo,
+      redo: stage.redo,
+      canUndo: stage.canUndo,
+      canRedo: stage.canRedo,
+    });
+  }, [setUndoRedo, stage.undo, stage.redo, stage.canUndo, stage.canRedo]);
+
+  const handleAddCharacter = (c: ScriptCharacter) => {
+    if (stage.state) stage.commit(addCharacter(stage.state, c));
+  };
+  const handleCreateProp = () => {
+    if (stage.state)
+      stage.commit(
+        createProp(
+          stage.state,
+          `${t("stage.propLabel")} ${stage.state.elements.filter((el) => el.kind === "prop").length + 1}`,
+          stage.gridMm,
+        ),
+      );
+  };
+  const handleDeleteSelected = () => {
+    if (stage.state && stage.selectedId) {
+      stage.commit(removeElement(stage.state, stage.selectedId));
+      stage.setSelectedId(null);
+    }
+  };
+
   return (
     <div className={styles.container}>
-      <div className={styles.stripSection}>
-        <BlockingScriptStrip
-          ref={lineScrollRef}
-          lines={stripLines}
-          currentLineId={currentLineId ?? null}
-          windowStartMs={Math.max(0, viewWindow.startMs - PRELOAD_MS)}
-          windowEndMs={Math.min(totalMs, viewWindow.endMs + PRELOAD_MS)}
-          playing={playing}
-          onPlayPause={handlePlayPause}
-          onStop={handleStop}
-          onJumpToLine={handleJumpToLine}
-          onLineScroll={() => syncScroll(lineScrollRef.current, tracksScrollRef.current)}
-        />
+      <div className={styles.main}>
+        <div className={styles.stripSection}>
+          <BlockingScriptStrip
+            ref={lineScrollRef}
+            lines={stripLines}
+            currentLineId={currentLineId ?? null}
+            windowStartMs={Math.max(0, viewWindow.startMs - PRELOAD_MS)}
+            windowEndMs={Math.min(totalMs, viewWindow.endMs + PRELOAD_MS)}
+            onLineScroll={() => syncScroll(lineScrollRef.current, tracksScrollRef.current)}
+          />
+        </div>
+        <div className={styles.timelineSection}>
+          <BlockingTimeline
+            tracks={tracks}
+            playheadMs={playheadMs}
+            windowStartMs={viewWindow.startMs}
+            lineLabels={lineLabels}
+            windowEndMs={viewWindow.endMs}
+            onToggleTrack={handleToggleTrack}
+            scrollRef={tracksScrollRef}
+            onScroll={() => syncScroll(tracksScrollRef.current, lineScrollRef.current)}
+          />
+        </div>
+        <div className={styles.stageSection}>
+          {stage.state ? (
+            canWriteStage ? (
+              <BlockingStageEditor
+                state={stage.state}
+                selectedId={stage.selectedId}
+                onSelect={stage.setSelectedId}
+                onCommit={handleCommit}
+                onLiveChange={(id, patch) => setLivePatch({ id, ...patch })}
+                snapEnabled={stage.snapEnabled}
+                gridMm={stage.gridMm}
+                saving={stage.saving}
+                saveError={stage.saveError}
+              />
+            ) : (
+              <BlockingStageViewer state={stage.state} />
+            )
+          ) : null}
+        </div>
       </div>
-      <div className={styles.timelineSection}>
-        <BlockingTimeline
-          tracks={tracks}
-          playheadMs={playheadMs}
-          windowStartMs={viewWindow.startMs}
-          lineLabels={lineLabels}
-          windowEndMs={viewWindow.endMs}
-          onToggleTrack={handleToggleTrack}
-          scrollRef={tracksScrollRef}
-          onScroll={() => syncScroll(tracksScrollRef.current, lineScrollRef.current)}
-        />
-      </div>
-      <div className={styles.stageSection}>
-        <BlockingStageViewer elements={stageElements} />
+      <div className={styles.panels}>
+        {showPlaybackPanel ? (
+          <BlockingPlaybackPanel
+            playing={playing}
+            playheadMs={playheadMs}
+            onPlayPause={handlePlayPause}
+            onStop={handleStop}
+            onJumpToLine={handleJumpToLine}
+            onClose={() => setShowPlaybackPanel(false)}
+          />
+        ) : null}
+        {showStageDirectionsPanel && stage.state ? (
+          <BlockingStageDirectionsPanel
+            state={stage.state}
+            characters={scriptCharacters}
+            selectedId={stage.selectedId}
+            onSelect={stage.setSelectedId}
+            onAddCharacter={handleAddCharacter}
+            onCreateProp={handleCreateProp}
+            onDeleteSelected={handleDeleteSelected}
+            livePatch={livePatch}
+            onClose={() => setShowStageDirectionsPanel(false)}
+          />
+        ) : null}
+        {showViewerPanel ? (
+          <BlockingViewerPanel
+            snapEnabled={stage.snapEnabled}
+            onToggleSnap={stage.toggleSnap}
+            onClose={() => setShowViewerPanel(false)}
+          />
+        ) : null}
       </div>
     </div>
   );

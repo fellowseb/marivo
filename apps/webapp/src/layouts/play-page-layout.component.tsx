@@ -8,7 +8,7 @@ import { MenuBar } from "../components/menubar.component";
 import Toolbar from "../components/toolbar.component";
 import { PlayPageBreadcrumbs } from "../features/play-admin/play-page.component";
 import { ScriptToolbar } from "../features/script-edition/script-tab-toolbar";
-import { BLOCKING_TOOLBAR } from "../features/blocking/blocking-tab-toolbar";
+import { BlockingToolbar } from "../features/blocking/blocking-tab-toolbar";
 import { MEMORIZE_TOOLBAR } from "../features/lines-memorization/memorize-tab-toolbar";
 import DotsLoader from "../components/dots-loader.component";
 import PageNotFound from "../components/page-not-found.component";
@@ -51,7 +51,7 @@ function PlayPageLayout(props: PropsWithChildren) {
         playContext?.isOk() ? (
           <Routes>
             <Route path={`script`} element={<ScriptToolbar />} />
-            <Route path={`blocking`} element={<Toolbar definition={BLOCKING_TOOLBAR} />} />
+            <Route path={`blocking`} element={<BlockingToolbar />} />
             <Route path={`memorize`} element={<Toolbar definition={MEMORIZE_TOOLBAR} />} />
           </Routes>
         ) : null

@@ -53,3 +53,9 @@
 .button:disabled .icon {
   background-color: var(--color-accent-a47);
 }
+
+.button.active {
+  background-color: var(--color-accent-a33);
+  border-color: var(--color-accent);
+  box-shadow: inset 0 2px 4px rgb(0 0 0 / 0.25);
+}

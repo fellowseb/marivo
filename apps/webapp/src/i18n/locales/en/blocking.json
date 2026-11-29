@@ -3,7 +3,8 @@
     "play": "Play",
     "pause": "Pause",
     "stop": "Stop",
-    "jumpToLine": "Jump to line"
+    "jumpToLine": "Jump to line",
+    "timestamp": "t = {{seconds}}s"
   },
   "tracks": {
     "lineAudio": "Line audio",
@@ -21,9 +22,46 @@
   },
   "stage": {
     "label": "Stage",
-    "title": "Stage viewer"
+    "title": "Stage viewer",
+    "editorTitle": "Stage editor",
+    "addToStage": "Add to stage",
+    "removeFromStage": "Remove from stage",
+    "createCharacter": "Create character",
+    "createProp": "Create prop",
+    "newCharacter": "New character {{n}}",
+    "undo": "Undo",
+    "redo": "Redo",
+    "snap": "Snap to grid",
+    "selectCharacter": "Select a character to add",
+    "noCharacters": "All characters are on stage",
+    "propLabel": "Prop",
+    "saving": "Saving…",
+    "saveError": "Save failed: {{message}}",
+    "elementsList": "Stage elements",
+    "emptyList": "No elements on stage",
+    "selected": "Selected: {{label}}"
   },
   "scriptStrip": {
     "label": "Current line"
+  },
+  "toolbar": {
+    "undo": "Undo",
+    "redo": "Redo",
+    "playback": "Playback",
+    "stageDirections": "Stage directions",
+    "viewer": "Viewer"
+  },
+  "panels": {
+    "playback": "Playback",
+    "stageDirections": "Stage directions",
+    "viewer": "Viewer",
+    "snapToGrid": "Snap to grid",
+    "charactersTab": "Characters",
+    "propsTab": "Props",
+    "details": "Details",
+    "nothingSelected": "Nothing selected",
+    "position": "Position: {{x}} mm, {{y}} mm",
+    "orientation": "Orientation: {{deg}}°",
+    "closePanel": "Close panel"
   }
 }

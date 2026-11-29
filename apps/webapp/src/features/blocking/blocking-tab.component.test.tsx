@@ -10,6 +10,51 @@ const lineContents = new Map([
   ["l2", { lineType: "chartext", text: "Bonjour.", characters: ["c2"], type: "saved_version" }],
 ]);
 
+vi.mock("../play-admin/play.context", () => ({
+  usePlayContext: () => ({
+    dataOr: () => ({ details: { uri: "play-uri" }, permissions: { blockingWrite: true } }),
+  }),
+}));
+
+vi.mock("./use-stage-plan", () => ({
+  useStagePlan: () => ({
+    state: {
+      schemaVersion: 1,
+      plan: {
+        name: "p",
+        dimensionsMm: { width: 12000, height: 8000 },
+        background: { locked: true, elements: [] },
+      },
+      elements: [],
+      groups: [],
+    },
+    planName: "p",
+    version: 1,
+    loading: false,
+    canWrite: true,
+    saving: false,
+    saveError: null,
+    selectedId: null,
+    setSelectedId: vi.fn(),
+    snapEnabled: true,
+    toggleSnap: vi.fn(),
+    gridMm: 250,
+    commit: vi.fn(),
+    undo: vi.fn(),
+    redo: vi.fn(),
+    canUndo: false,
+    canRedo: false,
+  }),
+}));
+
+vi.mock("./blocking-stage-editor.component", () => ({
+  default: () => <div>Stage editor</div>,
+}));
+
+vi.mock("./blocking-stage-viewer.component", () => ({
+  default: () => <div>Stage viewer</div>,
+}));
+
 vi.mock("../script/script.context", () => ({
   useScriptContext: () => ({
     lastModifiedDate: new Date(0),
@@ -33,18 +78,20 @@ describe("BlockingTab layout (issue #215)", () => {
   it("renders the v3 layout: speaker above, single script line, inline controls, tracks, stage viewer", () => {
     render(<BlockingTab />);
     // speaker name of the current (first) line, above the strip
-    expect(screen.getByText("DORANTE")).toBeTruthy();
+    expect(screen.getAllByText("DORANTE").length).toBeGreaterThan(0); // speaker strip + characters list
     // single-line script strip shows the current réplique
     expect(screen.getByText("Bonjour, monsieur.")).toBeTruthy();
     // inline play/stop/jump controls, no time slider
     expect(screen.getByRole("button", { name: "Play" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Stop" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Jump to line" })).toBeTruthy();
+    // current timestamp on its own line in the playback panel
+    expect(screen.getByText("t = 0s")).toBeTruthy();
     // multi-track timeline with group headers
     expect(screen.getByRole("button", { name: /Collapse Line audio/ })).toBeTruthy();
     expect(screen.getByRole("button", { name: /Collapse Movements/ })).toBeTruthy();
-    // stage viewer below
-    expect(screen.getByText("Stage viewer")).toBeTruthy();
+    // stage editor below (mocked play context grants blockingWrite)
+    expect(screen.getByText("Stage editor")).toBeTruthy();
   });
 
   it("play toggles to pause and stop resets", () => {
@@ -66,7 +113,7 @@ describe("BlockingTab layout (issue #215)", () => {
         vi.advanceTimersByTime(1000);
       });
       expect(screen.getByText("Bonjour.")).toBeTruthy();
-      expect(screen.getByText("CLÉON")).toBeTruthy();
+      expect(screen.getAllByText("CLÉON").length).toBeGreaterThan(0); // speaker strip + characters list
     } finally {
       vi.useRealTimers();
       cleanup();

@@ -1,0 +1,356 @@
+import type { BackgroundElement, StageElement, StagePlanState } from "./stage-plan.models";
+
+/**
+ * Default plan size: 7 m wide x 7 m deep = 7 m x 5 m playing area plus a
+ * 2 m audience strip, integer millimeters (#208 model).
+ */
+export const DEFAULT_PLAN_DIMENSIONS_MM = { width: 7_000, height: 7_000 };
+
+/** Default background geometry: wall thickness (10 cm), audience strip, armchairs. */
+export const WALL_THICKNESS_MM = 100;
+export const AUDIENCE_DEPTH_MM = 2_000;
+export const ARMCHAIR_ROWS = 3;
+export const ARMCHAIR_SIZE_MM = { width: 600, height: 450 };
+export const ARMCHAIR_PITCH_MM = 800; // horizontal center-to-center
+export const ARMCHAIR_ROW_PITCH_MM = 550; // vertical center-to-center
+/** Aisle between the stage-front line and the first row of seats. */
+export const AUDIENCE_GAP_MM = 400;
+
+/** Stage depth = plan height minus the audience strip at the front (downstage). */
+export function stageDepthMm(heightMm: number): number {
+  return heightMm - AUDIENCE_DEPTH_MM;
+}
+
+/**
+ * Default floor plan: thick walls at the back and on both sides (the
+ * downstage edge is open — no front wall), then 3 rows of spectator
+ * armchairs in the audience area.
+ */
+export function createDefaultBackground(dims: {
+  width: number;
+  height: number;
+}): BackgroundElement[] {
+  const { width, height } = dims;
+  const depth = stageDepthMm(height);
+  const wall = (
+    id: string,
+    xMm: number,
+    yMm: number,
+    widthMm: number,
+    heightMm: number,
+  ): BackgroundElement => ({
+    id,
+    semantics: { type: "wall" },
+    geometry: { kind: "rect", xMm, yMm, widthMm, heightMm },
+  });
+  // no front wall: the downstage edge is open, delimited by a line
+  const elements: BackgroundElement[] = [
+    wall("wall-back", 0, 0, width, WALL_THICKNESS_MM),
+    wall("wall-left", 0, 0, WALL_THICKNESS_MM, depth),
+    wall("wall-right", width - WALL_THICKNESS_MM, 0, WALL_THICKNESS_MM, depth),
+    {
+      id: "stage-front",
+      semantics: { type: "generic" },
+      geometry: {
+        kind: "path",
+        points: [
+          { xMm: 0, yMm: depth },
+          { xMm: width, yMm: depth },
+        ],
+      },
+      style: { role: "stageFront" },
+    },
+  ];
+  let n = 0;
+  for (let row = 0; row < ARMCHAIR_ROWS; row++) {
+    const yMm = depth + AUDIENCE_GAP_MM + row * ARMCHAIR_ROW_PITCH_MM;
+    for (let xMm = 400; xMm + ARMCHAIR_SIZE_MM.width <= width - 400; xMm += ARMCHAIR_PITCH_MM) {
+      elements.push({
+        id: `armchair-${n++}`,
+        semantics: { type: "generic" },
+        geometry: {
+          kind: "rect",
+          xMm,
+          yMm,
+          widthMm: ARMCHAIR_SIZE_MM.width,
+          heightMm: ARMCHAIR_SIZE_MM.height,
+        },
+        style: { role: "armchair" },
+      });
+    }
+  }
+  return elements;
+}
+
+/** Stage snap grid in millimeters (25 cm). The 500 ms grid is timeline-only. */
+export const DEFAULT_STAGE_GRID_MM = 250;
+
+/** Default footprint of a character marker / a free-form prop, in mm (600mm diameter). */
+export const CHARACTER_RADIUS_MM = 300;
+export const PROP_DEFAULT_SIZE_MM = { width: 800, height: 600 };
+
+/** Max number of undo steps kept. */
+export const HISTORY_LIMIT = 100;
+
+/** Name of the plan auto-created client-side when the play has none yet. */
+export const DEFAULT_PLAN_NAME = "Blocking";
+
+export function createEmptyStagePlanState(name: string): StagePlanState {
+  return {
+    schemaVersion: 1,
+    plan: {
+      name,
+      dimensionsMm: { ...DEFAULT_PLAN_DIMENSIONS_MM },
+      background: { locked: true, elements: createDefaultBackground(DEFAULT_PLAN_DIMENSIONS_MM) },
+    },
+    elements: [],
+    groups: [],
+  };
+}
+
+/** Snap an integer-mm value to the pixel grid (stage snap, not the timeline grid). */
+export function snapMmToGrid(valueMm: number, gridMm: number): number {
+  if (gridMm <= 0) return Math.max(0, Math.round(valueMm));
+  return Math.max(0, Math.round(valueMm / gridMm) * gridMm);
+}
+
+/** Fit scale (px per mm) so the plan fits a CSS box, preserving aspect ratio. */
+export function fitScalePxPerMm(
+  dims: { width: number; height: number },
+  cssWidth: number,
+  cssHeight: number,
+): number {
+  if (dims.width <= 0 || dims.height <= 0 || cssWidth <= 0 || cssHeight <= 0) return 1;
+  return Math.min(cssWidth / dims.width, cssHeight / dims.height);
+}
+
+export function findElement(state: StagePlanState, id: string): StageElement | undefined {
+  return state.elements.find((el) => el.id === id);
+}
+
+export function elementsOfLayer(state: StagePlanState, layer: StageElement["layer"]) {
+  return state.elements.filter((el) => el.layer === layer);
+}
+
+export function addElement(state: StagePlanState, el: StageElement): StagePlanState {
+  return { ...state, elements: [...state.elements, el] };
+}
+
+/** The persisted model is integer millimeters — enforce it on every write. */
+const intMm = (v: number) => Math.max(0, Math.round(v));
+
+export function updateElement(
+  state: StagePlanState,
+  id: string,
+  patch: Partial<StageElement>,
+): StagePlanState {
+  return {
+    ...state,
+    elements: state.elements.map((el) => {
+      if (el.id !== id) return el;
+      const next = { ...el, ...patch, id: el.id };
+      // drag/transform handlers can produce float mm (e.g. center minus half
+      // of an odd width) — the API schema rejects non-int, so round here
+      for (const key of ["xMm", "yMm", "widthMm", "heightMm"] as const) {
+        const v = next[key];
+        if (typeof v === "number") next[key] = intMm(v) as never;
+      }
+      if (typeof next.rotationDeg === "number") next.rotationDeg = Math.round(next.rotationDeg);
+      return next;
+    }),
+  };
+}
+
+/** Move an element, optionally snapping to the stage grid. */
+export function moveElement(
+  state: StagePlanState,
+  id: string,
+  xMm: number,
+  yMm: number,
+  gridMm: number,
+): StagePlanState {
+  return updateElement(state, id, {
+    xMm: snapMmToGrid(xMm, gridMm),
+    yMm: snapMmToGrid(yMm, gridMm),
+  });
+}
+
+export function setRotation(
+  state: StagePlanState,
+  id: string,
+  rotationDeg: number,
+): StagePlanState {
+  return updateElement(state, id, { rotationDeg: Math.round(rotationDeg) });
+}
+
+export function resizeElement(
+  state: StagePlanState,
+  id: string,
+  widthMm: number,
+  heightMm: number,
+  gridMm: number,
+): StagePlanState {
+  return updateElement(state, id, {
+    widthMm: Math.max(gridMm, snapMmToGrid(widthMm, gridMm)),
+    heightMm: Math.max(gridMm, snapMmToGrid(heightMm, gridMm)),
+  });
+}
+
+/** Remove an element, its group memberships and any parent links to it. */
+export function removeElement(state: StagePlanState, id: string): StagePlanState {
+  return {
+    ...state,
+    elements: state.elements
+      .filter((el) => el.id !== id)
+      .map((el) => (el.parentId === id ? { ...el, parentId: null } : el)),
+    groups: (state.groups ?? [])
+      .map((g) => ({ ...g, elementIds: g.elementIds.filter((eid) => eid !== id) }))
+      .filter((g) => g.elementIds.length > 0),
+  };
+}
+
+export interface ScriptCharacter {
+  id: string;
+  label: string;
+}
+
+/** Characters of the script that have no marker on stage yet. */
+export function missingCharacters(
+  state: StagePlanState,
+  characters: ScriptCharacter[],
+): ScriptCharacter[] {
+  const onStage = new Set(
+    state.elements.filter((el) => el.kind === "character").map((el) => el.refId),
+  );
+  return characters.filter((c) => !onStage.has(c.id));
+}
+
+/**
+ * Place every script character that has no marker yet, spread on a row
+ * downstage (bottom of the stage, y down). Existing placements are kept.
+ */
+export function ensureCharactersOnStage(
+  state: StagePlanState,
+  characters: ScriptCharacter[],
+): StagePlanState {
+  const missing = missingCharacters(state, characters);
+  if (missing.length === 0) return state;
+  const { width, height } = state.plan.dimensionsMm;
+  // downstage row, upstage of the front wall / audience strip
+  const rowY = Math.round(stageDepthMm(height) * 0.75);
+  const step = Math.round(width / (missing.length + 1));
+  let next = state;
+  missing.forEach((c, i) => {
+    next = addElement(next, {
+      id: `char-${c.id}`,
+      kind: "character",
+      refId: c.id,
+      label: c.label,
+      parentId: null,
+      xMm: Math.round(step * (i + 1)),
+      yMm: rowY,
+      widthMm: CHARACTER_RADIUS_MM * 2,
+      heightMm: CHARACTER_RADIUS_MM * 2,
+      layer: "characters",
+    });
+  });
+  return next;
+}
+
+export function createProp(state: StagePlanState, label: string, gridMm: number): StagePlanState {
+  const { width, height } = state.plan.dimensionsMm;
+  const el: StageElement = {
+    id: `prop-${crypto.randomUUID()}`,
+    kind: "prop",
+    label,
+    parentId: null,
+    xMm: snapMmToGrid(Math.round(width / 2), gridMm),
+    yMm: snapMmToGrid(Math.round(height / 2), gridMm),
+    widthMm: PROP_DEFAULT_SIZE_MM.width,
+    heightMm: PROP_DEFAULT_SIZE_MM.height,
+    layer: "props",
+  };
+  return addElement(state, el);
+}
+
+/** Group elements under a shared parent so transforms apply to the group (#208). */
+export function createGroup(state: StagePlanState, elementIds: string[]): StagePlanState {
+  const id = `group-${crypto.randomUUID()}`;
+  return {
+    ...state,
+    elements: state.elements.map((el) =>
+      elementIds.includes(el.id) ? { ...el, parentId: id } : el,
+    ),
+    groups: [...(state.groups ?? []), { id, elementIds }],
+  };
+}
+
+export function removeGroup(state: StagePlanState, groupId: string): StagePlanState {
+  return {
+    ...state,
+    elements: state.elements.map((el) =>
+      el.parentId === groupId ? { ...el, parentId: null } : el,
+    ),
+    groups: (state.groups ?? []).filter((g) => g.id !== groupId),
+  };
+}
+
+/* ------------------------------------------------------------------ */
+/* Undo/redo: plain state stack (command pattern at the state level). */
+/* ------------------------------------------------------------------ */
+
+export interface StageHistory {
+  past: StagePlanState[];
+  present: StagePlanState;
+  future: StagePlanState[];
+}
+
+export function initHistory(present: StagePlanState): StageHistory {
+  return { past: [], present, future: [] };
+}
+
+export function commitHistory(history: StageHistory, next: StagePlanState): StageHistory {
+  if (next === history.present) return history;
+  return {
+    past: [...history.past, history.present].slice(-HISTORY_LIMIT),
+    present: next,
+    future: [],
+  };
+}
+
+export function undoHistory(history: StageHistory): StageHistory {
+  const prev = history.past[history.past.length - 1];
+  if (!prev) return history;
+  return {
+    past: history.past.slice(0, -1),
+    present: prev,
+    future: [history.present, ...history.future].slice(0, HISTORY_LIMIT),
+  };
+}
+
+export function redoHistory(history: StageHistory): StageHistory {
+  const next = history.future[0];
+  if (!next) return history;
+  return {
+    past: [...history.past, history.present],
+    present: next,
+    future: history.future.slice(1),
+  };
+}
+
+/** Place a single script character at the stage center (grid-snapped). */
+export function addCharacter(state: StagePlanState, c: ScriptCharacter): StagePlanState {
+  const { width, height } = state.plan.dimensionsMm;
+  return addElement(state, {
+    id: `char-${c.id}`,
+    kind: "character",
+    refId: c.id,
+    label: c.label,
+    parentId: null,
+    xMm: snapMmToGrid(Math.round(width / 2), DEFAULT_STAGE_GRID_MM),
+    yMm: snapMmToGrid(Math.round(height / 2), DEFAULT_STAGE_GRID_MM),
+    widthMm: CHARACTER_RADIUS_MM * 2,
+    heightMm: CHARACTER_RADIUS_MM * 2,
+    layer: "characters",
+  });
+}

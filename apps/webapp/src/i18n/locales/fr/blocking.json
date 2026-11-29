@@ -3,7 +3,8 @@
     "play": "Lecture",
     "pause": "Pause",
     "stop": "Stop",
-    "jumpToLine": "Aller à la réplique"
+    "jumpToLine": "Aller à la réplique",
+    "timestamp": "t = {{seconds}} s"
   },
   "tracks": {
     "lineAudio": "Audio des répliques",
@@ -21,9 +22,46 @@
   },
   "stage": {
     "label": "Scène",
-    "title": "Visualiseur de scène"
+    "title": "Visualiseur de scène",
+    "editorTitle": "Éditeur de scène",
+    "addToStage": "Ajouter à la scène",
+    "removeFromStage": "Retirer de la scène",
+    "createCharacter": "Créer un personnage",
+    "createProp": "Créer un accessoire",
+    "newCharacter": "Nouveau personnage {{n}}",
+    "undo": "Annuler",
+    "redo": "Rétablir",
+    "snap": "Aimanter à la grille",
+    "selectCharacter": "Sélectionner un personnage à ajouter",
+    "noCharacters": "Tous les personnages sont sur scène",
+    "propLabel": "Accessoire",
+    "saving": "Enregistrement…",
+    "saveError": "Échec de l'enregistrement : {{message}}",
+    "elementsList": "Éléments de la scène",
+    "emptyList": "Aucun élément sur la scène",
+    "selected": "Sélection : {{label}}"
   },
   "scriptStrip": {
     "label": "Réplique en cours"
+  },
+  "toolbar": {
+    "undo": "Annuler",
+    "redo": "Rétablir",
+    "playback": "Lecture",
+    "stageDirections": "Mises en scène",
+    "viewer": "Affichage"
+  },
+  "panels": {
+    "playback": "Lecture",
+    "stageDirections": "Mises en scène",
+    "viewer": "Affichage",
+    "snapToGrid": "Aimanter à la grille",
+    "charactersTab": "Personnages",
+    "propsTab": "Accessoires",
+    "details": "Détails",
+    "nothingSelected": "Aucune sélection",
+    "position": "Position : {{x}} mm, {{y}} mm",
+    "orientation": "Orientation : {{deg}}°",
+    "closePanel": "Fermer le panneau"
   }
 }

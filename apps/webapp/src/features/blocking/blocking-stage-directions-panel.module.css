@@ -1,0 +1,34 @@
+.tabContent {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 4px;
+}
+
+.actions {
+  display: flex;
+  flex-direction: row;
+  gap: 4px;
+}
+
+.createAction {
+  margin-left: auto;
+}
+
+.details {
+  border-top: 1px solid var(--color-border-strong);
+  padding-top: 4px;
+  font-size: 0.85em;
+  color: var(--color-text);
+  min-height: 3ch;
+}
+
+.detailsTitle {
+  color: var(--color-text-muted);
+  font-size: 0.9em;
+}
+
+.detailsMeta {
+  color: var(--color-text-muted);
+  font-size: 0.9em;
+}

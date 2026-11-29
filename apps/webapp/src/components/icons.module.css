@@ -38,6 +38,14 @@
   mask-image: url("/src/assets/icons/check.svg");
 }
 
+.addToStage {
+  mask-image: url("/src/assets/icons/layer-arrow-in.svg");
+}
+
+.removeFromStage {
+  mask-image: url("/src/assets/icons/layer-arrow-out.svg");
+}
+
 .decline {
   mask-image: url("/src/assets/icons/x.svg");
 }
@@ -178,6 +186,10 @@
   mask-image: url("/src/assets/icons/info-circle.svg");
 }
 
+.layerSingle {
+  mask-image: url("/src/assets/icons/layer-single.svg");
+}
+
 .downloadFile {
   mask-image: url("/src/assets/icons/download-file-03.svg");
 }
@@ -200,4 +212,20 @@
 
 .chevronRightDouble {
   mask-image: url("/src/assets/chevron-right-double.svg");
+}
+
+.play {
+  mask-image: url("/src/assets/icons/play.svg");
+}
+
+.stop {
+  mask-image: url("/src/assets/icons/stop.svg");
+}
+
+.skipBack {
+  mask-image: url("/src/assets/icons/skip-back.svg");
+}
+
+.skipForward {
+  mask-image: url("/src/assets/icons/skip-forward.svg");
 }

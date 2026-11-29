@@ -1,0 +1,260 @@
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useTranslation } from "react-i18next";
+import Button from "../../components/button.component";
+import Icon from "../../components/icon.component";
+import Panel from "../../components/panel.component";
+import Select, { type SelectItem } from "../../components/select.component";
+import Tabs from "../../components/tabs.component";
+import { findElement, missingCharacters, type ScriptCharacter } from "./stage-state.lib";
+import type { StageElement, StagePlanState } from "./stage-plan.models";
+import styles from "./blocking-stage-directions-panel.module.css";
+
+interface BlockingStageDirectionsPanelProps {
+  state: StagePlanState;
+  characters: ScriptCharacter[];
+  selectedId: string | null;
+  onSelect: (id: string | null) => void;
+  onAddCharacter: (c: ScriptCharacter) => void;
+  onCreateProp: () => void;
+  onDeleteSelected: () => void;
+  /** live (uncommitted) position/orientation of the element being dragged */
+  livePatch?: { id: string; xMm?: number; yMm?: number; rotationDeg?: number } | null;
+  onClose?: () => void;
+}
+
+type Tab = "characters" | "props";
+
+/**
+ * Stage directions panel: tabs for Characters and Props (shared Tabs
+ * component). Each tab owns its action buttons (Add / Create / Delete), its
+ * selectable list and its Details section. List entries stay in sync with
+ * the 2D stage selection (both ways). "Create" adds a brand-new character
+ * that is not part of the script.
+ */
+export function BlockingStageDirectionsPanel(props: BlockingStageDirectionsPanelProps) {
+  const { t } = useTranslation("blocking");
+  const [tab, setTab] = useState<Tab>("characters");
+  // character selected in the list that has no marker on stage yet
+  const [pendingCharId, setPendingCharId] = useState<string | null>(null);
+  // characters created from this panel (not present in the script)
+  const [createdCharacters, setCreatedCharacters] = useState<ScriptCharacter[]>([]);
+  // true when the latest selection change came from a click in the list
+  // (as opposed to the 2D view, e.g. ESC clearing the canvas selection)
+  const listSelectRef = useRef(false);
+
+  const { state, characters, selectedId, onSelect, onAddCharacter } = props;
+  const selectedEl = selectedId ? findElement(state, selectedId) : undefined;
+
+  const charMarkerId = (charId: string) => `char-${charId}`;
+  const allCharacters = useMemo(
+    () => [...characters, ...createdCharacters],
+    [characters, createdCharacters],
+  );
+  const missing = useMemo(() => missingCharacters(state, characters), [state, characters]);
+
+  const handleCharacterClick = (charId: string) => {
+    listSelectRef.current = true;
+    setPendingCharId(charId);
+    const markerId = charMarkerId(charId);
+    onSelect(findElement(state, markerId) ? markerId : null);
+  };
+
+  const handlePropClick = (id: string) => {
+    listSelectRef.current = true;
+    setPendingCharId(null);
+    onSelect(id === selectedId ? null : id);
+  };
+
+  // When the canvas selection is cleared from the 2D view (e.g. ESC), also
+  // drop the pending list selection so the Details section empties. A null
+  // coming from a list click above must keep the pending character.
+  useEffect(() => {
+    if (selectedId === null && !listSelectRef.current) {
+      setPendingCharId(null);
+    }
+    listSelectRef.current = false;
+  }, [selectedId]);
+
+  // Selecting a character/prop on the 2D view switches to the matching tab
+  useEffect(() => {
+    const el = selectedId ? findElement(state, selectedId) : undefined;
+    if (el?.kind === "character") setTab("characters");
+    else if (el?.kind === "prop") setTab("props");
+  }, [selectedId, state]);
+
+  const selectedCharacter =
+    selectedEl?.kind === "character" && selectedEl.refId
+      ? allCharacters.find((c) => c.id === selectedEl.refId)
+      : (pendingCharId && allCharacters.find((c) => c.id === pendingCharId)) || undefined;
+
+  const canAddCharacter = selectedCharacter
+    ? missing.some((c) => c.id === selectedCharacter.id)
+    : missing.length > 0;
+  const handleAddCharacter = () => {
+    const target =
+      selectedCharacter && missing.some((c) => c.id === selectedCharacter.id)
+        ? selectedCharacter
+        : missing[0];
+    if (target) {
+      setPendingCharId(null);
+      onAddCharacter(target);
+      onSelect(charMarkerId(target.id));
+    }
+  };
+
+  // Remove from stage: the canvas selection is cleared by the parent, but a
+  // removed character stays selected in the list (it is still listed, now
+  // "not on stage"); a removed prop disappears from the list entirely.
+  const handleRemoveFromStage = () => {
+    listSelectRef.current = true;
+    if (selectedEl?.kind === "character" && selectedEl.refId) {
+      setPendingCharId(selectedEl.refId);
+    } else {
+      setPendingCharId(null);
+    }
+    props.onDeleteSelected();
+  };
+
+  const handleCreateCharacter = () => {
+    const c: ScriptCharacter = {
+      id: crypto.randomUUID(),
+      label: t("stage.newCharacter", { n: allCharacters.length + 1 }),
+    };
+    setCreatedCharacters((prev) => [...prev, c]);
+    setPendingCharId(null);
+    onAddCharacter(c);
+    onSelect(charMarkerId(c.id));
+  };
+
+  const canDeleteCharacter = selectedEl?.kind === "character";
+  const canDeleteProp = selectedEl?.kind === "prop";
+  const characterDetails =
+    selectedEl?.kind === "character" ? selectedEl.label : selectedCharacter?.label;
+  const propDetails = selectedEl?.kind === "prop" ? selectedEl.label : undefined;
+  // while dragging/transforming on the 2D view, show the live position/orientation
+  const displayEl =
+    selectedEl && props.livePatch?.id === selectedEl.id
+      ? {
+          ...selectedEl,
+          xMm: props.livePatch.xMm ?? selectedEl.xMm,
+          yMm: props.livePatch.yMm ?? selectedEl.yMm,
+          rotationDeg: props.livePatch.rotationDeg ?? selectedEl.rotationDeg,
+        }
+      : selectedEl;
+  const characterDetailsEl = displayEl?.kind === "character" ? displayEl : undefined;
+  const propDetailsEl = displayEl?.kind === "prop" ? displayEl : undefined;
+
+  // position (top-left, mm) + orientation (deg) of the selected stage element
+  const detailsMeta = (el: StageElement | undefined) =>
+    el ? (
+      <div className={styles.detailsMeta}>
+        <div>{t("panels.position", { x: el.xMm, y: el.yMm })}</div>
+        <div>{t("panels.orientation", { deg: el.rotationDeg ?? 0 })}</div>
+      </div>
+    ) : null;
+
+  const charactersItems: SelectItem[] = allCharacters.map((c) => {
+    const markerId = charMarkerId(c.id);
+    const onStage = Boolean(findElement(state, markerId));
+    const isSel = selectedId === markerId || (pendingCharId === c.id && !onStage);
+    return {
+      id: c.id,
+      label: c.label,
+      selected: isSel,
+      // layer icon on the far right when the character has a marker in the 2D view
+      suffix: onStage ? <Icon value="layerSingle" size="small" mode="primary" /> : undefined,
+    };
+  });
+
+  const propsItems: SelectItem[] = state.elements
+    .filter((el): el is StageElement & { kind: "prop" } => el.kind === "prop")
+    .map((el) => ({ id: el.id, label: el.label, selected: selectedId === el.id }));
+
+  const charactersContent: ReactNode = (
+    <div className={styles.tabContent}>
+      <Select items={charactersItems} onSelect={handleCharacterClick} />
+      <div className={styles.actions}>
+        <Button
+          icon="addToStage"
+          ariaLabel={t("stage.addToStage")}
+          title={t("stage.addToStage")}
+          onClick={handleAddCharacter}
+          disabled={!canAddCharacter}
+        />
+        <Button
+          icon="removeFromStage"
+          ariaLabel={t("stage.removeFromStage")}
+          title={t("stage.removeFromStage")}
+          onClick={handleRemoveFromStage}
+          disabled={!canDeleteCharacter}
+        />
+        <Button
+          icon="new"
+          customClassNames={[styles.createAction]}
+          ariaLabel={t("stage.createCharacter")}
+          title={t("stage.createCharacter")}
+          onClick={handleCreateCharacter}
+        />
+      </div>
+      <div className={styles.details}>
+        <div className={styles.detailsTitle}>{t("panels.details")}</div>
+        <div>{characterDetails ?? t("panels.nothingSelected")}</div>
+        {detailsMeta(characterDetailsEl)}
+      </div>
+    </div>
+  );
+
+  const propsContent: ReactNode = (
+    <div className={styles.tabContent}>
+      <Select items={propsItems} onSelect={handlePropClick} />
+      <div className={styles.actions}>
+        <Button
+          icon="addToStage"
+          ariaLabel={t("stage.addToStage")}
+          title={t("stage.addToStage")}
+          disabled={true}
+        />
+        <Button
+          icon="removeFromStage"
+          ariaLabel={t("stage.removeFromStage")}
+          title={t("stage.removeFromStage")}
+          onClick={handleRemoveFromStage}
+          disabled={!canDeleteProp}
+        />
+        <Button
+          icon="new"
+          customClassNames={[styles.createAction]}
+          ariaLabel={t("stage.createProp")}
+          title={t("stage.createProp")}
+          onClick={props.onCreateProp}
+        />
+      </div>
+      <div className={styles.details}>
+        <div className={styles.detailsTitle}>{t("panels.details")}</div>
+        <div>{propDetails ?? t("panels.nothingSelected")}</div>
+        {detailsMeta(propDetailsEl)}
+      </div>
+    </div>
+  );
+
+  return (
+    <Panel
+      title={t("panels.stageDirections")}
+      icon="staging"
+      closeLabel={t("panels.closePanel")}
+      onClose={props.onClose}
+    >
+      <Tabs
+        key={tab}
+        activeTab={tab === "characters" ? 0 : 1}
+        onTabChange={(i) => setTab(i === 0 ? "characters" : "props")}
+        tabs={[
+          { name: t("panels.charactersTab"), ContentComponent: charactersContent },
+          { name: t("panels.propsTab"), ContentComponent: propsContent },
+        ]}
+      />
+    </Panel>
+  );
+}
+
+export default BlockingStageDirectionsPanel;

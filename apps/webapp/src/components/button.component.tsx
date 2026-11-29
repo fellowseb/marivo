@@ -15,6 +15,10 @@ export interface ButtonProps {
   autoFocus?: boolean;
   /** Accessible name for icon-only buttons. */
   ariaLabel?: string;
+  /** Native tooltip shown on hover. */
+  title?: string;
+  /** Pushed-down (active/pressed) state, e.g. a toggled play button. */
+  active?: boolean;
 }
 
 function Button(props: PropsWithChildren<ButtonProps>) {
@@ -27,6 +31,7 @@ function Button(props: PropsWithChildren<ButtonProps>) {
         [styles.normal]: variant === "normal",
         [styles.discrete]: variant === "discrete",
         [styles.button]: true,
+        [styles.active]: props.active === true,
         ...(props.customClassNames ?? []).reduce(
           (acc, cls) => ({
             ...acc,
@@ -38,6 +43,8 @@ function Button(props: PropsWithChildren<ButtonProps>) {
       onClick={props.onClick}
       disabled={props.disabled}
       aria-label={props.ariaLabel}
+      aria-pressed={props.active !== undefined ? props.active : undefined}
+      title={props.title}
     >
       {props.icon ? (
         <Icon
