@@ -94,6 +94,10 @@
   mask-image: url("/src/assets/icons/arrow-narrow-down.svg");
 }
 
+.triangleDown {
+  mask-image: url("/src/assets/icons/triangle-down.svg");
+}
+
 .asc {
   mask-image: url("/src/assets/icons/arrow-narrow-up.svg");
 }

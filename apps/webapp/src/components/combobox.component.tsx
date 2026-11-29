@@ -55,7 +55,7 @@ function Combobox<T extends string>(props: ComboboxProps<T>) {
         onClick={() => setOpen((o) => !o)}
       >
         <span className={styles.value}>{selected?.label ?? props.placeholder ?? ""}</span>
-        <Icon value="desc" size="small" mode="primary" />
+        <Icon value="triangleDown" size="small" mode="primary" />
       </button>
       {open ? (
         <ul className={styles.dropdown} role="listbox" aria-label={props.ariaLabel}>
