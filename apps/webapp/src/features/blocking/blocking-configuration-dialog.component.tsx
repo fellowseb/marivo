@@ -23,7 +23,7 @@ export interface ConfigurationDialogValues {
 }
 
 interface ConfigurationDialogProps {
-  mode: "create" | "edit";
+  mode: "create" | "edit" | "add";
   kind: "prop" | "character";
   initial?: ConfigurationDialogValues;
   onSave: (values: ConfigurationDialogValues) => void;
@@ -70,9 +70,11 @@ export function ConfigurationDialog(props: ConfigurationDialogProps) {
   const title =
     props.mode === "edit"
       ? t("configurationDialog.titleEdit")
-      : props.kind === "prop"
-        ? t("configurationDialog.titleCreateProp")
-        : t("configurationDialog.titleCreateCharacter");
+      : props.mode === "add"
+        ? t("configurationDialog.titleAdd")
+        : props.kind === "prop"
+          ? t("configurationDialog.titleCreateProp")
+          : t("configurationDialog.titleCreateCharacter");
 
   const handleVisualSelect = (id: string) => {
     const visual = findVisual(id);

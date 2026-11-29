@@ -1,0 +1,82 @@
+import { useEffect, useRef, useState } from "react";
+import Icon from "./icon.component";
+import styles from "./combobox.module.css";
+
+export interface ComboboxOption<T> {
+  id: T;
+  label: string;
+}
+
+interface ComboboxProps<T> {
+  options: ComboboxOption<T>[];
+  value: T | null;
+  onChange: (id: T) => void;
+  ariaLabel?: string;
+  placeholder?: string;
+}
+
+/**
+ * Generic combobox: a button showing the selected option, opening a
+ * dropdown list on click. Closes on selection, Escape or outside click.
+ */
+function Combobox<T extends string>(props: ComboboxProps<T>) {
+  const [open, setOpen] = useState(false);
+  const rootRef = useRef<HTMLDivElement>(null);
+  const selected = props.options.find((o) => o.id === props.value);
+
+  // close on outside click
+  useEffect(() => {
+    if (!open) return;
+    const onMouseDown = (e: MouseEvent) => {
+      if (rootRef.current && !rootRef.current.contains(e.target as Node)) setOpen(false);
+    };
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setOpen(false);
+    };
+    document.addEventListener("mousedown", onMouseDown);
+    document.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.removeEventListener("mousedown", onMouseDown);
+      document.removeEventListener("keydown", onKeyDown);
+    };
+  }, [open]);
+
+  return (
+    <div className={styles.combobox} ref={rootRef}>
+      <button
+        type="button"
+        className={styles.button}
+        aria-haspopup="listbox"
+        aria-expanded={open}
+        aria-label={props.ariaLabel}
+        title={selected?.label ?? props.placeholder}
+        onClick={() => setOpen((o) => !o)}
+      >
+        <span className={styles.value}>{selected?.label ?? props.placeholder ?? ""}</span>
+        <Icon value="desc" size="small" mode="secondary" />
+      </button>
+      {open ? (
+        <ul className={styles.dropdown} role="listbox" aria-label={props.ariaLabel}>
+          {props.options.map((o) => (
+            <li key={o.id}>
+              <button
+                type="button"
+                role="option"
+                aria-selected={o.id === props.value}
+                className={o.id === props.value ? styles.optionActive : styles.option}
+                onClick={() => {
+                  props.onChange(o.id);
+                  setOpen(false);
+                }}
+              >
+                {o.label}
+              </button>
+            </li>
+          ))}
+        </ul>
+      ) : null}
+    </div>
+  );
+}
+
+export default Combobox;

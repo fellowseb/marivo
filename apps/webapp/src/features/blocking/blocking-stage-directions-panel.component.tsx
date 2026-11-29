@@ -5,6 +5,7 @@ import Icon from "../../components/icon.component";
 import Panel from "../../components/panel.component";
 import Select, { type SelectItem } from "../../components/select.component";
 import Tabs from "../../components/tabs.component";
+import Combobox from "../../components/combobox.component";
 import ConfigurationPreview from "./blocking-configuration-preview.component";
 import ConfigurationDialog, {
   type ConfigurationDialogValues,
@@ -22,6 +23,7 @@ import styles from "./blocking-stage-directions-panel.module.css";
 type DialogState =
   | { mode: "create"; kind: "prop" | "character" }
   | { mode: "edit"; elementId: string; configurationId: string }
+  | { mode: "add"; elementId: string; kind: "prop" | "character" }
   | null;
 
 interface BlockingStageDirectionsPanelProps {
@@ -40,6 +42,10 @@ interface BlockingStageDirectionsPanelProps {
     configurationId: string,
     values: ConfigurationDialogValues,
   ) => void;
+  /** add a new configuration to an existing element (#238) */
+  onAddConfiguration: (elementId: string, values: ConfigurationDialogValues) => void;
+  /** remove a configuration (at least one must remain) (#238) */
+  onRemoveConfiguration: (elementId: string, configurationId: string) => void;
   /** live (uncommitted) position/orientation of the element being dragged */
   livePatch?: { id: string; xMm?: number; yMm?: number; rotationDeg?: number } | null;
   onClose?: () => void;
@@ -167,6 +173,13 @@ export function BlockingStageDirectionsPanel(props: BlockingStageDirectionsPanel
     setDialog(null);
   };
 
+  const handleAddConfigurationSave = (values: ConfigurationDialogValues) => {
+    if (dialog?.mode === "add") {
+      props.onAddConfiguration(dialog.elementId, values);
+    }
+    setDialog(null);
+  };
+
   const editInitialValues = (): ConfigurationDialogValues | undefined => {
     if (dialog?.mode !== "edit") return undefined;
     const el = findElement(state, dialog.elementId);
@@ -212,31 +225,42 @@ export function BlockingStageDirectionsPanel(props: BlockingStageDirectionsPanel
           <ConfigurationPreview el={el} />
           <div className={styles.configInfo}>
             <div className={styles.configNameRow}>
-              <span>
-                {t("panels.configuration")}: {cfg?.name ?? "-"}
-              </span>
+              <span>{t("panels.configuration")}</span>
               {cfg ? (
-                <Button
-                  icon="settings"
-                  variant="discrete"
-                  ariaLabel={t("configurationDialog.edit")}
-                  title={t("configurationDialog.edit")}
-                  onClick={() =>
-                    setDialog({ mode: "edit", elementId: el.id, configurationId: cfg.id })
-                  }
-                />
+                <span className={styles.configActions}>
+                  <Button
+                    icon="new"
+                    variant="discrete"
+                    ariaLabel={t("configurationDialog.add")}
+                    title={t("configurationDialog.add")}
+                    onClick={() => setDialog({ mode: "add", elementId: el.id, kind: el.kind })}
+                  />
+                  <Button
+                    icon="settings"
+                    variant="discrete"
+                    ariaLabel={t("configurationDialog.edit")}
+                    title={t("configurationDialog.edit")}
+                    onClick={() =>
+                      setDialog({ mode: "edit", elementId: el.id, configurationId: cfg.id })
+                    }
+                  />
+                  <Button
+                    icon="delete"
+                    variant="discrete"
+                    ariaLabel={t("configurationDialog.remove")}
+                    title={t("configurationDialog.remove")}
+                    disabled={configs.length <= 1}
+                    onClick={() => props.onRemoveConfiguration(el.id, cfg.id)}
+                  />
+                </span>
               ) : null}
             </div>
-            {configs.length > 1 ? (
-              <Select
+            {configs.length > 0 ? (
+              <Combobox
                 ariaLabel={t("panels.configuration")}
-                rows={Math.min(configs.length, 4)}
-                items={configs.map((c) => ({
-                  id: c.id,
-                  label: c.name,
-                  selected: c.id === el.activeConfigurationId,
-                }))}
-                onSelect={(configurationId) => props.onSwitchConfiguration(el.id, configurationId)}
+                options={configs.map((c) => ({ id: c.id, label: c.name }))}
+                value={el.activeConfigurationId ?? configs[0].id}
+                onChange={(configurationId) => props.onSwitchConfiguration(el.id, configurationId)}
               />
             ) : null}
           </div>
@@ -353,7 +377,7 @@ export function BlockingStageDirectionsPanel(props: BlockingStageDirectionsPanel
         <ConfigurationDialog
           mode={dialog.mode}
           kind={
-            dialog.mode === "create"
+            dialog.mode === "create" || dialog.mode === "add"
               ? dialog.kind
               : (findElement(state, dialog.elementId)?.kind ?? "prop")
           }
@@ -361,9 +385,11 @@ export function BlockingStageDirectionsPanel(props: BlockingStageDirectionsPanel
           onSave={
             dialog.mode === "edit"
               ? handleEditSave
-              : dialog.kind === "prop"
-                ? handleCreatePropSave
-                : handleCreateCharacterSave
+              : dialog.mode === "add"
+                ? handleAddConfigurationSave
+                : dialog.kind === "prop"
+                  ? handleCreatePropSave
+                  : handleCreateCharacterSave
           }
           onCancel={() => setDialog(null)}
         />

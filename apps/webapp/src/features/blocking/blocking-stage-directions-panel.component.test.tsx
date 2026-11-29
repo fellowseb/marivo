@@ -34,6 +34,8 @@ function renderPanel(overrides: Partial<Parameters<typeof BlockingStageDirection
     onDeleteSelected: vi.fn(),
     onSwitchConfiguration: vi.fn(),
     onUpdateConfiguration: vi.fn(),
+    onAddConfiguration: vi.fn(),
+    onRemoveConfiguration: vi.fn(),
     ...overrides,
   };
   render(<BlockingStageDirectionsPanel {...props} />);
@@ -189,6 +191,8 @@ describe("BlockingStageDirectionsPanel (#210)", () => {
       onDeleteSelected: vi.fn(),
       onSwitchConfiguration: vi.fn(),
       onUpdateConfiguration: vi.fn(),
+      onAddConfiguration: vi.fn(),
+      onRemoveConfiguration: vi.fn(),
     };
     const { rerender } = render(<BlockingStageDirectionsPanel {...props} />);
     fireEvent.click(screen.getByRole("button", { name: "Remove from stage" }));
@@ -227,6 +231,8 @@ describe("BlockingStageDirectionsPanel (#210)", () => {
       onDeleteSelected: vi.fn(),
       onSwitchConfiguration: vi.fn(),
       onUpdateConfiguration: vi.fn(),
+      onAddConfiguration: vi.fn(),
+      onRemoveConfiguration: vi.fn(),
     };
     const { rerender } = render(<BlockingStageDirectionsPanel {...props} />);
     // simulate a drag in progress (uncommitted patch coming from the 2D view)
@@ -253,6 +259,8 @@ describe("BlockingStageDirectionsPanel (#210)", () => {
       onDeleteSelected: vi.fn(),
       onSwitchConfiguration: vi.fn(),
       onUpdateConfiguration: vi.fn(),
+      onAddConfiguration: vi.fn(),
+      onRemoveConfiguration: vi.fn(),
     };
     const { rerender } = render(<BlockingStageDirectionsPanel {...props} />);
     // click a not-on-stage character in the list: details show it
@@ -278,6 +286,8 @@ describe("BlockingStageDirectionsPanel (#210)", () => {
       onDeleteSelected: vi.fn(),
       onSwitchConfiguration: vi.fn(),
       onUpdateConfiguration: vi.fn(),
+      onAddConfiguration: vi.fn(),
+      onRemoveConfiguration: vi.fn(),
     };
     const { rerender } = render(<BlockingStageDirectionsPanel {...props} />);
     // characters tab by default
@@ -326,18 +336,58 @@ describe("configuration switcher in Details (#238)", () => {
       onDeleteSelected: vi.fn(),
       onSwitchConfiguration: vi.fn(),
       onUpdateConfiguration: vi.fn(),
+      onAddConfiguration: vi.fn(),
+      onRemoveConfiguration: vi.fn(),
     };
     render(<BlockingStageDirectionsPanel {...props} />);
     fireEvent.click(screen.getByText("Props"));
     const details = screen.getByText("Details").parentElement!;
-    // preview shown, and the active config is marked selected in the switcher
+    // preview shown, and the combobox shows the active configuration
     expect(within(details).getByTestId("config-preview")).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Default" }).getAttribute("aria-pressed")).toBe(
+    const combobox = screen.getByRole("button", { name: "Configuration" });
+    expect(combobox.textContent).toContain("Default");
+    // open the dropdown and switch to the folded configuration
+    fireEvent.click(combobox);
+    const option = screen.getByRole("option", { name: "TABLE REPLIÉE" });
+    expect(screen.getByRole("option", { name: "Default" }).getAttribute("aria-selected")).toBe(
       "true",
     );
-    // switch to the folded configuration
-    fireEvent.click(screen.getByRole("button", { name: "TABLE REPLIÉE" }));
+    fireEvent.click(option);
     expect(props.onSwitchConfiguration).toHaveBeenCalledWith(propId, folded.id);
     expect(findElement(state, propId)!.activeConfigurationId).not.toBe(folded.id);
+  });
+
+  it("Details pane can add a configuration (dialog) and remove one", () => {
+    let state = createProp(createEmptyStagePlanState("Acte I"), "Table", 250);
+    const propId = state.elements[0].id;
+    const defaultCfgId = state.elements[0].configurations![0].id;
+    const folded = createConfiguration({
+      name: "TABLE REPLIÉE",
+      visualId: "prop-table-folded",
+      widthMm: 1000,
+      heightMm: 1000,
+    });
+    state = addConfiguration(state, propId, folded);
+    const props = renderPanel({ state, selectedId: propId });
+    fireEvent.click(screen.getByText("Props"));
+    // add: opens the dialog in "add" mode, save calls onAddConfiguration
+    fireEvent.click(screen.getByRole("button", { name: "Add configuration" }));
+    expect(screen.getByText("Add configuration", { selector: "h2" })).toBeTruthy();
+    fireEvent.change(screen.getByLabelText("Name"), { target: { value: "TABLE RONDE" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    expect(props.onAddConfiguration).toHaveBeenCalledWith(
+      propId,
+      expect.objectContaining({ name: "TABLE RONDE" }),
+    );
+    // remove: enabled with 2 configs, calls onRemoveConfiguration with the active one
+    fireEvent.click(screen.getByRole("button", { name: "Remove configuration" }));
+    expect(props.onRemoveConfiguration).toHaveBeenCalledWith(propId, defaultCfgId);
+  });
+
+  it("remove configuration is disabled when only one configuration remains", () => {
+    const withProp = createProp(createEmptyStagePlanState("Acte I"), "Table", 250);
+    renderPanel({ state: withProp, selectedId: withProp.elements[0].id });
+    fireEvent.click(screen.getByText("Props"));
+    expect(screen.getByRole("button", { name: "Remove configuration" }).disabled).toBe(true);
   });
 });

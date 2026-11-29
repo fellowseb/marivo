@@ -260,6 +260,40 @@ export function updateConfiguration(
   return changed ? { ...state, elements } : state;
 }
 
+/**
+ * Remove a configuration (#238). At least one configuration must remain; if
+ * the removed one was active, the first remaining becomes active and drives
+ * the element's dimensions/color.
+ */
+export function removeConfiguration(
+  state: StagePlanState,
+  elementId: string,
+  configurationId: string,
+): StagePlanState {
+  let changed = false;
+  const elements = state.elements.map((el) => {
+    if (el.id !== elementId) return el;
+    const configurations = (el.configurations ?? []).filter((c) => c.id !== configurationId);
+    if (configurations.length === (el.configurations ?? []).length) return el;
+    if (configurations.length === 0) return el; // keep at least one
+    changed = true;
+    const activeId =
+      el.activeConfigurationId === configurationId
+        ? configurations[0].id
+        : (el.activeConfigurationId ?? configurations[0].id);
+    const cfg = configurations.find((c) => c.id === activeId) ?? configurations[0];
+    return {
+      ...el,
+      configurations,
+      activeConfigurationId: cfg.id,
+      widthMm: cfg.widthMm,
+      heightMm: cfg.heightMm,
+      color: cfg.color ?? el.color,
+    };
+  });
+  return changed ? { ...state, elements } : state;
+}
+
 /** Switch the active configuration; the element adopts its dimensions/color. */
 export function setActiveConfiguration(
   state: StagePlanState,

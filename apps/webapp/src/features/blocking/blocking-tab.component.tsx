@@ -13,7 +13,10 @@ import BlockingViewerPanel from "./blocking-viewer-panel.component";
 import { useBlockingTabToolbar } from "./blocking-tab-toolbar.context";
 import {
   addCharacter,
+  addConfiguration,
+  createConfiguration,
   createProp,
+  removeConfiguration,
   removeElement,
   setActiveConfiguration,
   updateConfiguration,
@@ -243,6 +246,13 @@ function BlockingTab() {
     if (stage.state)
       stage.commit(updateConfiguration(stage.state, elementId, configurationId, values));
   };
+  const handleAddConfiguration = (elementId: string, values: ConfigurationDialogValues) => {
+    if (stage.state)
+      stage.commit(addConfiguration(stage.state, elementId, createConfiguration(values)));
+  };
+  const handleRemoveConfiguration = (elementId: string, configurationId: string) => {
+    if (stage.state) stage.commit(removeConfiguration(stage.state, elementId, configurationId));
+  };
   const handleDeleteSelected = () => {
     if (stage.state && stage.selectedId) {
       stage.commit(removeElement(stage.state, stage.selectedId));
@@ -320,6 +330,8 @@ function BlockingTab() {
             onDeleteSelected={handleDeleteSelected}
             onSwitchConfiguration={handleSwitchConfiguration}
             onUpdateConfiguration={handleUpdateConfiguration}
+            onAddConfiguration={handleAddConfiguration}
+            onRemoveConfiguration={handleRemoveConfiguration}
             livePatch={livePatch}
             onClose={() => setShowStageDirectionsPanel(false)}
           />

@@ -18,6 +18,7 @@ import {
   missingCharacters,
   moveElement,
   redoHistory,
+  removeConfiguration,
   removeElement,
   removeGroup,
   resizeElement,
@@ -308,5 +309,29 @@ describe("configuration create/edit (#238)", () => {
     expect(after.color).toBe("#000000");
     // unknown config id is a no-op
     expect(updateConfiguration(s, el.id, "cfg-nope", { name: "x" })).toBe(s);
+  });
+});
+
+describe("removeConfiguration (#238)", () => {
+  it("removes a config; removing the active one activates the first remaining", () => {
+    let s = createProp(createEmptyStagePlanState("P"), "Table", DEFAULT_STAGE_GRID_MM);
+    const el = s.elements[0];
+    const firstId = el.activeConfigurationId!;
+    const folded = createConfiguration({
+      name: "TABLE REPLIÉE",
+      visualId: "prop-table-folded",
+      color: "#222222",
+      widthMm: 1000,
+      heightMm: 1000,
+    });
+    s = addConfiguration(s, el.id, folded);
+    s = removeConfiguration(s, el.id, firstId);
+    const after = findElement(s, el.id)!;
+    expect(after.configurations).toHaveLength(1);
+    expect(after.activeConfigurationId).toBe(folded.id);
+    expect(after.widthMm).toBe(1000);
+    expect(after.color).toBe("#222222");
+    // the last remaining configuration cannot be removed
+    expect(removeConfiguration(s, el.id, folded.id)).toBe(s);
   });
 });
