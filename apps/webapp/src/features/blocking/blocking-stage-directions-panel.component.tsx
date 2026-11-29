@@ -107,6 +107,7 @@ export function BlockingStageDirectionsPanel(props: BlockingStageDirectionsPanel
 
   const charactersContent: ReactNode = (
     <div className={styles.tabContent}>
+      <Select className={styles.select} items={charactersItems} onSelect={handleCharacterClick} />
       <div className={styles.actions}>
         <Button
           icon="new"
@@ -129,7 +130,6 @@ export function BlockingStageDirectionsPanel(props: BlockingStageDirectionsPanel
           disabled={!canDeleteCharacter}
         />
       </div>
-      <Select className={styles.select} items={charactersItems} onSelect={handleCharacterClick} />
       <div className={styles.details}>
         <div className={styles.detailsTitle}>{t("panels.details")}</div>
         <div>{characterDetails ?? t("panels.nothingSelected")}</div>
@@ -139,6 +139,7 @@ export function BlockingStageDirectionsPanel(props: BlockingStageDirectionsPanel
 
   const propsContent: ReactNode = (
     <div className={styles.tabContent}>
+      <Select className={styles.select} items={propsItems} onSelect={handlePropClick} />
       <div className={styles.actions}>
         <Button
           icon="new"
@@ -154,7 +155,6 @@ export function BlockingStageDirectionsPanel(props: BlockingStageDirectionsPanel
           disabled={!canDeleteProp}
         />
       </div>
-      <Select className={styles.select} items={propsItems} onSelect={handlePropClick} />
       <div className={styles.details}>
         <div className={styles.detailsTitle}>{t("panels.details")}</div>
         <div>{propDetails ?? t("panels.nothingSelected")}</div>

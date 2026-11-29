@@ -5,6 +5,8 @@
   margin: 0;
   padding: 4px;
   overflow-y: auto;
+  background-color: var(--color-panel);
+  border-radius: 6px;
 }
 
 .listItem {
