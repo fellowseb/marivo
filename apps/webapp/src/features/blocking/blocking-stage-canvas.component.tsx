@@ -352,6 +352,15 @@ export function BlockingStageCanvas(props: StageCanvasProps) {
             stroke={stroke}
             strokeWidth={strokeWidth}
           />
+          {/* orientation arrow: scene-graph overlay added a posteriori, not
+              part of the character visual itself — points downstage (+y) at
+              rotation 0, inside the marker circle */}
+          <Line
+            points={[0, r * 0.98, -r * 0.22, r * 0.72, r * 0.22, r * 0.72]}
+            closed
+            fill={STAGE_COLORS.label}
+            listening={false}
+          />
           {showLabel ? (
             <Text
               text={el.label}

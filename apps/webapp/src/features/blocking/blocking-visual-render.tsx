@@ -90,14 +90,8 @@ export function CharacterMarkerNodes(props: CharacterMarkerNodeProps): ReactNode
           listening={false}
         />
       ) : null}
-      {/* orientation marker: a small filled triangle at the front edge,
-          pointing downstage (+y) at rotation 0 */}
-      <Line
-        points={[0, r * 0.98, -r * 0.22, r * 0.72, r * 0.22, r * 0.72]}
-        closed
-        fill={STAGE_COLORS.label}
-        listening={false}
-      />
+      {/* NOTE: the orientation arrow is NOT part of the visual — the canvas
+          adds it to the scene graph a posteriori (see blocking-stage-canvas) */}
     </>
   );
 }
