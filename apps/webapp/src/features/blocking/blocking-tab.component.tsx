@@ -202,7 +202,7 @@ function BlockingTab() {
   const handleAddCharacter = (c: ScriptCharacter) => {
     if (stage.state) stage.commit(addCharacter(stage.state, c));
   };
-  const handleAddProp = () => {
+  const handleCreateProp = () => {
     if (stage.state)
       stage.commit(
         createProp(
@@ -280,7 +280,7 @@ function BlockingTab() {
             selectedId={stage.selectedId}
             onSelect={stage.setSelectedId}
             onAddCharacter={handleAddCharacter}
-            onAddProp={handleAddProp}
+            onCreateProp={handleCreateProp}
             onDeleteSelected={handleDeleteSelected}
             onClose={() => setShowStageDirectionsPanel(false)}
           />

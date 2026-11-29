@@ -14,7 +14,7 @@ interface BlockingStageDirectionsPanelProps {
   selectedId: string | null;
   onSelect: (id: string | null) => void;
   onAddCharacter: (c: ScriptCharacter) => void;
-  onAddProp: () => void;
+  onCreateProp: () => void;
   onDeleteSelected: () => void;
   onClose?: () => void;
 }
@@ -132,17 +132,18 @@ export function BlockingStageDirectionsPanel(props: BlockingStageDirectionsPanel
           disabled={!canAddCharacter}
         />
         <Button
-          icon="user"
-          ariaLabel={t("stage.createCharacter")}
-          title={t("stage.createCharacter")}
-          onClick={handleCreateCharacter}
-        />
-        <Button
           icon="removeFromStage"
           ariaLabel={t("stage.removeFromStage")}
           title={t("stage.removeFromStage")}
           onClick={props.onDeleteSelected}
           disabled={!canDeleteCharacter}
+        />
+        <Button
+          icon="new"
+          customClassNames={[styles.createAction]}
+          ariaLabel={t("stage.createCharacter")}
+          title={t("stage.createCharacter")}
+          onClick={handleCreateCharacter}
         />
       </div>
       <div className={styles.details}>
@@ -160,7 +161,7 @@ export function BlockingStageDirectionsPanel(props: BlockingStageDirectionsPanel
           icon="addToStage"
           ariaLabel={t("stage.addToStage")}
           title={t("stage.addToStage")}
-          onClick={props.onAddProp}
+          disabled={true}
         />
         <Button
           icon="removeFromStage"
@@ -168,6 +169,13 @@ export function BlockingStageDirectionsPanel(props: BlockingStageDirectionsPanel
           title={t("stage.removeFromStage")}
           onClick={props.onDeleteSelected}
           disabled={!canDeleteProp}
+        />
+        <Button
+          icon="new"
+          customClassNames={[styles.createAction]}
+          ariaLabel={t("stage.createProp")}
+          title={t("stage.createProp")}
+          onClick={props.onCreateProp}
         />
       </div>
       <div className={styles.details}>

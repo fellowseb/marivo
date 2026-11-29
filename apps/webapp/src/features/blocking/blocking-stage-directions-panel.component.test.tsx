@@ -15,7 +15,7 @@ function renderPanel(overrides: Partial<Parameters<typeof BlockingStageDirection
     selectedId: null,
     onSelect: vi.fn(),
     onAddCharacter: vi.fn(),
-    onAddProp: vi.fn(),
+    onCreateProp: vi.fn(),
     onDeleteSelected: vi.fn(),
     ...overrides,
   };
@@ -91,7 +91,7 @@ describe("BlockingStageDirectionsPanel (#210)", () => {
       selectedId: null as string | null,
       onSelect: vi.fn(),
       onAddCharacter: vi.fn(),
-      onAddProp: vi.fn(),
+      onCreateProp: vi.fn(),
       onDeleteSelected: vi.fn(),
     };
     const { rerender } = render(<BlockingStageDirectionsPanel {...props} />);
@@ -106,13 +106,15 @@ describe("BlockingStageDirectionsPanel (#210)", () => {
     expect(within(details).getByText("Nothing selected")).toBeTruthy();
   });
 
-  it("props tab lists stage props, selects them, and add prop works", () => {
+  it("props tab lists stage props, selects them, and create prop works", () => {
     const withProp = createProp(createEmptyStagePlanState("Acte I"), "Table", 250);
     const props = renderPanel({ state: withProp });
     fireEvent.click(screen.getByText("Props"));
     fireEvent.click(screen.getByRole("button", { name: "Table" }));
     expect(props.onSelect).toHaveBeenCalledWith(withProp.elements[0].id);
-    fireEvent.click(screen.getByRole("button", { name: "Add to stage" }));
-    expect(props.onAddProp).toHaveBeenCalled();
+    // props have no off-stage pool: "Add to stage" is disabled, Create does the creation
+    expect(screen.getByRole("button", { name: "Add to stage" }).disabled).toBe(true);
+    fireEvent.click(screen.getByRole("button", { name: "Create prop" }));
+    expect(props.onCreateProp).toHaveBeenCalled();
   });
 });

@@ -26,6 +26,7 @@
     "addToStage": "Add to stage",
     "removeFromStage": "Remove from stage",
     "createCharacter": "Create character",
+    "createProp": "Create prop",
     "newCharacter": "New character {{n}}",
     "undo": "Undo",
     "redo": "Redo",

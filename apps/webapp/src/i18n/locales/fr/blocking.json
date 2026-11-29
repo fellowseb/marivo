@@ -26,6 +26,7 @@
     "addToStage": "Ajouter à la scène",
     "removeFromStage": "Retirer de la scène",
     "createCharacter": "Créer un personnage",
+    "createProp": "Créer un accessoire",
     "newCharacter": "Nouveau personnage {{n}}",
     "undo": "Annuler",
     "redo": "Rétablir",

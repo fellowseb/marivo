@@ -11,6 +11,10 @@
   gap: 4px;
 }
 
+.createAction {
+  margin-left: auto;
+}
+
 .details {
   border-top: 1px solid var(--color-border-strong);
   padding-top: 4px;
