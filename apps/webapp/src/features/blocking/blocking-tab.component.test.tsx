@@ -149,7 +149,7 @@ describe("create prop selects the new element (#238)", () => {
     );
     fireEvent.click(propsTab!);
     fireEvent.click(screen.getByRole("button", { name: "Create prop" }));
-    fireEvent.change(screen.getByLabelText("Name"), { target: { value: "Chaise" } });
+    fireEvent.change(screen.getByLabelText("Configuration name"), { target: { value: "Chaise" } });
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
     expect(stageSpies.commit).toHaveBeenCalled();
     const nextState = stageSpies.commit.mock.calls[0][0] as {

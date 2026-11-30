@@ -9,6 +9,7 @@ import Combobox from "../../components/combobox.component";
 import VisualPreview from "./blocking-visual-preview.component";
 import ConfigurationDialog, {
   type ConfigurationDialogValues,
+  type ElementDialogValues,
 } from "./blocking-configuration-dialog.component";
 import {
   activeConfiguration,
@@ -34,7 +35,7 @@ interface BlockingStageDirectionsPanelProps {
   selectedId: string | null;
   onSelect: (id: string | null) => void;
   onAddCharacter: (c: ScriptCharacter, config?: ElementConfiguration) => void;
-  onCreateProp: (config?: ElementConfiguration) => void;
+  onCreateProp: (label: string, config?: ElementConfiguration) => void;
   onDeleteSelected: () => void;
   /** switch the element's active configuration (#238) */
   onSwitchConfiguration: (elementId: string, configurationId: string) => void;
@@ -151,13 +152,14 @@ export function BlockingStageDirectionsPanel(props: BlockingStageDirectionsPanel
     props.onDeleteSelected();
   };
 
-  // Create opens the configuration dialog; the element is only created on save
-  const handleCreateCharacterSave = (values: ConfigurationDialogValues) => {
+  // Create opens the element dialog (element name + first configuration);
+  // the element is only created on save
+  const handleCreateCharacterSave = (values: ElementDialogValues) => {
     const c: ScriptCharacter = {
       id: crypto.randomUUID(),
-      label: t("stage.newCharacter", { n: allCharacters.length + 1 }),
+      label: values.elementName,
     };
-    const config = createConfiguration(values);
+    const config = createConfiguration(values.configuration);
     setCreatedCharacters((prev) => [...prev, c]);
     setPendingCharId(null);
     onAddCharacter(c, config);
@@ -165,40 +167,54 @@ export function BlockingStageDirectionsPanel(props: BlockingStageDirectionsPanel
     setDialog(null);
   };
 
-  const handleCreatePropSave = (values: ConfigurationDialogValues) => {
-    props.onCreateProp(createConfiguration(values));
+  const handleCreatePropSave = (values: ElementDialogValues) => {
+    props.onCreateProp(values.elementName, createConfiguration(values.configuration));
     setDialog(null);
   };
 
-  const handleEditSave = (values: ConfigurationDialogValues) => {
+  const handleEditSave = (values: ElementDialogValues) => {
     if (dialog?.mode === "edit") {
-      props.onUpdateConfiguration(dialog.elementId, dialog.configurationId, values);
+      props.onUpdateConfiguration(dialog.elementId, dialog.configurationId, values.configuration);
     }
     setDialog(null);
   };
 
-  const handleAddConfigurationSave = (values: ConfigurationDialogValues) => {
+  const handleAddConfigurationSave = (values: ElementDialogValues) => {
     if (dialog?.mode === "add") {
-      props.onAddConfiguration(dialog.elementId, values);
+      props.onAddConfiguration(dialog.elementId, values.configuration);
     }
     setDialog(null);
   };
 
-  const editInitialValues = (): ConfigurationDialogValues | undefined => {
-    if (dialog?.mode !== "edit") return undefined;
+  const editInitialValues = (): ElementDialogValues | undefined => {
+    if (dialog?.mode !== "edit" && dialog?.mode !== "add") return undefined;
     const el = findElement(state, dialog.elementId);
-    const cfg = el?.configurations?.find((c) => c.id === dialog.configurationId);
-    if (!cfg) return undefined;
+    const cfg =
+      dialog.mode === "edit"
+        ? el?.configurations?.find((c) => c.id === dialog.configurationId)
+        : undefined;
     return {
-      name: cfg.name,
-      description: cfg.description,
-      visualId: cfg.visualId,
-      // match what the 2D view actually renders for this element kind
-      color: cfg.color ?? (el.kind === "character" ? STAGE_COLORS.character : STAGE_COLORS.prop),
-      widthMm: cfg.widthMm,
-      heightMm: cfg.heightMm,
+      elementName: el?.label ?? "",
+      configuration: {
+        name: cfg?.name ?? t("configurationDialog.defaultConfigName"),
+        description: cfg?.description,
+        visualId: cfg?.visualId ?? (el?.kind === "character" ? "character-base" : "prop-rect"),
+        // match what the 2D view actually renders for this element kind
+        color:
+          cfg?.color ?? (el?.kind === "character" ? STAGE_COLORS.character : STAGE_COLORS.prop),
+        widthMm: cfg?.widthMm ?? el?.widthMm ?? 800,
+        heightMm: cfg?.heightMm ?? el?.heightMm ?? 600,
+      },
     };
   };
+
+  // default element name in create mode: PROP X / CHARACTER X
+  const defaultElementName = (kind: "prop" | "character") =>
+    kind === "prop"
+      ? t("configurationDialog.defaultPropName", {
+          n: state.elements.filter((el) => el.kind === "prop").length + 1,
+        })
+      : t("configurationDialog.defaultCharacterName", { n: allCharacters.length + 1 });
 
   const canDeleteCharacter = selectedEl?.kind === "character";
   const canDeleteProp = selectedEl?.kind === "prop";
@@ -478,6 +494,9 @@ export function BlockingStageDirectionsPanel(props: BlockingStageDirectionsPanel
               : (findElement(state, dialog.elementId)?.kind ?? "prop")
           }
           initial={editInitialValues()}
+          defaultElementName={
+            dialog.mode === "create" ? defaultElementName(dialog.kind) : undefined
+          }
           onSave={
             dialog.mode === "edit"
               ? handleEditSave

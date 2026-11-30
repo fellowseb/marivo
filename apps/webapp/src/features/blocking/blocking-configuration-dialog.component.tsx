@@ -22,11 +22,19 @@ export interface ConfigurationDialogValues {
   heightMm: number;
 }
 
+/** Full dialog values: the element name + its (first) configuration. */
+export interface ElementDialogValues {
+  elementName: string;
+  configuration: ConfigurationDialogValues;
+}
+
 interface ConfigurationDialogProps {
   mode: "create" | "edit" | "add";
   kind: "prop" | "character";
-  initial?: ConfigurationDialogValues;
-  onSave: (values: ConfigurationDialogValues) => void;
+  initial?: ElementDialogValues;
+  /** default element name in create mode, e.g. "PROP 3" */
+  defaultElementName?: string;
+  onSave: (values: ElementDialogValues) => void;
   onCancel: () => void;
 }
 
@@ -41,20 +49,31 @@ export function ConfigurationDialog(props: ConfigurationDialogProps) {
   const { t } = useTranslation("blocking");
   const visuals = visualsByCategory(props.kind);
   const defaultVisual =
-    findVisual(props.initial?.visualId ?? "") ??
+    findVisual(props.initial?.configuration.visualId ?? "") ??
     visuals.find(
       (v) =>
         v.id ===
         (props.kind === "character" ? DEFAULT_CHARACTER_VISUAL_ID : DEFAULT_PROP_VISUAL_ID),
     ) ??
     visuals[0];
-  const [name, setName] = useState(props.initial?.name ?? "");
-  const [description, setDescription] = useState(props.initial?.description ?? "");
-  const [visualId, setVisualId] = useState(defaultVisual.id);
-  const [color, setColor] = useState(props.initial?.color ?? defaultVisual.defaultColor);
-  const [widthMm, setWidthMm] = useState(props.initial?.widthMm ?? defaultVisual.defaultWidthMm);
+  const [elementName, setElementName] = useState(
+    props.initial?.elementName ?? props.defaultElementName ?? "",
+  );
+  const [name, setName] = useState(
+    props.initial?.configuration.name ?? t("configurationDialog.defaultConfigName"),
+  );
+  const [description, setDescription] = useState(props.initial?.configuration.description ?? "");
+  const [visualId, setVisualId] = useState(
+    props.initial?.configuration.visualId ?? defaultVisual.id,
+  );
+  const [color, setColor] = useState(
+    props.initial?.configuration.color ?? defaultVisual.defaultColor,
+  );
+  const [widthMm, setWidthMm] = useState(
+    props.initial?.configuration.widthMm ?? defaultVisual.defaultWidthMm,
+  );
   const [heightMm, setHeightMm] = useState(
-    props.initial?.heightMm ?? defaultVisual.defaultHeightMm,
+    props.initial?.configuration.heightMm ?? defaultVisual.defaultHeightMm,
   );
 
   // ESC behaves like Cancel
@@ -76,6 +95,9 @@ export function ConfigurationDialog(props: ConfigurationDialogProps) {
           ? t("configurationDialog.titleCreateProp")
           : t("configurationDialog.titleCreateCharacter");
 
+  // the element name is only editable when creating the element
+  const nameEditable = props.mode === "create";
+
   const handleVisualSelect = (id: string) => {
     const visual = findVisual(id);
     if (!visual) return;
@@ -87,15 +109,18 @@ export function ConfigurationDialog(props: ConfigurationDialogProps) {
   };
 
   const handleSave = () => {
-    const trimmed = name.trim();
-    if (!trimmed) return;
+    const trimmedElement = elementName.trim();
+    if (nameEditable && !trimmedElement) return;
     props.onSave({
-      name: trimmed,
-      description: description.trim() ? description.trim() : undefined,
-      visualId,
-      color,
-      widthMm: Math.max(50, Math.round(widthMm)),
-      heightMm: Math.max(50, Math.round(heightMm)),
+      elementName: trimmedElement,
+      configuration: {
+        name: name.trim() || t("configurationDialog.defaultConfigName"),
+        description: description.trim() ? description.trim() : undefined,
+        visualId,
+        color,
+        widthMm: Math.max(50, Math.round(widthMm)),
+        heightMm: Math.max(50, Math.round(heightMm)),
+      },
     });
   };
 
@@ -109,7 +134,7 @@ export function ConfigurationDialog(props: ConfigurationDialogProps) {
           <Button variant="discrete" onClick={props.onCancel}>
             {t("configurationDialog.cancel")}
           </Button>
-          <Button onClick={handleSave} disabled={!name.trim()}>
+          <Button onClick={handleSave} disabled={nameEditable && !elementName.trim()}>
             {t("configurationDialog.save")}
           </Button>
         </>
@@ -117,6 +142,16 @@ export function ConfigurationDialog(props: ConfigurationDialogProps) {
     >
       <div className={styles.body}>
         <div className={styles.fields}>
+          <label className={styles.field}>
+            <span className={styles.fieldLabel}>{t("configurationDialog.elementName")}</span>
+            <input
+              type="text"
+              value={elementName}
+              maxLength={100}
+              disabled={!nameEditable}
+              onChange={(e) => setElementName(e.target.value)}
+            />
+          </label>
           <label className={styles.field}>
             <span className={styles.fieldLabel}>{t("configurationDialog.name")}</span>
             <input

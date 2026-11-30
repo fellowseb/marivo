@@ -137,7 +137,7 @@ export function findElement(state: StagePlanState, id: string): StageElement | u
 /** Default name of the auto-created configuration for script characters (#238). */
 export const DEFAULT_CHARACTER_CONFIG_NAME = "Main costume";
 /** Default name of the configuration created with a new prop (#238). */
-export const DEFAULT_PROP_CONFIG_NAME = "Default";
+export const DEFAULT_PROP_CONFIG_NAME = "Default configuration";
 
 export function createConfiguration(input: {
   name: string;

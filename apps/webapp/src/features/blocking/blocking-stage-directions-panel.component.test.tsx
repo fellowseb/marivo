@@ -79,38 +79,43 @@ describe("BlockingStageDirectionsPanel (#210)", () => {
   it("create character opens the configuration dialog and creates the character on save", () => {
     const props = renderPanel();
     fireEvent.click(screen.getByRole("button", { name: "Create character" }));
-    // dialog is open; save is disabled until a name is given
-    expect(screen.getByText("New costume")).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Save" }).disabled).toBe(true);
-    fireEvent.change(screen.getByLabelText("Name"), { target: { value: "Wig look" } });
+    // dialog is open with the default element name pre-filled (CHARACTER 3)
+    expect(screen.getByText("Create character")).toBeTruthy();
+    expect((screen.getByLabelText("Element name") as HTMLInputElement).value).toBe("CHARACTER 3");
+    expect(screen.getByRole("button", { name: "Save" }).disabled).toBe(false);
+    fireEvent.change(screen.getByLabelText("Configuration name"), {
+      target: { value: "Wig look" },
+    });
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
     const [created, config] = props.onAddCharacter.mock.calls[0] as [
       { id: string; label: string },
       { name: string; visualId: string },
     ];
-    expect(created.label).toBe("New character 3");
+    expect(created.label).toBe("CHARACTER 3");
     expect(config.name).toBe("Wig look");
     expect(config.visualId).toBe("character-base");
     expect(props.onSelect).toHaveBeenCalledWith(`char-${created.id}`);
     // the created character now appears in the characters list
-    expect(screen.getByRole("button", { name: /New character 3/ })).toBeTruthy();
+    expect(screen.getByRole("button", { name: /CHARACTER 3/ })).toBeTruthy();
   });
 
   it("create prop opens the configuration dialog and creates the prop with the chosen config on save", () => {
     const props = renderPanel();
     fireEvent.click(screen.getByText("Props"));
     fireEvent.click(screen.getByRole("button", { name: "Create prop" }));
-    expect(screen.getByText("New prop configuration")).toBeTruthy();
-    fireEvent.change(screen.getByLabelText("Name"), { target: { value: "TABLE DÉPLIÉE" } });
+    expect(screen.getByText("Create prop")).toBeTruthy();
+    fireEvent.change(screen.getByLabelText("Configuration name"), {
+      target: { value: "TABLE DÉPLIÉE" },
+    });
     // pick the table visual in the library
     fireEvent.click(screen.getByRole("button", { name: "Table" }));
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
-    const config = props.onCreateProp.mock.calls[0][0] as {
-      name: string;
-      visualId: string;
-      widthMm: number;
-      heightMm: number;
-    };
+    const [label, config] = props.onCreateProp.mock.calls[0] as [
+      string,
+      { name: string; visualId: string; widthMm: number; heightMm: number },
+    ];
+    // element name defaults to PROP 1, configuration name was entered
+    expect(label).toBe("PROP 1");
     expect(config.name).toBe("TABLE DÉPLIÉE");
     expect(config.visualId).toBe("prop-table");
     expect(config.widthMm).toBe(3000);
@@ -121,11 +126,11 @@ describe("BlockingStageDirectionsPanel (#210)", () => {
     const props = renderPanel();
     fireEvent.click(screen.getByText("Props"));
     fireEvent.click(screen.getByRole("button", { name: "Create prop" }));
-    expect(screen.getByText("New prop configuration")).toBeTruthy();
+    expect(screen.getByText("Create prop")).toBeTruthy();
     // the shared Dialog wraps the modal in a blurred backdrop
     expect(document.querySelector('[class*="backdrop"]')).toBeTruthy();
     fireEvent.keyDown(window, { key: "Escape" });
-    expect(screen.queryByText("New prop configuration")).toBeNull();
+    expect(screen.queryByText("Create prop")).toBeNull();
     expect(props.onCreateProp).not.toHaveBeenCalled();
   });
 
@@ -133,9 +138,9 @@ describe("BlockingStageDirectionsPanel (#210)", () => {
     const props = renderPanel();
     fireEvent.click(screen.getByText("Props"));
     fireEvent.click(screen.getByRole("button", { name: "Create prop" }));
-    expect(screen.getByText("New prop configuration")).toBeTruthy();
+    expect(screen.getByText("Create prop")).toBeTruthy();
     fireEvent.click(document.querySelector('[class*="backdrop"]')!);
-    expect(screen.queryByText("New prop configuration")).toBeNull();
+    expect(screen.queryByText("Create prop")).toBeNull();
     expect(props.onCreateProp).not.toHaveBeenCalled();
   });
 
@@ -147,8 +152,12 @@ describe("BlockingStageDirectionsPanel (#210)", () => {
     fireEvent.click(screen.getByText("Props"));
     fireEvent.click(screen.getByRole("button", { name: "Edit configuration" }));
     expect(screen.getByText("Edit configuration", { selector: "h2" })).toBeTruthy();
-    const nameInput = screen.getByLabelText("Name") as HTMLInputElement;
-    expect(nameInput.value).toBe("Default");
+    // the element name input is shown but disabled in edit mode
+    const elementNameInput = screen.getByLabelText("Element name") as HTMLInputElement;
+    expect(elementNameInput.value).toBe("Table");
+    expect(elementNameInput.disabled).toBe(true);
+    const nameInput = screen.getByLabelText("Configuration name") as HTMLInputElement;
+    expect(nameInput.value).toBe("Default configuration");
     fireEvent.change(nameInput, { target: { value: "Table pliée" } });
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
     expect(props.onUpdateConfiguration).toHaveBeenCalledWith(
@@ -315,9 +324,13 @@ describe("BlockingStageDirectionsPanel (#210)", () => {
     // props have no off-stage pool: "Add to stage" is disabled, Create does the creation
     expect(screen.getByRole("button", { name: "Add to stage" }).disabled).toBe(true);
     fireEvent.click(screen.getByRole("button", { name: "Create prop" }));
-    fireEvent.change(screen.getByLabelText("Name"), { target: { value: "Chaise" } });
+    fireEvent.change(screen.getByLabelText("Configuration name"), { target: { value: "Chaise" } });
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
-    expect(props.onCreateProp).toHaveBeenCalledWith(expect.objectContaining({ name: "Chaise" }));
+    // one prop already exists, so the default element name is PROP 2
+    expect(props.onCreateProp).toHaveBeenCalledWith(
+      "PROP 2",
+      expect.objectContaining({ name: "Chaise" }),
+    );
   });
 });
 
@@ -358,13 +371,15 @@ describe("configuration switcher in Details (#238)", () => {
     // open the dropdown and switch to the folded configuration
     fireEvent.click(combobox);
     const option = screen.getByRole("option", { name: "TABLE REPLIÉE" });
-    expect(screen.getByRole("option", { name: "Default" }).getAttribute("aria-selected")).toBe(
-      "true",
-    );
+    expect(
+      screen.getByRole("option", { name: "Default configuration" }).getAttribute("aria-selected"),
+    ).toBe("true");
     // each option shows a mini rendering of its configuration on the far right
     expect(within(option).getByTestId("visual-preview")).toBeTruthy();
     expect(
-      within(screen.getByRole("option", { name: "Default" })).getByTestId("visual-preview"),
+      within(screen.getByRole("option", { name: "Default configuration" })).getByTestId(
+        "visual-preview",
+      ),
     ).toBeTruthy();
     fireEvent.click(option);
     expect(props.onSwitchConfiguration).toHaveBeenCalledWith(propId, folded.id);
@@ -387,7 +402,9 @@ describe("configuration switcher in Details (#238)", () => {
     // add: opens the dialog in "add" mode, save calls onAddConfiguration
     fireEvent.click(screen.getByRole("button", { name: "Add configuration" }));
     expect(screen.getByText("Add configuration", { selector: "h2" })).toBeTruthy();
-    fireEvent.change(screen.getByLabelText("Name"), { target: { value: "TABLE RONDE" } });
+    fireEvent.change(screen.getByLabelText("Configuration name"), {
+      target: { value: "TABLE RONDE" },
+    });
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
     expect(props.onAddConfiguration).toHaveBeenCalledWith(
       propId,
