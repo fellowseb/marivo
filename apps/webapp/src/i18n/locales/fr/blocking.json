@@ -26,6 +26,8 @@
     "editorTitle": "Éditeur de scène",
     "addToStage": "Ajouter à la scène",
     "removeFromStage": "Retirer de la scène",
+    "moveUp": "Monter (au-dessus)",
+    "moveDown": "Descendre (en dessous)",
     "createCharacter": "Créer un personnage",
     "createProp": "Créer un accessoire",
     "newCharacter": "Nouveau personnage {{n}}",

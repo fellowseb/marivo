@@ -33,11 +33,11 @@
   font-size: 0.9em;
 }
 
-.configRow {
+.itemSuffix {
   display: flex;
   flex-direction: row;
-  gap: 8px;
-  align-items: flex-start;
+  align-items: center;
+  gap: 2px;
 }
 
 .configInfo {

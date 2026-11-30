@@ -12,6 +12,7 @@ import ConfigurationDialog, {
 } from "./blocking-configuration-dialog.component";
 import {
   activeConfiguration,
+  canMoveElementOrder,
   createConfiguration,
   findElement,
   missingCharacters,
@@ -47,6 +48,8 @@ interface BlockingStageDirectionsPanelProps {
   onAddConfiguration: (elementId: string, values: ConfigurationDialogValues) => void;
   /** remove a configuration (at least one must remain) (#238) */
   onRemoveConfiguration: (elementId: string, configurationId: string) => void;
+  /** change the z-order of the element within its layer (#238) */
+  onMoveElement: (elementId: string, direction: -1 | 1) => void;
   /** live (uncommitted) position/orientation of the element being dragged */
   livePatch?: { id: string; xMm?: number; yMm?: number; rotationDeg?: number } | null;
   onClose?: () => void;
@@ -199,6 +202,13 @@ export function BlockingStageDirectionsPanel(props: BlockingStageDirectionsPanel
 
   const canDeleteCharacter = selectedEl?.kind === "character";
   const canDeleteProp = selectedEl?.kind === "prop";
+  // z-order moves apply to the selected element of the current tab's kind
+  const moveSel =
+    selectedEl && selectedEl.kind === (tab === "characters" ? "character" : "prop")
+      ? selectedEl
+      : undefined;
+  const canMoveUp = moveSel ? canMoveElementOrder(state, moveSel.id, -1) : false;
+  const canMoveDown = moveSel ? canMoveElementOrder(state, moveSel.id, 1) : false;
   const characterDetails =
     selectedEl?.kind === "character" ? selectedEl.label : selectedCharacter?.label;
   const propDetails = selectedEl?.kind === "prop" ? selectedEl.label : undefined;
@@ -338,6 +348,7 @@ export function BlockingStageDirectionsPanel(props: BlockingStageDirectionsPanel
       <div className={styles.actions}>
         <Button
           icon="addToStage"
+          size="small"
           ariaLabel={t("stage.addToStage")}
           title={t("stage.addToStage")}
           onClick={handleAddCharacter}
@@ -345,13 +356,31 @@ export function BlockingStageDirectionsPanel(props: BlockingStageDirectionsPanel
         />
         <Button
           icon="removeFromStage"
+          size="small"
           ariaLabel={t("stage.removeFromStage")}
           title={t("stage.removeFromStage")}
           onClick={handleRemoveFromStage}
           disabled={!canDeleteCharacter}
         />
         <Button
+          icon="asc"
+          size="small"
+          ariaLabel={t("stage.moveUp")}
+          title={t("stage.moveUp")}
+          onClick={() => moveSel && props.onMoveElement(moveSel.id, -1)}
+          disabled={!canMoveUp}
+        />
+        <Button
+          icon="desc"
+          size="small"
+          ariaLabel={t("stage.moveDown")}
+          title={t("stage.moveDown")}
+          onClick={() => moveSel && props.onMoveElement(moveSel.id, 1)}
+          disabled={!canMoveDown}
+        />
+        <Button
           icon="new"
+          size="small"
           customClassNames={[styles.createAction]}
           ariaLabel={t("stage.createCharacter")}
           title={t("stage.createCharacter")}
@@ -372,19 +401,38 @@ export function BlockingStageDirectionsPanel(props: BlockingStageDirectionsPanel
       <div className={styles.actions}>
         <Button
           icon="addToStage"
+          size="small"
           ariaLabel={t("stage.addToStage")}
           title={t("stage.addToStage")}
           disabled={true}
         />
         <Button
           icon="removeFromStage"
+          size="small"
           ariaLabel={t("stage.removeFromStage")}
           title={t("stage.removeFromStage")}
           onClick={handleRemoveFromStage}
           disabled={!canDeleteProp}
         />
         <Button
+          icon="asc"
+          size="small"
+          ariaLabel={t("stage.moveUp")}
+          title={t("stage.moveUp")}
+          onClick={() => moveSel && props.onMoveElement(moveSel.id, -1)}
+          disabled={!canMoveUp}
+        />
+        <Button
+          icon="desc"
+          size="small"
+          ariaLabel={t("stage.moveDown")}
+          title={t("stage.moveDown")}
+          onClick={() => moveSel && props.onMoveElement(moveSel.id, 1)}
+          disabled={!canMoveDown}
+        />
+        <Button
           icon="new"
+          size="small"
           customClassNames={[styles.createAction]}
           ariaLabel={t("stage.createProp")}
           title={t("stage.createProp")}

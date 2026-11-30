@@ -18,6 +18,8 @@ import {
   missingCharacters,
   moveElement,
   redoHistory,
+  canMoveElementOrder,
+  moveElementOrder,
   removeConfiguration,
   removeElement,
   removeGroup,
@@ -333,5 +335,26 @@ describe("removeConfiguration (#238)", () => {
     expect(after.color).toBe("#222222");
     // the last remaining configuration cannot be removed
     expect(removeConfiguration(s, el.id, folded.id)).toBe(s);
+  });
+});
+
+describe("moveElementOrder z-order (#238)", () => {
+  it("swaps with the adjacent same-layer element and reports movability", () => {
+    let s = createProp(createEmptyStagePlanState("P"), "Chair", DEFAULT_STAGE_GRID_MM);
+    s = createProp(s, "Table", DEFAULT_STAGE_GRID_MM);
+    const chair = s.elements[0];
+    const table = s.elements[1];
+    expect(canMoveElementOrder(s, chair.id, -1)).toBe(false); // already first
+    expect(canMoveElementOrder(s, chair.id, 1)).toBe(true);
+    s = moveElementOrder(s, chair.id, 1); // chair on top of table
+    expect(s.elements.map((e) => e.label)).toEqual(["Table", "Chair"]);
+    expect(canMoveElementOrder(s, chair.id, 1)).toBe(false);
+    expect(canMoveElementOrder(s, chair.id, -1)).toBe(true);
+    s = moveElementOrder(s, chair.id, -1);
+    expect(s.elements.map((e) => e.label)).toEqual(["Chair", "Table"]);
+    expect(s.elements.find((e) => e.id === table.id)).toBeTruthy();
+    // characters are a different layer: props never swap with them
+    const withChar = addCharacter(s, { id: "c1", label: "DORANTE" });
+    expect(canMoveElementOrder(withChar, table.id, 1)).toBe(false);
   });
 });

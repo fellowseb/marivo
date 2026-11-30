@@ -55,9 +55,6 @@ vi.mock("./use-stage-plan", () => ({
 vi.mock("./blocking-visual-preview.component", () => ({
   default: () => <div data-testid="visual-preview" />,
 }));
-vi.mock("./blocking-configuration-preview.component", () => ({
-  default: () => <div data-testid="config-preview" />,
-}));
 vi.mock("./blocking-stage-editor.component", () => ({
   default: () => <div>Stage editor</div>,
 }));

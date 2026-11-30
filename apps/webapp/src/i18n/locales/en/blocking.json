@@ -26,6 +26,8 @@
     "editorTitle": "Stage editor",
     "addToStage": "Add to stage",
     "removeFromStage": "Remove from stage",
+    "moveUp": "Move up (on top)",
+    "moveDown": "Move down (beneath)",
     "createCharacter": "Create character",
     "createProp": "Create prop",
     "newCharacter": "New character {{n}}",

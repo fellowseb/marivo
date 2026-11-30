@@ -33,6 +33,7 @@ function renderPanel(overrides: Partial<Parameters<typeof BlockingStageDirection
     onUpdateConfiguration: vi.fn(),
     onAddConfiguration: vi.fn(),
     onRemoveConfiguration: vi.fn(),
+    onMoveElement: vi.fn(),
     ...overrides,
   };
   render(<BlockingStageDirectionsPanel {...props} />);
@@ -193,6 +194,7 @@ describe("BlockingStageDirectionsPanel (#210)", () => {
       onUpdateConfiguration: vi.fn(),
       onAddConfiguration: vi.fn(),
       onRemoveConfiguration: vi.fn(),
+      onMoveElement: vi.fn(),
     };
     const { rerender } = render(<BlockingStageDirectionsPanel {...props} />);
     fireEvent.click(screen.getByRole("button", { name: "Remove from stage" }));
@@ -233,6 +235,7 @@ describe("BlockingStageDirectionsPanel (#210)", () => {
       onUpdateConfiguration: vi.fn(),
       onAddConfiguration: vi.fn(),
       onRemoveConfiguration: vi.fn(),
+      onMoveElement: vi.fn(),
     };
     const { rerender } = render(<BlockingStageDirectionsPanel {...props} />);
     // simulate a drag in progress (uncommitted patch coming from the 2D view)
@@ -261,6 +264,7 @@ describe("BlockingStageDirectionsPanel (#210)", () => {
       onUpdateConfiguration: vi.fn(),
       onAddConfiguration: vi.fn(),
       onRemoveConfiguration: vi.fn(),
+      onMoveElement: vi.fn(),
     };
     const { rerender } = render(<BlockingStageDirectionsPanel {...props} />);
     // click a not-on-stage character in the list: details show it
@@ -288,6 +292,7 @@ describe("BlockingStageDirectionsPanel (#210)", () => {
       onUpdateConfiguration: vi.fn(),
       onAddConfiguration: vi.fn(),
       onRemoveConfiguration: vi.fn(),
+      onMoveElement: vi.fn(),
     };
     const { rerender } = render(<BlockingStageDirectionsPanel {...props} />);
     // characters tab by default
@@ -341,6 +346,7 @@ describe("configuration switcher in Details (#238)", () => {
       onUpdateConfiguration: vi.fn(),
       onAddConfiguration: vi.fn(),
       onRemoveConfiguration: vi.fn(),
+      onMoveElement: vi.fn(),
     };
     render(<BlockingStageDirectionsPanel {...props} />);
     fireEvent.click(screen.getByText("Props"));
@@ -405,5 +411,23 @@ describe("configuration switcher in Details (#238)", () => {
     renderPanel({ state: withProp, selectedId: withProp.elements[0].id });
     fireEvent.click(screen.getByText("Props"));
     expect(screen.getByRole("button", { name: "Remove configuration" }).disabled).toBe(true);
+  });
+});
+
+describe("move up/down buttons (#238)", () => {
+  afterEach(() => cleanup());
+
+  it("move buttons call onMoveElement with the selected prop and direction, disabled at edges", () => {
+    let state = createProp(createEmptyStagePlanState("Acte I"), "Chair", 250);
+    state = createProp(state, "Table", 250);
+    const chairId = state.elements[0].id;
+    const props = renderPanel({ state, selectedId: chairId });
+    fireEvent.click(screen.getByText("Props"));
+    const up = screen.getByRole("button", { name: "Move up (on top)" });
+    const down = screen.getByRole("button", { name: "Move down (beneath)" });
+    expect(up.disabled).toBe(true); // chair is already first
+    expect(down.disabled).toBe(false);
+    fireEvent.click(down);
+    expect(props.onMoveElement).toHaveBeenCalledWith(chairId, 1);
   });
 });

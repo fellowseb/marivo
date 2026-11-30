@@ -16,6 +16,7 @@ import {
   addConfiguration,
   createConfiguration,
   createProp,
+  moveElementOrder,
   removeConfiguration,
   removeElement,
   setActiveConfiguration,
@@ -256,6 +257,9 @@ function BlockingTab() {
   const handleRemoveConfiguration = (elementId: string, configurationId: string) => {
     if (stage.state) stage.commit(removeConfiguration(stage.state, elementId, configurationId));
   };
+  const handleMoveElement = (elementId: string, direction: -1 | 1) => {
+    if (stage.state) stage.commit(moveElementOrder(stage.state, elementId, direction));
+  };
   const handleDeleteSelected = () => {
     if (stage.state && stage.selectedId) {
       stage.commit(removeElement(stage.state, stage.selectedId));
@@ -335,6 +339,7 @@ function BlockingTab() {
             onUpdateConfiguration={handleUpdateConfiguration}
             onAddConfiguration={handleAddConfiguration}
             onRemoveConfiguration={handleRemoveConfiguration}
+            onMoveElement={handleMoveElement}
             livePatch={livePatch}
             onClose={() => setShowStageDirectionsPanel(false)}
           />

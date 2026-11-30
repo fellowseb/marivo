@@ -385,6 +385,41 @@ export function resizeElement(
   });
 }
 
+/**
+ * Z-order move within the element's layer (#238): swaps with the adjacent
+ * element of the same layer, so e.g. a chair can go beneath a table. The
+ * canvas renders layers in array order (later = on top).
+ */
+export function moveElementOrder(
+  state: StagePlanState,
+  id: string,
+  direction: -1 | 1,
+): StagePlanState {
+  const idx = state.elements.findIndex((el) => el.id === id);
+  if (idx === -1) return state;
+  const el = state.elements[idx];
+  let j = idx + direction;
+  while (j >= 0 && j < state.elements.length && state.elements[j].layer !== el.layer) {
+    j += direction;
+  }
+  if (j < 0 || j >= state.elements.length) return state;
+  const elements = [...state.elements];
+  [elements[idx], elements[j]] = [elements[j], elements[idx]];
+  return { ...state, elements };
+}
+
+/** Whether the element can move one step up/down within its layer. */
+export function canMoveElementOrder(state: StagePlanState, id: string, direction: -1 | 1): boolean {
+  const idx = state.elements.findIndex((el) => el.id === id);
+  if (idx === -1) return false;
+  const layer = state.elements[idx].layer;
+  let j = idx + direction;
+  while (j >= 0 && j < state.elements.length && state.elements[j].layer !== layer) {
+    j += direction;
+  }
+  return j >= 0 && j < state.elements.length;
+}
+
 /** Remove an element, its group memberships and any parent links to it. */
 export function removeElement(state: StagePlanState, id: string): StagePlanState {
   return {
