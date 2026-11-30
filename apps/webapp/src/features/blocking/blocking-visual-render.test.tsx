@@ -27,8 +27,12 @@ describe("blocking-visual-render hit areas", () => {
   });
   afterEach(() => cleanup());
 
+  // invisible transparent helper rects are NOT hit areas; every visible
+  // geometry shape must listen
+  const visibleShapes = () => shapes.filter((s) => s.props.fill !== "transparent");
+
   it.each(VISUAL_LIBRARY.filter((v) => v.category === "prop"))(
-    "prop visual %s has at least one listening (hittable) shape",
+    "prop visual %s: ALL visible geometry shapes are hit areas (listening)",
     (visual) => {
       render(
         <PropShapeNodes
@@ -40,15 +44,33 @@ describe("blocking-visual-render hit areas", () => {
           strokeWidth={0}
         />,
       );
-      const hittable = shapes.filter((s) => s.props.listening !== false);
-      expect(hittable.length).toBeGreaterThan(0);
+      expect(visibleShapes().length).toBeGreaterThan(0);
+      expect(visibleShapes().filter((s) => s.props.listening === false)).toEqual([]);
     },
   );
 
-  it("character marker has a listening body shape", () => {
+  it.each(VISUAL_LIBRARY.filter((v) => v.category === "character"))(
+    "character visual %s: ALL visible geometry shapes are hit areas (listening)",
+    (visual) => {
+      render(
+        <CharacterMarkerNodes
+          r={300}
+          color={visual.defaultColor}
+          accessory={visual.accessory}
+          stroke="transparent"
+          strokeWidth={0}
+        />,
+      );
+      expect(visibleShapes().length).toBeGreaterThan(0);
+      expect(visibleShapes().filter((s) => s.props.listening === false)).toEqual([]);
+    },
+  );
+
+  it("character marker: the invisible centering bbox is NOT a hit area", () => {
     render(<CharacterMarkerNodes r={300} color="#3b82f6" stroke="transparent" strokeWidth={0} />);
-    const hittable = shapes.filter((s) => s.props.listening !== false);
-    expect(hittable.length).toBeGreaterThan(0);
+    const bbox = shapes.filter((s) => s.props.fill === "transparent");
+    expect(bbox.length).toBeGreaterThan(0);
+    expect(bbox.every((s) => s.props.listening === false)).toBe(true);
   });
 
   it("chair backrest (above the seat) is hittable", () => {

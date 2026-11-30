@@ -24,7 +24,9 @@ export function CharacterMarkerNodes(props: CharacterMarkerNodeProps): ReactNode
   return (
     <>
       {/* invisible symmetric rect: keeps the group bbox centered on the
-          origin so rotation pivots exactly at the marker center */}
+          origin so rotation pivots exactly at the marker center. NOT a hit
+          area — the visible glyph shapes below are the hit areas, so the
+          marker is not clickable far beyond its pixels */}
       <Rect x={-r} y={-r} width={2 * r} height={2 * r} fill="transparent" listening={false} />
       {/* costume accessories are drawn behind the body */}
       {accessory === "scarf" ? (
@@ -35,12 +37,9 @@ export function CharacterMarkerNodes(props: CharacterMarkerNodeProps): ReactNode
           height={r * 0.3}
           cornerRadius={r * 0.12}
           fill="#dc2626"
-          listening={false}
         />
       ) : null}
-      {accessory === "wig" ? (
-        <Circle x={0} y={-r * 0.08} radius={r * 0.58} fill="#eab308" listening={false} />
-      ) : null}
+      {accessory === "wig" ? <Circle x={0} y={-r * 0.08} radius={r * 0.58} fill="#eab308" /> : null}
       {accessory === "dress" || accessory === "weddingDress" ? (
         <Line
           points={[
@@ -57,7 +56,6 @@ export function CharacterMarkerNodes(props: CharacterMarkerNodeProps): ReactNode
           fill={accessory === "weddingDress" ? "#ffffff" : "#db2777"}
           stroke={accessory === "weddingDress" ? STAGE_COLORS.label : undefined}
           strokeWidth={accessory === "weddingDress" ? 20 : 0}
-          listening={false}
         />
       ) : null}
       {/* pill-shaped shoulders, ACROSS the facing direction (long axis in x,
@@ -80,14 +78,12 @@ export function CharacterMarkerNodes(props: CharacterMarkerNodeProps): ReactNode
         fill="#ffffff"
         stroke={STAGE_COLORS.label}
         strokeWidth={20}
-        listening={false}
       />
       {accessory === "hat" ? (
         <Line
           points={[-r * 0.4, -r * 0.32, r * 0.4, -r * 0.32, 0, -r * 0.72]}
           closed
           fill="#1f2937"
-          listening={false}
         />
       ) : null}
       {/* NOTE: the orientation arrow is NOT part of the visual — the canvas
@@ -127,7 +123,6 @@ export function PropShapeNodes(props: PropShapeNodeProps): ReactNode {
             points={[-w / 2 + 60, 0, w / 2 - 60, 0]}
             stroke={STAGE_COLORS.label}
             strokeWidth={20}
-            listening={false}
           />
         </>
       );
@@ -164,18 +159,10 @@ export function PropShapeNodes(props: PropShapeNodeProps): ReactNode {
     case "prop-candelabra":
       return (
         <>
-          {/* invisible hit area: the glyph shapes are non-listening, without
-              this the prop could not be hovered/selected in the 2D view */}
-          <Rect x={-w / 2} y={-h / 2} width={w} height={h} fill="transparent" />
-          <Line
-            points={[0, h * 0.4, 0, -h * 0.1]}
-            stroke={color}
-            strokeWidth={60}
-            listening={false}
-          />
-          <Circle x={0} y={-h * 0.2} radius={w * 0.18} fill={color} listening={false} />
-          <Circle x={-w * 0.25} y={-h * 0.05} radius={w * 0.1} fill="#fbbf24" listening={false} />
-          <Circle x={w * 0.25} y={-h * 0.05} radius={w * 0.1} fill="#fbbf24" listening={false} />
+          <Line points={[0, h * 0.4, 0, -h * 0.1]} stroke={color} strokeWidth={60} />
+          <Circle x={0} y={-h * 0.2} radius={w * 0.18} fill={color} />
+          <Circle x={-w * 0.25} y={-h * 0.05} radius={w * 0.1} fill="#fbbf24" />
+          <Circle x={w * 0.25} y={-h * 0.05} radius={w * 0.1} fill="#fbbf24" />
         </>
       );
     case "prop-rect":
