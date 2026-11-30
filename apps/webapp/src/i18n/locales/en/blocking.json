@@ -26,6 +26,8 @@
     "editorTitle": "Stage editor",
     "addToStage": "Add to stage",
     "removeFromStage": "Remove from stage",
+    "moveUp": "Move up (on top)",
+    "moveDown": "Move down (beneath)",
     "createCharacter": "Create character",
     "createProp": "Create prop",
     "newCharacter": "New character {{n}}",
@@ -44,6 +46,40 @@
   "scriptStrip": {
     "label": "Current line"
   },
+  "configurationDialog": {
+    "titleCreateProp": "Create prop",
+    "titleCreateCharacter": "Create character",
+    "titleEdit": "Edit configuration",
+    "titleAdd": "Add configuration",
+    "edit": "Edit configuration",
+    "add": "Add configuration",
+    "remove": "Remove configuration",
+    "elementName": "Element name",
+    "defaultPropName": "PROP {{n}}",
+    "defaultCharacterName": "CHARACTER {{n}}",
+    "defaultConfigName": "Default configuration",
+    "name": "Configuration name",
+    "description": "Description",
+    "visual": "Visual",
+    "color": "Color",
+    "widthMm": "Width (mm)",
+    "heightMm": "Height (mm)",
+    "cancel": "Cancel",
+    "save": "Save"
+  },
+  "visuals": {
+    "propRect": "Generic shape",
+    "propTable": "Table",
+    "propTableFolded": "Folded table",
+    "propChair": "Chair",
+    "propCandelabra": "Candelabra",
+    "characterBase": "Base marker",
+    "characterWig": "Wig",
+    "characterScarf": "Scarf",
+    "characterHat": "Hat",
+    "characterDress": "Dress",
+    "characterWeddingDress": "Wedding dress"
+  },
   "toolbar": {
     "undo": "Undo",
     "redo": "Redo",
@@ -60,6 +96,7 @@
     "propsTab": "Props",
     "details": "Details",
     "nothingSelected": "Nothing selected",
+    "configuration": "Configuration",
     "position": "Position: {{x}} mm, {{y}} mm",
     "orientation": "Orientation: {{deg}}°",
     "closePanel": "Close panel"

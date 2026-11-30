@@ -1,4 +1,17 @@
+.backdrop {
+  position: fixed;
+  inset: 0;
+  /* above tab.active (1000), below the notifications panel (99999) */
+  z-index: 10000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  backdrop-filter: blur(4px);
+  background-color: rgb(0 0 0 / 0.35);
+}
+
 .dialog {
+  margin: auto;
   border: 10px solid var(--color-white-a20);
   min-width: 400px;
   border-radius: var(--radius-sm);

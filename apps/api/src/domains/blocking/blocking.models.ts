@@ -47,6 +47,23 @@ export const GeometrySchema = z.discriminatedUnion("kind", [
 
 const styleSchema = z.record(z.string(), z.unknown());
 
+/**
+ * A named variant of a stage element (#238): a prop variant (e.g. "TABLE
+ * DÉPLIÉE" 3000x1000mm vs "TABLE REPLIÉE" 1000x1000mm) or a character costume.
+ * `visualId` references the webapp-side 2D visual library. Optional on
+ * elements so stage plans persisted before #238 still parse.
+ */
+export const ElementConfigurationSchema = z.object({
+  id: z.string().min(1),
+  name: z.string().min(1).max(100),
+  description: z.string().max(2000).optional(),
+  /** library visual id, e.g. "prop-table" or "character-hat" */
+  visualId: z.string().min(1),
+  color: z.string().optional(),
+  widthMm: mmInt,
+  heightMm: mmInt,
+});
+
 export const BackgroundElementSchema = z.object({
   id: z.string().min(1),
   semantics: StageSemanticsSchema,
@@ -73,6 +90,11 @@ export const StageElementSchema = z.object({
   semantics: StageSemanticsSchema.optional(),
   geometry: GeometrySchema.optional(),
   style: styleSchema.optional(),
+  /** element variants/costumes (#238); the active one drives 2D dims/color */
+  configurations: z.array(ElementConfigurationSchema).optional(),
+  activeConfigurationId: z.string().optional(),
+  /** false = the element is in the list but not placed on the 2D stage (#238) */
+  onStage: z.boolean().optional(),
 });
 
 export const StageGroupSchema = z.object({
@@ -103,6 +125,7 @@ export type PtMm = z.infer<typeof PtMmSchema>;
 export type StageSemantics = z.infer<typeof StageSemanticsSchema>;
 export type Geometry = z.infer<typeof GeometrySchema>;
 export type BackgroundElement = z.infer<typeof BackgroundElementSchema>;
+export type ElementConfiguration = z.infer<typeof ElementConfigurationSchema>;
 export type StageElement = z.infer<typeof StageElementSchema>;
 export type StageGroup = z.infer<typeof StageGroupSchema>;
 export type StagePlanState = z.infer<typeof StagePlanStateSchema>;

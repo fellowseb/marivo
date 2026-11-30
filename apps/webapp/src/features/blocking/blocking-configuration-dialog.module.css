@@ -1,0 +1,56 @@
+.body {
+  display: flex;
+  flex-direction: row;
+  gap: 16px;
+  align-items: flex-start;
+}
+
+.fields {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  flex: 1;
+  min-width: 260px;
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.fieldLabel {
+  color: var(--color-text-muted);
+  font-size: 0.85em;
+}
+
+.field input[type="text"],
+.field input[type="number"],
+.field textarea {
+  padding: 4px 6px;
+  border: 1px solid var(--color-border-strong);
+  border-radius: 6px;
+  background: var(--color-panel);
+  color: var(--color-text);
+  font: inherit;
+}
+
+.colorInput {
+  width: 48px;
+  height: 28px;
+  padding: 2px;
+  border: 1px solid var(--color-border-strong);
+  border-radius: 6px;
+  background: var(--color-panel);
+  cursor: pointer;
+}
+
+.dimsRow {
+  display: flex;
+  flex-direction: row;
+  gap: 8px;
+}
+
+.preview {
+  flex: none;
+}

@@ -53,6 +53,7 @@ const ICON_CLASSES = {
   skipForward: iconsStyles.skipForward,
   staging: iconsStyles.staging,
   stop: iconsStyles.stop,
+  triangleDown: iconsStyles.triangleDown,
   undo: iconsStyles.undo,
   user: iconsStyles.user,
   versions: iconsStyles.versions,

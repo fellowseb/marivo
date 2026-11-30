@@ -1,7 +1,20 @@
 import { describe, it, expect, vi, afterEach } from "vitest";
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import BlockingStageDirectionsPanel from "./blocking-stage-directions-panel.component";
-import { addCharacter, createEmptyStagePlanState, createProp } from "./stage-state.lib";
+import {
+  addCharacter,
+  addConfiguration,
+  createConfiguration,
+  createEmptyStagePlanState,
+  createProp,
+  setOnStage,
+  findElement,
+} from "./stage-state.lib";
+
+// the Details preview mounts a Konva stage; jsdom has no canvas
+vi.mock("./blocking-visual-preview.component", () => ({
+  default: () => <div data-testid="visual-preview" />,
+}));
 
 const characters = [
   { id: "c1", label: "DORANTE" },
@@ -17,6 +30,12 @@ function renderPanel(overrides: Partial<Parameters<typeof BlockingStageDirection
     onAddCharacter: vi.fn(),
     onCreateProp: vi.fn(),
     onDeleteSelected: vi.fn(),
+    onSwitchConfiguration: vi.fn(),
+    onUpdateConfiguration: vi.fn(),
+    onAddConfiguration: vi.fn(),
+    onRemoveConfiguration: vi.fn(),
+    onMoveElement: vi.fn(),
+    onSetOnStage: vi.fn(),
     ...overrides,
   };
   render(<BlockingStageDirectionsPanel {...props} />);
@@ -42,8 +61,11 @@ describe("BlockingStageDirectionsPanel (#210)", () => {
     renderPanel({ state: withChar });
     const onStageRow = screen.getByRole("button", { name: "DORANTE" });
     expect(onStageRow.querySelector('[class*="layerSingle"]')).toBeTruthy();
+    // each on-stage row shows a mini rendering of the active configuration on the far right
+    expect(within(onStageRow).getByTestId("visual-preview")).toBeTruthy();
     const offStageRow = screen.getByRole("button", { name: "CLÉON" });
     expect(offStageRow.querySelector('[class*="layerSingle"]')).toBeNull();
+    expect(within(offStageRow).queryByTestId("visual-preview")).toBeNull();
     expect(screen.queryByText(/not on stage/)).toBeNull();
   });
 
@@ -56,14 +78,95 @@ describe("BlockingStageDirectionsPanel (#210)", () => {
     expect(props.onSelect).toHaveBeenCalledWith("char-c2");
   });
 
-  it("create character button creates a new (non-script) character, adds it and selects its marker", () => {
+  it("create character opens the configuration dialog and creates the character on save", () => {
     const props = renderPanel();
     fireEvent.click(screen.getByRole("button", { name: "Create character" }));
-    const created = props.onAddCharacter.mock.calls[0][0] as { id: string; label: string };
-    expect(created.label).toBe("New character 3");
+    // dialog is open with the default element name pre-filled (CHARACTER 3)
+    expect(screen.getByText("Create character")).toBeTruthy();
+    expect((screen.getByLabelText("Element name") as HTMLInputElement).value).toBe("CHARACTER 3");
+    expect(screen.getByRole("button", { name: "Save" }).disabled).toBe(false);
+    fireEvent.change(screen.getByLabelText("Configuration name"), {
+      target: { value: "Wig look" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    const [created, config] = props.onAddCharacter.mock.calls[0] as [
+      { id: string; label: string },
+      { name: string; visualId: string },
+    ];
+    expect(created.label).toBe("CHARACTER 3");
+    expect(config.name).toBe("Wig look");
+    expect(config.visualId).toBe("character-base");
     expect(props.onSelect).toHaveBeenCalledWith(`char-${created.id}`);
     // the created character now appears in the characters list
-    expect(screen.getByRole("button", { name: /New character 3/ })).toBeTruthy();
+    expect(screen.getByRole("button", { name: /CHARACTER 3/ })).toBeTruthy();
+  });
+
+  it("create prop opens the configuration dialog and creates the prop with the chosen config on save", () => {
+    const props = renderPanel();
+    fireEvent.click(screen.getByText("Props"));
+    fireEvent.click(screen.getByRole("button", { name: "Create prop" }));
+    expect(screen.getByText("Create prop")).toBeTruthy();
+    fireEvent.change(screen.getByLabelText("Configuration name"), {
+      target: { value: "TABLE DÉPLIÉE" },
+    });
+    // pick the table visual in the library
+    fireEvent.click(screen.getByRole("button", { name: "Table" }));
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    const [label, config] = props.onCreateProp.mock.calls[0] as [
+      string,
+      { name: string; visualId: string; widthMm: number; heightMm: number },
+    ];
+    // element name defaults to PROP 1, configuration name was entered
+    expect(label).toBe("PROP 1");
+    expect(config.name).toBe("TABLE DÉPLIÉE");
+    expect(config.visualId).toBe("prop-table");
+    expect(config.widthMm).toBe(3000);
+    expect(config.heightMm).toBe(1000);
+  });
+
+  it("ESC in the configuration dialog behaves like Cancel, and the backdrop is blurred", () => {
+    const props = renderPanel();
+    fireEvent.click(screen.getByText("Props"));
+    fireEvent.click(screen.getByRole("button", { name: "Create prop" }));
+    expect(screen.getByText("Create prop")).toBeTruthy();
+    // the shared Dialog wraps the modal in a blurred backdrop
+    expect(document.querySelector('[class*="backdrop"]')).toBeTruthy();
+    fireEvent.keyDown(window, { key: "Escape" });
+    expect(screen.queryByText("Create prop")).toBeNull();
+    expect(props.onCreateProp).not.toHaveBeenCalled();
+  });
+
+  it("clicking the blurred backdrop cancels the configuration dialog", () => {
+    const props = renderPanel();
+    fireEvent.click(screen.getByText("Props"));
+    fireEvent.click(screen.getByRole("button", { name: "Create prop" }));
+    expect(screen.getByText("Create prop")).toBeTruthy();
+    fireEvent.click(document.querySelector('[class*="backdrop"]')!);
+    expect(screen.queryByText("Create prop")).toBeNull();
+    expect(props.onCreateProp).not.toHaveBeenCalled();
+  });
+
+  it("the Details pane can reopen the configuration dialog to edit the active configuration", () => {
+    const withProp = createProp(createEmptyStagePlanState("Acte I"), "Table", 250);
+    const propId = withProp.elements[0].id;
+    const cfgId = withProp.elements[0].configurations![0].id;
+    const props = renderPanel({ state: withProp, selectedId: propId });
+    fireEvent.click(screen.getByText("Props"));
+    fireEvent.click(screen.getByRole("button", { name: "Edit configuration" }));
+    expect(screen.getByText("Edit configuration", { selector: "h2" })).toBeTruthy();
+    // the element name input is shown but disabled in edit mode
+    const elementNameInput = screen.getByLabelText("Element name") as HTMLInputElement;
+    expect(elementNameInput.value).toBe("Table");
+    expect(elementNameInput.disabled).toBe(true);
+    const nameInput = screen.getByLabelText("Configuration name") as HTMLInputElement;
+    expect(nameInput.value).toBe("Default configuration");
+    fireEvent.change(nameInput, { target: { value: "Table pliée" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    expect(props.onUpdateConfiguration).toHaveBeenCalledWith(
+      propId,
+      cfgId,
+      expect.objectContaining({ name: "Table pliée" }),
+    );
   });
 
   it("action buttons expose native tooltips (title)", () => {
@@ -98,6 +201,12 @@ describe("BlockingStageDirectionsPanel (#210)", () => {
       onAddCharacter: vi.fn(),
       onCreateProp: vi.fn(),
       onDeleteSelected: vi.fn(),
+      onSwitchConfiguration: vi.fn(),
+      onUpdateConfiguration: vi.fn(),
+      onAddConfiguration: vi.fn(),
+      onRemoveConfiguration: vi.fn(),
+      onMoveElement: vi.fn(),
+      onSetOnStage: vi.fn(),
     };
     const { rerender } = render(<BlockingStageDirectionsPanel {...props} />);
     fireEvent.click(screen.getByRole("button", { name: "Remove from stage" }));
@@ -134,6 +243,12 @@ describe("BlockingStageDirectionsPanel (#210)", () => {
       onAddCharacter: vi.fn(),
       onCreateProp: vi.fn(),
       onDeleteSelected: vi.fn(),
+      onSwitchConfiguration: vi.fn(),
+      onUpdateConfiguration: vi.fn(),
+      onAddConfiguration: vi.fn(),
+      onRemoveConfiguration: vi.fn(),
+      onMoveElement: vi.fn(),
+      onSetOnStage: vi.fn(),
     };
     const { rerender } = render(<BlockingStageDirectionsPanel {...props} />);
     // simulate a drag in progress (uncommitted patch coming from the 2D view)
@@ -158,6 +273,12 @@ describe("BlockingStageDirectionsPanel (#210)", () => {
       onAddCharacter: vi.fn(),
       onCreateProp: vi.fn(),
       onDeleteSelected: vi.fn(),
+      onSwitchConfiguration: vi.fn(),
+      onUpdateConfiguration: vi.fn(),
+      onAddConfiguration: vi.fn(),
+      onRemoveConfiguration: vi.fn(),
+      onMoveElement: vi.fn(),
+      onSetOnStage: vi.fn(),
     };
     const { rerender } = render(<BlockingStageDirectionsPanel {...props} />);
     // click a not-on-stage character in the list: details show it
@@ -181,6 +302,12 @@ describe("BlockingStageDirectionsPanel (#210)", () => {
       onAddCharacter: vi.fn(),
       onCreateProp: vi.fn(),
       onDeleteSelected: vi.fn(),
+      onSwitchConfiguration: vi.fn(),
+      onUpdateConfiguration: vi.fn(),
+      onAddConfiguration: vi.fn(),
+      onRemoveConfiguration: vi.fn(),
+      onMoveElement: vi.fn(),
+      onSetOnStage: vi.fn(),
     };
     const { rerender } = render(<BlockingStageDirectionsPanel {...props} />);
     // characters tab by default
@@ -195,11 +322,174 @@ describe("BlockingStageDirectionsPanel (#210)", () => {
     const withProp = createProp(createEmptyStagePlanState("Acte I"), "Table", 250);
     const props = renderPanel({ state: withProp });
     fireEvent.click(screen.getByText("Props"));
-    fireEvent.click(screen.getByRole("button", { name: "Table" }));
+    const propRow = screen.getByRole("button", { name: "Table" });
+    // prop rows show the active configuration visual on the far right
+    expect(within(propRow).getByTestId("visual-preview")).toBeTruthy();
+    fireEvent.click(propRow);
     expect(props.onSelect).toHaveBeenCalledWith(withProp.elements[0].id);
     // props have no off-stage pool: "Add to stage" is disabled, Create does the creation
     expect(screen.getByRole("button", { name: "Add to stage" }).disabled).toBe(true);
     fireEvent.click(screen.getByRole("button", { name: "Create prop" }));
-    expect(props.onCreateProp).toHaveBeenCalled();
+    fireEvent.change(screen.getByLabelText("Configuration name"), { target: { value: "Chaise" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    // one prop already exists, so the default element name is PROP 2
+    expect(props.onCreateProp).toHaveBeenCalledWith(
+      "PROP 2",
+      expect.objectContaining({ name: "Chaise" }),
+    );
+  });
+});
+
+describe("configuration switcher in Details (#238)", () => {
+  afterEach(() => cleanup());
+
+  it("shows the active configuration name, a preview, and switches via the config list", () => {
+    let state = createProp(createEmptyStagePlanState("Acte I"), "Table", 250);
+    const propId = state.elements[0].id;
+    const folded = createConfiguration({
+      name: "TABLE REPLIÉE",
+      visualId: "prop-table-folded",
+      widthMm: 1000,
+      heightMm: 1000,
+    });
+    state = addConfiguration(state, propId, folded);
+    const props = {
+      state,
+      characters,
+      selectedId: propId as string | null,
+      onSelect: vi.fn(),
+      onAddCharacter: vi.fn(),
+      onCreateProp: vi.fn(),
+      onDeleteSelected: vi.fn(),
+      onSwitchConfiguration: vi.fn(),
+      onUpdateConfiguration: vi.fn(),
+      onAddConfiguration: vi.fn(),
+      onRemoveConfiguration: vi.fn(),
+      onMoveElement: vi.fn(),
+      onSetOnStage: vi.fn(),
+    };
+    render(<BlockingStageDirectionsPanel {...props} />);
+    fireEvent.click(screen.getByText("Props"));
+    const details = screen.getByText("Details").parentElement!;
+    // no big preview in Details anymore; the combobox shows the active configuration
+    expect(within(details).queryByTestId("config-preview")).toBeNull();
+    const combobox = screen.getByRole("button", { name: "Configuration" });
+    expect(combobox.textContent).toContain("Default");
+    // open the dropdown and switch to the folded configuration
+    fireEvent.click(combobox);
+    const option = screen.getByRole("option", { name: "TABLE REPLIÉE" });
+    expect(
+      screen.getByRole("option", { name: "Default configuration" }).getAttribute("aria-selected"),
+    ).toBe("true");
+    // each option shows a mini rendering of its configuration on the far right
+    expect(within(option).getByTestId("visual-preview")).toBeTruthy();
+    expect(
+      within(screen.getByRole("option", { name: "Default configuration" })).getByTestId(
+        "visual-preview",
+      ),
+    ).toBeTruthy();
+    fireEvent.click(option);
+    expect(props.onSwitchConfiguration).toHaveBeenCalledWith(propId, folded.id);
+    expect(findElement(state, propId)!.activeConfigurationId).not.toBe(folded.id);
+  });
+
+  it("Details pane can add a configuration (dialog) and remove one", () => {
+    let state = createProp(createEmptyStagePlanState("Acte I"), "Table", 250);
+    const propId = state.elements[0].id;
+    const defaultCfgId = state.elements[0].configurations![0].id;
+    const folded = createConfiguration({
+      name: "TABLE REPLIÉE",
+      visualId: "prop-table-folded",
+      widthMm: 1000,
+      heightMm: 1000,
+    });
+    state = addConfiguration(state, propId, folded);
+    const props = renderPanel({ state, selectedId: propId });
+    fireEvent.click(screen.getByText("Props"));
+    // add: opens the dialog in "add" mode, save calls onAddConfiguration
+    fireEvent.click(screen.getByRole("button", { name: "Add configuration" }));
+    expect(screen.getByText("Add configuration", { selector: "h2" })).toBeTruthy();
+    fireEvent.change(screen.getByLabelText("Configuration name"), {
+      target: { value: "TABLE RONDE" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    expect(props.onAddConfiguration).toHaveBeenCalledWith(
+      propId,
+      expect.objectContaining({ name: "TABLE RONDE" }),
+    );
+    // remove: enabled with 2 configs, calls onRemoveConfiguration with the active one
+    fireEvent.click(screen.getByRole("button", { name: "Remove configuration" }));
+    expect(props.onRemoveConfiguration).toHaveBeenCalledWith(propId, defaultCfgId);
+  });
+
+  it("editing a character configuration shows the character color, not the prop default", () => {
+    const withChar = addCharacter(createEmptyStagePlanState("Acte I"), characters[0]);
+    renderPanel({ state: withChar, selectedId: "char-c1" });
+    fireEvent.click(screen.getByRole("button", { name: "Edit configuration" }));
+    const colorInput = screen.getByLabelText("Color") as HTMLInputElement;
+    expect(colorInput.value).toBe("#3b82f6");
+  });
+
+  it("remove configuration is disabled when only one configuration remains", () => {
+    const withProp = createProp(createEmptyStagePlanState("Acte I"), "Table", 250);
+    renderPanel({ state: withProp, selectedId: withProp.elements[0].id });
+    fireEvent.click(screen.getByText("Props"));
+    expect(screen.getByRole("button", { name: "Remove configuration" }).disabled).toBe(true);
+  });
+});
+
+describe("move up/down buttons (#238)", () => {
+  afterEach(() => cleanup());
+
+  it("move buttons call onMoveElement with the selected prop and direction, disabled at edges", () => {
+    let state = createProp(createEmptyStagePlanState("Acte I"), "Chair", 250);
+    state = createProp(state, "Table", 250);
+    const chairId = state.elements[0].id;
+    const props = renderPanel({ state, selectedId: chairId });
+    fireEvent.click(screen.getByText("Props"));
+    const up = screen.getByRole("button", { name: "Move up (on top)" });
+    const down = screen.getByRole("button", { name: "Move down (beneath)" });
+    expect(down.disabled).toBe(true); // chair is already first (bottom)
+    expect(up.disabled).toBe(false);
+    fireEvent.click(up);
+    // "up" = later in the layer array = painted on top
+    expect(props.onMoveElement).toHaveBeenCalledWith(chairId, 1);
+    // the Select list is topmost-first: Table (created last, on top) comes before Chair
+    const rows = screen.getAllByRole("button", { name: /^(Chair|Table)$/ });
+    expect(rows[0].textContent).toContain("Table");
+    expect(rows[1].textContent).toContain("Chair");
+  });
+});
+
+describe("props on/off stage (#238)", () => {
+  afterEach(() => cleanup());
+
+  it("remove from stage on a prop flags it off-stage (does not delete) and keeps it selected", () => {
+    const withProp = createProp(createEmptyStagePlanState("Acte I"), "Table", 250);
+    const propId = withProp.elements[0].id;
+    const props = renderPanel({ state: withProp, selectedId: propId });
+    fireEvent.click(screen.getByText("Props"));
+    fireEvent.click(screen.getByRole("button", { name: "Remove from stage" }));
+    expect(props.onSetOnStage).toHaveBeenCalledWith(propId, false);
+    expect(props.onDeleteSelected).not.toHaveBeenCalled();
+  });
+
+  it("add to stage re-adds an off-stage prop and selects it", () => {
+    const withProp = createProp(createEmptyStagePlanState("Acte I"), "Table", 250);
+    const propId = withProp.elements[0].id;
+    const offStage = setOnStage(withProp, propId, false);
+    const props = renderPanel({ state: offStage, selectedId: null });
+    fireEvent.click(screen.getByText("Props"));
+    // the off-stage prop row has no layer icon and clicking it selects nothing on canvas
+    const row = screen.getByRole("button", { name: "Table" });
+    expect(row.querySelector('[class*="layerSingle"]')).toBeNull();
+    fireEvent.click(row);
+    expect(props.onSelect).toHaveBeenCalledWith(null);
+    // add to stage is now enabled for it
+    const add = screen.getByRole("button", { name: "Add to stage" });
+    expect(add.disabled).toBe(false);
+    fireEvent.click(add);
+    expect(props.onSetOnStage).toHaveBeenCalledWith(propId, true);
+    expect(props.onSelect).toHaveBeenCalledWith(propId);
   });
 });

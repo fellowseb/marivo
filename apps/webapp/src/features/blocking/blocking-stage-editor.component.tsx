@@ -1,13 +1,7 @@
 import { type KeyboardEvent } from "react";
 import { useTranslation } from "react-i18next";
 import BlockingStageCanvas from "./blocking-stage-canvas.component";
-import {
-  findElement,
-  moveElement,
-  removeElement,
-  resizeElement,
-  updateElement,
-} from "./stage-state.lib";
+import { findElement, moveElement, removeElement, updateElement } from "./stage-state.lib";
 import type { StagePlanState } from "./stage-plan.models";
 import styles from "./blocking-stage-editor.module.css";
 
@@ -50,24 +44,16 @@ export function BlockingStageEditor(props: BlockingStageEditorProps) {
       heightMm?: number;
     },
   ) => {
-    // position from a transform (rotate/resize around the center) is NOT
-    // grid-snapped — snapping it here would make the element jump on release;
-    // only the size is snapped
+    // position from a transform (rotate around the center) is NOT grid-snapped
+    // — snapping it here would make the element jump on release. Dimensions are
+    // never changed from the 2D view (#238): they come from the active
+    // configuration, so patch.widthMm/heightMm are ignored.
     const el = findElement(state, id);
-    let next = updateElement(state, id, {
+    const next = updateElement(state, id, {
       xMm: patch.xMm ?? el?.xMm ?? 0,
       yMm: patch.yMm ?? el?.yMm ?? 0,
       rotationDeg: patch.rotationDeg ?? el?.rotationDeg ?? 0,
     });
-    if (patch.widthMm !== undefined && patch.heightMm !== undefined) {
-      next = resizeElement(
-        next,
-        id,
-        patch.widthMm,
-        patch.heightMm,
-        props.snapEnabled ? props.gridMm : 0,
-      );
-    }
     props.onCommit(next);
   };
 

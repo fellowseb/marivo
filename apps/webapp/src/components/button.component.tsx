@@ -19,6 +19,8 @@ export interface ButtonProps {
   title?: string;
   /** Pushed-down (active/pressed) state, e.g. a toggled play button. */
   active?: boolean;
+  /** "small" renders a compact icon-only button (e.g. in dense rows). */
+  size?: "medium" | "small";
 }
 
 function Button(props: PropsWithChildren<ButtonProps>) {
@@ -32,6 +34,7 @@ function Button(props: PropsWithChildren<ButtonProps>) {
         [styles.discrete]: variant === "discrete",
         [styles.button]: true,
         [styles.active]: props.active === true,
+        [styles.small]: props.size === "small",
         ...(props.customClassNames ?? []).reduce(
           (acc, cls) => ({
             ...acc,
@@ -49,7 +52,7 @@ function Button(props: PropsWithChildren<ButtonProps>) {
       {props.icon ? (
         <Icon
           value={props.icon}
-          size="medium"
+          size={props.size === "small" ? "small" : "medium"}
           mode="secondary"
           customClassNames={[styles.icon].concat(props.iconCustomClassNames ?? [])}
         />
@@ -58,7 +61,7 @@ function Button(props: PropsWithChildren<ButtonProps>) {
       {props.rightIcon ? (
         <Icon
           value={props.rightIcon}
-          size="medium"
+          size={props.size === "small" ? "small" : "medium"}
           mode="secondary"
           customClassNames={[styles.icon].concat(props.iconCustomClassNames ?? [])}
         />

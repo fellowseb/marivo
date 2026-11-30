@@ -11,7 +11,21 @@ import BlockingPlaybackPanel from "./blocking-playback-panel.component";
 import BlockingStageDirectionsPanel from "./blocking-stage-directions-panel.component";
 import BlockingViewerPanel from "./blocking-viewer-panel.component";
 import { useBlockingTabToolbar } from "./blocking-tab-toolbar.context";
-import { addCharacter, createProp, removeElement, type ScriptCharacter } from "./stage-state.lib";
+import {
+  addCharacter,
+  addConfiguration,
+  createConfiguration,
+  createProp,
+  moveElementOrder,
+  removeConfiguration,
+  removeElement,
+  setActiveConfiguration,
+  setOnStage,
+  updateConfiguration,
+  type ScriptCharacter,
+} from "./stage-state.lib";
+import type { ElementConfiguration } from "./stage-plan.models";
+import type { ConfigurationDialogValues } from "./blocking-configuration-dialog.component";
 import { useStagePlan } from "./use-stage-plan";
 import { buildInitialTracks, timelineDurationMs } from "./blocking-timeline.lib";
 import { CUE_KIND_ORDER, type CueKind } from "./blocking.models";
@@ -212,24 +226,47 @@ function BlockingTab() {
     });
   }, [setUndoRedo, stage.undo, stage.redo, stage.canUndo, stage.canRedo]);
 
-  const handleAddCharacter = (c: ScriptCharacter) => {
-    if (stage.state) stage.commit(addCharacter(stage.state, c));
+  const handleAddCharacter = (c: ScriptCharacter, config?: ElementConfiguration) => {
+    if (stage.state) stage.commit(addCharacter(stage.state, c, config));
   };
-  const handleCreateProp = () => {
+  const handleCreateProp = (label: string, config?: ElementConfiguration) => {
+    if (!stage.state) return;
+    const before = new Set(stage.state.elements.map((el) => el.id));
+    const next = createProp(stage.state, label, stage.gridMm, config);
+    stage.commit(next);
+    // select the new prop in the 2D view and the panels
+    const added = next.elements.find((el) => !before.has(el.id));
+    if (added) stage.setSelectedId(added.id);
+  };
+  const handleUpdateConfiguration = (
+    elementId: string,
+    configurationId: string,
+    values: ConfigurationDialogValues,
+  ) => {
     if (stage.state)
-      stage.commit(
-        createProp(
-          stage.state,
-          `${t("stage.propLabel")} ${stage.state.elements.filter((el) => el.kind === "prop").length + 1}`,
-          stage.gridMm,
-        ),
-      );
+      stage.commit(updateConfiguration(stage.state, elementId, configurationId, values));
+  };
+  const handleAddConfiguration = (elementId: string, values: ConfigurationDialogValues) => {
+    if (stage.state)
+      stage.commit(addConfiguration(stage.state, elementId, createConfiguration(values)));
+  };
+  const handleRemoveConfiguration = (elementId: string, configurationId: string) => {
+    if (stage.state) stage.commit(removeConfiguration(stage.state, elementId, configurationId));
+  };
+  const handleMoveElement = (elementId: string, direction: -1 | 1) => {
+    if (stage.state) stage.commit(moveElementOrder(stage.state, elementId, direction));
+  };
+  const handleSetOnStage = (elementId: string, onStage: boolean) => {
+    if (stage.state) stage.commit(setOnStage(stage.state, elementId, onStage));
   };
   const handleDeleteSelected = () => {
     if (stage.state && stage.selectedId) {
       stage.commit(removeElement(stage.state, stage.selectedId));
       stage.setSelectedId(null);
     }
+  };
+  const handleSwitchConfiguration = (elementId: string, configurationId: string) => {
+    if (stage.state) stage.commit(setActiveConfiguration(stage.state, elementId, configurationId));
   };
 
   return (
@@ -297,6 +334,12 @@ function BlockingTab() {
             onAddCharacter={handleAddCharacter}
             onCreateProp={handleCreateProp}
             onDeleteSelected={handleDeleteSelected}
+            onSwitchConfiguration={handleSwitchConfiguration}
+            onUpdateConfiguration={handleUpdateConfiguration}
+            onAddConfiguration={handleAddConfiguration}
+            onRemoveConfiguration={handleRemoveConfiguration}
+            onMoveElement={handleMoveElement}
+            onSetOnStage={handleSetOnStage}
             livePatch={livePatch}
             onClose={() => setShowStageDirectionsPanel(false)}
           />

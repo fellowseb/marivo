@@ -9,6 +9,7 @@ import type { AppRouterOutput } from "@marivo/api";
 export type StagePlan = AppRouterOutput["blocking"]["getStagePlan"]["plan"];
 export type StagePlanState = StagePlan["state"];
 export type StageElement = StagePlanState["elements"][number];
+export type ElementConfiguration = NonNullable<StageElement["configurations"]>[number];
 export type StageGroup = NonNullable<StagePlanState["groups"]>[number];
 export type BackgroundElement = StagePlanState["plan"]["background"]["elements"][number];
 export type PlanDimensionsMm = StagePlanState["plan"]["dimensionsMm"];

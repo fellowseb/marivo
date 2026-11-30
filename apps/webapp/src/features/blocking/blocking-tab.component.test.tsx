@@ -16,6 +16,11 @@ vi.mock("../play-admin/play.context", () => ({
   }),
 }));
 
+const stageSpies = vi.hoisted(() => ({
+  setSelectedId: vi.fn(),
+  commit: vi.fn(),
+}));
+
 vi.mock("./use-stage-plan", () => ({
   useStagePlan: () => ({
     state: {
@@ -35,11 +40,11 @@ vi.mock("./use-stage-plan", () => ({
     saving: false,
     saveError: null,
     selectedId: null,
-    setSelectedId: vi.fn(),
+    setSelectedId: stageSpies.setSelectedId,
     snapEnabled: true,
     toggleSnap: vi.fn(),
     gridMm: 250,
-    commit: vi.fn(),
+    commit: stageSpies.commit,
     undo: vi.fn(),
     redo: vi.fn(),
     canUndo: false,
@@ -47,6 +52,9 @@ vi.mock("./use-stage-plan", () => ({
   }),
 }));
 
+vi.mock("./blocking-visual-preview.component", () => ({
+  default: () => <div data-testid="visual-preview" />,
+}));
 vi.mock("./blocking-stage-editor.component", () => ({
   default: () => <div>Stage editor</div>,
 }));
@@ -125,5 +133,30 @@ describe("BlockingTab layout (issue #215)", () => {
     const header = screen.getByRole("button", { name: /Collapse Movements/ });
     fireEvent.click(header);
     expect(screen.getByRole("button", { name: /Expand Movements/ })).toBeTruthy();
+  });
+});
+
+describe("create prop selects the new element (#238)", () => {
+  afterEach(() => cleanup());
+
+  it("commits the new prop and selects it in the 2D view / panels", () => {
+    stageSpies.commit.mockClear();
+    stageSpies.setSelectedId.mockClear();
+    render(<BlockingTab />);
+    // the panel's Props tab is an <a>; the timeline also shows a "Props" label
+    const propsTab = Array.from(document.querySelectorAll("a")).find(
+      (a) => a.textContent === "Props",
+    );
+    fireEvent.click(propsTab!);
+    fireEvent.click(screen.getByRole("button", { name: "Create prop" }));
+    fireEvent.change(screen.getByLabelText("Configuration name"), { target: { value: "Chaise" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    expect(stageSpies.commit).toHaveBeenCalled();
+    const nextState = stageSpies.commit.mock.calls[0][0] as {
+      elements: { id: string; kind: string }[];
+    };
+    const newProp = nextState.elements.find((el) => el.kind === "prop");
+    expect(newProp).toBeTruthy();
+    expect(stageSpies.setSelectedId).toHaveBeenCalledWith(newProp!.id);
   });
 });

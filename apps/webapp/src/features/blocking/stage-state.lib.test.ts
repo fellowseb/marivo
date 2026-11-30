@@ -4,6 +4,7 @@ import {
   CHARACTER_RADIUS_MM,
   DEFAULT_STAGE_GRID_MM,
   WALL_THICKNESS_MM,
+  addCharacter,
   addElement,
   commitHistory,
   createDefaultBackground,
@@ -15,15 +16,27 @@ import {
   fitScalePxPerMm,
   initHistory,
   missingCharacters,
+  missingElements,
   moveElement,
   redoHistory,
+  canMoveElementOrder,
+  moveElementOrder,
+  removeConfiguration,
   removeElement,
   removeGroup,
   resizeElement,
+  setActiveConfiguration,
+  setOnStage,
   setRotation,
   snapMmToGrid,
   undoHistory,
+  updateConfiguration,
   updateElement,
+  activeConfiguration,
+  addConfiguration,
+  createConfiguration,
+  ensureStateConfigurations,
+  DEFAULT_CHARACTER_CONFIG_NAME,
   type StageElement,
 } from "./stage-state.lib";
 
@@ -216,5 +229,150 @@ describe("stage-state lib (#210)", () => {
     h = commitHistory(h, s2); // branching clears the future
     expect(h.future).toEqual([]);
     expect(redoHistory(h).present).toBe(s2); // no-op at the top
+  });
+});
+
+describe("element configurations (#238)", () => {
+  it("createProp creates a default configuration and marks it active", () => {
+    const s = createProp(createEmptyStagePlanState("P"), "Table", DEFAULT_STAGE_GRID_MM);
+    const el = s.elements[0];
+    expect(el.configurations).toHaveLength(1);
+    expect(el.activeConfigurationId).toBe(el.configurations![0].id);
+    expect(activeConfiguration(el)?.visualId).toBe("prop-rect");
+    expect(el.widthMm).toBe(el.configurations![0].widthMm);
+  });
+
+  it("addCharacter auto-creates the 'Main costume' configuration", () => {
+    const s = addCharacter(createEmptyStagePlanState("P"), { id: "c1", label: "DORANTE" });
+    const el = findElement(s, "char-c1")!;
+    expect(activeConfiguration(el)?.name).toBe(DEFAULT_CHARACTER_CONFIG_NAME);
+    expect(activeConfiguration(el)?.visualId).toBe("character-base");
+  });
+
+  it("ensureStateConfigurations migrates legacy elements without configurations", () => {
+    const legacy = createEmptyStagePlanState("P");
+    const withLegacyEl = addElement(legacy, char("char-c1", "c1"));
+    const migrated = ensureStateConfigurations(withLegacyEl);
+    const el = findElement(migrated, "char-c1")!;
+    expect(el.configurations).toHaveLength(1);
+    expect(el.activeConfigurationId).toBe(el.configurations![0].id);
+    // already-migrated state is returned unchanged
+    expect(ensureStateConfigurations(migrated)).toBe(migrated);
+  });
+
+  it("setActiveConfiguration switches dims/color of the element", () => {
+    let s = createProp(createEmptyStagePlanState("P"), "Table", DEFAULT_STAGE_GRID_MM);
+    const el = s.elements[0];
+    const folded = createConfiguration({
+      name: "TABLE REPLIÉE",
+      visualId: "prop-table-folded",
+      color: "#111111",
+      widthMm: 1000,
+      heightMm: 1000,
+    });
+    s = addConfiguration(s, el.id, folded);
+    // adding a second config does not change the active one
+    expect(findElement(s, el.id)!.activeConfigurationId).toBe(el.activeConfigurationId);
+    s = setActiveConfiguration(s, el.id, folded.id);
+    const after = findElement(s, el.id)!;
+    expect(after.activeConfigurationId).toBe(folded.id);
+    expect(after.widthMm).toBe(1000);
+    expect(after.heightMm).toBe(1000);
+    expect(after.color).toBe("#111111");
+    expect(activeConfiguration(after)?.name).toBe("TABLE REPLIÉE");
+    // unknown configuration id is a no-op
+    expect(setActiveConfiguration(s, el.id, "cfg-nope")).toBe(s);
+  });
+});
+
+describe("configuration create/edit (#238)", () => {
+  it("createProp with an explicit config uses it as the only active configuration", () => {
+    const cfg = createConfiguration({
+      name: "TABLE DÉPLIÉE",
+      visualId: "prop-table",
+      color: "#8b5a2b",
+      widthMm: 3000,
+      heightMm: 1000,
+    });
+    const s = createProp(createEmptyStagePlanState("P"), "Table", DEFAULT_STAGE_GRID_MM, cfg);
+    const el = s.elements[0];
+    expect(el.configurations).toEqual([cfg]);
+    expect(el.activeConfigurationId).toBe(cfg.id);
+    expect(el.widthMm).toBe(3000);
+    expect(el.heightMm).toBe(1000);
+  });
+
+  it("updateConfiguration patches the config; active config also updates the element dims/color", () => {
+    let s = createProp(createEmptyStagePlanState("P"), "Table", DEFAULT_STAGE_GRID_MM);
+    const el = s.elements[0];
+    const cfgId = el.activeConfigurationId!;
+    s = updateConfiguration(s, el.id, cfgId, { name: "Renamed", widthMm: 1000, color: "#000000" });
+    const after = findElement(s, el.id)!;
+    expect(after.configurations![0].name).toBe("Renamed");
+    expect(after.widthMm).toBe(1000);
+    expect(after.color).toBe("#000000");
+    // unknown config id is a no-op
+    expect(updateConfiguration(s, el.id, "cfg-nope", { name: "x" })).toBe(s);
+  });
+});
+
+describe("removeConfiguration (#238)", () => {
+  it("removes a config; removing the active one activates the first remaining", () => {
+    let s = createProp(createEmptyStagePlanState("P"), "Table", DEFAULT_STAGE_GRID_MM);
+    const el = s.elements[0];
+    const firstId = el.activeConfigurationId!;
+    const folded = createConfiguration({
+      name: "TABLE REPLIÉE",
+      visualId: "prop-table-folded",
+      color: "#222222",
+      widthMm: 1000,
+      heightMm: 1000,
+    });
+    s = addConfiguration(s, el.id, folded);
+    s = removeConfiguration(s, el.id, firstId);
+    const after = findElement(s, el.id)!;
+    expect(after.configurations).toHaveLength(1);
+    expect(after.activeConfigurationId).toBe(folded.id);
+    expect(after.widthMm).toBe(1000);
+    expect(after.color).toBe("#222222");
+    // the last remaining configuration cannot be removed
+    expect(removeConfiguration(s, el.id, folded.id)).toBe(s);
+  });
+});
+
+describe("moveElementOrder z-order (#238)", () => {
+  it("swaps with the adjacent same-layer element and reports movability", () => {
+    let s = createProp(createEmptyStagePlanState("P"), "Chair", DEFAULT_STAGE_GRID_MM);
+    s = createProp(s, "Table", DEFAULT_STAGE_GRID_MM);
+    const chair = s.elements[0];
+    const table = s.elements[1];
+    expect(canMoveElementOrder(s, chair.id, -1)).toBe(false); // already first
+    expect(canMoveElementOrder(s, chair.id, 1)).toBe(true);
+    s = moveElementOrder(s, chair.id, 1); // chair on top of table
+    expect(s.elements.map((e) => e.label)).toEqual(["Table", "Chair"]);
+    expect(canMoveElementOrder(s, chair.id, 1)).toBe(false);
+    expect(canMoveElementOrder(s, chair.id, -1)).toBe(true);
+    s = moveElementOrder(s, chair.id, -1);
+    expect(s.elements.map((e) => e.label)).toEqual(["Chair", "Table"]);
+    expect(s.elements.find((e) => e.id === table.id)).toBeTruthy();
+    // characters are a different layer: props never swap with them
+    const withChar = addCharacter(s, { id: "c1", label: "DORANTE" });
+    expect(canMoveElementOrder(withChar, table.id, 1)).toBe(false);
+  });
+});
+
+describe("setOnStage / missingElements (#238)", () => {
+  it("flags a prop off-stage without removing it and lists it as missing", () => {
+    const s = createProp(createEmptyStagePlanState("P"), "Table", DEFAULT_STAGE_GRID_MM);
+    const id = s.elements[0].id;
+    const off = setOnStage(s, id, false);
+    expect(findElement(off, id)?.onStage).toBe(false);
+    expect(missingElements(off, "prop").map((e) => e.id)).toEqual([id]);
+    expect(missingElements(off, "character")).toEqual([]);
+    // idempotent no-op
+    expect(setOnStage(off, id, false)).toBe(off);
+    const back = setOnStage(off, id, true);
+    expect(findElement(back, id)?.onStage).toBe(true);
+    expect(missingElements(back, "prop")).toEqual([]);
   });
 });

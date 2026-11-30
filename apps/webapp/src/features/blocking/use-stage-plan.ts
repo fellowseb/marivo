@@ -8,6 +8,7 @@ import {
   commitHistory,
   createEmptyStagePlanState,
   ensureCharactersOnStage,
+  ensureStateConfigurations,
   initHistory,
   redoHistory,
   undoHistory,
@@ -76,6 +77,12 @@ export function useStagePlan(
         queryClient.invalidateQueries({
           queryKey: trpc.blocking.getStagePlan.queryKey({ uri }),
         });
+        // On a version conflict the local versionRef is stale forever (every
+        // retry would conflict again): allow re-initialising from the
+        // refetched server plan — server wins, like a manual reload
+        if (e.message.includes("modified by someone else")) {
+          initializedRef.current = false;
+        }
       },
     }),
   );
@@ -89,8 +96,10 @@ export function useStagePlan(
     if (serverPlan) {
       initializedRef.current = true;
       versionRef.current = serverPlan.version;
-      savedRef.current = serverPlan.state;
-      setHistory(initHistory(ensureCharactersOnStage(serverPlan.state, characters)));
+      // migrate pre-#238 elements: each gets a default configuration
+      const migrated = ensureStateConfigurations(serverPlan.state);
+      savedRef.current = migrated;
+      setHistory(initHistory(ensureCharactersOnStage(migrated, characters)));
     } else if (planQuery.isError) {
       initializedRef.current = true;
       versionRef.current = 1;

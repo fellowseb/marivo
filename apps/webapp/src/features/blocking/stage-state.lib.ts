@@ -1,4 +1,10 @@
-import type { BackgroundElement, StageElement, StagePlanState } from "./stage-plan.models";
+import type {
+  BackgroundElement,
+  ElementConfiguration,
+  StageElement,
+  StagePlanState,
+} from "./stage-plan.models";
+import { DEFAULT_CHARACTER_VISUAL_ID, DEFAULT_PROP_VISUAL_ID } from "./blocking-visuals.lib";
 
 /**
  * Default plan size: 7 m wide x 7 m deep = 7 m x 5 m playing area plus a
@@ -128,6 +134,189 @@ export function findElement(state: StagePlanState, id: string): StageElement | u
   return state.elements.find((el) => el.id === id);
 }
 
+/** Default name of the auto-created configuration for script characters (#238). */
+export const DEFAULT_CHARACTER_CONFIG_NAME = "Main costume";
+/** Default name of the configuration created with a new prop (#238). */
+export const DEFAULT_PROP_CONFIG_NAME = "Default configuration";
+
+export function createConfiguration(input: {
+  name: string;
+  description?: string;
+  visualId: string;
+  color?: string;
+  widthMm: number;
+  heightMm: number;
+}): ElementConfiguration {
+  return { id: `cfg-${crypto.randomUUID()}`, ...input };
+}
+
+/**
+ * The configuration currently driving the element's 2D representation (#238):
+ * the active one, or the first when none is marked active.
+ */
+export function activeConfiguration(el: StageElement): ElementConfiguration | undefined {
+  const configs = el.configurations ?? [];
+  if (configs.length === 0) return undefined;
+  return configs.find((c) => c.id === el.activeConfigurationId) ?? configs[0];
+}
+
+/** Legacy elements (persisted before #238) get one default configuration. */
+export function ensureElementConfiguration(
+  el: StageElement,
+  fallback: { name: string; visualId: string; color?: string; widthMm: number; heightMm: number },
+): StageElement {
+  if (el.configurations && el.configurations.length > 0) return el;
+  const cfg = createConfiguration(fallback);
+  return {
+    ...el,
+    configurations: [cfg],
+    activeConfigurationId: cfg.id,
+    widthMm: fallback.widthMm,
+    heightMm: fallback.heightMm,
+    color: fallback.color ?? el.color,
+  };
+}
+
+/** Migrate a whole plan state: every element gets at least one configuration. */
+export function ensureStateConfigurations(state: StagePlanState): StagePlanState {
+  let changed = false;
+  const elements = state.elements.map((el) => {
+    const fallback =
+      el.kind === "character"
+        ? {
+            name: DEFAULT_CHARACTER_CONFIG_NAME,
+            visualId: DEFAULT_CHARACTER_VISUAL_ID,
+            widthMm: el.widthMm ?? CHARACTER_RADIUS_MM * 2,
+            heightMm: el.heightMm ?? CHARACTER_RADIUS_MM * 2,
+          }
+        : {
+            name: DEFAULT_PROP_CONFIG_NAME,
+            visualId: DEFAULT_PROP_VISUAL_ID,
+            color: el.color,
+            widthMm: el.widthMm ?? PROP_DEFAULT_SIZE_MM.width,
+            heightMm: el.heightMm ?? PROP_DEFAULT_SIZE_MM.height,
+          };
+    const next = ensureElementConfiguration(el, fallback);
+    if (next !== el) changed = true;
+    return next;
+  });
+  return changed ? { ...state, elements } : state;
+}
+
+/** Append a configuration; the first one becomes the active one. */
+export function addConfiguration(
+  state: StagePlanState,
+  elementId: string,
+  config: ElementConfiguration,
+): StagePlanState {
+  return {
+    ...state,
+    elements: state.elements.map((el) => {
+      if (el.id !== elementId) return el;
+      const configurations = [...(el.configurations ?? []), config];
+      if (configurations.length === 1) {
+        // first configuration: it becomes active and drives dims/color
+        return {
+          ...el,
+          configurations,
+          activeConfigurationId: config.id,
+          widthMm: config.widthMm,
+          heightMm: config.heightMm,
+          color: config.color ?? el.color,
+        };
+      }
+      return { ...el, configurations };
+    }),
+  };
+}
+
+/** Update a configuration in place; if it is active, the element adopts the new dims/color (#238). */
+export function updateConfiguration(
+  state: StagePlanState,
+  elementId: string,
+  configurationId: string,
+  patch: Partial<Omit<ElementConfiguration, "id">>,
+): StagePlanState {
+  let changed = false;
+  const elements = state.elements.map((el) => {
+    if (el.id !== elementId) return el;
+    if (!(el.configurations ?? []).some((c) => c.id === configurationId)) return el;
+    const configurations = (el.configurations ?? []).map((c) =>
+      c.id === configurationId ? { ...c, ...patch, id: c.id } : c,
+    );
+    changed = true;
+    const cfg = configurations.find((c) => c.id === configurationId)!;
+    if (el.activeConfigurationId === configurationId) {
+      return {
+        ...el,
+        configurations,
+        widthMm: cfg.widthMm,
+        heightMm: cfg.heightMm,
+        color: cfg.color ?? el.color,
+      };
+    }
+    return { ...el, configurations };
+  });
+  return changed ? { ...state, elements } : state;
+}
+
+/**
+ * Remove a configuration (#238). At least one configuration must remain; if
+ * the removed one was active, the first remaining becomes active and drives
+ * the element's dimensions/color.
+ */
+export function removeConfiguration(
+  state: StagePlanState,
+  elementId: string,
+  configurationId: string,
+): StagePlanState {
+  let changed = false;
+  const elements = state.elements.map((el) => {
+    if (el.id !== elementId) return el;
+    const configurations = (el.configurations ?? []).filter((c) => c.id !== configurationId);
+    if (configurations.length === (el.configurations ?? []).length) return el;
+    if (configurations.length === 0) return el; // keep at least one
+    changed = true;
+    const activeId =
+      el.activeConfigurationId === configurationId
+        ? configurations[0].id
+        : (el.activeConfigurationId ?? configurations[0].id);
+    const cfg = configurations.find((c) => c.id === activeId) ?? configurations[0];
+    return {
+      ...el,
+      configurations,
+      activeConfigurationId: cfg.id,
+      widthMm: cfg.widthMm,
+      heightMm: cfg.heightMm,
+      color: cfg.color ?? el.color,
+    };
+  });
+  return changed ? { ...state, elements } : state;
+}
+
+/** Switch the active configuration; the element adopts its dimensions/color. */
+export function setActiveConfiguration(
+  state: StagePlanState,
+  elementId: string,
+  configurationId: string,
+): StagePlanState {
+  let changed = false;
+  const elements = state.elements.map((el) => {
+    if (el.id !== elementId) return el;
+    const cfg = (el.configurations ?? []).find((c) => c.id === configurationId);
+    if (!cfg) return el;
+    changed = true;
+    return {
+      ...el,
+      activeConfigurationId: cfg.id,
+      widthMm: cfg.widthMm,
+      heightMm: cfg.heightMm,
+      color: cfg.color ?? el.color,
+    };
+  });
+  return changed ? { ...state, elements } : state;
+}
+
 export function elementsOfLayer(state: StagePlanState, layer: StageElement["layer"]) {
   return state.elements.filter((el) => el.layer === layer);
 }
@@ -196,6 +385,62 @@ export function resizeElement(
   });
 }
 
+/**
+ * Z-order move within the element's layer (#238): swaps with the adjacent
+ * element of the same layer, so e.g. a chair can go beneath a table. The
+ * canvas renders layers in array order (later = on top).
+ */
+export function moveElementOrder(
+  state: StagePlanState,
+  id: string,
+  direction: -1 | 1,
+): StagePlanState {
+  const idx = state.elements.findIndex((el) => el.id === id);
+  if (idx === -1) return state;
+  const el = state.elements[idx];
+  let j = idx + direction;
+  while (j >= 0 && j < state.elements.length && state.elements[j].layer !== el.layer) {
+    j += direction;
+  }
+  if (j < 0 || j >= state.elements.length) return state;
+  const elements = [...state.elements];
+  [elements[idx], elements[j]] = [elements[j], elements[idx]];
+  return { ...state, elements };
+}
+
+/** Whether the element can move one step up/down within its layer. */
+export function canMoveElementOrder(state: StagePlanState, id: string, direction: -1 | 1): boolean {
+  const idx = state.elements.findIndex((el) => el.id === id);
+  if (idx === -1) return false;
+  const layer = state.elements[idx].layer;
+  let j = idx + direction;
+  while (j >= 0 && j < state.elements.length && state.elements[j].layer !== layer) {
+    j += direction;
+  }
+  return j >= 0 && j < state.elements.length;
+}
+
+/**
+ * Flag an element as on/off stage (#238). Off-stage elements stay in the
+ * list but are not rendered in the 2D view — the prop equivalent of a
+ * script character without a marker.
+ */
+export function setOnStage(state: StagePlanState, id: string, onStage: boolean): StagePlanState {
+  let changed = false;
+  const elements = state.elements.map((el) => {
+    if (el.id !== id) return el;
+    if ((el.onStage ?? true) === onStage) return el;
+    changed = true;
+    return { ...el, onStage };
+  });
+  return changed ? { ...state, elements } : state;
+}
+
+/** Elements of a kind that are not on the 2D stage. */
+export function missingElements(state: StagePlanState, kind: StageElement["kind"]): StageElement[] {
+  return state.elements.filter((el) => el.kind === kind && el.onStage === false);
+}
+
 /** Remove an element, its group memberships and any parent links to it. */
 export function removeElement(state: StagePlanState, id: string): StagePlanState {
   return {
@@ -241,24 +486,57 @@ export function ensureCharactersOnStage(
   const step = Math.round(width / (missing.length + 1));
   let next = state;
   missing.forEach((c, i) => {
-    next = addElement(next, {
-      id: `char-${c.id}`,
-      kind: "character",
-      refId: c.id,
-      label: c.label,
-      parentId: null,
-      xMm: Math.round(step * (i + 1)),
-      yMm: rowY,
-      widthMm: CHARACTER_RADIUS_MM * 2,
-      heightMm: CHARACTER_RADIUS_MM * 2,
-      layer: "characters",
-    });
+    next = addElement(next, characterElement(c, Math.round(step * (i + 1)), rowY));
   });
   return next;
 }
 
-export function createProp(state: StagePlanState, label: string, gridMm: number): StagePlanState {
+/** Character marker element with its default "Main costume" configuration (#238). */
+function characterElement(
+  c: ScriptCharacter,
+  xMm: number,
+  yMm: number,
+  config?: ElementConfiguration,
+): StageElement {
+  const cfg =
+    config ??
+    createConfiguration({
+      name: DEFAULT_CHARACTER_CONFIG_NAME,
+      visualId: DEFAULT_CHARACTER_VISUAL_ID,
+      widthMm: CHARACTER_RADIUS_MM * 2,
+      heightMm: CHARACTER_RADIUS_MM * 2,
+    });
+  return {
+    id: `char-${c.id}`,
+    kind: "character",
+    refId: c.id,
+    label: c.label,
+    parentId: null,
+    xMm,
+    yMm,
+    widthMm: cfg.widthMm,
+    heightMm: cfg.heightMm,
+    layer: "characters",
+    configurations: [cfg],
+    activeConfigurationId: cfg.id,
+  };
+}
+
+export function createProp(
+  state: StagePlanState,
+  label: string,
+  gridMm: number,
+  config?: ElementConfiguration,
+): StagePlanState {
   const { width, height } = state.plan.dimensionsMm;
+  const cfg =
+    config ??
+    createConfiguration({
+      name: DEFAULT_PROP_CONFIG_NAME,
+      visualId: DEFAULT_PROP_VISUAL_ID,
+      widthMm: PROP_DEFAULT_SIZE_MM.width,
+      heightMm: PROP_DEFAULT_SIZE_MM.height,
+    });
   const el: StageElement = {
     id: `prop-${crypto.randomUUID()}`,
     kind: "prop",
@@ -266,9 +544,11 @@ export function createProp(state: StagePlanState, label: string, gridMm: number)
     parentId: null,
     xMm: snapMmToGrid(Math.round(width / 2), gridMm),
     yMm: snapMmToGrid(Math.round(height / 2), gridMm),
-    widthMm: PROP_DEFAULT_SIZE_MM.width,
-    heightMm: PROP_DEFAULT_SIZE_MM.height,
+    widthMm: cfg.widthMm,
+    heightMm: cfg.heightMm,
     layer: "props",
+    configurations: [cfg],
+    activeConfigurationId: cfg.id,
   };
   return addElement(state, el);
 }
@@ -339,18 +619,19 @@ export function redoHistory(history: StageHistory): StageHistory {
 }
 
 /** Place a single script character at the stage center (grid-snapped). */
-export function addCharacter(state: StagePlanState, c: ScriptCharacter): StagePlanState {
+export function addCharacter(
+  state: StagePlanState,
+  c: ScriptCharacter,
+  config?: ElementConfiguration,
+): StagePlanState {
   const { width, height } = state.plan.dimensionsMm;
-  return addElement(state, {
-    id: `char-${c.id}`,
-    kind: "character",
-    refId: c.id,
-    label: c.label,
-    parentId: null,
-    xMm: snapMmToGrid(Math.round(width / 2), DEFAULT_STAGE_GRID_MM),
-    yMm: snapMmToGrid(Math.round(height / 2), DEFAULT_STAGE_GRID_MM),
-    widthMm: CHARACTER_RADIUS_MM * 2,
-    heightMm: CHARACTER_RADIUS_MM * 2,
-    layer: "characters",
-  });
+  return addElement(
+    state,
+    characterElement(
+      c,
+      snapMmToGrid(Math.round(width / 2), DEFAULT_STAGE_GRID_MM),
+      snapMmToGrid(Math.round(height / 2), DEFAULT_STAGE_GRID_MM),
+      config,
+    ),
+  );
 }

@@ -26,6 +26,8 @@
     "editorTitle": "Éditeur de scène",
     "addToStage": "Ajouter à la scène",
     "removeFromStage": "Retirer de la scène",
+    "moveUp": "Monter (au-dessus)",
+    "moveDown": "Descendre (en dessous)",
     "createCharacter": "Créer un personnage",
     "createProp": "Créer un accessoire",
     "newCharacter": "Nouveau personnage {{n}}",
@@ -44,6 +46,40 @@
   "scriptStrip": {
     "label": "Réplique en cours"
   },
+  "configurationDialog": {
+    "titleCreateProp": "Créer un accessoire",
+    "titleCreateCharacter": "Créer un personnage",
+    "titleEdit": "Modifier la configuration",
+    "titleAdd": "Ajouter une configuration",
+    "edit": "Modifier la configuration",
+    "add": "Ajouter une configuration",
+    "remove": "Supprimer la configuration",
+    "elementName": "Nom de l'élément",
+    "defaultPropName": "PROP {{n}}",
+    "defaultCharacterName": "PERSONNAGE {{n}}",
+    "defaultConfigName": "Configuration par défaut",
+    "name": "Nom de la configuration",
+    "description": "Description",
+    "visual": "Visuel",
+    "color": "Couleur",
+    "widthMm": "Largeur (mm)",
+    "heightMm": "Hauteur (mm)",
+    "cancel": "Annuler",
+    "save": "Enregistrer"
+  },
+  "visuals": {
+    "propRect": "Forme générique",
+    "propTable": "Table",
+    "propTableFolded": "Table pliée",
+    "propChair": "Chaise",
+    "propCandelabra": "Candelabre",
+    "characterBase": "Marqueur de base",
+    "characterWig": "Perruque",
+    "characterScarf": "Écharpe",
+    "characterHat": "Chapeau",
+    "characterDress": "Robe",
+    "characterWeddingDress": "Robe de mariée"
+  },
   "toolbar": {
     "undo": "Annuler",
     "redo": "Rétablir",
@@ -60,6 +96,7 @@
     "propsTab": "Accessoires",
     "details": "Détails",
     "nothingSelected": "Aucune sélection",
+    "configuration": "Configuration",
     "position": "Position : {{x}} mm, {{y}} mm",
     "orientation": "Orientation : {{deg}}°",
     "closePanel": "Fermer le panneau"
