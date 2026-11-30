@@ -93,6 +93,8 @@ export const StageElementSchema = z.object({
   /** element variants/costumes (#238); the active one drives 2D dims/color */
   configurations: z.array(ElementConfigurationSchema).optional(),
   activeConfigurationId: z.string().optional(),
+  /** false = the element is in the list but not placed on the 2D stage (#238) */
+  onStage: z.boolean().optional(),
 });
 
 export const StageGroupSchema = z.object({

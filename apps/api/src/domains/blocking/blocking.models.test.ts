@@ -75,6 +75,15 @@ describe("StageElementSchema configurations (#238)", () => {
     }
   });
 
+  it("parses the onStage flag and defaults to absent (on stage) for legacy rows", () => {
+    const off = StageElementSchema.safeParse({ ...baseElement, onStage: false });
+    expect(off.success).toBe(true);
+    if (off.success) expect(off.data.onStage).toBe(false);
+    const legacy = StageElementSchema.safeParse(baseElement);
+    expect(legacy.success).toBe(true);
+    if (legacy.success) expect(legacy.data.onStage).toBeUndefined();
+  });
+
   it("rejects an element whose configuration is invalid", () => {
     const res = StageElementSchema.safeParse({
       ...baseElement,

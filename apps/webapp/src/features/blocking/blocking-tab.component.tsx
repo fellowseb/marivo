@@ -20,6 +20,7 @@ import {
   removeConfiguration,
   removeElement,
   setActiveConfiguration,
+  setOnStage,
   updateConfiguration,
   type ScriptCharacter,
 } from "./stage-state.lib";
@@ -255,6 +256,9 @@ function BlockingTab() {
   const handleMoveElement = (elementId: string, direction: -1 | 1) => {
     if (stage.state) stage.commit(moveElementOrder(stage.state, elementId, direction));
   };
+  const handleSetOnStage = (elementId: string, onStage: boolean) => {
+    if (stage.state) stage.commit(setOnStage(stage.state, elementId, onStage));
+  };
   const handleDeleteSelected = () => {
     if (stage.state && stage.selectedId) {
       stage.commit(removeElement(stage.state, stage.selectedId));
@@ -335,6 +339,7 @@ function BlockingTab() {
             onAddConfiguration={handleAddConfiguration}
             onRemoveConfiguration={handleRemoveConfiguration}
             onMoveElement={handleMoveElement}
+            onSetOnStage={handleSetOnStage}
             livePatch={livePatch}
             onClose={() => setShowStageDirectionsPanel(false)}
           />

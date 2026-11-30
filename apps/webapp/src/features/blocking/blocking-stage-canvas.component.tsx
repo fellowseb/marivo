@@ -411,8 +411,10 @@ export function BlockingStageCanvas(props: StageCanvasProps) {
       ? (frontEl.geometry.points[0]?.yMm ?? planH)
       : planH;
 
-  const propsLayer = state.elements.filter((el) => el.layer === "props");
-  const charactersLayer = state.elements.filter((el) => el.layer === "characters");
+  // off-stage elements (onStage === false, #238) are not rendered in the 2D
+  const onStageElements = state.elements.filter((el) => el.onStage !== false);
+  const propsLayer = onStageElements.filter((el) => el.layer === "props");
+  const charactersLayer = onStageElements.filter((el) => el.layer === "characters");
 
   return (
     <div

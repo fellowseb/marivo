@@ -16,6 +16,7 @@ import {
   fitScalePxPerMm,
   initHistory,
   missingCharacters,
+  missingElements,
   moveElement,
   redoHistory,
   canMoveElementOrder,
@@ -25,6 +26,7 @@ import {
   removeGroup,
   resizeElement,
   setActiveConfiguration,
+  setOnStage,
   setRotation,
   snapMmToGrid,
   undoHistory,
@@ -356,5 +358,21 @@ describe("moveElementOrder z-order (#238)", () => {
     // characters are a different layer: props never swap with them
     const withChar = addCharacter(s, { id: "c1", label: "DORANTE" });
     expect(canMoveElementOrder(withChar, table.id, 1)).toBe(false);
+  });
+});
+
+describe("setOnStage / missingElements (#238)", () => {
+  it("flags a prop off-stage without removing it and lists it as missing", () => {
+    const s = createProp(createEmptyStagePlanState("P"), "Table", DEFAULT_STAGE_GRID_MM);
+    const id = s.elements[0].id;
+    const off = setOnStage(s, id, false);
+    expect(findElement(off, id)?.onStage).toBe(false);
+    expect(missingElements(off, "prop").map((e) => e.id)).toEqual([id]);
+    expect(missingElements(off, "character")).toEqual([]);
+    // idempotent no-op
+    expect(setOnStage(off, id, false)).toBe(off);
+    const back = setOnStage(off, id, true);
+    expect(findElement(back, id)?.onStage).toBe(true);
+    expect(missingElements(back, "prop")).toEqual([]);
   });
 });

@@ -420,6 +420,27 @@ export function canMoveElementOrder(state: StagePlanState, id: string, direction
   return j >= 0 && j < state.elements.length;
 }
 
+/**
+ * Flag an element as on/off stage (#238). Off-stage elements stay in the
+ * list but are not rendered in the 2D view — the prop equivalent of a
+ * script character without a marker.
+ */
+export function setOnStage(state: StagePlanState, id: string, onStage: boolean): StagePlanState {
+  let changed = false;
+  const elements = state.elements.map((el) => {
+    if (el.id !== id) return el;
+    if ((el.onStage ?? true) === onStage) return el;
+    changed = true;
+    return { ...el, onStage };
+  });
+  return changed ? { ...state, elements } : state;
+}
+
+/** Elements of a kind that are not on the 2D stage. */
+export function missingElements(state: StagePlanState, kind: StageElement["kind"]): StageElement[] {
+  return state.elements.filter((el) => el.kind === kind && el.onStage === false);
+}
+
 /** Remove an element, its group memberships and any parent links to it. */
 export function removeElement(state: StagePlanState, id: string): StagePlanState {
   return {

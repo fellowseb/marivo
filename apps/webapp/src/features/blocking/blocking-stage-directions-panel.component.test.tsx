@@ -7,6 +7,7 @@ import {
   createConfiguration,
   createEmptyStagePlanState,
   createProp,
+  setOnStage,
   findElement,
 } from "./stage-state.lib";
 
@@ -34,6 +35,7 @@ function renderPanel(overrides: Partial<Parameters<typeof BlockingStageDirection
     onAddConfiguration: vi.fn(),
     onRemoveConfiguration: vi.fn(),
     onMoveElement: vi.fn(),
+    onSetOnStage: vi.fn(),
     ...overrides,
   };
   render(<BlockingStageDirectionsPanel {...props} />);
@@ -204,6 +206,7 @@ describe("BlockingStageDirectionsPanel (#210)", () => {
       onAddConfiguration: vi.fn(),
       onRemoveConfiguration: vi.fn(),
       onMoveElement: vi.fn(),
+      onSetOnStage: vi.fn(),
     };
     const { rerender } = render(<BlockingStageDirectionsPanel {...props} />);
     fireEvent.click(screen.getByRole("button", { name: "Remove from stage" }));
@@ -245,6 +248,7 @@ describe("BlockingStageDirectionsPanel (#210)", () => {
       onAddConfiguration: vi.fn(),
       onRemoveConfiguration: vi.fn(),
       onMoveElement: vi.fn(),
+      onSetOnStage: vi.fn(),
     };
     const { rerender } = render(<BlockingStageDirectionsPanel {...props} />);
     // simulate a drag in progress (uncommitted patch coming from the 2D view)
@@ -274,6 +278,7 @@ describe("BlockingStageDirectionsPanel (#210)", () => {
       onAddConfiguration: vi.fn(),
       onRemoveConfiguration: vi.fn(),
       onMoveElement: vi.fn(),
+      onSetOnStage: vi.fn(),
     };
     const { rerender } = render(<BlockingStageDirectionsPanel {...props} />);
     // click a not-on-stage character in the list: details show it
@@ -302,6 +307,7 @@ describe("BlockingStageDirectionsPanel (#210)", () => {
       onAddConfiguration: vi.fn(),
       onRemoveConfiguration: vi.fn(),
       onMoveElement: vi.fn(),
+      onSetOnStage: vi.fn(),
     };
     const { rerender } = render(<BlockingStageDirectionsPanel {...props} />);
     // characters tab by default
@@ -360,6 +366,7 @@ describe("configuration switcher in Details (#238)", () => {
       onAddConfiguration: vi.fn(),
       onRemoveConfiguration: vi.fn(),
       onMoveElement: vi.fn(),
+      onSetOnStage: vi.fn(),
     };
     render(<BlockingStageDirectionsPanel {...props} />);
     fireEvent.click(screen.getByText("Props"));
@@ -451,5 +458,38 @@ describe("move up/down buttons (#238)", () => {
     const rows = screen.getAllByRole("button", { name: /^(Chair|Table)$/ });
     expect(rows[0].textContent).toContain("Table");
     expect(rows[1].textContent).toContain("Chair");
+  });
+});
+
+describe("props on/off stage (#238)", () => {
+  afterEach(() => cleanup());
+
+  it("remove from stage on a prop flags it off-stage (does not delete) and keeps it selected", () => {
+    const withProp = createProp(createEmptyStagePlanState("Acte I"), "Table", 250);
+    const propId = withProp.elements[0].id;
+    const props = renderPanel({ state: withProp, selectedId: propId });
+    fireEvent.click(screen.getByText("Props"));
+    fireEvent.click(screen.getByRole("button", { name: "Remove from stage" }));
+    expect(props.onSetOnStage).toHaveBeenCalledWith(propId, false);
+    expect(props.onDeleteSelected).not.toHaveBeenCalled();
+  });
+
+  it("add to stage re-adds an off-stage prop and selects it", () => {
+    const withProp = createProp(createEmptyStagePlanState("Acte I"), "Table", 250);
+    const propId = withProp.elements[0].id;
+    const offStage = setOnStage(withProp, propId, false);
+    const props = renderPanel({ state: offStage, selectedId: null });
+    fireEvent.click(screen.getByText("Props"));
+    // the off-stage prop row has no layer icon and clicking it selects nothing on canvas
+    const row = screen.getByRole("button", { name: "Table" });
+    expect(row.querySelector('[class*="layerSingle"]')).toBeNull();
+    fireEvent.click(row);
+    expect(props.onSelect).toHaveBeenCalledWith(null);
+    // add to stage is now enabled for it
+    const add = screen.getByRole("button", { name: "Add to stage" });
+    expect(add.disabled).toBe(false);
+    fireEvent.click(add);
+    expect(props.onSetOnStage).toHaveBeenCalledWith(propId, true);
+    expect(props.onSelect).toHaveBeenCalledWith(propId);
   });
 });
