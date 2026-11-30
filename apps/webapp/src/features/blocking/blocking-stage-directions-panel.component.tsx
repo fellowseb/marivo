@@ -207,8 +207,9 @@ export function BlockingStageDirectionsPanel(props: BlockingStageDirectionsPanel
     selectedEl && selectedEl.kind === (tab === "characters" ? "character" : "prop")
       ? selectedEl
       : undefined;
-  const canMoveUp = moveSel ? canMoveElementOrder(state, moveSel.id, -1) : false;
-  const canMoveDown = moveSel ? canMoveElementOrder(state, moveSel.id, 1) : false;
+  // later in the layer array = painted on top in the 2D view
+  const canMoveUp = moveSel ? canMoveElementOrder(state, moveSel.id, 1) : false;
+  const canMoveDown = moveSel ? canMoveElementOrder(state, moveSel.id, -1) : false;
   const characterDetails =
     selectedEl?.kind === "character" ? selectedEl.label : selectedCharacter?.label;
   const propDetails = selectedEl?.kind === "prop" ? selectedEl.label : undefined;
@@ -367,7 +368,7 @@ export function BlockingStageDirectionsPanel(props: BlockingStageDirectionsPanel
           size="small"
           ariaLabel={t("stage.moveUp")}
           title={t("stage.moveUp")}
-          onClick={() => moveSel && props.onMoveElement(moveSel.id, -1)}
+          onClick={() => moveSel && props.onMoveElement(moveSel.id, 1)}
           disabled={!canMoveUp}
         />
         <Button
@@ -375,7 +376,7 @@ export function BlockingStageDirectionsPanel(props: BlockingStageDirectionsPanel
           size="small"
           ariaLabel={t("stage.moveDown")}
           title={t("stage.moveDown")}
-          onClick={() => moveSel && props.onMoveElement(moveSel.id, 1)}
+          onClick={() => moveSel && props.onMoveElement(moveSel.id, -1)}
           disabled={!canMoveDown}
         />
         <Button
@@ -419,7 +420,7 @@ export function BlockingStageDirectionsPanel(props: BlockingStageDirectionsPanel
           size="small"
           ariaLabel={t("stage.moveUp")}
           title={t("stage.moveUp")}
-          onClick={() => moveSel && props.onMoveElement(moveSel.id, -1)}
+          onClick={() => moveSel && props.onMoveElement(moveSel.id, 1)}
           disabled={!canMoveUp}
         />
         <Button
@@ -427,7 +428,7 @@ export function BlockingStageDirectionsPanel(props: BlockingStageDirectionsPanel
           size="small"
           ariaLabel={t("stage.moveDown")}
           title={t("stage.moveDown")}
-          onClick={() => moveSel && props.onMoveElement(moveSel.id, 1)}
+          onClick={() => moveSel && props.onMoveElement(moveSel.id, -1)}
           disabled={!canMoveDown}
         />
         <Button

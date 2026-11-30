@@ -425,9 +425,10 @@ describe("move up/down buttons (#238)", () => {
     fireEvent.click(screen.getByText("Props"));
     const up = screen.getByRole("button", { name: "Move up (on top)" });
     const down = screen.getByRole("button", { name: "Move down (beneath)" });
-    expect(up.disabled).toBe(true); // chair is already first
-    expect(down.disabled).toBe(false);
-    fireEvent.click(down);
+    expect(down.disabled).toBe(true); // chair is already first (bottom)
+    expect(up.disabled).toBe(false);
+    fireEvent.click(up);
+    // "up" = later in the layer array = painted on top
     expect(props.onMoveElement).toHaveBeenCalledWith(chairId, 1);
   });
 });
