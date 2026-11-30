@@ -146,6 +146,8 @@ export function PropShapeNodes(props: PropShapeNodeProps): ReactNode {
             cornerRadius={80}
           />
           {visualId === "prop-chair" ? (
+            // backrest listens too: it sticks out above the seat and must
+            // be clickable for selection/hover
             <Rect
               x={-w / 2}
               y={-h / 2 - h * 0.18}
@@ -155,7 +157,6 @@ export function PropShapeNodes(props: PropShapeNodeProps): ReactNode {
               stroke={stroke}
               strokeWidth={strokeWidth}
               cornerRadius={40}
-              listening={false}
             />
           ) : null}
         </>

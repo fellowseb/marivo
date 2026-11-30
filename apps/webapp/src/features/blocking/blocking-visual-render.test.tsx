@@ -50,4 +50,22 @@ describe("blocking-visual-render hit areas", () => {
     const hittable = shapes.filter((s) => s.props.listening !== false);
     expect(hittable.length).toBeGreaterThan(0);
   });
+
+  it("chair backrest (above the seat) is hittable", () => {
+    render(
+      <PropShapeNodes
+        w={600}
+        h={600}
+        color="#92400e"
+        visualId="prop-chair"
+        stroke="transparent"
+        strokeWidth={0}
+      />,
+    );
+    const backrest = shapes.find(
+      (s) => s.type === "Rect" && typeof s.props.y === "number" && (s.props.y as number) < 0,
+    );
+    expect(backrest).toBeTruthy();
+    expect(backrest!.props.listening).not.toBe(false);
+  });
 });
