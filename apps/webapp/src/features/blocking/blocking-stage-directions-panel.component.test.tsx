@@ -109,8 +109,12 @@ describe("BlockingStageDirectionsPanel (#210)", () => {
     fireEvent.change(screen.getByLabelText("Configuration name"), {
       target: { value: "TABLE DÉPLIÉE" },
     });
-    // pick the table visual in the library
-    fireEvent.click(screen.getByRole("button", { name: "Table" }));
+    // pick the table visual in the catalog (#247)
+    fireEvent.click(
+      within(screen.getByRole("listbox", { name: "Visual" })).getByRole("option", {
+        name: "Table",
+      }),
+    );
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
     const [label, config] = props.onCreateProp.mock.calls[0] as [
       string,

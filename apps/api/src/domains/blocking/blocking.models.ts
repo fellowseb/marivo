@@ -62,6 +62,12 @@ export const ElementConfigurationSchema = z.object({
   color: z.string().optional(),
   widthMm: mmInt,
   heightMm: mmInt,
+  /**
+   * Data-driven visual parameters of the catalog item (#247), keyed by the
+   * item's parameter key (e.g. "fabric", "border", "shade", "pot"). Optional
+   * so configurations persisted before #247 still parse.
+   */
+  params: z.record(z.string(), z.union([z.string(), z.number()])).optional(),
 });
 
 export const BackgroundElementSchema = z.object({

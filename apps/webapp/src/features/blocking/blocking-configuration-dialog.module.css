@@ -54,3 +54,100 @@
 .preview {
   flex: none;
 }
+
+.catalogToolbar {
+  display: flex;
+  flex-direction: row;
+  gap: 8px;
+  align-items: center;
+}
+
+.searchInput {
+  flex: 1;
+  min-width: 0;
+  padding: 4px 6px;
+  border: 1px solid var(--color-border-strong);
+  border-radius: 6px;
+  background: var(--color-panel);
+  color: var(--color-text);
+  font: inherit;
+}
+
+.catalogGrid {
+  display: flex;
+  flex-direction: row;
+  flex-wrap: wrap;
+  gap: 8px;
+  max-height: 180px;
+  overflow-y: auto;
+  padding: 4px;
+  border: 1px solid var(--color-border-strong);
+  border-radius: 6px;
+  background: var(--color-panel);
+}
+
+.catalogItem,
+.catalogItemSelected {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 4px;
+  border: 2px solid transparent;
+  border-radius: 8px;
+  background: transparent;
+  cursor: pointer;
+  color: var(--color-text);
+}
+
+.catalogItem:hover {
+  background: var(--color-surface-alt);
+}
+
+.catalogItemSelected {
+  border-color: var(--color-accent);
+  background: var(--color-surface-alt);
+}
+
+.catalogItemLabel {
+  font-size: 0.75em;
+  text-align: center;
+  max-width: 72px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.catalogEmpty {
+  color: var(--color-text-muted);
+  font-size: 0.85em;
+  padding: 8px;
+}
+
+.catalogDescription {
+  color: var(--color-text-muted);
+  font-size: 0.8em;
+}
+
+.paramsRow {
+  display: flex;
+  flex-direction: row;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.paramField {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.paramField input[type="number"] {
+  width: 90px;
+  padding: 4px 6px;
+  border: 1px solid var(--color-border-strong);
+  border-radius: 6px;
+  background: var(--color-panel);
+  color: var(--color-text);
+  font: inherit;
+}

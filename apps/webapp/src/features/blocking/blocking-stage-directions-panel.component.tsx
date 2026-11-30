@@ -236,6 +236,7 @@ export function BlockingStageDirectionsPanel(props: BlockingStageDirectionsPanel
           cfg?.color ?? (el?.kind === "character" ? STAGE_COLORS.character : STAGE_COLORS.prop),
         widthMm: cfg?.widthMm ?? el?.widthMm ?? 800,
         heightMm: cfg?.heightMm ?? el?.heightMm ?? 600,
+        params: cfg?.params,
       },
     };
   };

@@ -36,10 +36,10 @@ export function CharacterMarkerNodes(props: CharacterMarkerNodeProps): ReactNode
           width={r * 0.7}
           height={r * 0.3}
           cornerRadius={r * 0.12}
-          fill="#dc2626"
+          fill={color}
         />
       ) : null}
-      {accessory === "wig" ? <Circle x={0} y={-r * 0.08} radius={r * 0.58} fill="#eab308" /> : null}
+      {accessory === "wig" ? <Circle x={0} y={-r * 0.08} radius={r * 0.58} fill={color} /> : null}
       {accessory === "dress" || accessory === "weddingDress" ? (
         <Line
           points={[
@@ -53,7 +53,7 @@ export function CharacterMarkerNodes(props: CharacterMarkerNodeProps): ReactNode
             r * 0.95,
           ]}
           closed
-          fill={accessory === "weddingDress" ? "#ffffff" : "#db2777"}
+          fill={accessory === "weddingDress" ? "#ffffff" : color}
           stroke={accessory === "weddingDress" ? STAGE_COLORS.label : undefined}
           strokeWidth={accessory === "weddingDress" ? 20 : 0}
         />
@@ -83,7 +83,7 @@ export function CharacterMarkerNodes(props: CharacterMarkerNodeProps): ReactNode
         <Line
           points={[-r * 0.4, -r * 0.32, r * 0.4, -r * 0.32, 0, -r * 0.72]}
           closed
-          fill="#1f2937"
+          fill={color}
         />
       ) : null}
       {/* NOTE: the orientation arrow is NOT part of the visual — the canvas
@@ -99,12 +99,116 @@ export interface PropShapeNodeProps {
   visualId: string;
   stroke: string;
   strokeWidth: number;
+  /** data-driven catalog parameters of the active configuration (#247) */
+  params?: Record<string, string | number>;
 }
 
-/** Prop glyph for a library visual id (#238). */
+/** Prop glyph for a library visual id (#238, catalog #247). */
 export function PropShapeNodes(props: PropShapeNodeProps): ReactNode {
-  const { w, h, color, visualId, stroke, strokeWidth } = props;
+  const { w, h, color, visualId, stroke, strokeWidth, params } = props;
+  const paramColor = (key: string, fallback: string) => {
+    const v = params?.[key];
+    return typeof v === "string" && v ? v : fallback;
+  };
+  const m = Math.min(w, h);
   switch (visualId) {
+    case "prop-circle":
+      return (
+        <Circle
+          x={0}
+          y={0}
+          radius={Math.min(w, h) / 2}
+          fill={color}
+          stroke={stroke}
+          strokeWidth={strokeWidth}
+        />
+      );
+    case "prop-rug":
+      return (
+        <>
+          <Rect
+            x={-w / 2}
+            y={-h / 2}
+            width={w}
+            height={h}
+            fill={color}
+            stroke={paramColor("border", STAGE_COLORS.label)}
+            strokeWidth={Math.max(30, Math.min(w, h) * 0.04)}
+            cornerRadius={Math.min(w, h) * 0.08}
+          />
+          {/* inner border drawn as a closed stroke-only Line (a transparent
+              Rect would not count as a hit area) */}
+          <Line
+            points={[
+              -w / 2 + m * 0.12,
+              -h / 2 + m * 0.12,
+              w / 2 - m * 0.12,
+              -h / 2 + m * 0.12,
+              w / 2 - m * 0.12,
+              h / 2 - m * 0.12,
+              -w / 2 + m * 0.12,
+              h / 2 - m * 0.12,
+            ]}
+            closed
+            stroke={paramColor("border", STAGE_COLORS.label)}
+            strokeWidth={Math.max(15, m * 0.02)}
+          />
+        </>
+      );
+    case "prop-floor-lamp":
+      return (
+        <>
+          {/* base */}
+          <Circle x={0} y={h * 0.38} radius={w * 0.22} fill={color} />
+          {/* pole */}
+          <Line
+            points={[0, h * 0.38, 0, -h * 0.28]}
+            stroke={color}
+            strokeWidth={Math.max(20, w * 0.05)}
+          />
+          {/* shade (trapezoid) */}
+          <Line
+            points={[
+              -w * 0.3,
+              -h * 0.28,
+              w * 0.3,
+              -h * 0.28,
+              w * 0.2,
+              -h * 0.48,
+              -w * 0.2,
+              -h * 0.48,
+            ]}
+            closed
+            fill={paramColor("shade", "#fef3c7")}
+            stroke={color}
+            strokeWidth={Math.max(10, w * 0.02)}
+          />
+        </>
+      );
+    case "prop-plant":
+      return (
+        <>
+          {/* foliage */}
+          <Circle x={0} y={-h * 0.12} radius={Math.min(w, h) * 0.3} fill={color} />
+          <Circle x={-w * 0.18} y={h * 0.02} radius={Math.min(w, h) * 0.2} fill={color} />
+          <Circle x={w * 0.18} y={h * 0.02} radius={Math.min(w, h) * 0.2} fill={color} />
+          {/* pot */}
+          <Line
+            points={[
+              -w * 0.22,
+              h * 0.18,
+              w * 0.22,
+              h * 0.18,
+              w * 0.16,
+              h * 0.42,
+              -w * 0.16,
+              h * 0.42,
+            ]}
+            closed
+            fill={paramColor("pot", "#9a3412")}
+          />
+        </>
+      );
     case "prop-table":
       return (
         <>

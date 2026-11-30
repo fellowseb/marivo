@@ -146,6 +146,8 @@ export function createConfiguration(input: {
   color?: string;
   widthMm: number;
   heightMm: number;
+  /** data-driven catalog parameters (#247) */
+  params?: Record<string, string | number>;
 }): ElementConfiguration {
   return { id: `cfg-${crypto.randomUUID()}`, ...input };
 }
