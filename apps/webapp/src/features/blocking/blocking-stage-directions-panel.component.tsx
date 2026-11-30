@@ -312,7 +312,9 @@ export function BlockingStageDirectionsPanel(props: BlockingStageDirectionsPanel
     />
   );
 
-  const charactersItems: SelectItem[] = allCharacters.map((c) => {
+  // lists are displayed topmost-first: the 2D paints later elements on top,
+  // so the Select shows the layer array reversed (#238)
+  const charactersItems: SelectItem[] = [...allCharacters].reverse().map((c) => {
     const markerId = charMarkerId(c.id);
     const marker = findElement(state, markerId);
     const onStage = Boolean(marker);
@@ -332,6 +334,7 @@ export function BlockingStageDirectionsPanel(props: BlockingStageDirectionsPanel
 
   const propsItems: SelectItem[] = state.elements
     .filter((el): el is StageElement & { kind: "prop" } => el.kind === "prop")
+    .reverse()
     .map((el) => ({
       id: el.id,
       label: el.label,

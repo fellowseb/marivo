@@ -430,5 +430,9 @@ describe("move up/down buttons (#238)", () => {
     fireEvent.click(up);
     // "up" = later in the layer array = painted on top
     expect(props.onMoveElement).toHaveBeenCalledWith(chairId, 1);
+    // the Select list is topmost-first: Table (created last, on top) comes before Chair
+    const rows = screen.getAllByRole("button", { name: /^(Chair|Table)$/ });
+    expect(rows[0].textContent).toContain("Table");
+    expect(rows[1].textContent).toContain("Chair");
   });
 });
