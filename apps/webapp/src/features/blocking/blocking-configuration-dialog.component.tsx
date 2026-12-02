@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import Button from "../../components/button.component";
 import { Dialog } from "../../components/dialog.component";
-import Tabs from "../../components/tabs.component";
+import HorizontalTabs from "../../components/tabs-horizontal.component";
 import {
   DEFAULT_CHARACTER_VISUAL_ID,
   DEFAULT_PROP_VISUAL_ID,
@@ -305,7 +305,7 @@ export function ConfigurationDialog(props: ConfigurationDialogProps) {
               onChange={(e) => handleSearchChange(e.target.value)}
             />
           </div>
-          <Tabs
+          <HorizontalTabs
             key={categoryId}
             activeTab={Math.max(
               0,

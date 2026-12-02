@@ -54,8 +54,8 @@ describe("ConfigurationDialog catalog (#247)", () => {
 
   it("filters the catalog by category via the category tabs", () => {
     renderDialog();
-    // categories are tabs; clicking one filters the grid
-    fireEvent.click(screen.getByText("Luminaires"));
+    // categories are tabs on the left; clicking one filters the grid
+    fireEvent.click(screen.getByRole("tab", { name: "Luminaires" }));
     const labels = within(catalogList())
       .getAllByRole("option")
       .map((o) => o.textContent);
