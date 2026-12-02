@@ -263,100 +263,104 @@ export function ConfigurationDialog(props: ConfigurationDialogProps) {
       }
     >
       <div className={styles.body}>
-        <div className={styles.left}>
-          <div className={styles.fields}>
-            <label className={styles.field}>
-              <span className={styles.fieldLabel}>{t("configurationDialog.elementName")}</span>
-              <input
-                type="text"
-                value={elementName}
-                maxLength={100}
-                disabled={!nameEditable}
-                onChange={(e) => setElementName(e.target.value)}
-              />
-            </label>
-            <label className={styles.field}>
-              <span className={styles.fieldLabel}>{t("configurationDialog.name")}</span>
-              <input
-                type="text"
-                value={name}
-                maxLength={100}
-                onChange={(e) => setName(e.target.value)}
-              />
-            </label>
-            <label className={styles.field}>
-              <span className={styles.fieldLabel}>{t("configurationDialog.description")}</span>
-              <textarea
-                value={description}
-                rows={2}
-                maxLength={2000}
-                onChange={(e) => setDescription(e.target.value)}
-              />
-            </label>
-          </div>
-          <div className={styles.field}>
-            <span className={styles.fieldLabel}>{t("configurationDialog.visual")}</span>
+        <div className={styles.fields}>
+          <label className={styles.field}>
+            <span className={styles.fieldLabel}>{t("configurationDialog.elementName")}</span>
             <input
               type="text"
-              className={styles.searchInput}
-              placeholder={t("configurationDialog.searchVisual")}
-              aria-label={t("configurationDialog.searchVisual")}
-              value={search}
-              onChange={(e) => handleSearchChange(e.target.value)}
+              value={elementName}
+              maxLength={100}
+              disabled={!nameEditable}
+              onChange={(e) => setElementName(e.target.value)}
             />
-          </div>
-          <HorizontalTabs
-            key={categoryId}
-            activeTab={Math.max(
-              0,
-              tabCategories.findIndex((c) => c.id === categoryId),
-            )}
-            onTabChange={(i) => setCategoryId(tabCategories[i]?.id ?? ALL_CATEGORIES)}
-            tabs={tabCategories.map((c) => ({
-              name: t(c.labelKey),
-              ContentComponent: catalogGrid(c.id),
-            }))}
-          />
-          <span className={styles.catalogDescription}>{t(selectedVisual.descriptionKey)}</span>
+          </label>
+          <label className={styles.field}>
+            <span className={styles.fieldLabel}>{t("configurationDialog.name")}</span>
+            <input
+              type="text"
+              value={name}
+              maxLength={100}
+              onChange={(e) => setName(e.target.value)}
+            />
+          </label>
+          <label className={styles.field}>
+            <span className={styles.fieldLabel}>{t("configurationDialog.description")}</span>
+            <textarea
+              value={description}
+              rows={2}
+              maxLength={2000}
+              onChange={(e) => setDescription(e.target.value)}
+            />
+          </label>
         </div>
-        <div className={styles.right}>
-          <VisualPreview
-            kind={props.kind}
-            visualId={visualId}
-            color={color}
-            widthMm={Math.max(50, Math.round(widthMm))}
-            heightMm={Math.max(50, Math.round(heightMm))}
-            sizePx={PREVIEW_SIZE_PX}
+        <div className={styles.field}>
+          <span className={styles.fieldLabel}>{t("configurationDialog.visual")}</span>
+          <input
+            type="text"
+            className={styles.searchInput}
+            placeholder={t("configurationDialog.searchVisual")}
+            aria-label={t("configurationDialog.searchVisual")}
+            value={search}
+            onChange={(e) => handleSearchChange(e.target.value)}
           />
-          <div className={styles.paramsBlock}>
-            <span className={styles.fieldLabel}>{t("configurationDialog.parameters")}</span>
-            <div className={styles.paramsRow}>
-              {effectiveParams(selectedVisual).map((p) =>
-                p.type === "color" ? (
-                  <label key={p.key} className={styles.paramField}>
-                    <span className={styles.fieldLabel}>{t(p.labelKey)}</span>
-                    <input
-                      type="color"
-                      value={String(params[p.key] ?? p.default)}
-                      onChange={(e) => setParams((prev) => ({ ...prev, [p.key]: e.target.value }))}
-                      className={styles.colorInput}
-                    />
-                  </label>
-                ) : (
-                  <label key={p.key} className={styles.paramField}>
-                    <span className={styles.fieldLabel}>{t(p.labelKey)}</span>
-                    <input
-                      type="number"
-                      min={p.min ?? 50}
-                      step={50}
-                      value={Number(params[p.key] ?? p.default)}
-                      onChange={(e) =>
-                        setParams((prev) => ({ ...prev, [p.key]: Number(e.target.value) || 0 }))
-                      }
-                    />
-                  </label>
-                ),
-              )}
+          <div className={styles.visualRow}>
+            <div className={styles.catalogCol}>
+              <HorizontalTabs
+                key={categoryId}
+                activeTab={Math.max(
+                  0,
+                  tabCategories.findIndex((c) => c.id === categoryId),
+                )}
+                onTabChange={(i) => setCategoryId(tabCategories[i]?.id ?? ALL_CATEGORIES)}
+                tabs={tabCategories.map((c) => ({
+                  name: t(c.labelKey),
+                  ContentComponent: catalogGrid(c.id),
+                }))}
+              />
+              <span className={styles.catalogDescription}>{t(selectedVisual.descriptionKey)}</span>
+            </div>
+            <div className={styles.previewCol}>
+              <VisualPreview
+                kind={props.kind}
+                visualId={visualId}
+                color={color}
+                widthMm={Math.max(50, Math.round(widthMm))}
+                heightMm={Math.max(50, Math.round(heightMm))}
+                sizePx={PREVIEW_SIZE_PX}
+              />
+              <div className={styles.paramsBlock}>
+                <span className={styles.fieldLabel}>{t("configurationDialog.parameters")}</span>
+                <div className={styles.paramsRow}>
+                  {effectiveParams(selectedVisual).map((p) =>
+                    p.type === "color" ? (
+                      <label key={p.key} className={styles.paramField}>
+                        <span className={styles.fieldLabel}>{t(p.labelKey)}</span>
+                        <input
+                          type="color"
+                          value={String(params[p.key] ?? p.default)}
+                          onChange={(e) =>
+                            setParams((prev) => ({ ...prev, [p.key]: e.target.value }))
+                          }
+                          className={styles.colorInput}
+                        />
+                      </label>
+                    ) : (
+                      <label key={p.key} className={styles.paramField}>
+                        <span className={styles.fieldLabel}>{t(p.labelKey)}</span>
+                        <input
+                          type="number"
+                          min={p.min ?? 50}
+                          step={50}
+                          value={Number(params[p.key] ?? p.default)}
+                          onChange={(e) =>
+                            setParams((prev) => ({ ...prev, [p.key]: Number(e.target.value) || 0 }))
+                          }
+                        />
+                      </label>
+                    ),
+                  )}
+                </div>
+              </div>
             </div>
           </div>
         </div>

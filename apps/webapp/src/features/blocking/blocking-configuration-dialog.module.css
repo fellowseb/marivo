@@ -1,16 +1,24 @@
 .body {
   display: flex;
-  flex-direction: row;
+  flex-direction: column;
   gap: 16px;
+  align-items: stretch;
+}
+
+/* inside the "Visual" section: catalog tabs on the left, preview+params right */
+.visualRow {
+  display: flex;
+  flex-direction: row;
+  gap: 12px;
   align-items: flex-start;
 }
 
-.left {
+.catalogCol {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 4px;
   flex: 1;
-  min-width: 260px;
+  min-width: 0;
 }
 
 .fields {
@@ -51,7 +59,7 @@
   cursor: pointer;
 }
 
-.right {
+.previewCol {
   flex: none;
   display: flex;
   flex-direction: column;
