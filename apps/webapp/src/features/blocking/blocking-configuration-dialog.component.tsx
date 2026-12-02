@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import Button from "../../components/button.component";
-import Combobox from "../../components/combobox.component";
 import { Dialog } from "../../components/dialog.component";
+import Tabs from "../../components/tabs.component";
 import {
   DEFAULT_CHARACTER_VISUAL_ID,
   DEFAULT_PROP_VISUAL_ID,
@@ -94,14 +94,14 @@ function seedParams(
 
 /**
  * Modal to create or edit an element configuration (#238): name, optional
- * description, a visual picked from the filterable 2D catalog (#247: search +
- * category filter + thumbnails), its data-driven parameters (colors,
- * dimensions) and an embedded canvas preview.
+ * description, a visual browsed in the filterable 2D catalog (#247: category
+ * tabs + search + a fixed 4x5 thumbnail grid), a big preview on the right
+ * with the item's data-driven parameters (colors, dimensions) below it.
  */
 export function ConfigurationDialog(props: ConfigurationDialogProps) {
   const { t } = useTranslation("blocking");
   const visuals = visualsByKind(props.kind);
-  const defaultVisual =
+  const initialVisual =
     findVisual(props.initial?.configuration.visualId ?? "") ??
     visuals.find(
       (v) =>
@@ -117,16 +117,19 @@ export function ConfigurationDialog(props: ConfigurationDialogProps) {
   );
   const [description, setDescription] = useState(props.initial?.configuration.description ?? "");
   const [visualId, setVisualId] = useState(
-    props.initial?.configuration.visualId ?? defaultVisual.id,
+    props.initial?.configuration.visualId ?? initialVisual.id,
   );
   const [params, setParams] = useState<Record<string, string | number>>(() =>
-    seedParams(
-      findVisual(props.initial?.configuration.visualId ?? "") ?? defaultVisual,
-      props.initial?.configuration,
-    ),
+    seedParams(initialVisual, props.initial?.configuration),
   );
   const [search, setSearch] = useState("");
-  const [categoryId, setCategoryId] = useState<string>(ALL_CATEGORIES);
+  // when editing/adding, open the catalog on the tab of the current visual's
+  // category; in create mode browse all visuals
+  const [categoryId, setCategoryId] = useState<string>(() =>
+    props.initial?.configuration
+      ? (findVisual(props.initial.configuration.visualId)?.categoryId ?? ALL_CATEGORIES)
+      : ALL_CATEGORIES,
+  );
 
   // ESC behaves like Cancel
   useEffect(() => {
@@ -150,30 +153,39 @@ export function ConfigurationDialog(props: ConfigurationDialogProps) {
   // the element name is only editable when creating the element
   const nameEditable = props.mode === "create";
 
-  const selectedVisual = findVisual(visualId) ?? defaultVisual;
+  const selectedVisual = findVisual(visualId) ?? initialVisual;
   const colorParamKey = selectedVisual.params.find((p) => p.type === "color")?.key;
   const color = String(params[colorParamKey ?? "color"] ?? visualDefaultColor(selectedVisual));
   const widthMm = Number(params.widthMm ?? selectedVisual.defaultWidthMm);
   const heightMm = Number(params.heightMm ?? selectedVisual.defaultHeightMm);
 
-  // categories available for this element kind
-  const categories = useMemo(() => {
+  // category tabs: "All" plus the categories available for this element kind
+  const tabCategories = useMemo(() => {
     const ids = new Set(visuals.map((v) => v.categoryId));
-    return VISUAL_CATEGORIES.filter((c) => ids.has(c.id));
+    return [
+      { id: ALL_CATEGORIES, labelKey: "visualCategories.all" },
+      ...VISUAL_CATEGORIES.filter((c) => ids.has(c.id)),
+    ];
   }, [visuals]);
 
-  // catalog filtered by category + free-text search on label & description
-  const filteredVisuals = useMemo(() => {
+  // catalog items of one tab, filtered by the free-text search
+  const filteredVisuals = (catId: string) => {
     const needle = search.trim().toLowerCase();
     return visuals.filter((v) => {
-      if (categoryId !== ALL_CATEGORIES && v.categoryId !== categoryId) return false;
+      if (catId !== ALL_CATEGORIES && v.categoryId !== catId) return false;
       if (!needle) return true;
       return (
         t(v.labelKey).toLowerCase().includes(needle) ||
         t(v.descriptionKey).toLowerCase().includes(needle)
       );
     });
-  }, [visuals, categoryId, search, t]);
+  };
+
+  const handleSearchChange = (value: string) => {
+    setSearch(value);
+    // searching browses the whole catalog, not just the current tab
+    if (value.trim()) setCategoryId(ALL_CATEGORIES);
+  };
 
   const handleVisualSelect = (id: string) => {
     const visual = findVisual(id);
@@ -202,6 +214,38 @@ export function ConfigurationDialog(props: ConfigurationDialogProps) {
     });
   };
 
+  const catalogGrid = (catId: string) => (
+    <div className={styles.catalogGrid} role="listbox" aria-label={t("configurationDialog.visual")}>
+      {filteredVisuals(catId).map((v) => (
+        <button
+          key={v.id}
+          type="button"
+          role="option"
+          aria-selected={v.id === visualId}
+          title={t(v.descriptionKey)}
+          className={v.id === visualId ? styles.catalogItemSelected : styles.catalogItem}
+          onClick={() => handleVisualSelect(v.id)}
+        >
+          <VisualPreview
+            kind={props.kind}
+            visualId={v.id}
+            color={String(
+              (v.params.find((p) => p.type === "color")?.default as string) ??
+                visualDefaultColor(v),
+            )}
+            widthMm={v.defaultWidthMm}
+            heightMm={v.defaultHeightMm}
+            sizePx={THUMB_SIZE_PX}
+          />
+          <span className={styles.catalogItemLabel}>{t(v.labelKey)}</span>
+        </button>
+      ))}
+      {filteredVisuals(catId).length === 0 ? (
+        <span className={styles.catalogEmpty}>{t("configurationDialog.noVisual")}</span>
+      ) : null}
+    </div>
+  );
+
   return (
     <Dialog
       title={title}
@@ -219,92 +263,72 @@ export function ConfigurationDialog(props: ConfigurationDialogProps) {
       }
     >
       <div className={styles.body}>
-        <div className={styles.fields}>
-          <label className={styles.field}>
-            <span className={styles.fieldLabel}>{t("configurationDialog.elementName")}</span>
-            <input
-              type="text"
-              value={elementName}
-              maxLength={100}
-              disabled={!nameEditable}
-              onChange={(e) => setElementName(e.target.value)}
-            />
-          </label>
-          <label className={styles.field}>
-            <span className={styles.fieldLabel}>{t("configurationDialog.name")}</span>
-            <input
-              type="text"
-              value={name}
-              maxLength={100}
-              onChange={(e) => setName(e.target.value)}
-            />
-          </label>
-          <label className={styles.field}>
-            <span className={styles.fieldLabel}>{t("configurationDialog.description")}</span>
-            <textarea
-              value={description}
-              rows={2}
-              maxLength={2000}
-              onChange={(e) => setDescription(e.target.value)}
-            />
-          </label>
-          <div className={styles.field}>
-            <span className={styles.fieldLabel}>{t("configurationDialog.visual")}</span>
-            <div className={styles.catalogToolbar}>
+        <div className={styles.left}>
+          <div className={styles.fields}>
+            <label className={styles.field}>
+              <span className={styles.fieldLabel}>{t("configurationDialog.elementName")}</span>
               <input
                 type="text"
-                className={styles.searchInput}
-                placeholder={t("configurationDialog.searchVisual")}
-                aria-label={t("configurationDialog.searchVisual")}
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
+                value={elementName}
+                maxLength={100}
+                disabled={!nameEditable}
+                onChange={(e) => setElementName(e.target.value)}
               />
-              <Combobox
-                ariaLabel={t("configurationDialog.category")}
-                value={categoryId}
-                onChange={setCategoryId}
-                options={[
-                  { id: ALL_CATEGORIES, label: t("visualCategories.all") },
-                  ...categories.map((c) => ({ id: c.id, label: t(c.labelKey) })),
-                ]}
+            </label>
+            <label className={styles.field}>
+              <span className={styles.fieldLabel}>{t("configurationDialog.name")}</span>
+              <input
+                type="text"
+                value={name}
+                maxLength={100}
+                onChange={(e) => setName(e.target.value)}
               />
-            </div>
-            <div
-              className={styles.catalogGrid}
-              role="listbox"
-              aria-label={t("configurationDialog.visual")}
-            >
-              {filteredVisuals.map((v) => (
-                <button
-                  key={v.id}
-                  type="button"
-                  role="option"
-                  aria-selected={v.id === visualId}
-                  title={t(v.descriptionKey)}
-                  className={v.id === visualId ? styles.catalogItemSelected : styles.catalogItem}
-                  onClick={() => handleVisualSelect(v.id)}
-                >
-                  <VisualPreview
-                    kind={props.kind}
-                    visualId={v.id}
-                    color={String(
-                      (v.params.find((p) => p.type === "color")?.default as string) ??
-                        visualDefaultColor(v),
-                    )}
-                    widthMm={v.defaultWidthMm}
-                    heightMm={v.defaultHeightMm}
-                    sizePx={THUMB_SIZE_PX}
-                  />
-                  <span className={styles.catalogItemLabel}>{t(v.labelKey)}</span>
-                </button>
-              ))}
-              {filteredVisuals.length === 0 ? (
-                <span className={styles.catalogEmpty}>{t("configurationDialog.noVisual")}</span>
-              ) : null}
-            </div>
-            <span className={styles.catalogDescription}>{t(selectedVisual.descriptionKey)}</span>
+            </label>
+            <label className={styles.field}>
+              <span className={styles.fieldLabel}>{t("configurationDialog.description")}</span>
+              <textarea
+                value={description}
+                rows={2}
+                maxLength={2000}
+                onChange={(e) => setDescription(e.target.value)}
+              />
+            </label>
           </div>
           <div className={styles.field}>
+            <span className={styles.fieldLabel}>{t("configurationDialog.visual")}</span>
+            <input
+              type="text"
+              className={styles.searchInput}
+              placeholder={t("configurationDialog.searchVisual")}
+              aria-label={t("configurationDialog.searchVisual")}
+              value={search}
+              onChange={(e) => handleSearchChange(e.target.value)}
+            />
+          </div>
+          <Tabs
+            key={categoryId}
+            activeTab={Math.max(
+              0,
+              tabCategories.findIndex((c) => c.id === categoryId),
+            )}
+            onTabChange={(i) => setCategoryId(tabCategories[i]?.id ?? ALL_CATEGORIES)}
+            tabs={tabCategories.map((c) => ({
+              name: t(c.labelKey),
+              ContentComponent: catalogGrid(c.id),
+            }))}
+          />
+          <span className={styles.catalogDescription}>{t(selectedVisual.descriptionKey)}</span>
+        </div>
+        <div className={styles.right}>
+          <VisualPreview
+            kind={props.kind}
+            visualId={visualId}
+            color={color}
+            widthMm={Math.max(50, Math.round(widthMm))}
+            heightMm={Math.max(50, Math.round(heightMm))}
+            sizePx={PREVIEW_SIZE_PX}
+          />
+          <div className={styles.paramsBlock}>
             <span className={styles.fieldLabel}>{t("configurationDialog.parameters")}</span>
             <div className={styles.paramsRow}>
               {effectiveParams(selectedVisual).map((p) =>
@@ -335,16 +359,6 @@ export function ConfigurationDialog(props: ConfigurationDialogProps) {
               )}
             </div>
           </div>
-        </div>
-        <div className={styles.preview}>
-          <VisualPreview
-            kind={props.kind}
-            visualId={visualId}
-            color={color}
-            widthMm={Math.max(50, Math.round(widthMm))}
-            heightMm={Math.max(50, Math.round(heightMm))}
-            sizePx={PREVIEW_SIZE_PX}
-          />
         </div>
       </div>
     </Dialog>

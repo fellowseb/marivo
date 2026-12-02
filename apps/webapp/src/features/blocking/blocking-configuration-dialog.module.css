@@ -5,12 +5,18 @@
   align-items: flex-start;
 }
 
-.fields {
+.left {
   display: flex;
   flex-direction: column;
   gap: 8px;
   flex: 1;
   min-width: 260px;
+}
+
+.fields {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
 }
 
 .field {
@@ -45,26 +51,15 @@
   cursor: pointer;
 }
 
-.dimsRow {
-  display: flex;
-  flex-direction: row;
-  gap: 8px;
-}
-
-.preview {
+.right {
   flex: none;
-}
-
-.catalogToolbar {
   display: flex;
-  flex-direction: row;
+  flex-direction: column;
   gap: 8px;
-  align-items: center;
+  align-items: flex-start;
 }
 
 .searchInput {
-  flex: 1;
-  min-width: 0;
   padding: 4px 6px;
   border: 1px solid var(--color-border-strong);
   border-radius: 6px;
@@ -73,17 +68,19 @@
   font: inherit;
 }
 
+/* fixed-dimension catalog: exactly 4 columns x 5 rows, scrollable */
 .catalogGrid {
-  display: flex;
-  flex-direction: row;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: repeat(4, 76px);
+  grid-auto-rows: 96px;
   gap: 8px;
-  max-height: 180px;
+  height: calc(5 * 96px + 4 * 8px);
   overflow-y: auto;
   padding: 4px;
   border: 1px solid var(--color-border-strong);
   border-radius: 6px;
   background: var(--color-panel);
+  align-content: start;
 }
 
 .catalogItem,
@@ -129,11 +126,18 @@
   font-size: 0.8em;
 }
 
+.paramsBlock {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
 .paramsRow {
   display: flex;
   flex-direction: row;
   flex-wrap: wrap;
   gap: 8px;
+  max-width: 220px;
 }
 
 .paramField {

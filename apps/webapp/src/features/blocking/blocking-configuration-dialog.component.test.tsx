@@ -52,11 +52,10 @@ describe("ConfigurationDialog catalog (#247)", () => {
     expect(screen.getByText("No visual matches")).toBeTruthy();
   });
 
-  it("filters the catalog by category via the combobox", () => {
+  it("filters the catalog by category via the category tabs", () => {
     renderDialog();
-    fireEvent.click(screen.getByRole("button", { name: "Category" }));
-    const dropdown = screen.getByRole("listbox", { name: "Category" });
-    fireEvent.click(within(dropdown).getByRole("option", { name: "Luminaires" }));
+    // categories are tabs; clicking one filters the grid
+    fireEvent.click(screen.getByText("Luminaires"));
     const labels = within(catalogList())
       .getAllByRole("option")
       .map((o) => o.textContent);
@@ -133,6 +132,11 @@ describe("ConfigurationDialog catalog (#247)", () => {
     expect(
       (screen.getByRole("textbox", { name: "Element name" }) as HTMLInputElement).disabled,
     ).toBe(true);
+    // the catalog opens on the tab of the current visual's category (furniture)
+    const labels = within(catalogList())
+      .getAllByRole("option")
+      .map((o) => o.textContent);
+    expect(labels).toEqual(["Table", "Folded table", "Chair"]);
     expect(
       (screen.getByRole("textbox", { name: "Configuration name" }) as HTMLInputElement).value,
     ).toBe("Velvet");
