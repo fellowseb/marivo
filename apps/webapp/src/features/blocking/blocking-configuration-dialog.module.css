@@ -61,6 +61,7 @@
 
 .previewCol {
   flex: none;
+  min-width: 230px;
   display: flex;
   flex-direction: column;
   gap: 8px;
