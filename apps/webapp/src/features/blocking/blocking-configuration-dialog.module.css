@@ -90,13 +90,15 @@
   font: inherit;
 }
 
-/* fixed-dimension catalog: exactly 4 columns x 3 rows, scrollable */
+/* fixed-dimension catalog: exactly 4 columns x 3 rows, scrollable.
+   Global box-sizing is border-box, so the height must include the grid's
+   own padding (2x4px) and border (2x1px) for the 3 rows to actually fit. */
 .catalogGrid {
   display: grid;
   grid-template-columns: repeat(4, 76px);
   grid-auto-rows: 96px;
   gap: 8px;
-  height: calc(3 * 96px + 2 * 8px);
+  height: calc(3 * 96px + 2 * 8px + 2 * 4px + 2 * 1px);
   /* reserve the scrollbar gutter so switching tabs doesn't shift the grid,
      without showing a scrollbar when all items fit */
   overflow-y: auto;
