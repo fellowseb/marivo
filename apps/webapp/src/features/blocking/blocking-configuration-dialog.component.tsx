@@ -44,7 +44,7 @@ interface ConfigurationDialogProps {
   onCancel: () => void;
 }
 
-const PREVIEW_SIZE_PX = 180;
+const PREVIEW_SIZE_PX = 140;
 const THUMB_SIZE_PX = 56;
 const ALL_CATEGORIES = "all";
 
