@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { Fragment, useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import Button from "../../components/button.component";
 import { Dialog } from "../../components/dialog.component";
@@ -330,35 +330,35 @@ export function ConfigurationDialog(props: ConfigurationDialogProps) {
               />
               <div className={styles.paramsBlock}>
                 <span className={styles.fieldLabel}>{t("configurationDialog.parameters")}</span>
-                <div className={styles.paramsRow}>
-                  {effectiveParams(selectedVisual).map((p) =>
-                    p.type === "color" ? (
-                      <label key={p.key} className={styles.paramField}>
-                        <span className={styles.fieldLabel}>{t(p.labelKey)}</span>
+                <div className={styles.paramsTable}>
+                  {effectiveParams(selectedVisual).map((p) => (
+                    <Fragment key={p.key}>
+                      <span className={styles.fieldLabel}>{t(p.labelKey)}</span>
+                      {p.type === "color" ? (
                         <input
                           type="color"
+                          aria-label={t(p.labelKey)}
                           value={String(params[p.key] ?? p.default)}
                           onChange={(e) =>
                             setParams((prev) => ({ ...prev, [p.key]: e.target.value }))
                           }
                           className={styles.colorInput}
                         />
-                      </label>
-                    ) : (
-                      <label key={p.key} className={styles.paramField}>
-                        <span className={styles.fieldLabel}>{t(p.labelKey)}</span>
+                      ) : (
                         <input
                           type="number"
+                          aria-label={t(p.labelKey)}
                           min={p.min ?? 50}
                           step={50}
                           value={Number(params[p.key] ?? p.default)}
                           onChange={(e) =>
                             setParams((prev) => ({ ...prev, [p.key]: Number(e.target.value) || 0 }))
                           }
+                          className={styles.numberInput}
                         />
-                      </label>
-                    ),
-                  )}
+                      )}
+                    </Fragment>
+                  ))}
                 </div>
               </div>
             </div>

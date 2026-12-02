@@ -140,21 +140,17 @@
   gap: 4px;
 }
 
-.paramsRow {
-  display: flex;
-  flex-direction: row;
-  flex-wrap: wrap;
-  gap: 8px;
-  max-width: 220px;
+/* parameters as a two-column table: label left, control right */
+.paramsTable {
+  display: grid;
+  grid-template-columns: auto auto;
+  justify-content: start;
+  align-items: center;
+  column-gap: 8px;
+  row-gap: 4px;
 }
 
-.paramField {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-
-.paramField input[type="number"] {
+.numberInput {
   width: 90px;
   padding: 4px 6px;
   border: 1px solid var(--color-border-strong);
