@@ -146,7 +146,7 @@
 .catalogDescription {
   color: var(--color-text-muted);
   font-size: 0.8em;
-  max-width: 200px;
+  align-self: stretch;
 }
 
 .paramsBlock {

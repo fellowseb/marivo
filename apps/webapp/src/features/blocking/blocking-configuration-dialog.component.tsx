@@ -331,7 +331,6 @@ export function ConfigurationDialog(props: ConfigurationDialogProps) {
               />
               <span className={styles.catalogDescription}>{t(selectedVisual.descriptionKey)}</span>
               <div className={styles.paramsBlock}>
-                <span className={styles.fieldLabel}>{t("configurationDialog.parameters")}</span>
                 <div className={styles.paramsTable}>
                   {effectiveParams(selectedVisual).map((p) => (
                     <Fragment key={p.key}>
