@@ -97,8 +97,10 @@
   grid-auto-rows: 96px;
   gap: 8px;
   height: calc(3 * 96px + 2 * 8px);
-  /* always show the scrollbar gutter so switching tabs doesn't shift the grid */
-  overflow-y: scroll;
+  /* reserve the scrollbar gutter so switching tabs doesn't shift the grid,
+     without showing a scrollbar when all items fit */
+  overflow-y: auto;
+  scrollbar-gutter: stable;
   padding: 4px;
   border: 1px solid var(--color-border-strong);
   border-radius: 6px;
