@@ -4,8 +4,13 @@ import ConfigurationDialog from "./blocking-configuration-dialog.component";
 import { VISUAL_LIBRARY, visualsByKind } from "./blocking-visuals.lib";
 
 // the catalog thumbnails and preview mount Konva stages; jsdom has no canvas
+// (capture props so tests can assert what the big preview receives)
+const previewProps: Record<string, unknown>[] = [];
 vi.mock("./blocking-visual-preview.component", () => ({
-  default: () => <div data-testid="visual-preview" />,
+  default: (props: Record<string, unknown>) => {
+    previewProps.push(props);
+    return <div data-testid="visual-preview" />;
+  },
 }));
 
 function renderDialog(overrides: Partial<Parameters<typeof ConfigurationDialog>[0]> = {}) {
@@ -87,6 +92,18 @@ describe("ConfigurationDialog catalog (#247)", () => {
     const saved = props.onSave.mock.calls[0][0].configuration;
     expect(saved.visualId).toBe("prop-chair");
     expect(saved.params).toEqual({ fabric: "#b91c1c" });
+  });
+
+  it("passes ALL the configured parameters to the big preview (#247)", () => {
+    renderDialog();
+    previewProps.length = 0;
+    fireEvent.click(within(catalogList()).getByRole("option", { name: "Chair" }));
+    // the last rendered preview is the big configured one (sizePx 140)
+    const bigPreview = previewProps.filter((p) => p.sizePx === 140).at(-1);
+    expect(bigPreview).toMatchObject({
+      visualId: "prop-chair",
+      params: expect.objectContaining({ fabric: "#b91c1c", color: "#92400e" }),
+    });
   });
 
   it("keeps the save button disabled in create mode while the element name is empty", () => {

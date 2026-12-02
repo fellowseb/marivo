@@ -236,6 +236,7 @@ export function ConfigurationDialog(props: ConfigurationDialogProps) {
             widthMm={v.defaultWidthMm}
             heightMm={v.defaultHeightMm}
             sizePx={THUMB_SIZE_PX}
+            params={Object.fromEntries(v.params.map((p) => [p.key, p.default]))}
           />
           <span className={styles.catalogItemLabel}>{t(v.labelKey)}</span>
         </button>
@@ -328,6 +329,7 @@ export function ConfigurationDialog(props: ConfigurationDialogProps) {
                 widthMm={Math.max(50, Math.round(widthMm))}
                 heightMm={Math.max(50, Math.round(heightMm))}
                 sizePx={PREVIEW_SIZE_PX}
+                params={params}
               />
               <span className={styles.catalogDescription}>{t(selectedVisual.descriptionKey)}</span>
               <div className={styles.paramsBlock}>

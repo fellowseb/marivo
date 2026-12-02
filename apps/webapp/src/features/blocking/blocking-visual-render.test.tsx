@@ -73,6 +73,38 @@ describe("blocking-visual-render hit areas", () => {
     expect(bbox.every((s) => s.props.listening === false)).toBe(true);
   });
 
+  it("rug border uses the border param color (#247)", () => {
+    render(
+      <PropShapeNodes
+        w={2000}
+        h={1200}
+        color="#7c2d12"
+        visualId="prop-rug"
+        stroke="transparent"
+        strokeWidth={0}
+        params={{ border: "#123456" }}
+      />,
+    );
+    const borders = shapes.filter((s) => s.props.stroke === "#123456");
+    expect(borders.length).toBeGreaterThanOrEqual(2);
+  });
+
+  it("floor lamp shade uses the shade param color (#247)", () => {
+    render(
+      <PropShapeNodes
+        w={400}
+        h={1600}
+        color="#374151"
+        visualId="prop-floor-lamp"
+        stroke="transparent"
+        strokeWidth={0}
+        params={{ shade: "#654321" }}
+      />,
+    );
+    const shades = shapes.filter((s) => s.props.fill === "#654321");
+    expect(shades).toHaveLength(1);
+  });
+
   it("chair backrest (above the seat) is hittable", () => {
     render(
       <PropShapeNodes
