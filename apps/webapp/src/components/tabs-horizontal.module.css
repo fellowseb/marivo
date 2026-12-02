@@ -19,8 +19,11 @@
   min-width: 0;
 }
 
+/* constant font-weight on every tab: a bold active tab would change the
+   strip width (and thus the whole dialog) when switching tabs */
 .tab {
   font-family: Arimo;
+  font-weight: bold;
   color: var(--color-accent);
   padding: 8px 12px;
   border: 1px solid transparent;
@@ -33,7 +36,6 @@
 }
 
 .tab.active {
-  font-weight: bold;
   background-color: var(--color-bg);
   border-color: var(--color-border-strong);
   border-right: 0;
