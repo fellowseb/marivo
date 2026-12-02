@@ -274,24 +274,26 @@ export function ConfigurationDialog(props: ConfigurationDialogProps) {
               onChange={(e) => setElementName(e.target.value)}
             />
           </label>
-          <label className={styles.field}>
-            <span className={styles.fieldLabel}>{t("configurationDialog.name")}</span>
-            <input
-              type="text"
-              value={name}
-              maxLength={100}
-              onChange={(e) => setName(e.target.value)}
-            />
-          </label>
-          <label className={styles.field}>
-            <span className={styles.fieldLabel}>{t("configurationDialog.description")}</span>
-            <textarea
-              value={description}
-              rows={2}
-              maxLength={2000}
-              onChange={(e) => setDescription(e.target.value)}
-            />
-          </label>
+          <div className={styles.fieldsRow}>
+            <label className={styles.field}>
+              <span className={styles.fieldLabel}>{t("configurationDialog.name")}</span>
+              <input
+                type="text"
+                value={name}
+                maxLength={100}
+                onChange={(e) => setName(e.target.value)}
+              />
+            </label>
+            <label className={styles.field}>
+              <span className={styles.fieldLabel}>{t("configurationDialog.description")}</span>
+              <textarea
+                value={description}
+                rows={2}
+                maxLength={2000}
+                onChange={(e) => setDescription(e.target.value)}
+              />
+            </label>
+          </div>
         </div>
         <div className={styles.field}>
           <span className={styles.fieldLabel}>{t("configurationDialog.visual")}</span>

@@ -27,6 +27,19 @@
   gap: 8px;
 }
 
+/* configuration name and description side by side */
+.fieldsRow {
+  display: flex;
+  flex-direction: row;
+  gap: 8px;
+  align-items: flex-start;
+}
+
+.fieldsRow .field {
+  flex: 1;
+  min-width: 0;
+}
+
 .field {
   display: flex;
   flex-direction: column;
