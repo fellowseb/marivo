@@ -317,7 +317,6 @@ export function ConfigurationDialog(props: ConfigurationDialogProps) {
                   ContentComponent: catalogGrid(c.id),
                 }))}
               />
-              <span className={styles.catalogDescription}>{t(selectedVisual.descriptionKey)}</span>
             </div>
             <div className={styles.previewCol}>
               <VisualPreview
@@ -328,6 +327,7 @@ export function ConfigurationDialog(props: ConfigurationDialogProps) {
                 heightMm={Math.max(50, Math.round(heightMm))}
                 sizePx={PREVIEW_SIZE_PX}
               />
+              <span className={styles.catalogDescription}>{t(selectedVisual.descriptionKey)}</span>
               <div className={styles.paramsBlock}>
                 <span className={styles.fieldLabel}>{t("configurationDialog.parameters")}</span>
                 <div className={styles.paramsTable}>
