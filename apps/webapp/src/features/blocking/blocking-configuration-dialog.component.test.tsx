@@ -94,6 +94,18 @@ describe("ConfigurationDialog catalog (#247)", () => {
     expect(saved.params).toEqual({ fabric: "#b91c1c" });
   });
 
+  it("keeps the configured parameters when switching catalog items and coming back", () => {
+    renderDialog();
+    const list = () => within(catalogList());
+    // select the chair and change its fabric color
+    fireEvent.click(list().getByRole("option", { name: "Chair" }));
+    fireEvent.change(screen.getByLabelText("Fabric"), { target: { value: "#00ff00" } });
+    // switch to the table and back to the chair: the fabric edit is kept
+    fireEvent.click(list().getByRole("option", { name: "Table" }));
+    fireEvent.click(list().getByRole("option", { name: "Chair" }));
+    expect((screen.getByLabelText("Fabric") as HTMLInputElement).value).toBe("#00ff00");
+  });
+
   it("passes ALL the configured parameters to the big preview (#247)", () => {
     renderDialog();
     previewProps.length = 0;

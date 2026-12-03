@@ -119,9 +119,11 @@ export function ConfigurationDialog(props: ConfigurationDialogProps) {
   const [visualId, setVisualId] = useState(
     props.initial?.configuration.visualId ?? initialVisual.id,
   );
-  const [params, setParams] = useState<Record<string, string | number>>(() =>
-    seedParams(initialVisual, props.initial?.configuration),
-  );
+  // parameters are kept per visual while browsing the catalog, so switching
+  // to another item and coming back restores the configured values
+  const [paramsByVisual, setParamsByVisual] = useState<
+    Record<string, Record<string, string | number>>
+  >(() => ({ [initialVisual.id]: seedParams(initialVisual, props.initial?.configuration) }));
   const [search, setSearch] = useState("");
   // when editing/adding, open the catalog on the tab of the current visual's
   // category; in create mode browse all visuals
@@ -154,6 +156,12 @@ export function ConfigurationDialog(props: ConfigurationDialogProps) {
   const nameEditable = props.mode === "create";
 
   const selectedVisual = findVisual(visualId) ?? initialVisual;
+  const params = paramsByVisual[visualId] ?? seedParams(selectedVisual);
+  const setParam = (key: string, value: string | number) =>
+    setParamsByVisual((prev) => ({
+      ...prev,
+      [visualId]: { ...(prev[visualId] ?? seedParams(selectedVisual)), [key]: value },
+    }));
   const colorParamKey = selectedVisual.params.find((p) => p.type === "color")?.key;
   const color = String(params[colorParamKey ?? "color"] ?? visualDefaultColor(selectedVisual));
   const widthMm = Number(params.widthMm ?? selectedVisual.defaultWidthMm);
@@ -188,11 +196,9 @@ export function ConfigurationDialog(props: ConfigurationDialogProps) {
   };
 
   const handleVisualSelect = (id: string) => {
-    const visual = findVisual(id);
-    if (!visual) return;
+    if (!findVisual(id)) return;
+    // keep the parameters already configured for this visual (if any)
     setVisualId(id);
-    // adopt the visual's default parameters
-    setParams(seedParams(visual));
   };
 
   const handleSave = () => {
@@ -344,9 +350,7 @@ export function ConfigurationDialog(props: ConfigurationDialogProps) {
                           type="color"
                           aria-label={t(p.labelKey)}
                           value={String(params[p.key] ?? p.default)}
-                          onChange={(e) =>
-                            setParams((prev) => ({ ...prev, [p.key]: e.target.value }))
-                          }
+                          onChange={(e) => setParam(p.key, e.target.value)}
                           className={styles.colorInput}
                         />
                       ) : (
@@ -356,9 +360,7 @@ export function ConfigurationDialog(props: ConfigurationDialogProps) {
                           min={p.min ?? 50}
                           step={50}
                           value={Number(params[p.key] ?? p.default)}
-                          onChange={(e) =>
-                            setParams((prev) => ({ ...prev, [p.key]: Number(e.target.value) || 0 }))
-                          }
+                          onChange={(e) => setParam(p.key, Number(e.target.value) || 0)}
                           className={styles.numberInput}
                         />
                       )}
