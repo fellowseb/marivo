@@ -250,7 +250,6 @@ export function ConfigurationDialog(props: ConfigurationDialogProps) {
   return (
     <Dialog
       title={title}
-      icon="staging"
       onBackdropClick={props.onCancel}
       actions={
         <>
@@ -269,6 +268,7 @@ export function ConfigurationDialog(props: ConfigurationDialogProps) {
             <span className={styles.fieldLabel}>{t("configurationDialog.elementName")}</span>
             <input
               type="text"
+              className={styles.elementNameInput}
               value={elementName}
               maxLength={100}
               disabled={!nameEditable}
@@ -297,17 +297,19 @@ export function ConfigurationDialog(props: ConfigurationDialogProps) {
           </div>
         </div>
         <div className={styles.field}>
-          <span className={styles.fieldLabel}>{t("configurationDialog.visual")}</span>
-          <input
-            type="text"
-            className={styles.searchInput}
-            placeholder={t("configurationDialog.searchVisual")}
-            aria-label={t("configurationDialog.searchVisual")}
-            value={search}
-            onChange={(e) => handleSearchChange(e.target.value)}
-          />
           <div className={styles.visualRow}>
             <div className={styles.catalogCol}>
+              <div className={styles.visualHeader}>
+                <span className={styles.fieldLabel}>{t("configurationDialog.visual")}</span>
+                <input
+                  type="text"
+                  className={styles.searchInput}
+                  placeholder={t("configurationDialog.filterVisual")}
+                  aria-label={t("configurationDialog.filterVisual")}
+                  value={search}
+                  onChange={(e) => handleSearchChange(e.target.value)}
+                />
+              </div>
               <HorizontalTabs
                 key={categoryId}
                 activeTab={Math.max(

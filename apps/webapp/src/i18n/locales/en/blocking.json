@@ -61,7 +61,7 @@
     "name": "Configuration name",
     "description": "Description",
     "visual": "Visual",
-    "searchVisual": "Search visuals",
+    "filterVisual": "Filter...",
     "category": "Category",
     "noVisual": "No visual matches",
     "color": "Color",

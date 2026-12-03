@@ -40,7 +40,7 @@ describe("ConfigurationDialog catalog (#247)", () => {
 
   it("filters the catalog by free-text search on labels and descriptions", () => {
     renderDialog();
-    fireEvent.change(screen.getByRole("textbox", { name: "Search visuals" }), {
+    fireEvent.change(screen.getByRole("textbox", { name: "Filter..." }), {
       target: { value: "lamp" },
     });
     const options = within(catalogList()).getAllByRole("option");
@@ -50,7 +50,7 @@ describe("ConfigurationDialog catalog (#247)", () => {
 
   it("shows an empty state when no visual matches the search", () => {
     renderDialog();
-    fireEvent.change(screen.getByRole("textbox", { name: "Search visuals" }), {
+    fireEvent.change(screen.getByRole("textbox", { name: "Filter..." }), {
       target: { value: "zzzz" },
     });
     expect(within(catalogList()).queryAllByRole("option")).toHaveLength(0);
