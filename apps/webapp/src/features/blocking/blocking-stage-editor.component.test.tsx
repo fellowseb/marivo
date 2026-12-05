@@ -149,6 +149,8 @@ describe("movement cue focus on the stage (#249)", () => {
     );
     expect(trajLine).toBeTruthy();
     expect(arrow).toBeTruthy();
+    // aligned with the ghost centers (character marker width = 600mm => +300)
+    expect(trajLine!.props.points).toEqual([1300, 2300, 3300, 2300]); // from/to centers
   });
 
   it("no ghosts/trajectory when no movement cue is focused", () => {

@@ -585,8 +585,8 @@ export function BlockingStageCanvas(props: StageCanvasProps) {
                   <MovementTrajectory
                     from={props.focusMovementCue.from}
                     to={props.focusMovementCue.to}
-                    widthMm={focusEl.widthMm ?? 800}
-                    heightMm={focusEl.heightMm ?? 600}
+                    widthMm={activeConfiguration(focusEl)?.widthMm ?? focusEl.widthMm ?? 800}
+                    heightMm={activeConfiguration(focusEl)?.heightMm ?? focusEl.heightMm ?? 600}
                   />
                 </>
               ) : null}
