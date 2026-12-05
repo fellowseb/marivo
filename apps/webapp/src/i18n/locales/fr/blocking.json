@@ -127,7 +127,8 @@
     "type": "Type",
     "from": "Début (ms)",
     "to": "Fin (ms)",
-    "empty": "Aucun cue à ce moment"
+    "empty": "Aucun cue à ce moment",
+    "delete": "Supprimer"
   },
   "toolbar": {
     "undo": "Annuler",

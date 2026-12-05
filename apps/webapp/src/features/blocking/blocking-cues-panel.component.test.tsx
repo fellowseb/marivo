@@ -54,6 +54,7 @@ function renderPanel(overrides: Partial<Parameters<typeof BlockingCuesPanel>[0]>
     onSelectCue: vi.fn(),
     onAddMovement: vi.fn(),
     onCueRangeChange: vi.fn(),
+    onDeleteCue: vi.fn(),
     onClose: vi.fn(),
     ...overrides,
   };
@@ -108,5 +109,11 @@ describe("BlockingCuesPanel (#249)", () => {
     expect(props.onCueRangeChange).toHaveBeenCalledWith("cue-1", { endMs: 5000 });
     fireEvent.change(from, { target: { value: "1000" } });
     expect(props.onCueRangeChange).toHaveBeenCalledWith("cue-1", { startMs: 1000 });
+  });
+
+  it("deletes the selected cue via the Delete button (#249)", () => {
+    const props = renderPanel({ selectedCueId: "cue-2" });
+    fireEvent.click(screen.getByRole("button", { name: "Delete" }));
+    expect(props.onDeleteCue).toHaveBeenCalledWith("cue-2");
   });
 });

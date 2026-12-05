@@ -20,6 +20,8 @@ interface BlockingCuesPanelProps {
   onAddMovement: (elementId: string) => void;
   /** from/to edits from the inspector (ms) */
   onCueRangeChange: (cueId: string, range: { startMs?: number; endMs?: number }) => void;
+  /** delete the selected cue */
+  onDeleteCue: (cueId: string) => void;
   onClose?: () => void;
 }
 
@@ -89,6 +91,16 @@ export function BlockingCuesPanel(props: BlockingCuesPanelProps) {
         </ul>
         {selectedCue ? (
           <div className={styles.props}>
+            <div className={styles.propsHeader}>
+              <Button
+                size="small"
+                variant="discrete"
+                icon="delete"
+                ariaLabel={t("cues.delete")}
+                title={t("cues.delete")}
+                onClick={() => props.onDeleteCue(selectedCue.id)}
+              />
+            </div>
             <div className={styles.propsTable}>
               <span className={styles.propLabel}>{t("cues.type")}</span>
               <span className={styles.propValue}>{t(`tracks.${selectedCue.kind}`)}</span>

@@ -20,6 +20,7 @@ import {
   moveElementOrder,
   poseOf,
   removeConfiguration,
+  removeCue,
   removeElement,
   setActiveConfiguration,
   setOnStage,
@@ -285,6 +286,13 @@ function BlockingTab() {
     stage.commit(updateTrack(stage.state, setCueRange(track, cueId, range)));
   };
 
+  // delete the selected cue (#249)
+  const handleDeleteCue = (cueId: string) => {
+    if (!stage.state) return;
+    stage.commit(removeCue(stage.state, cueId));
+    setSelectedCueId(null);
+  };
+
   // the selected movement cue drives the stage ghosts/dimming/trajectory (#249)
   const selectedCue = tracks.flatMap((tr) => tr.cues).find((c) => c.id === selectedCueId);
   const focusMovementCue =
@@ -467,6 +475,7 @@ function BlockingTab() {
             onSelectCue={setSelectedCueId}
             onAddMovement={handleAddMovement}
             onCueRangeChange={handleCueRangeChange}
+            onDeleteCue={handleDeleteCue}
             onClose={() => setShowCuesPanel(false)}
           />
         ) : null}

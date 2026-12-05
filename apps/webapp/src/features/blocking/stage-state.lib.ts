@@ -154,6 +154,21 @@ export function updateTrack(state: StagePlanState, track: Track): StagePlanState
   return { ...state, tracks };
 }
 
+/**
+ * Remove a cue from its track (#249); the track itself is dropped when it
+ * becomes empty (empty tracks are hidden by default anyway).
+ */
+export function removeCue(state: StagePlanState, cueId: string): StagePlanState {
+  const tracks = (state.tracks ?? [])
+    .map((track) =>
+      track.cues.some((c) => c.id === cueId)
+        ? { ...track, cues: track.cues.filter((c) => c.id !== cueId) }
+        : track,
+    )
+    .filter((track) => track.cues.length > 0);
+  return { ...state, tracks };
+}
+
 /** Default name of the auto-created configuration for script characters (#238). */
 export const DEFAULT_CHARACTER_CONFIG_NAME = "Main costume";
 /** Default name of the configuration created with a new prop (#238). */

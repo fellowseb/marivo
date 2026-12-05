@@ -127,7 +127,8 @@
     "type": "Type",
     "from": "From (ms)",
     "to": "To (ms)",
-    "empty": "No cue at this timestamp"
+    "empty": "No cue at this timestamp",
+    "delete": "Delete"
   },
   "toolbar": {
     "undo": "Undo",

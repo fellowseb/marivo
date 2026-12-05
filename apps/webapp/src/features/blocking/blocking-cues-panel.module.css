@@ -66,6 +66,13 @@
   padding-top: 8px;
 }
 
+.propsHeader {
+  display: flex;
+  flex-direction: row;
+  justify-content: flex-end;
+  margin-bottom: 4px;
+}
+
 .propsTable {
   display: grid;
   grid-template-columns: auto 1fr;
