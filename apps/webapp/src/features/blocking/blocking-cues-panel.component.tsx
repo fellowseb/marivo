@@ -94,7 +94,6 @@ export function BlockingCuesPanel(props: BlockingCuesPanelProps) {
             <div className={styles.propsHeader}>
               <Button
                 size="small"
-                variant="discrete"
                 icon="delete"
                 ariaLabel={t("cues.delete")}
                 title={t("cues.delete")}
