@@ -24,13 +24,14 @@ function makeSnapDragBound(gridMm: number) {
     if (!parent) return pos;
     const abs = parent.getAbsoluteTransform();
     const local = abs.copy().invert().point(pos);
-    const snappedTopLeft = {
+    // the node position IS the element center; snap it in mm space
+    const snapped = {
       x: snapMmToGrid(local.x - this.offsetX(), gridMm),
       y: snapMmToGrid(local.y - this.offsetY(), gridMm),
     };
     return abs.point({
-      x: snappedTopLeft.x + this.offsetX(),
-      y: snappedTopLeft.y + this.offsetY(),
+      x: snapped.x + this.offsetX(),
+      y: snapped.y + this.offsetY(),
     });
   };
 }
@@ -320,9 +321,10 @@ export function BlockingStageCanvas(props: StageCanvasProps) {
     const strokeWidth = isSelected ? 60 : isHovered ? 30 : 0;
     // labels appear only on hover of an unselected element
     const showLabel = isHovered && !isSelected;
-    // the model stores the top-left corner (xMm, yMm); Konva rotates around
-    // the node origin, so we place the origin at the element CENTER via
-    // offsetX/offsetY — rotation and resize then pivot around the center
+    // the model stores the element CENTER (xMm, yMm). The glyph is drawn
+    // centered at the local origin, so the node sits at the center with NO
+    // offset: the glyph center then stays exactly at (xMm, yMm) at ANY
+    // rotation, and rotation pivots around the center
     // the active configuration (#238) drives the rendered dimensions/color
     const cfg = activeConfiguration(el);
     const w = cfg?.widthMm ?? el.widthMm ?? 800;
@@ -333,10 +335,10 @@ export function BlockingStageCanvas(props: StageCanvasProps) {
         : (cfg?.color ?? el.color ?? STAGE_COLORS.prop);
     const common = {
       id: el.id,
-      x: (pose?.xMm ?? el.xMm) + w / 2,
-      y: (pose?.yMm ?? el.yMm) + h / 2,
-      offsetX: w / 2,
-      offsetY: h / 2,
+      x: pose?.xMm ?? el.xMm,
+      y: pose?.yMm ?? el.yMm,
+      offsetX: 0,
+      offsetY: 0,
       rotation: pose?.rotationDeg ?? el.rotationDeg ?? 0,
       draggable: editable && !el.locked,
       // alpha + greyscale on every object except the focused cue's element
@@ -362,19 +364,19 @@ export function BlockingStageCanvas(props: StageCanvasProps) {
       },
       onDragMove: (e: Konva.KonvaEventObject<DragEvent>) => {
         props.onLiveChange?.(el.id, {
-          xMm: Math.round(e.target.x()) - w / 2,
-          yMm: Math.round(e.target.y()) - h / 2,
+          xMm: Math.round(e.target.x()),
+          yMm: Math.round(e.target.y()),
         });
       },
       onDragEnd: (e: Konva.KonvaEventObject<DragEvent>) => {
-        // node x/y is the center; the model stores the top-left corner
-        props.onMove(el.id, Math.round(e.target.x()) - w / 2, Math.round(e.target.y()) - h / 2);
+        // node x/y IS the element center (the model's xMm/yMm)
+        props.onMove(el.id, Math.round(e.target.x()), Math.round(e.target.y()));
       },
       onTransform: (e: Konva.KonvaEventObject<Event>) => {
         const node = e.target as Konva.Shape;
         props.onLiveChange?.(el.id, {
-          xMm: Math.round(node.x()) - w / 2,
-          yMm: Math.round(node.y()) - h / 2,
+          xMm: Math.round(node.x()),
+          yMm: Math.round(node.y()),
           rotationDeg: Math.round(node.rotation()),
         });
       },
@@ -395,8 +397,8 @@ export function BlockingStageCanvas(props: StageCanvasProps) {
           widthMm?: number;
           heightMm?: number;
         } = {
-          xMm: Math.round(node.x()) - newW / 2,
-          yMm: Math.round(node.y()) - newH / 2,
+          xMm: Math.round(node.x()),
+          yMm: Math.round(node.y()),
           rotationDeg: Math.round(node.rotation()),
         };
         if (el.kind !== "character" && el.widthMm !== undefined) patch.widthMm = newW;
@@ -497,10 +499,8 @@ export function BlockingStageCanvas(props: StageCanvasProps) {
       <KonvaGroup
         key={`ghost-${suffix}-${el.id}`}
         id={`ghost-${suffix}-${el.id}`}
-        x={pose.xMm + w / 2}
-        y={pose.yMm + h / 2}
-        offsetX={w / 2}
-        offsetY={h / 2}
+        x={pose.xMm}
+        y={pose.yMm}
         rotation={pose.rotationDeg}
         opacity={0.35}
         listening={false}

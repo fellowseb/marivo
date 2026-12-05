@@ -166,6 +166,23 @@ describe("movement cue focus on the stage (#249)", () => {
     expect(traj).toHaveLength(0);
   });
 
+  it("a rotated element keeps its glyph center at (xMm, yMm) — no offset (#249)", () => {
+    const withChar = addCharacter(baseState(), { id: "c1", label: "DORANTE" });
+    const rotated = {
+      ...withChar,
+      elements: withChar.elements.map((el) => ({ ...el, rotationDeg: 90 })),
+    };
+    renderEditor({ state: rotated });
+    const c1 = konvaNodes.find((n) => n.name === "Group" && n.props.id === "char-c1")!;
+    // node sits exactly at the model center, with no offset: rotation pivots
+    // around the glyph center, so the marker never shifts when rotated
+    expect(c1.props.x).toBe(rotated.elements[0].xMm);
+    expect(c1.props.y).toBe(rotated.elements[0].yMm);
+    expect(c1.props.offsetX).toBe(0);
+    expect(c1.props.offsetY).toBe(0);
+    expect(c1.props.rotation).toBe(90);
+  });
+
   it("while the playhead is inside a movement cue, the element renders at the interpolated pose", () => {
     renderEditor({
       state: twoChars(),
@@ -174,8 +191,8 @@ describe("movement cue focus on the stage (#249)", () => {
       ]),
     });
     const c1 = konvaNodes.find((n) => n.name === "Group" && n.props.id === "char-c1")!;
-    // character marker width = 600mm: x = pose.xMm + w/2 = 2000 + 300
-    expect(c1.props.x).toBe(2300);
+    // the node position IS the element center (model xMm): interpolated pose x = 2000
+    expect(c1.props.x).toBe(2000);
     expect(c1.props.rotation).toBe(45); // 0 -> 90 at 50%
   });
 });
