@@ -73,10 +73,13 @@ export function BlockingCuesPanel(props: BlockingCuesPanelProps) {
           {activeCues.map((cue) => {
             const track = trackOf(cue);
             return (
-              <li key={cue.id}>
+              <li
+                key={cue.id}
+                className={cue.id === props.selectedCueId ? styles.cueRowSelected : styles.cueRow}
+              >
                 <button
                   type="button"
-                  className={cue.id === props.selectedCueId ? styles.cueRowSelected : styles.cueRow}
+                  className={styles.cueSelect}
                   aria-pressed={cue.id === props.selectedCueId}
                   onClick={() => props.onSelectCue(cue.id === props.selectedCueId ? null : cue.id)}
                 >
@@ -85,21 +88,19 @@ export function BlockingCuesPanel(props: BlockingCuesPanelProps) {
                     {cue.startMs}–{cue.startMs + cue.durationMs} ms
                   </span>
                 </button>
+                <Button
+                  size="small"
+                  icon="delete"
+                  ariaLabel={t("cues.delete")}
+                  title={t("cues.delete")}
+                  onClick={() => props.onDeleteCue(cue.id)}
+                />
               </li>
             );
           })}
         </ul>
         {selectedCue ? (
           <div className={styles.props}>
-            <div className={styles.propsHeader}>
-              <Button
-                size="small"
-                icon="delete"
-                ariaLabel={t("cues.delete")}
-                title={t("cues.delete")}
-                onClick={() => props.onDeleteCue(selectedCue.id)}
-              />
-            </div>
             <div className={styles.propsTable}>
               <span className={styles.propLabel}>{t("cues.type")}</span>
               <span className={styles.propValue}>{t(`tracks.${selectedCue.kind}`)}</span>

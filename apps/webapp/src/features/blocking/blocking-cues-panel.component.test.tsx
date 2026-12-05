@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, afterEach } from "vitest";
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import BlockingCuesPanel from "./blocking-cues-panel.component";
 import { movementTrackId, type Track } from "./blocking-timeline.lib";
 import type { MovementCueData } from "./blocking.models";
@@ -111,9 +111,10 @@ describe("BlockingCuesPanel (#249)", () => {
     expect(props.onCueRangeChange).toHaveBeenCalledWith("cue-1", { startMs: 1000 });
   });
 
-  it("deletes the selected cue via the Delete button (#249)", () => {
+  it("deletes a cue via the Delete button at the far right of its list row (#249)", () => {
     const props = renderPanel({ selectedCueId: "cue-2" });
-    fireEvent.click(screen.getByRole("button", { name: "Delete" }));
+    const row = screen.getByRole("button", { name: /Table/ }).closest("li")!;
+    fireEvent.click(within(row).getByRole("button", { name: "Delete" }));
     expect(props.onDeleteCue).toHaveBeenCalledWith("cue-2");
   });
 });
