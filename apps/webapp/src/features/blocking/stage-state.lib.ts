@@ -5,6 +5,7 @@ import type {
   StagePlanState,
 } from "./stage-plan.models";
 import { DEFAULT_CHARACTER_VISUAL_ID, DEFAULT_PROP_VISUAL_ID } from "./blocking-visuals.lib";
+import type { Pose, Track } from "./blocking.models";
 
 /**
  * Default plan size: 7 m wide x 7 m deep = 7 m x 5 m playing area plus a
@@ -132,6 +133,25 @@ export function fitScalePxPerMm(
 
 export function findElement(state: StagePlanState, id: string): StageElement | undefined {
   return state.elements.find((el) => el.id === id);
+}
+
+/** Current 2D pose of an element (#249 movement cues). */
+export function poseOf(el: StageElement): Pose {
+  return { xMm: el.xMm, yMm: el.yMm, rotationDeg: el.rotationDeg ?? 0 };
+}
+
+/** Replace the whole persisted track list (#249). */
+export function setTracks(state: StagePlanState, tracks: Track[]): StagePlanState {
+  return { ...state, tracks };
+}
+
+/** Insert or replace one track in the persisted track list (#249). */
+export function updateTrack(state: StagePlanState, track: Track): StagePlanState {
+  const tracks = [...(state.tracks ?? [])];
+  const i = tracks.findIndex((t) => t.id === track.id);
+  if (i >= 0) tracks[i] = track;
+  else tracks.push(track);
+  return { ...state, tracks };
 }
 
 /** Default name of the auto-created configuration for script characters (#238). */

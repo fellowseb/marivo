@@ -1,17 +1,37 @@
 import { describe, it, expect } from "vitest";
 import {
-  buildInitialTracks,
+  addMovementCue,
+  buildLineTracks,
+  buildMovementTracks,
   computeTimings,
+  cuesAtTime,
   cuesInWindow,
   estimateLineDurationMs,
   generateKeyframes,
+  movementTrackId,
+  resizeCueLeft,
+  resizeCueRight,
+  setCueRange,
   snapMs,
   timelineDurationMs,
   visibleWindowMs,
 } from "./blocking-timeline.lib";
-import { CUE_KIND_ORDER, type CueKind } from "./blocking.models";
+import type { Track } from "./blocking.models";
 
-const labels = Object.fromEntries(CUE_KIND_ORDER.map((k) => [k, k])) as Record<CueKind, string>;
+function movementTrack(id: string, cues: Track["cues"] = []): Track {
+  return {
+    id: movementTrackId(id),
+    kind: "movement",
+    subjectId: id,
+    label: id,
+    color: "#3b82f6",
+    cues,
+  };
+}
+
+function cue(id: string, trackId: string, startMs: number, durationMs: number) {
+  return { id, trackId, startMs, durationMs, kind: "movement" as const, editable: true };
+}
 
 describe("blocking-timeline lib", () => {
   it("estimateLineDurationMs uses WPM", () => {
@@ -25,29 +45,51 @@ describe("blocking-timeline lib", () => {
     ).toBe(6000);
   });
 
-  it("buildInitialTracks creates one track per kind and sequential read-only lineAudio cues", () => {
+  it("buildLineTracks creates one read-only lineAudio track per speaking character (#249)", () => {
     const lines = [
       { id: "l1", type: "heading", text: "ACTE I" },
       { id: "l2", type: "chartext", text: "Bonjour monsieur", characters: ["c1"] },
       { id: "l3", type: "freetext", text: "une didascalie" },
       { id: "l4", type: "chartext", text: "oui", characters: ["c2"] },
+      { id: "l5", type: "chartext", text: "oui encore", characters: ["c1"] },
     ];
-    const tracks = buildInitialTracks(lines, labels);
-    expect(tracks.map((t) => t.kind)).toEqual(CUE_KIND_ORDER);
-    const audio = tracks.find((t) => t.kind === "lineAudio")!;
-    expect(audio.cues).toHaveLength(2);
-    expect(audio.cues[0].editable).toBe(false);
-    expect(audio.cues[0].startMs).toBe(0);
-    expect(audio.cues[1].startMs).toBe(audio.cues[0].durationMs);
-    expect(audio.cues[0].data).toMatchObject({ lineId: "l2" });
+    const characters = [
+      { id: "c1", label: "DORANTE" },
+      { id: "c2", label: "CLÉON" },
+    ];
+    const tracks = buildLineTracks(lines, characters);
+    expect(tracks.map((t) => [t.subjectId, t.label])).toEqual([
+      ["c1", "DORANTE"],
+      ["c2", "CLÉON"],
+    ]);
+    const c1 = tracks.find((t) => t.subjectId === "c1")!;
+    expect(c1.cues).toHaveLength(2);
+    expect(c1.cues.every((c) => !c.editable && c.kind === "lineAudio")).toBe(true);
+    // sequential timings across the whole script: l5 starts after l2+l4
+    expect(c1.cues[1].startMs).toBeGreaterThan(c1.cues[0].startMs);
+    expect(c1.cues[0].data).toMatchObject({ lineId: "l2" });
+  });
+
+  it("buildMovementTracks creates one track per element, carrying persisted cues (#249)", () => {
+    const persisted: Track[] = [
+      { ...movementTrack("el-1"), cues: [cue("cue-1", movementTrackId("el-1"), 0, 2000)] },
+    ];
+    const tracks = buildMovementTracks(
+      [
+        { id: "el-1", label: "DORANTE" },
+        { id: "el-2", label: "Table" },
+      ],
+      persisted,
+    );
+    expect(tracks.map((t) => t.subjectId)).toEqual(["el-1", "el-2"]);
+    expect(tracks[0].cues.map((c) => c.id)).toEqual(["cue-1"]);
+    expect(tracks[1].cues).toEqual([]);
   });
 
   it("timelineDurationMs is the end of the last cue", () => {
-    const tracks = buildInitialTracks(
-      [
-        { id: "l1", type: "chartext", text: "a b c d e f g" }, // 7 words @140wpm
-      ],
-      labels,
+    const tracks = buildLineTracks(
+      [{ id: "l1", type: "chartext", text: "a b c d e f g", characters: ["c1"] }],
+      [{ id: "c1", label: "DORANTE" }],
     );
     const total = timelineDurationMs(tracks);
     expect(total).toBe(estimateLineDurationMs("a b c d e f g"));
@@ -57,6 +99,88 @@ describe("blocking-timeline lib", () => {
     expect(snapMs(1234, 500, false)).toBe(1000);
     expect(snapMs(1300, 500, false)).toBe(1500);
     expect(snapMs(1234, 500, true)).toBe(1234);
+  });
+});
+
+describe("cue math (#249)", () => {
+  const pose = { xMm: 1000, yMm: 2000, rotationDeg: 0 };
+
+  it("addMovementCue lasts until the next cue or 10s, defaulting to a 2m translation", () => {
+    const track = movementTrack("el-1", [cue("c1", movementTrackId("el-1"), 8000, 1000)]);
+    const { track: next, cue: added } = addMovementCue(track, 1000, pose);
+    // next cue starts at 8000 => duration 7000 (not the 10s cap)
+    expect(added.startMs).toBe(1000);
+    expect(added.durationMs).toBe(7000);
+    expect(added.data).toMatchObject({
+      elementId: "el-1",
+      from: pose,
+      to: { xMm: 3000, yMm: 2000, rotationDeg: 0 },
+    });
+    // without a following cue, the 10s cap applies
+    const { cue: capped } = addMovementCue(movementTrack("el-1"), 1000, pose);
+    expect(capped.durationMs).toBe(10_000);
+    expect(next.cues).toHaveLength(2);
+  });
+
+  it("resizeCueRight pushes overlapping cues to the right, cascading", () => {
+    const tid = movementTrackId("el-1");
+    const track = movementTrack("el-1", [
+      cue("a", tid, 0, 2000),
+      cue("b", tid, 3000, 1000),
+      cue("c", tid, 4500, 1000),
+      cue("d", tid, 10_000, 1000),
+    ]);
+    // extend a to end at 4000 (snapped): b (3000-4000) and c (4500..) shift right
+    const next = resizeCueRight(track, "a", 4000, 500, false);
+    const byId = Object.fromEntries(next.cues.map((c) => [c.id, c]));
+    expect(byId.a.durationMs).toBe(4000);
+    expect(byId.b.startMs).toBe(4000); // pushed by the overlap
+    expect(byId.c.startMs).toBe(5000); // pushed after b (4000+1000)
+    expect(byId.d.startMs).toBe(10_000); // untouched
+  });
+
+  it("resizeCueRight snaps to the grid and enforces a minimum duration", () => {
+    const tid = movementTrackId("el-1");
+    const track = movementTrack("el-1", [cue("a", tid, 1000, 2000)]);
+    const snapped = resizeCueRight(track, "a", 2600, 500, false);
+    expect(snapped.cues[0].durationMs).toBe(1500); // 2600 snaps to 2500: 1000 -> 2500
+    const min = resizeCueRight(track, "a", 1100, 500, false);
+    expect(min.cues[0].durationMs).toBe(500); // MIN_CUE_MS
+  });
+
+  it("resizeCueRight does not touch read-only (lineAudio) cues", () => {
+    const tid = movementTrackId("el-1");
+    const track = movementTrack("el-1", [{ ...cue("a", tid, 0, 2000), editable: false }]);
+    expect(resizeCueRight(track, "a", 9000, 500, false)).toBe(track);
+  });
+
+  it("resizeCueLeft clamps after the previous cue's end (no overlap)", () => {
+    const tid = movementTrackId("el-1");
+    const track = movementTrack("el-1", [cue("a", tid, 0, 2000), cue("b", tid, 5000, 2000)]);
+    const next = resizeCueLeft(track, "b", 500, 500, false);
+    const b = next.cues.find((c) => c.id === "b")!;
+    expect(b.startMs).toBe(2000); // clamped to a's end
+    expect(b.durationMs).toBe(5000); // duration preserved (5000 -> 7000... start+dur = 7000)
+    // cannot shrink below MIN_CUE_MS
+    const tiny = resizeCueLeft(track, "b", 6900, 500, true);
+    expect(tiny.cues.find((c) => c.id === "b")!.durationMs).toBe(500);
+  });
+
+  it("setCueRange applies from/to edits from the inspector", () => {
+    const tid = movementTrackId("el-1");
+    const track = movementTrack("el-1", [cue("a", tid, 1000, 2000)]);
+    const moved = setCueRange(track, "a", { startMs: 3000 });
+    expect(moved.cues[0]).toMatchObject({ startMs: 3000, durationMs: 2000 });
+    const resized = setCueRange(track, "a", { endMs: 8000 });
+    expect(resized.cues[0]).toMatchObject({ startMs: 1000, durationMs: 7000 });
+  });
+
+  it("cuesAtTime returns the cues active at a timestamp, optionally per subject", () => {
+    const t1 = movementTrack("el-1", [cue("a", movementTrackId("el-1"), 0, 2000)]);
+    const t2 = movementTrack("el-2", [cue("b", movementTrackId("el-2"), 1000, 2000)]);
+    expect(cuesAtTime([t1, t2], 1500).map((c) => c.id)).toEqual(["a", "b"]);
+    expect(cuesAtTime([t1, t2], 1500, "el-2").map((c) => c.id)).toEqual(["b"]);
+    expect(cuesAtTime([t1, t2], 5000)).toEqual([]);
   });
 });
 
@@ -72,39 +196,12 @@ describe("windowed rendering", () => {
   });
 
   it("cuesInWindow keeps only intersecting cues", () => {
-    const track = {
-      id: "t",
-      kind: "movement" as const,
-      label: "m",
-      color: "#fff",
-      collapsed: false,
-      cues: [
-        {
-          id: "c1",
-          trackId: "t",
-          startMs: 0,
-          durationMs: 1000,
-          kind: "movement" as const,
-          editable: true,
-        },
-        {
-          id: "c2",
-          trackId: "t",
-          startMs: 5000,
-          durationMs: 1000,
-          kind: "movement" as const,
-          editable: true,
-        },
-        {
-          id: "c3",
-          trackId: "t",
-          startMs: 9500,
-          durationMs: 1000,
-          kind: "movement" as const,
-          editable: true,
-        },
-      ],
-    };
+    const tid = movementTrackId("el-1");
+    const track = movementTrack("el-1", [
+      cue("c1", tid, 0, 1000),
+      cue("c2", tid, 5000, 1000),
+      cue("c3", tid, 9500, 1000),
+    ]);
     const inWindow = cuesInWindow(track, 4000, 10000).map((c) => c.id);
     expect(inWindow).toEqual(["c2", "c3"]); // c3 overlaps the end edge
   });
@@ -188,13 +285,18 @@ describe("keyframe generation & timing (#209)", () => {
     expect(computeTimings([])).toEqual({ keyframes: [], totalDurationMs: 0 });
   });
 
-  it("buildInitialTracks times lineAudio cues via the keyframe timeline", () => {
-    const tracks = buildInitialTracks(
+  it("buildLineTracks times lineAudio cues via the keyframe timeline", () => {
+    const tracks = buildLineTracks(
       [
-        { id: "l1", type: "chartext", text: "one two three four five six seven" }, // 3000ms
-        { id: "l2", type: "chartext", text: "eight nine ten" },
+        {
+          id: "l1",
+          type: "chartext",
+          text: "one two three four five six seven",
+          characters: ["c1"],
+        }, // 3000ms
+        { id: "l2", type: "chartext", text: "eight nine ten", characters: ["c1"] },
       ],
-      labels,
+      [{ id: "c1", label: "DORANTE" }],
     );
     const audio = tracks.find((t) => t.kind === "lineAudio")!;
     expect(audio.cues[0]).toMatchObject({ startMs: 0, durationMs: 3000, editable: false });

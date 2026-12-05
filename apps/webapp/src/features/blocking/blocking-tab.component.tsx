@@ -1,5 +1,4 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { useTranslation } from "react-i18next";
 import { useScriptContext } from "../script/script.context";
 import { getLineContentForDisplayWithInfo } from "../script/script.utils";
 import { usePlayContext } from "../play-admin/play.context";
@@ -10,27 +9,40 @@ import BlockingStageViewer from "./blocking-stage-viewer.component";
 import BlockingPlaybackPanel from "./blocking-playback-panel.component";
 import BlockingStageDirectionsPanel from "./blocking-stage-directions-panel.component";
 import BlockingViewerPanel from "./blocking-viewer-panel.component";
+import BlockingCuesPanel from "./blocking-cues-panel.component";
 import { useBlockingTabToolbar } from "./blocking-tab-toolbar.context";
 import {
   addCharacter,
   addConfiguration,
   createConfiguration,
   createProp,
+  findElement,
   moveElementOrder,
+  poseOf,
   removeConfiguration,
   removeElement,
   setActiveConfiguration,
   setOnStage,
   updateConfiguration,
+  updateTrack,
   type ScriptCharacter,
 } from "./stage-state.lib";
 import type { ElementConfiguration } from "./stage-plan.models";
 import type { ConfigurationDialogValues } from "./blocking-configuration-dialog.component";
 import { useStagePlan } from "./use-stage-plan";
-import { buildInitialTracks, timelineDurationMs } from "./blocking-timeline.lib";
-import { CUE_KIND_ORDER, type CueKind } from "./blocking.models";
+import {
+  addMovementCue,
+  buildLineTracks,
+  buildMovementTracks,
+  movementTrackId,
+  resizeCueLeft,
+  resizeCueRight,
+  setCueRange,
+  timelineDurationMs,
+} from "./blocking-timeline.lib";
+import { CUE_KIND_COLORS, type MovementCueData, type Track } from "./blocking.models";
 import type { StagePlanState } from "./stage-plan.models";
-import { PRELOAD_MS, TIMELINE_PX_PER_MS } from "./blocking.config";
+import { PRELOAD_MS, TIMELINE_GRID_MS, TIMELINE_PX_PER_MS } from "./blocking.config";
 import styles from "./blocking-tab.module.css";
 
 /**
@@ -39,7 +51,6 @@ import styles from "./blocking-tab.module.css";
  * multi-track canvas timeline, stage viewer canvas.
  */
 function BlockingTab() {
-  const { t } = useTranslation("blocking");
   const scriptContext = useScriptContext();
   const playContext = usePlayContext();
   const playUri = playContext?.dataOr(undefined)?.details.uri ?? "";
@@ -56,14 +67,12 @@ function BlockingTab() {
     }
   };
 
-  const trackLabels = useMemo(
-    () =>
-      CUE_KIND_ORDER.reduce(
-        (acc, kind) => ({ ...acc, [kind]: t(`tracks.${kind}`) }),
-        {} as Record<CueKind, string>,
-      ),
-    [t],
+  const scriptCharacters = useMemo(
+    () => Object.entries(scriptContext.characters).map(([id, label]) => ({ id, label })),
+    [scriptContext.characters],
   );
+
+  const stage = useStagePlan(playUri, scriptCharacters, canWriteStage);
 
   const lines = useMemo(
     () =>
@@ -93,7 +102,26 @@ function BlockingTab() {
     ],
   );
 
-  const [tracks, setTracks] = useState(() => buildInitialTracks(lines, trackLabels));
+  // tracks (#249): line tracks are derived from the script (one per speaking
+  // character); movement tracks are persisted in the stage plan state (one
+  // per on-stage element)
+  const lineTracks = useMemo(
+    () => buildLineTracks(lines, scriptCharacters),
+    [lines, scriptCharacters],
+  );
+  const movementTracks = useMemo(
+    () =>
+      buildMovementTracks(
+        (stage.state?.elements ?? [])
+          .filter((el) => el.onStage !== false)
+          .map((el) => ({ id: el.id, label: el.label })),
+        stage.state?.tracks as Track[] | undefined,
+      ),
+    [stage.state?.elements, stage.state?.tracks],
+  );
+  const tracks = useMemo(() => [...lineTracks, ...movementTracks], [lineTracks, movementTracks]);
+  // the cue currently selected on the timeline (shown in the Cues panel)
+  const [selectedCueId, setSelectedCueId] = useState<string | null>(null);
   // live (uncommitted) position/orientation of the element being dragged or
   // transformed on the 2D view — shown in the stage directions Details panel
   const [livePatch, setLivePatch] = useState<{
@@ -129,12 +157,12 @@ function BlockingTab() {
     }
   }, [playheadMs, totalMs, tracks.length]);
 
-  // per-line start/duration on the audio track, for the one-line strip
+  // per-line start/duration on the line-audio tracks, for the one-line strip
   const stripLines = useMemo(() => {
-    const audioTrack = tracks.find((track) => track.kind === "lineAudio");
-    const cueByLine = new Map(
-      (audioTrack?.cues ?? []).map((cue) => [cue.data?.lineId as string, cue]),
-    );
+    const audioCues = tracks
+      .filter((track) => track.kind === "lineAudio")
+      .flatMap((track) => track.cues);
+    const cueByLine = new Map(audioCues.map((cue) => [cue.data?.lineId as string, cue]));
     return lines
       .filter((line) => cueByLine.has(line.id))
       .map((line) => {
@@ -152,8 +180,10 @@ function BlockingTab() {
 
   // current line = the lineAudio cue containing the playhead
   const currentCue = useMemo(() => {
-    const audioTrack = tracks.find((track) => track.kind === "lineAudio");
-    return audioTrack?.cues.find(
+    const audioCues = tracks
+      .filter((track) => track.kind === "lineAudio")
+      .flatMap((track) => track.cues);
+    return audioCues.find(
       (cue) => playheadMs >= cue.startMs && playheadMs < cue.startMs + cue.durationMs,
     );
   }, [tracks, playheadMs]);
@@ -192,20 +222,56 @@ function BlockingTab() {
   const handleJumpToLine = () => {
     if (currentCue) setPlayheadMs(currentCue.startMs);
   };
-  const handleToggleTrack = (trackId: string) => {
-    setTracks((prev) =>
-      prev.map((track) =>
-        track.id === trackId ? { ...track, collapsed: !track.collapsed } : track,
-      ),
-    );
+  // --- cue editing (#249) ---
+  const findCueTrack = (cueId: string): Track | undefined =>
+    tracks.find((track) => track.cues.some((c) => c.id === cueId));
+
+  // edge-drag on the timeline: resize the cue (pushing overlapping cues right)
+  const handleCueResize = (cueId: string, edge: "left" | "right", ms: number, bypass: boolean) => {
+    if (!stage.state) return;
+    const track = findCueTrack(cueId);
+    if (!track || track.kind !== "movement") return;
+    const next =
+      edge === "right"
+        ? resizeCueRight(track, cueId, ms, TIMELINE_GRID_MS, bypass)
+        : resizeCueLeft(track, cueId, ms, TIMELINE_GRID_MS, bypass);
+    stage.commit(updateTrack(stage.state, next));
   };
 
-  const scriptCharacters = useMemo(
-    () => Object.entries(scriptContext.characters).map(([id, label]) => ({ id, label })),
-    [scriptContext.characters],
-  );
+  // Add button in the Cues panel: new movement cue at the playhead for the
+  // selected stage element (default: 2 m translation until the next cue or 10 s)
+  const handleAddMovement = (elementId: string) => {
+    if (!stage.state) return;
+    const el = findElement(stage.state, elementId);
+    if (!el) return;
+    const existing = movementTracks.find((tr) => tr.subjectId === elementId);
+    const track: Track = existing ?? {
+      id: movementTrackId(elementId),
+      kind: "movement",
+      subjectId: elementId,
+      label: el.label,
+      color: CUE_KIND_COLORS.movement,
+      cues: [],
+    };
+    const { track: next, cue } = addMovementCue(track, playheadMs, poseOf(el));
+    stage.commit(updateTrack(stage.state, next));
+    setSelectedCueId(cue.id);
+  };
 
-  const stage = useStagePlan(playUri, scriptCharacters, canWriteStage);
+  // from/to edits in the Cues panel inspector
+  const handleCueRangeChange = (cueId: string, range: { startMs?: number; endMs?: number }) => {
+    if (!stage.state) return;
+    const track = findCueTrack(cueId);
+    if (!track || track.kind !== "movement") return;
+    stage.commit(updateTrack(stage.state, setCueRange(track, cueId, range)));
+  };
+
+  // the selected movement cue drives the stage ghosts/dimming (#249)
+  const selectedCue = tracks.flatMap((tr) => tr.cues).find((c) => c.id === selectedCueId);
+  const focusMovementCue =
+    selectedCue?.kind === "movement" && selectedCue.data
+      ? (selectedCue.data as unknown as MovementCueData)
+      : null;
 
   // global undo/redo for the stage plan, exposed to the page toolbar
   const {
@@ -216,6 +282,8 @@ function BlockingTab() {
     setShowStageDirectionsPanel,
     showViewerPanel,
     setShowViewerPanel,
+    showCuesPanel,
+    setShowCuesPanel,
   } = useBlockingTabToolbar();
   useEffect(() => {
     setUndoRedo({
@@ -286,10 +354,12 @@ function BlockingTab() {
           <BlockingTimeline
             tracks={tracks}
             playheadMs={playheadMs}
+            selectedCueId={selectedCueId}
+            onSelectCue={setSelectedCueId}
+            onCueResize={handleCueResize}
             windowStartMs={viewWindow.startMs}
             lineLabels={lineLabels}
             windowEndMs={viewWindow.endMs}
-            onToggleTrack={handleToggleTrack}
             scrollRef={tracksScrollRef}
             onScroll={() => syncScroll(tracksScrollRef.current, lineScrollRef.current)}
           />
@@ -307,6 +377,7 @@ function BlockingTab() {
                 gridMm={stage.gridMm}
                 saving={stage.saving}
                 saveError={stage.saveError}
+                focusMovementCue={focusMovementCue}
               />
             ) : (
               <BlockingStageViewer state={stage.state} />
@@ -349,6 +420,18 @@ function BlockingTab() {
             snapEnabled={stage.snapEnabled}
             onToggleSnap={stage.toggleSnap}
             onClose={() => setShowViewerPanel(false)}
+          />
+        ) : null}
+        {showCuesPanel ? (
+          <BlockingCuesPanel
+            movementTracks={movementTracks}
+            playheadMs={playheadMs}
+            selectedElementId={stage.selectedId}
+            selectedCueId={selectedCueId}
+            onSelectCue={setSelectedCueId}
+            onAddMovement={handleAddMovement}
+            onCueRangeChange={handleCueRangeChange}
+            onClose={() => setShowCuesPanel(false)}
           />
         ) : null}
       </div>

@@ -17,8 +17,8 @@
   },
   "timeline": {
     "label": "Timeline",
-    "collapseGroup": "Collapse {{label}}",
-    "expandGroup": "Expand {{label}}"
+    "groupLines": "Lines",
+    "groupMovements": "Movements"
   },
   "stage": {
     "label": "Stage",
@@ -122,17 +122,26 @@
     "paramWidth": "Width (mm)",
     "paramHeight": "Height (mm)"
   },
+  "cues": {
+    "add": "Add",
+    "type": "Type",
+    "from": "From (ms)",
+    "to": "To (ms)",
+    "empty": "No cue at this timestamp"
+  },
   "toolbar": {
     "undo": "Undo",
     "redo": "Redo",
     "playback": "Playback",
     "stageDirections": "Stage directions",
-    "viewer": "Viewer"
+    "viewer": "Viewer",
+    "cues": "Cues"
   },
   "panels": {
     "playback": "Playback",
     "stageDirections": "Stage directions",
     "viewer": "Viewer",
+    "cues": "Cues",
     "snapToGrid": "Snap to grid",
     "charactersTab": "Characters",
     "propsTab": "Props",

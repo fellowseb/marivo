@@ -2,6 +2,7 @@ import { type KeyboardEvent } from "react";
 import { useTranslation } from "react-i18next";
 import BlockingStageCanvas from "./blocking-stage-canvas.component";
 import { findElement, moveElement, removeElement, updateElement } from "./stage-state.lib";
+import type { Pose } from "./blocking.models";
 import type { StagePlanState } from "./stage-plan.models";
 import styles from "./blocking-stage-editor.module.css";
 
@@ -17,6 +18,8 @@ export interface BlockingStageEditorProps {
   gridMm: number;
   saving: boolean;
   saveError: string | null;
+  /** selected movement cue: other objects dimmed, from/to ghosts drawn (#249) */
+  focusMovementCue?: { elementId: string; from: Pose; to: Pose } | null;
 }
 
 /**
@@ -137,6 +140,7 @@ export function BlockingStageEditor(props: BlockingStageEditorProps) {
         onTransformEnd={handleTransformEnd}
         onLiveChange={props.onLiveChange}
         onKeyDown={handleKeyDown}
+        focusMovementCue={props.focusMovementCue}
       />
       {/* visually-hidden textual representation: Tab-accessible element list */}
       <ul className={styles.srOnly} aria-label={t("stage.elementsList")}>

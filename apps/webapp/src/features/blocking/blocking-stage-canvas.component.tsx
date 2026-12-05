@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import { Group as KonvaGroup, Layer, Line, Rect, Stage, Text, Transformer } from "react-konva";
-import type Konva from "konva";
+import Konva from "konva";
 import DotsLoader from "../../components/dots-loader.component";
 import { STAGE_COLORS, STAGE_VIEW_MARGIN_PX } from "./blocking.config";
 import { activeConfiguration, fitScalePxPerMm, snapMmToGrid } from "./stage-state.lib";
 import { findVisual } from "./blocking-visuals.lib";
 import { CharacterMarkerNodes, PropShapeNodes } from "./blocking-visual-render";
+import type { Pose } from "./blocking.models";
 import type { StagePlanState } from "./stage-plan.models";
 import styles from "./blocking-stage-viewer.module.css";
 
@@ -58,6 +59,11 @@ export interface StageCanvasProps {
   /** live (uncommitted) position/orientation while dragging/transforming */
   onLiveChange?: (id: string, patch: { xMm?: number; yMm?: number; rotationDeg?: number }) => void;
   onKeyDown?: (e: KeyboardEvent<HTMLDivElement>) => void;
+  /**
+   * selected movement cue (#249): all other objects are dimmed (alpha +
+   * greyscale) and the cue's from/to poses are drawn as ghosts.
+   */
+  focusMovementCue?: { elementId: string; from: Pose; to: Pose } | null;
 }
 
 /**
@@ -249,6 +255,8 @@ export function BlockingStageCanvas(props: StageCanvasProps) {
   const renderElement = (el: StagePlanState["elements"][number]) => {
     const isSelected = el.id === selectedId;
     const isHovered = el.id === hoveredId;
+    // when a movement cue is focused (#249), all OTHER objects are dimmed
+    const dimmed = Boolean(props.focusMovementCue && el.id !== props.focusMovementCue.elementId);
     const stroke = isSelected
       ? STAGE_COLORS.selected
       : isHovered
@@ -276,6 +284,9 @@ export function BlockingStageCanvas(props: StageCanvasProps) {
       offsetY: h / 2,
       rotation: el.rotationDeg ?? 0,
       draggable: editable && !el.locked,
+      // alpha + greyscale on every object except the focused cue's element
+      opacity: dimmed ? 0.35 : 1,
+      filters: dimmed ? [Konva.Filters.Grayscale] : undefined,
       // live snapping during the drag (not only on release). Konva calls
       // dragBoundFunc with ABSOLUTE (stage px) positions, so convert to the
       // world group's mm space, snap there, and convert back.
@@ -417,6 +428,53 @@ export function BlockingStageCanvas(props: StageCanvasProps) {
   const propsLayer = onStageElements.filter((el) => el.layer === "props");
   const charactersLayer = onStageElements.filter((el) => el.layer === "characters");
 
+  // ghost of a movement cue's pose (#249): the element's visual at from/to,
+  // dashed outline, non-interactive
+  const renderGhost = (el: StagePlanState["elements"][number], pose: Pose, suffix: string) => {
+    const cfg = activeConfiguration(el);
+    const w = cfg?.widthMm ?? el.widthMm ?? 800;
+    const h = cfg?.heightMm ?? el.heightMm ?? 600;
+    const bodyColor =
+      el.kind === "character"
+        ? (cfg?.color ?? STAGE_COLORS.character)
+        : (cfg?.color ?? el.color ?? STAGE_COLORS.prop);
+    return (
+      <KonvaGroup
+        key={`ghost-${suffix}-${el.id}`}
+        x={pose.xMm + w / 2}
+        y={pose.yMm + h / 2}
+        offsetX={w / 2}
+        offsetY={h / 2}
+        rotation={pose.rotationDeg}
+        opacity={0.35}
+        listening={false}
+      >
+        {el.kind === "character" ? (
+          <CharacterMarkerNodes
+            r={w / 2}
+            color={bodyColor}
+            accessory={findVisual(cfg?.visualId ?? "")?.accessory}
+            stroke="#3b82f6"
+            strokeWidth={40}
+          />
+        ) : (
+          <PropShapeNodes
+            w={w}
+            h={h}
+            color={bodyColor}
+            visualId={cfg?.visualId ?? "prop-rect"}
+            stroke="#3b82f6"
+            strokeWidth={40}
+            params={cfg?.params}
+          />
+        )}
+      </KonvaGroup>
+    );
+  };
+  const focusEl = props.focusMovementCue
+    ? state.elements.find((el) => el.id === props.focusMovementCue?.elementId)
+    : undefined;
+
   return (
     <div
       ref={wrapRef}
@@ -464,6 +522,13 @@ export function BlockingStageCanvas(props: StageCanvasProps) {
               {renderBackground()}
               {propsLayer.map(renderElement)}
               {charactersLayer.map(renderElement)}
+              {/* from/to ghosts of the selected movement cue (#249) */}
+              {props.focusMovementCue && focusEl
+                ? [
+                    renderGhost(focusEl, props.focusMovementCue.from, "from"),
+                    renderGhost(focusEl, props.focusMovementCue.to, "to"),
+                  ]
+                : null}
             </KonvaGroup>
             {editable ? (
               <Transformer

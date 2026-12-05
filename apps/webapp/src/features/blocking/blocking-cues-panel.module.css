@@ -1,0 +1,94 @@
+.body {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 8px;
+}
+
+.addRow {
+  display: flex;
+  flex-direction: row;
+  justify-content: flex-start;
+}
+
+.cueList {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  max-height: 180px;
+  overflow-y: auto;
+}
+
+.empty {
+  color: var(--color-text-muted);
+  font-size: 0.85em;
+}
+
+.cueRow,
+.cueRowSelected {
+  display: flex;
+  flex-direction: row;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  padding: 4px 8px;
+  border: 1px solid var(--color-border-strong);
+  border-radius: 6px;
+  background: var(--color-panel);
+  color: var(--color-text);
+  font: inherit;
+  cursor: pointer;
+  text-align: left;
+}
+
+.cueRowSelected {
+  border-color: var(--color-accent);
+  background: var(--color-surface-alt);
+}
+
+.cueLabel {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cueRange {
+  color: var(--color-text-muted);
+  font-size: 0.85em;
+  white-space: nowrap;
+}
+
+.props {
+  border-top: 1px solid var(--color-border-strong);
+  padding-top: 8px;
+}
+
+.propsTable {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: center;
+  column-gap: 8px;
+  row-gap: 4px;
+}
+
+.propLabel {
+  color: var(--color-text-muted);
+  font-size: 0.85em;
+}
+
+.propValue {
+  font-size: 0.9em;
+}
+
+.propsTable input[type="number"] {
+  width: 90px;
+  padding: 4px 6px;
+  border: 1px solid var(--color-border-strong);
+  border-radius: 6px;
+  background: var(--color-panel);
+  color: var(--color-text);
+  font: inherit;
+}

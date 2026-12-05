@@ -108,6 +108,40 @@ export const StageGroupSchema = z.object({
   elementIds: z.array(z.string().min(1)),
 });
 
+/** A 2D pose of a stage element (position + orientation). */
+export const PoseSchema = z.object({
+  xMm: mmInt,
+  yMm: mmInt,
+  rotationDeg: z.number(),
+});
+
+/**
+ * Timeline cue (#249): a segment on a track. Time unit is the millisecond.
+ * `data` carries kind-specific payloads (e.g. movement from/to poses).
+ */
+export const CueSchema = z.object({
+  id: z.string().min(1),
+  trackId: z.string().min(1),
+  startMs: mmInt,
+  durationMs: mmInt,
+  kind: z.enum(["lineAudio", "movement"]),
+  data: z.record(z.string(), z.unknown()).optional(),
+  editable: z.boolean(),
+});
+
+/**
+ * Timeline track (#249): one per subject (character for line audio, stage
+ * element for movements) within a group ("lines" / "movements").
+ */
+export const TrackSchema = z.object({
+  id: z.string().min(1),
+  kind: z.enum(["lineAudio", "movement"]),
+  subjectId: z.string().min(1),
+  label: z.string(),
+  color: z.string(),
+  cues: z.array(CueSchema),
+});
+
 export const StagePlanStateSchema = z.object({
   schemaVersion: z.literal(1),
   plan: z.object({
@@ -125,6 +159,12 @@ export const StagePlanStateSchema = z.object({
   elements: z.array(StageElementSchema),
   /** persisted only when referenced by a cue */
   groups: z.array(StageGroupSchema).optional(),
+  /**
+   * Timeline tracks with their cues (#249). Optional so stage plans persisted
+   * before #249 still parse. Only user-created (movement) tracks are stored;
+   * line-audio tracks are derived from the script.
+   */
+  tracks: z.array(TrackSchema).optional(),
 });
 
 export type PtMm = z.infer<typeof PtMmSchema>;

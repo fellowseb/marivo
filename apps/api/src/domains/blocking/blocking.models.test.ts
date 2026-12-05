@@ -1,5 +1,9 @@
 import { describe, it, expect } from "vitest";
-import { ElementConfigurationSchema, StageElementSchema } from "./blocking.models.ts";
+import {
+  ElementConfigurationSchema,
+  StageElementSchema,
+  StagePlanStateSchema,
+} from "./blocking.models.ts";
 
 const baseElement = {
   id: "prop-1",
@@ -116,5 +120,57 @@ describe("StageElementSchema configurations (#238)", () => {
       ],
     });
     expect(res.success).toBe(false);
+  });
+});
+
+describe("StagePlanStateSchema tracks (#249)", () => {
+  it("accepts a movement track with cues and still parses plans without tracks", () => {
+    const withTracks = StagePlanStateSchema.safeParse({
+      schemaVersion: 1,
+      plan: {
+        name: "Blocking",
+        dimensionsMm: { width: 7000, height: 7000 },
+        background: { locked: true, elements: [] },
+      },
+      elements: [],
+      tracks: [
+        {
+          id: "track-movement-el-1",
+          kind: "movement",
+          subjectId: "el-1",
+          label: "DORANTE",
+          color: "#3b82f6",
+          cues: [
+            {
+              id: "cue-1",
+              trackId: "track-movement-el-1",
+              startMs: 1000,
+              durationMs: 2000,
+              kind: "movement",
+              data: {
+                elementId: "el-1",
+                from: { xMm: 1000, yMm: 2000, rotationDeg: 0 },
+                to: { xMm: 3000, yMm: 2000, rotationDeg: 0 },
+              },
+              editable: true,
+            },
+          ],
+        },
+      ],
+    });
+    expect(withTracks.success).toBe(true);
+    if (withTracks.success) expect(withTracks.data.tracks?.[0].cues).toHaveLength(1);
+
+    const legacy = StagePlanStateSchema.safeParse({
+      schemaVersion: 1,
+      plan: {
+        name: "Blocking",
+        dimensionsMm: { width: 7000, height: 7000 },
+        background: { locked: true, elements: [] },
+      },
+      elements: [],
+    });
+    expect(legacy.success).toBe(true);
+    if (legacy.success) expect(legacy.data.tracks).toBeUndefined();
   });
 });

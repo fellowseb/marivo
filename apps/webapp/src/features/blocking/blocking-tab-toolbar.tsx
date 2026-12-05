@@ -9,8 +9,13 @@ import { useBlockingTabToolbar } from "./blocking-tab-toolbar.context";
  */
 export function BlockingToolbar() {
   const { t } = useTranslation("blocking");
-  const { undoRedo, setShowPlaybackPanel, setShowStageDirectionsPanel, setShowViewerPanel } =
-    useBlockingTabToolbar();
+  const {
+    undoRedo,
+    setShowPlaybackPanel,
+    setShowStageDirectionsPanel,
+    setShowViewerPanel,
+    setShowCuesPanel,
+  } = useBlockingTabToolbar();
   return (
     <Toolbar
       definition={{
@@ -49,6 +54,13 @@ export function BlockingToolbar() {
             icon: "web",
             disabled: false,
             onAction: () => setShowViewerPanel((prev) => !prev),
+          },
+          {
+            id: "blocking-cues",
+            label: t("toolbar.cues"),
+            icon: "planning",
+            disabled: false,
+            onAction: () => setShowCuesPanel((prev) => !prev),
           },
         ],
       }}
