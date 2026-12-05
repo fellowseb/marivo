@@ -20,6 +20,8 @@ export interface BlockingStageEditorProps {
   saveError: string | null;
   /** selected movement cue: other objects dimmed, from/to ghosts drawn (#249) */
   focusMovementCue?: { elementId: string; from: Pose; to: Pose } | null;
+  /** movement cues active at the playhead, per element: rendered pose interpolates (#249) */
+  activeMovementByElement?: Map<string, { from: Pose; to: Pose; progress: number }>;
 }
 
 /**
@@ -141,6 +143,7 @@ export function BlockingStageEditor(props: BlockingStageEditorProps) {
         onLiveChange={props.onLiveChange}
         onKeyDown={handleKeyDown}
         focusMovementCue={props.focusMovementCue}
+        activeMovementByElement={props.activeMovementByElement}
       />
       {/* visually-hidden textual representation: Tab-accessible element list */}
       <ul className={styles.srOnly} aria-label={t("stage.elementsList")}>

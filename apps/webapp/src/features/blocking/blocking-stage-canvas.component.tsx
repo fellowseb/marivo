@@ -34,6 +34,50 @@ function makeSnapDragBound(gridMm: number) {
   };
 }
 
+/**
+ * Trajectory of a movement cue (#249): a line from the "from" pose center to
+ * the "to" pose center, with a triangle arrowhead at the end pointing along
+ * the movement direction. Non-interactive.
+ */
+function MovementTrajectory(props: { from: Pose; to: Pose; widthMm: number; heightMm: number }) {
+  const { from, to, widthMm, heightMm } = props;
+  const x1 = from.xMm + widthMm / 2;
+  const y1 = from.yMm + heightMm / 2;
+  const x2 = to.xMm + widthMm / 2;
+  const y2 = to.yMm + heightMm / 2;
+  const angle = Math.atan2(y2 - y1, x2 - x1);
+  const headLen = 220; // mm
+  const headW = 140; // mm
+  const cos = Math.cos(angle);
+  const sin = Math.sin(angle);
+  // arrowhead triangle at (x2, y2), pointing along (cos, sin)
+  const tipX = x2 + cos * headLen;
+  const tipY = y2 + sin * headLen;
+  const baseX = x2 - cos * headLen * 0.6;
+  const baseY = y2 - sin * headLen * 0.6;
+  const leftX = baseX - sin * headW;
+  const leftY = baseY + cos * headW;
+  const rightX = baseX + sin * headW;
+  const rightY = baseY - cos * headW;
+  return (
+    <>
+      <Line
+        points={[x1, y1, x2, y2]}
+        stroke="#3b82f6"
+        strokeWidth={30}
+        dash={[80, 40]}
+        listening={false}
+      />
+      <Line
+        points={[tipX, tipY, leftX, leftY, rightX, rightY]}
+        closed
+        fill="#3b82f6"
+        listening={false}
+      />
+    </>
+  );
+}
+
 export interface StageCanvasProps {
   state: StagePlanState;
   /** accessible name for the canvas region */
@@ -61,9 +105,12 @@ export interface StageCanvasProps {
   onKeyDown?: (e: KeyboardEvent<HTMLDivElement>) => void;
   /**
    * selected movement cue (#249): all other objects are dimmed (alpha +
-   * greyscale) and the cue's from/to poses are drawn as ghosts.
+   * greyscale), the cue's from/to poses are drawn as ghosts, and the
+   * trajectory (line + arrow) from -> to is shown.
    */
   focusMovementCue?: { elementId: string; from: Pose; to: Pose } | null;
+  /** movement cues active at the playhead, per element: rendered pose interpolates from->to (#249) */
+  activeMovementByElement?: Map<string, { from: Pose; to: Pose; progress: number }>;
 }
 
 /**
@@ -252,11 +299,25 @@ export function BlockingStageCanvas(props: StageCanvasProps) {
       );
     });
 
+  /** interpolate a pose along a movement (linear; rotation takes the shortest arc) */
+  const lerpPose = (from: Pose, to: Pose, progress: number): Pose => {
+    let dRot = ((((to.rotationDeg - from.rotationDeg) % 360) + 540) % 360) - 180;
+    return {
+      xMm: from.xMm + (to.xMm - from.xMm) * progress,
+      yMm: from.yMm + (to.yMm - from.yMm) * progress,
+      rotationDeg: from.rotationDeg + dRot * progress,
+    };
+  };
+
   const renderElement = (el: StagePlanState["elements"][number]) => {
     const isSelected = el.id === selectedId;
     const isHovered = el.id === hoveredId;
     // when a movement cue is focused (#249), all OTHER objects are dimmed
     const dimmed = Boolean(props.focusMovementCue && el.id !== props.focusMovementCue.elementId);
+    // while the playhead is inside one of the element's movement cues, the
+    // rendered pose interpolates along the cue (visual only, not committed)
+    const activeMove = props.activeMovementByElement?.get(el.id);
+    const pose = activeMove ? lerpPose(activeMove.from, activeMove.to, activeMove.progress) : null;
     const stroke = isSelected
       ? STAGE_COLORS.selected
       : isHovered
@@ -278,11 +339,11 @@ export function BlockingStageCanvas(props: StageCanvasProps) {
         : (cfg?.color ?? el.color ?? STAGE_COLORS.prop);
     const common = {
       id: el.id,
-      x: el.xMm + w / 2,
-      y: el.yMm + h / 2,
+      x: (pose?.xMm ?? el.xMm) + w / 2,
+      y: (pose?.yMm ?? el.yMm) + h / 2,
       offsetX: w / 2,
       offsetY: h / 2,
-      rotation: el.rotationDeg ?? 0,
+      rotation: pose?.rotationDeg ?? el.rotationDeg ?? 0,
       draggable: editable && !el.locked,
       // alpha + greyscale on every object except the focused cue's element
       opacity: dimmed ? 0.35 : 1,
@@ -441,6 +502,7 @@ export function BlockingStageCanvas(props: StageCanvasProps) {
     return (
       <KonvaGroup
         key={`ghost-${suffix}-${el.id}`}
+        id={`ghost-${suffix}-${el.id}`}
         x={pose.xMm + w / 2}
         y={pose.yMm + h / 2}
         offsetX={w / 2}
@@ -522,13 +584,21 @@ export function BlockingStageCanvas(props: StageCanvasProps) {
               {renderBackground()}
               {propsLayer.map(renderElement)}
               {charactersLayer.map(renderElement)}
-              {/* from/to ghosts of the selected movement cue (#249) */}
-              {props.focusMovementCue && focusEl
-                ? [
-                    renderGhost(focusEl, props.focusMovementCue.from, "from"),
-                    renderGhost(focusEl, props.focusMovementCue.to, "to"),
-                  ]
-                : null}
+              {/* from/to ghosts + trajectory of the selected movement cue
+                  (#249): only the focused element gets ghosts; the line with
+                  an arrowhead shows the from -> to path */}
+              {props.focusMovementCue && focusEl ? (
+                <>
+                  {renderGhost(focusEl, props.focusMovementCue.from, "from")}
+                  {renderGhost(focusEl, props.focusMovementCue.to, "to")}
+                  <MovementTrajectory
+                    from={props.focusMovementCue.from}
+                    to={props.focusMovementCue.to}
+                    widthMm={focusEl.widthMm ?? 800}
+                    heightMm={focusEl.heightMm ?? 600}
+                  />
+                </>
+              ) : null}
             </KonvaGroup>
             {editable ? (
               <Transformer

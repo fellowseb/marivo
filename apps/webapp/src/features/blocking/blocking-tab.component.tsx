@@ -34,6 +34,7 @@ import {
   addMovementCue,
   buildLineTracks,
   buildMovementTracks,
+  cuesAtTime,
   movementTrackId,
   resizeCueLeft,
   resizeCueRight,
@@ -266,12 +267,28 @@ function BlockingTab() {
     stage.commit(updateTrack(stage.state, setCueRange(track, cueId, range)));
   };
 
-  // the selected movement cue drives the stage ghosts/dimming (#249)
+  // the selected movement cue drives the stage ghosts/dimming/trajectory (#249)
   const selectedCue = tracks.flatMap((tr) => tr.cues).find((c) => c.id === selectedCueId);
   const focusMovementCue =
     selectedCue?.kind === "movement" && selectedCue.data
       ? (selectedCue.data as unknown as MovementCueData)
       : null;
+
+  // movement cues active at the playhead, per element: while the playhead is
+  // inside a movement cue, the element's rendered pose interpolates from->to
+  const activeMovementByElement = useMemo(() => {
+    const map = new Map<
+      string,
+      { from: MovementCueData["from"]; to: MovementCueData["to"]; progress: number }
+    >();
+    for (const cue of cuesAtTime(movementTracks, playheadMs)) {
+      if (cue.kind !== "movement" || !cue.data) continue;
+      const data = cue.data as unknown as MovementCueData;
+      const progress = Math.min(1, Math.max(0, (playheadMs - cue.startMs) / cue.durationMs));
+      map.set(data.elementId, { from: data.from, to: data.to, progress });
+    }
+    return map;
+  }, [movementTracks, playheadMs]);
 
   // global undo/redo for the stage plan, exposed to the page toolbar
   const {
@@ -378,6 +395,7 @@ function BlockingTab() {
                 saving={stage.saving}
                 saveError={stage.saveError}
                 focusMovementCue={focusMovementCue}
+                activeMovementByElement={activeMovementByElement}
               />
             ) : (
               <BlockingStageViewer state={stage.state} />
