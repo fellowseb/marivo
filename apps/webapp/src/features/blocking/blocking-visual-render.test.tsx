@@ -19,7 +19,7 @@ vi.mock("react-konva", () => ({
 }));
 
 import { PropShapeNodes, CharacterMarkerNodes } from "./blocking-visual-render";
-import { VISUAL_LIBRARY } from "./blocking-visuals.lib";
+import { VISUAL_LIBRARY, visualDefaultColor } from "./blocking-visuals.lib";
 
 describe("blocking-visual-render hit areas", () => {
   beforeEach(() => {
@@ -31,14 +31,14 @@ describe("blocking-visual-render hit areas", () => {
   // geometry shape must listen
   const visibleShapes = () => shapes.filter((s) => s.props.fill !== "transparent");
 
-  it.each(VISUAL_LIBRARY.filter((v) => v.category === "prop"))(
+  it.each(VISUAL_LIBRARY.filter((v) => v.kind === "prop"))(
     "prop visual %s: ALL visible geometry shapes are hit areas (listening)",
     (visual) => {
       render(
         <PropShapeNodes
           w={visual.defaultWidthMm}
           h={visual.defaultHeightMm}
-          color={visual.defaultColor}
+          color={visualDefaultColor(visual)}
           visualId={visual.id}
           stroke="transparent"
           strokeWidth={0}
@@ -49,13 +49,13 @@ describe("blocking-visual-render hit areas", () => {
     },
   );
 
-  it.each(VISUAL_LIBRARY.filter((v) => v.category === "character"))(
+  it.each(VISUAL_LIBRARY.filter((v) => v.kind === "character"))(
     "character visual %s: ALL visible geometry shapes are hit areas (listening)",
     (visual) => {
       render(
         <CharacterMarkerNodes
           r={300}
-          color={visual.defaultColor}
+          color={visualDefaultColor(visual)}
           accessory={visual.accessory}
           stroke="transparent"
           strokeWidth={0}
@@ -71,6 +71,38 @@ describe("blocking-visual-render hit areas", () => {
     const bbox = shapes.filter((s) => s.props.fill === "transparent");
     expect(bbox.length).toBeGreaterThan(0);
     expect(bbox.every((s) => s.props.listening === false)).toBe(true);
+  });
+
+  it("rug border uses the border param color (#247)", () => {
+    render(
+      <PropShapeNodes
+        w={2000}
+        h={1200}
+        color="#7c2d12"
+        visualId="prop-rug"
+        stroke="transparent"
+        strokeWidth={0}
+        params={{ border: "#123456" }}
+      />,
+    );
+    const borders = shapes.filter((s) => s.props.stroke === "#123456");
+    expect(borders.length).toBeGreaterThanOrEqual(2);
+  });
+
+  it("floor lamp shade uses the shade param color (#247)", () => {
+    render(
+      <PropShapeNodes
+        w={400}
+        h={1600}
+        color="#374151"
+        visualId="prop-floor-lamp"
+        stroke="transparent"
+        strokeWidth={0}
+        params={{ shade: "#654321" }}
+      />,
+    );
+    const shades = shapes.filter((s) => s.props.fill === "#654321");
+    expect(shades).toHaveLength(1);
   });
 
   it("chair backrest (above the seat) is hittable", () => {

@@ -385,6 +385,7 @@ export function BlockingStageCanvas(props: StageCanvasProps) {
           visualId={cfg?.visualId ?? "prop-rect"}
           stroke={stroke}
           strokeWidth={strokeWidth}
+          params={cfg?.params}
         />
         {showLabel ? (
           <Text

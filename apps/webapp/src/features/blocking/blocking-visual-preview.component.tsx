@@ -9,6 +9,8 @@ interface VisualPreviewProps {
   widthMm: number;
   heightMm: number;
   sizePx: number;
+  /** data-driven catalog parameters (#247): secondary colors etc. */
+  params?: Record<string, string | number>;
 }
 
 /**
@@ -17,7 +19,7 @@ interface VisualPreviewProps {
  * Reuses the same Konva renderers as the stage canvas, scaled to fit.
  */
 export function VisualPreview(props: VisualPreviewProps) {
-  const { kind, visualId, color, widthMm, heightMm, sizePx } = props;
+  const { kind, visualId, color, widthMm, heightMm, sizePx, params } = props;
   const margin = Math.max(4, Math.round(sizePx * 0.08));
   const scale = (sizePx - 2 * margin) / Math.max(widthMm, heightMm);
   return (
@@ -44,6 +46,7 @@ export function VisualPreview(props: VisualPreviewProps) {
               visualId={visualId}
               stroke="transparent"
               strokeWidth={0}
+              params={params}
             />
           )}
         </KonvaGroup>

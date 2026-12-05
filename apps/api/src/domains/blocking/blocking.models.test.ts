@@ -35,6 +35,30 @@ describe("ElementConfigurationSchema (#238)", () => {
     });
     expect(res.success).toBe(false);
   });
+
+  it("accepts optional catalog params and still parses configurations without them (#247)", () => {
+    const withParams = ElementConfigurationSchema.safeParse({
+      id: "cfg-1",
+      name: "Chair",
+      visualId: "prop-chair",
+      color: "#92400e",
+      widthMm: 600,
+      heightMm: 600,
+      params: { fabric: "#b91c1c" },
+    });
+    expect(withParams.success).toBe(true);
+    if (withParams.success) expect(withParams.data.params?.fabric).toBe("#b91c1c");
+
+    const without = ElementConfigurationSchema.safeParse({
+      id: "cfg-2",
+      name: "Table",
+      visualId: "prop-table",
+      widthMm: 3000,
+      heightMm: 1000,
+    });
+    expect(without.success).toBe(true);
+    if (without.success) expect(without.data.params).toBeUndefined();
+  });
 });
 
 describe("StageElementSchema configurations (#238)", () => {

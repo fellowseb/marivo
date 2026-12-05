@@ -236,6 +236,7 @@ export function BlockingStageDirectionsPanel(props: BlockingStageDirectionsPanel
           cfg?.color ?? (el?.kind === "character" ? STAGE_COLORS.character : STAGE_COLORS.prop),
         widthMm: cfg?.widthMm ?? el?.widthMm ?? 800,
         heightMm: cfg?.heightMm ?? el?.heightMm ?? 600,
+        params: cfg?.params,
       },
     };
   };
@@ -338,12 +339,21 @@ export function BlockingStageDirectionsPanel(props: BlockingStageDirectionsPanel
   // rows and combobox options (#238)
   const configVisual = (
     kind: "character" | "prop",
-    cfg: { visualId: string; color?: string; widthMm: number; heightMm: number } | undefined,
+    cfg:
+      | {
+          visualId: string;
+          color?: string;
+          widthMm: number;
+          heightMm: number;
+          params?: Record<string, string | number>;
+        }
+      | undefined,
     el: StageElement | undefined,
   ) => (
     <VisualPreview
       kind={kind}
       visualId={cfg?.visualId ?? (kind === "character" ? "character-base" : "prop-rect")}
+      params={cfg?.params}
       color={
         cfg?.color ??
         (el

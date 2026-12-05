@@ -1,16 +1,43 @@
 .body {
   display: flex;
-  flex-direction: row;
+  flex-direction: column;
   gap: 16px;
+  align-items: stretch;
+}
+
+/* inside the "Visual" section: catalog tabs on the left, preview+params right */
+.visualRow {
+  display: flex;
+  flex-direction: row;
+  gap: 12px;
   align-items: flex-start;
+}
+
+.catalogCol {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  flex: 1;
+  min-width: 0;
 }
 
 .fields {
   display: flex;
   flex-direction: column;
   gap: 8px;
+}
+
+/* configuration name and description side by side */
+.fieldsRow {
+  display: flex;
+  flex-direction: row;
+  gap: 8px;
+  align-items: flex-start;
+}
+
+.fieldsRow .field {
   flex: 1;
-  min-width: 260px;
+  min-width: 0;
 }
 
 .field {
@@ -45,12 +72,125 @@
   cursor: pointer;
 }
 
-.dimsRow {
+.previewCol {
+  flex: none;
+  width: 230px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  align-items: center;
+}
+
+/* "Visual" label row: the filter input is right-aligned with the catalog div */
+.visualHeader {
   display: flex;
   flex-direction: row;
+  align-items: center;
   gap: 8px;
 }
 
-.preview {
-  flex: none;
+.searchInput {
+  margin-left: auto;
+  width: 150px;
+  padding: 4px 6px;
+  border: 1px solid var(--color-border-strong);
+  border-radius: 6px;
+  background: var(--color-panel);
+  color: var(--color-text);
+  font: inherit;
+}
+
+.elementNameInput {
+  width: 220px;
+}
+
+/* fixed-dimension catalog: exactly 4 columns x 3 rows, scrollable.
+   Global box-sizing is border-box, so the height must include the grid's
+   own padding (2x4px) and border (2x1px) for the 3 rows to actually fit. */
+.catalogGrid {
+  display: grid;
+  grid-template-columns: repeat(4, 76px);
+  grid-auto-rows: 96px;
+  gap: 8px;
+  height: calc(3 * 96px + 2 * 8px + 2 * 4px + 2 * 1px);
+  /* reserve the scrollbar gutter so switching tabs doesn't shift the grid,
+     without showing a scrollbar when all items fit */
+  overflow-y: auto;
+  scrollbar-gutter: stable;
+  padding: 4px;
+  border: 1px solid var(--color-border-strong);
+  border-radius: 6px;
+  background: var(--color-panel);
+  align-content: start;
+}
+
+.catalogItem,
+.catalogItemSelected {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 4px;
+  border: 2px solid transparent;
+  border-radius: 8px;
+  background: transparent;
+  cursor: pointer;
+  color: var(--color-text);
+}
+
+.catalogItem:hover {
+  background: var(--color-surface-alt);
+}
+
+.catalogItemSelected {
+  border-color: var(--color-accent);
+  background: var(--color-surface-alt);
+}
+
+.catalogItemLabel {
+  font-size: 0.75em;
+  text-align: center;
+  max-width: 72px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.catalogEmpty {
+  color: var(--color-text-muted);
+  font-size: 0.85em;
+  padding: 8px;
+}
+
+.catalogDescription {
+  color: var(--color-text-muted);
+  font-size: 0.8em;
+  align-self: stretch;
+}
+
+.paramsBlock {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  align-self: stretch;
+}
+
+/* parameters as a two-column table: label left, control right */
+.paramsTable {
+  display: grid;
+  grid-template-columns: auto auto;
+  justify-content: start;
+  align-items: center;
+  column-gap: 8px;
+  row-gap: 4px;
+}
+
+.numberInput {
+  width: 90px;
+  padding: 4px 6px;
+  border: 1px solid var(--color-border-strong);
+  border-radius: 6px;
+  background: var(--color-panel);
+  color: var(--color-text);
+  font: inherit;
 }
