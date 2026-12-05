@@ -1,11 +1,13 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import { Group as KonvaGroup, Layer, Line, Rect, Stage, Text, Transformer } from "react-konva";
-import type Konva from "konva";
+import Konva from "konva";
 import DotsLoader from "../../components/dots-loader.component";
 import { STAGE_COLORS, STAGE_VIEW_MARGIN_PX } from "./blocking.config";
 import { activeConfiguration, fitScalePxPerMm, snapMmToGrid } from "./stage-state.lib";
+import { lerpPose } from "./blocking-timeline.lib";
 import { findVisual } from "./blocking-visuals.lib";
 import { CharacterMarkerNodes, PropShapeNodes } from "./blocking-visual-render";
+import type { Pose } from "./blocking.models";
 import type { StagePlanState } from "./stage-plan.models";
 import styles from "./blocking-stage-viewer.module.css";
 
@@ -22,15 +24,63 @@ function makeSnapDragBound(gridMm: number) {
     if (!parent) return pos;
     const abs = parent.getAbsoluteTransform();
     const local = abs.copy().invert().point(pos);
-    const snappedTopLeft = {
+    // the node position IS the element center; snap it in mm space
+    const snapped = {
       x: snapMmToGrid(local.x - this.offsetX(), gridMm),
       y: snapMmToGrid(local.y - this.offsetY(), gridMm),
     };
     return abs.point({
-      x: snappedTopLeft.x + this.offsetX(),
-      y: snappedTopLeft.y + this.offsetY(),
+      x: snapped.x + this.offsetX(),
+      y: snapped.y + this.offsetY(),
     });
   };
+}
+
+/**
+ * Trajectory of a movement cue (#249): a line from the "from" pose center to
+ * the "to" pose center, with a triangle arrowhead whose tip is exactly at the
+ * end center, pointing along the movement direction. Non-interactive.
+ * NOTE: the model's xMm/yMm IS the marker center (the canvas places the glyph
+ * center exactly at xMm/yMm), so no half-size offset here.
+ */
+function MovementTrajectory(props: { from: Pose; to: Pose }) {
+  const { from, to } = props;
+  const x1 = from.xMm;
+  const y1 = from.yMm;
+  const x2 = to.xMm;
+  const y2 = to.yMm;
+  const angle = Math.atan2(y2 - y1, x2 - x1);
+  const headLen = 220; // mm
+  const headW = 140; // mm
+  const cos = Math.cos(angle);
+  const sin = Math.sin(angle);
+  // the line runs center-to-center; the arrowhead TIP is exactly at the end
+  // center (x2, y2), with the triangle base behind it along the direction
+  const tipX = x2;
+  const tipY = y2;
+  const baseX = x2 - cos * headLen;
+  const baseY = y2 - sin * headLen;
+  const leftX = baseX - sin * headW;
+  const leftY = baseY + cos * headW;
+  const rightX = baseX + sin * headW;
+  const rightY = baseY - cos * headW;
+  return (
+    <>
+      <Line
+        points={[x1, y1, x2, y2]}
+        stroke="#3b82f6"
+        strokeWidth={30}
+        dash={[80, 40]}
+        listening={false}
+      />
+      <Line
+        points={[tipX, tipY, leftX, leftY, rightX, rightY]}
+        closed
+        fill="#3b82f6"
+        listening={false}
+      />
+    </>
+  );
 }
 
 export interface StageCanvasProps {
@@ -58,6 +108,14 @@ export interface StageCanvasProps {
   /** live (uncommitted) position/orientation while dragging/transforming */
   onLiveChange?: (id: string, patch: { xMm?: number; yMm?: number; rotationDeg?: number }) => void;
   onKeyDown?: (e: KeyboardEvent<HTMLDivElement>) => void;
+  /**
+   * selected movement cue (#249): all other objects are dimmed (alpha +
+   * greyscale), the cue's from/to poses are drawn as ghosts, and the
+   * trajectory (line + arrow) from -> to is shown.
+   */
+  focusMovementCue?: { elementId: string; from: Pose; to: Pose } | null;
+  /** movement cues active at the playhead, per element: rendered pose interpolates from->to (#249) */
+  activeMovementByElement?: Map<string, { from: Pose; to: Pose; progress: number }>;
 }
 
 /**
@@ -249,6 +307,12 @@ export function BlockingStageCanvas(props: StageCanvasProps) {
   const renderElement = (el: StagePlanState["elements"][number]) => {
     const isSelected = el.id === selectedId;
     const isHovered = el.id === hoveredId;
+    // when a movement cue is focused (#249), all OTHER objects are dimmed
+    const dimmed = Boolean(props.focusMovementCue && el.id !== props.focusMovementCue.elementId);
+    // while the playhead is inside one of the element's movement cues, the
+    // rendered pose interpolates along the cue (visual only, not committed)
+    const activeMove = props.activeMovementByElement?.get(el.id);
+    const pose = activeMove ? lerpPose(activeMove.from, activeMove.to, activeMove.progress) : null;
     const stroke = isSelected
       ? STAGE_COLORS.selected
       : isHovered
@@ -257,9 +321,10 @@ export function BlockingStageCanvas(props: StageCanvasProps) {
     const strokeWidth = isSelected ? 60 : isHovered ? 30 : 0;
     // labels appear only on hover of an unselected element
     const showLabel = isHovered && !isSelected;
-    // the model stores the top-left corner (xMm, yMm); Konva rotates around
-    // the node origin, so we place the origin at the element CENTER via
-    // offsetX/offsetY — rotation and resize then pivot around the center
+    // the model stores the element CENTER (xMm, yMm). The glyph is drawn
+    // centered at the local origin, so the node sits at the center with NO
+    // offset: the glyph center then stays exactly at (xMm, yMm) at ANY
+    // rotation, and rotation pivots around the center
     // the active configuration (#238) drives the rendered dimensions/color
     const cfg = activeConfiguration(el);
     const w = cfg?.widthMm ?? el.widthMm ?? 800;
@@ -270,12 +335,15 @@ export function BlockingStageCanvas(props: StageCanvasProps) {
         : (cfg?.color ?? el.color ?? STAGE_COLORS.prop);
     const common = {
       id: el.id,
-      x: el.xMm + w / 2,
-      y: el.yMm + h / 2,
-      offsetX: w / 2,
-      offsetY: h / 2,
-      rotation: el.rotationDeg ?? 0,
+      x: pose?.xMm ?? el.xMm,
+      y: pose?.yMm ?? el.yMm,
+      offsetX: 0,
+      offsetY: 0,
+      rotation: pose?.rotationDeg ?? el.rotationDeg ?? 0,
       draggable: editable && !el.locked,
+      // alpha + greyscale on every object except the focused cue's element
+      opacity: dimmed ? 0.35 : 1,
+      filters: dimmed ? [Konva.Filters.Grayscale] : undefined,
       // live snapping during the drag (not only on release). Konva calls
       // dragBoundFunc with ABSOLUTE (stage px) positions, so convert to the
       // world group's mm space, snap there, and convert back.
@@ -296,19 +364,19 @@ export function BlockingStageCanvas(props: StageCanvasProps) {
       },
       onDragMove: (e: Konva.KonvaEventObject<DragEvent>) => {
         props.onLiveChange?.(el.id, {
-          xMm: Math.round(e.target.x()) - w / 2,
-          yMm: Math.round(e.target.y()) - h / 2,
+          xMm: Math.round(e.target.x()),
+          yMm: Math.round(e.target.y()),
         });
       },
       onDragEnd: (e: Konva.KonvaEventObject<DragEvent>) => {
-        // node x/y is the center; the model stores the top-left corner
-        props.onMove(el.id, Math.round(e.target.x()) - w / 2, Math.round(e.target.y()) - h / 2);
+        // node x/y IS the element center (the model's xMm/yMm)
+        props.onMove(el.id, Math.round(e.target.x()), Math.round(e.target.y()));
       },
       onTransform: (e: Konva.KonvaEventObject<Event>) => {
         const node = e.target as Konva.Shape;
         props.onLiveChange?.(el.id, {
-          xMm: Math.round(node.x()) - w / 2,
-          yMm: Math.round(node.y()) - h / 2,
+          xMm: Math.round(node.x()),
+          yMm: Math.round(node.y()),
           rotationDeg: Math.round(node.rotation()),
         });
       },
@@ -329,8 +397,8 @@ export function BlockingStageCanvas(props: StageCanvasProps) {
           widthMm?: number;
           heightMm?: number;
         } = {
-          xMm: Math.round(node.x()) - newW / 2,
-          yMm: Math.round(node.y()) - newH / 2,
+          xMm: Math.round(node.x()),
+          yMm: Math.round(node.y()),
           rotationDeg: Math.round(node.rotation()),
         };
         if (el.kind !== "character" && el.widthMm !== undefined) patch.widthMm = newW;
@@ -417,6 +485,52 @@ export function BlockingStageCanvas(props: StageCanvasProps) {
   const propsLayer = onStageElements.filter((el) => el.layer === "props");
   const charactersLayer = onStageElements.filter((el) => el.layer === "characters");
 
+  // ghost of a movement cue's pose (#249): the element's visual at from/to,
+  // dashed outline, non-interactive
+  const renderGhost = (el: StagePlanState["elements"][number], pose: Pose, suffix: string) => {
+    const cfg = activeConfiguration(el);
+    const w = cfg?.widthMm ?? el.widthMm ?? 800;
+    const h = cfg?.heightMm ?? el.heightMm ?? 600;
+    const bodyColor =
+      el.kind === "character"
+        ? (cfg?.color ?? STAGE_COLORS.character)
+        : (cfg?.color ?? el.color ?? STAGE_COLORS.prop);
+    return (
+      <KonvaGroup
+        key={`ghost-${suffix}-${el.id}`}
+        id={`ghost-${suffix}-${el.id}`}
+        x={pose.xMm}
+        y={pose.yMm}
+        rotation={pose.rotationDeg}
+        opacity={0.35}
+        listening={false}
+      >
+        {el.kind === "character" ? (
+          <CharacterMarkerNodes
+            r={w / 2}
+            color={bodyColor}
+            accessory={findVisual(cfg?.visualId ?? "")?.accessory}
+            stroke="#3b82f6"
+            strokeWidth={40}
+          />
+        ) : (
+          <PropShapeNodes
+            w={w}
+            h={h}
+            color={bodyColor}
+            visualId={cfg?.visualId ?? "prop-rect"}
+            stroke="#3b82f6"
+            strokeWidth={40}
+            params={cfg?.params}
+          />
+        )}
+      </KonvaGroup>
+    );
+  };
+  const focusEl = props.focusMovementCue
+    ? state.elements.find((el) => el.id === props.focusMovementCue?.elementId)
+    : undefined;
+
   return (
     <div
       ref={wrapRef}
@@ -464,6 +578,19 @@ export function BlockingStageCanvas(props: StageCanvasProps) {
               {renderBackground()}
               {propsLayer.map(renderElement)}
               {charactersLayer.map(renderElement)}
+              {/* from/to ghosts + trajectory of the selected movement cue
+                  (#249): only the focused element gets ghosts; the line with
+                  an arrowhead shows the from -> to path */}
+              {props.focusMovementCue && focusEl ? (
+                <>
+                  {renderGhost(focusEl, props.focusMovementCue.from, "from")}
+                  {renderGhost(focusEl, props.focusMovementCue.to, "to")}
+                  <MovementTrajectory
+                    from={props.focusMovementCue.from}
+                    to={props.focusMovementCue.to}
+                  />
+                </>
+              ) : null}
             </KonvaGroup>
             {editable ? (
               <Transformer

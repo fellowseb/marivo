@@ -95,9 +95,12 @@ describe("BlockingTab layout (issue #215)", () => {
     expect(screen.getByRole("button", { name: "Jump to line" })).toBeTruthy();
     // current timestamp on its own line in the playback panel
     expect(screen.getByText("t = 0s")).toBeTruthy();
-    // multi-track timeline with group headers
-    expect(screen.getByRole("button", { name: /Collapse Line audio/ })).toBeTruthy();
-    expect(screen.getByRole("button", { name: /Collapse Movements/ })).toBeTruthy();
+    // timeline canvas (labels are drawn on the canvas, not in the DOM)
+    expect(screen.getByLabelText("Timeline")).toBeTruthy();
+    // cues panel is shown by default; with nothing selected, Add is disabled
+    expect(screen.getByText("Cues")).toBeTruthy();
+    expect((screen.getByRole("button", { name: "Add" }) as HTMLButtonElement).disabled).toBe(true);
+    expect(screen.getByText("No cue at this timestamp")).toBeTruthy();
     // stage editor below (mocked play context grants blockingWrite)
     expect(screen.getByText("Stage editor")).toBeTruthy();
   });
@@ -128,11 +131,10 @@ describe("BlockingTab layout (issue #215)", () => {
     }
   });
 
-  it("collapsing a track group hides its header from the expanded state", () => {
+  it("track show/hide filtering is gone: no collapse/expand controls on the timeline (#249)", () => {
     render(<BlockingTab />);
-    const header = screen.getByRole("button", { name: /Collapse Movements/ });
-    fireEvent.click(header);
-    expect(screen.getByRole("button", { name: /Expand Movements/ })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /Collapse/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: /Expand/ })).toBeNull();
   });
 });
 

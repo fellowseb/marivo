@@ -1,22 +1,31 @@
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import type { Track } from "./blocking.models";
+import type { Cue, Track } from "./blocking.models";
 import { MAX_CANVAS_WIDTH_PX, TIMELINE_GRID_MS } from "./blocking.config";
+import { cuesInWindow, resizeCueLeft, resizeCueRight } from "./blocking-timeline.lib";
 import styles from "./blocking-timeline.module.css";
 
 const TRACK_HEIGHT_PX = 20;
 const RULER_HEIGHT_PX = 20;
+const GROUP_HEADER_PX = 18;
 /** band above the ruler where line labels are drawn */
 const LINE_BAND_PX = 24;
+/** left gutter with group + track labels, in px */
+const LABEL_GUTTER_PX = 110;
 /** below this cue width (px), the label is hidden */
 const MIN_LABEL_PX = 48;
 /** max label width (px), even for wide cues */
 const MAX_LABEL_PX = 220;
+/** width of the draggable zone at each cue end, in px */
+const EDGE_PX = 6;
 
 interface BlockingTimelineProps {
   tracks: Track[];
   playheadMs: number;
-  onToggleTrack: (trackId: string) => void;
+  selectedCueId: string | null;
+  onSelectCue: (cueId: string | null) => void;
+  /** committed on pointer-up after an edge drag: (cueId, edge, target ms, bypass snap) */
+  onCueResize: (cueId: string, edge: "left" | "right", ms: number, bypass: boolean) => void;
   /** visible time window — only cues intersecting it are drawn (perf) */
   windowStartMs: number;
   windowEndMs: number;
@@ -27,13 +36,20 @@ interface BlockingTimelineProps {
   onScroll?: (scrollLeft: number, clientWidth: number) => void;
 }
 
+interface DragState {
+  cueId: string;
+  edge: "left" | "right";
+  ms: number;
+  bypass: boolean;
+}
+
 /**
- * Multi-track timeline (wireframe v3): full-width stacked track rectangles,
- * one cue type+colour per track, shared ruler + playhead, drawn on a raw 2D
- * canvas. The canvas is viewport-sized (never the whole timeline, to avoid
- * the browser canvas-size limit on big scripts) and only the window around
- * the playhead is painted. The horizontal scrollbar is hidden; the scroller
- * is positioned programmatically to keep the playhead centered.
+ * Timeline (#249): two track groups (Lines, Movements), one track per subject
+ * with its label in a left gutter, cues as rectangles on a raw 2D canvas.
+ * Click a cue to select it (inspector panel); drag its far-left/far-right end
+ * to resize (snapped to the grid unless Shift is held). The canvas is
+ * viewport-sized (never the whole timeline) and only the window around the
+ * playhead is painted; the playhead stays centered.
  */
 export function BlockingTimeline(props: BlockingTimelineProps) {
   const { t } = useTranslation("blocking");
@@ -41,29 +57,130 @@ export function BlockingTimeline(props: BlockingTimelineProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const scrollRef = props.scrollRef;
   const [tooltip, setTooltip] = useState<{ x: number; y: number; text: string } | null>(null);
+  const [drag, setDrag] = useState<DragState | null>(null);
+  const dragRef = useRef<DragState | null>(null);
 
-  // hover tooltip: hit-test the lineAudio cues under the cursor
-  const handleMouseMove = (e: React.MouseEvent<HTMLDivElement>) => {
-    const scroller = scrollRef?.current;
-    const container = containerRef.current;
-    if (!scroller || !container || !props.lineLabels) {
-      setTooltip(null);
-      return;
+  // group tracks: Lines (lineAudio) first, then Movements
+  const groups: { kind: Track["kind"]; label: string; tracks: Track[] }[] = [
+    {
+      kind: "lineAudio",
+      label: t("timeline.groupLines"),
+      tracks: props.tracks.filter((tr) => tr.kind === "lineAudio"),
+    },
+    {
+      kind: "movement",
+      label: t("timeline.groupMovements"),
+      tracks: props.tracks.filter((tr) => tr.kind === "movement"),
+    },
+  ].filter((g) => g.tracks.length > 0);
+
+  // row y-offset of each track within the canvas (below line band + ruler)
+  const trackRowY = (trackId: string): number => {
+    let y = LINE_BAND_PX + RULER_HEIGHT_PX;
+    for (const group of groups) {
+      y += GROUP_HEADER_PX;
+      for (const track of group.tracks) {
+        if (track.id === trackId) return y;
+        y += TRACK_HEIGHT_PX;
+      }
     }
-    const containerRect = container.getBoundingClientRect();
-    const scrollerRect = scroller.getBoundingClientRect();
-    const x = e.clientX - scrollerRect.left;
-    const y = e.clientY - scrollerRect.top;
-    // only the line band shows tooltips
-    if (y < 0 || y > LINE_BAND_PX || x < 0 || x > scroller.clientWidth) {
-      setTooltip(null);
-      return;
-    }
+    return y;
+  };
+
+  // hit-test: cue at canvas coords (x, y), plus which edge when near an end
+  const hitTest = (
+    x: number,
+    y: number,
+  ): { cue: Cue; track: Track; edge: "left" | "right" | null } | null => {
+    if (x < LABEL_GUTTER_PX) return null;
     const startMs = props.windowStartMs;
     const endMs = Math.max(props.windowEndMs, startMs + 1);
-    const ms = startMs + (x / scroller.clientWidth) * (endMs - startMs);
-    const audioTrack = props.tracks.find((track) => track.kind === "lineAudio");
-    const cue = audioTrack?.cues.find((c) => ms >= c.startMs && ms < c.startMs + c.durationMs);
+    const canvas = canvasRef.current;
+    const pxPerMs = (canvas?.width ?? 800) / (endMs - startMs);
+    const ms = startMs + ((x - LABEL_GUTTER_PX) / (canvas?.width ?? 800)) * (endMs - startMs);
+    void pxPerMs;
+    for (const group of groups) {
+      for (const track of group.tracks) {
+        const rowY = trackRowY(track.id);
+        if (y < rowY || y > rowY + TRACK_HEIGHT_PX) continue;
+        for (const cue of cuesInWindow(track, startMs, endMs)) {
+          const x0 = LABEL_GUTTER_PX + (cue.startMs - startMs) * pxPerMs;
+          const x1 = LABEL_GUTTER_PX + (cue.startMs + cue.durationMs - startMs) * pxPerMs;
+          if (ms < cue.startMs || ms >= cue.startMs + cue.durationMs) continue;
+          if (x < x0 || x > x1) continue;
+          let edge: "left" | "right" | null = null;
+          if (cue.editable && x - x0 <= EDGE_PX) edge = "left";
+          else if (cue.editable && x1 - x <= EDGE_PX) edge = "right";
+          return { cue, track, edge };
+        }
+      }
+    }
+    return null;
+  };
+
+  const canvasMs = (clientX: number): number => {
+    const canvas = canvasRef.current;
+    if (!canvas) return 0;
+    const rect = canvas.getBoundingClientRect();
+    const x = clientX - rect.left;
+    const startMs = props.windowStartMs;
+    const endMs = Math.max(props.windowEndMs, startMs + 1);
+    return startMs + ((x - LABEL_GUTTER_PX) / rect.width) * (endMs - startMs);
+  };
+
+  const handlePointerDown = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const rect = canvas.getBoundingClientRect();
+    const hit = hitTest(e.clientX - rect.left, e.clientY - rect.top);
+    if (!hit) {
+      props.onSelectCue(null);
+      return;
+    }
+    props.onSelectCue(hit.cue.id);
+    if (hit.edge && hit.cue.editable) {
+      const d = { cueId: hit.cue.id, edge: hit.edge, ms: canvasMs(e.clientX), bypass: e.shiftKey };
+      dragRef.current = d;
+      setDrag(d);
+      canvas.setPointerCapture(e.pointerId);
+    }
+  };
+
+  const handlePointerMove = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    if (dragRef.current) {
+      const d = { ...dragRef.current, ms: canvasMs(e.clientX), bypass: e.shiftKey };
+      dragRef.current = d;
+      setDrag(d);
+    }
+  };
+
+  const handlePointerUp = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    const d = dragRef.current;
+    dragRef.current = null;
+    setDrag(null);
+    if (d) props.onCueResize(d.cueId, d.edge, d.ms, d.bypass);
+    void e;
+  };
+
+  // hover tooltip: hit-test the lineAudio cues under the cursor (line band)
+  const handleMouseMove = (e: React.MouseEvent<HTMLDivElement>) => {
+    const container = containerRef.current;
+    const canvas = canvasRef.current;
+    if (!canvas || !container || !props.lineLabels) {
+      setTooltip(null);
+      return;
+    }
+    const canvasRect = canvas.getBoundingClientRect();
+    const containerRect = container.getBoundingClientRect();
+    const x = e.clientX - canvasRect.left;
+    const y = e.clientY - canvasRect.top;
+    if (y < 0 || y > LINE_BAND_PX || x < LABEL_GUTTER_PX || x > canvasRect.width) {
+      setTooltip(null);
+      return;
+    }
+    const ms = canvasMs(e.clientX);
+    const lineTrack = props.tracks.find((track) => track.kind === "lineAudio");
+    const cue = lineTrack?.cues.find((c) => ms >= c.startMs && ms < c.startMs + c.durationMs);
     const label = cue ? props.lineLabels.get(cue.data?.lineId as string) : undefined;
     if (label) {
       setTooltip({
@@ -78,51 +195,65 @@ export function BlockingTimeline(props: BlockingTimelineProps) {
 
   useEffect(() => {
     const canvas = canvasRef.current;
-    const scroller = scrollRef?.current;
     if (!canvas) return;
-    // canvas is viewport-sized, capped to stay well under browser limits
+    const scroller = scrollRef?.current;
     const viewWidth = scroller?.clientWidth ?? 800;
     const width = Math.min(Math.max(50, Math.floor(viewWidth)), MAX_CANVAS_WIDTH_PX);
-    const visibleTracks = props.tracks.filter((track) => !track.collapsed);
-    const height = LINE_BAND_PX + RULER_HEIGHT_PX + visibleTracks.length * TRACK_HEIGHT_PX;
+    const height =
+      LINE_BAND_PX +
+      RULER_HEIGHT_PX +
+      groups.reduce((acc, g) => acc + GROUP_HEADER_PX + g.tracks.length * TRACK_HEIGHT_PX, 0);
     canvas.width = width;
     canvas.height = height;
     const ctx = canvas.getContext("2d");
     if (!ctx) return;
     ctx.clearRect(0, 0, width, height);
 
-    // map the visible ms window onto the viewport-sized canvas
+    // map the visible ms window onto the viewport-sized canvas (time area only)
     const startMs = props.windowStartMs;
     const endMs = Math.max(props.windowEndMs, startMs + 1);
-    const pxPerMs = width / (endMs - startMs);
-    const toX = (ms: number) => (ms - startMs) * pxPerMs;
+    const pxPerMs = (width - LABEL_GUTTER_PX) / (endMs - startMs);
+    const toX = (ms: number) => LABEL_GUTTER_PX + (ms - startMs) * pxPerMs;
 
-    // line labels in the band ABOVE the ruler, each at its lineAudio cue's
-    // position; truncated with an ellipsis to the cue width (measured, no hard
-    // clip), hidden when the cue is too narrow, capped at MAX_LABEL_PX
     const textColor =
       getComputedStyle(document.documentElement).getPropertyValue("--color-text").trim() || "#000";
+
+    // label gutter background
+    ctx.fillStyle = "rgba(128,128,128,0.08)";
+    ctx.fillRect(0, 0, LABEL_GUTTER_PX, height);
+    ctx.strokeStyle = "#888";
+    ctx.beginPath();
+    ctx.moveTo(LABEL_GUTTER_PX + 0.5, 0);
+    ctx.lineTo(LABEL_GUTTER_PX + 0.5, height);
+    ctx.stroke();
+
+    // line labels in the band ABOVE the ruler, each at its lineAudio cue's
+    // position; truncated with an ellipsis to the cue width, hidden when too
+    // narrow, capped at MAX_LABEL_PX
     ctx.fillStyle = textColor;
     ctx.font = "14px sans-serif";
-    const audioTrack = props.tracks.find((track) => track.kind === "lineAudio");
-    if (audioTrack && props.lineLabels) {
-      for (const cue of audioTrack.cues) {
-        if (cue.startMs >= endMs || cue.startMs + cue.durationMs <= startMs) continue;
-        const label = props.lineLabels.get(cue.data?.lineId as string);
-        if (!label) continue;
-        const x = toX(cue.startMs);
-        const cueW = Math.max(4, cue.durationMs * pxPerMs);
-        const labelW = Math.min(cueW - 4, MAX_LABEL_PX);
-        if (labelW < MIN_LABEL_PX - 4) continue; // too narrow: no label
-        let text = label.text;
-        while (text.length > 1 && ctx.measureText(text + "…").width > labelW) {
-          text = text.slice(0, -1);
+    for (const group of groups) {
+      for (const track of group.tracks) {
+        if (track.kind !== "lineAudio" || !props.lineLabels) continue;
+        for (const cue of track.cues) {
+          if (cue.startMs >= endMs || cue.startMs + cue.durationMs <= startMs) continue;
+          const label = props.lineLabels.get(cue.data?.lineId as string);
+          if (!label) continue;
+          const x = toX(cue.startMs);
+          const cueW = Math.max(4, cue.durationMs * pxPerMs);
+          const labelW = Math.min(cueW - 4, MAX_LABEL_PX);
+          if (labelW < MIN_LABEL_PX - 4) continue;
+          let text = label.text;
+          while (text.length > 1 && ctx.measureText(text + "…").width > labelW) {
+            text = text.slice(0, -1);
+          }
+          if (text !== label.text) text += "…";
+          ctx.fillText(text, x + 2, 17);
         }
-        if (text !== label.text) text += "…";
-        ctx.fillText(text, x + 2, 17);
       }
     }
-    // ruler with grid marks (below the line band)
+
+    // ruler with grid marks (below the line band, time area only)
     ctx.strokeStyle = "#888";
     ctx.fillStyle = "#888";
     ctx.font = "10px sans-serif";
@@ -134,28 +265,67 @@ export function BlockingTimeline(props: BlockingTimelineProps) {
       ctx.moveTo(x, LINE_BAND_PX + RULER_HEIGHT_PX - 6);
       ctx.lineTo(x, LINE_BAND_PX + RULER_HEIGHT_PX);
       ctx.stroke();
-      // labels at whole-second precision only
       if (ms % 1000 === 0 && ms >= 0) {
         ctx.fillText(`${Math.round(ms / 1000)}s`, x + 2, LINE_BAND_PX + 10);
       }
     }
-    // tracks + cues (only cues inside the window are painted)
-    visibleTracks.forEach((track, row) => {
-      const y = LINE_BAND_PX + RULER_HEIGHT_PX + row * TRACK_HEIGHT_PX;
-      ctx.fillStyle = "#DEDEDE";
-      ctx.fillRect(0, y, width, TRACK_HEIGHT_PX - 2);
-      for (const cue of track.cues) {
-        if (cue.startMs >= endMs || cue.startMs + cue.durationMs <= startMs) continue;
-        ctx.fillStyle = track.color;
-        ctx.fillRect(
-          toX(cue.startMs),
-          y + 4,
-          Math.max(2, cue.durationMs * pxPerMs),
-          TRACK_HEIGHT_PX - 10,
-        );
+
+    // group headers + track rows + cues (only cues inside the window are painted)
+    let y = LINE_BAND_PX + RULER_HEIGHT_PX;
+    ctx.font = "bold 10px sans-serif";
+    for (const group of groups) {
+      ctx.fillStyle = textColor;
+      ctx.fillText(group.label.toUpperCase(), 4, y + 12);
+      y += GROUP_HEADER_PX;
+      ctx.font = "11px sans-serif";
+      for (const track of group.tracks) {
+        // track row background
+        ctx.fillStyle = "#DEDEDE";
+        ctx.fillRect(LABEL_GUTTER_PX, y, width - LABEL_GUTTER_PX, TRACK_HEIGHT_PX - 2);
+        // track label in the gutter, truncated
+        ctx.fillStyle = textColor;
+        let label = track.label;
+        while (label.length > 1 && ctx.measureText(label + "…").width > LABEL_GUTTER_PX - 12) {
+          label = label.slice(0, -1);
+        }
+        if (label !== track.label) label += "…";
+        ctx.fillText(label, 4, y + 13);
+        // cues
+        for (const cue of track.cues) {
+          if (cue.startMs >= endMs || cue.startMs + cue.durationMs <= startMs) continue;
+          const x0 = toX(cue.startMs);
+          const w = Math.max(2, cue.durationMs * pxPerMs);
+          ctx.fillStyle = track.color;
+          ctx.fillRect(x0, y + 4, w, TRACK_HEIGHT_PX - 10);
+          // drag preview: the cue resized to the drag position
+          if (drag && drag.cueId === cue.id) {
+            const previewTrack =
+              drag.edge === "right"
+                ? resizeCueRight(track, cue.id, drag.ms, TIMELINE_GRID_MS, drag.bypass)
+                : resizeCueLeft(track, cue.id, drag.ms, TIMELINE_GRID_MS, drag.bypass);
+            const previewCue = previewTrack.cues.find((c) => c.id === cue.id);
+            if (previewCue) {
+              ctx.fillStyle = "rgba(239, 68, 68, 0.45)";
+              ctx.fillRect(
+                toX(previewCue.startMs),
+                y + 4,
+                Math.max(2, previewCue.durationMs * pxPerMs),
+                TRACK_HEIGHT_PX - 10,
+              );
+            }
+          }
+          if (cue.id === props.selectedCueId) {
+            ctx.strokeStyle = "#111827";
+            ctx.lineWidth = 2;
+            ctx.strokeRect(x0, y + 4, w, TRACK_HEIGHT_PX - 10);
+            ctx.lineWidth = 1;
+          }
+        }
+        y += TRACK_HEIGHT_PX;
       }
-    });
-    // playhead (stays centered: the window is centered on it), spanning the line band too
+    }
+
+    // playhead (stays centered: the window is centered on it), full height
     const playheadX = toX(props.playheadMs);
     ctx.strokeStyle = "#ef4444";
     ctx.beginPath();
@@ -168,8 +338,21 @@ export function BlockingTimeline(props: BlockingTimelineProps) {
     props.windowStartMs,
     props.windowEndMs,
     props.lineLabels,
+    props.selectedCueId,
+    drag,
     scrollRef,
+    // groups derive from props.tracks + translations
+    t,
   ]);
+
+  // cursor feedback: ew-resize near cue edges, pointer over a cue
+  const handleHoverCursor = (e: React.MouseEvent<HTMLCanvasElement>) => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const rect = canvas.getBoundingClientRect();
+    const hit = hitTest(e.clientX - rect.left, e.clientY - rect.top);
+    canvas.style.cursor = !hit ? "default" : hit.edge ? "ew-resize" : "pointer";
+  };
 
   return (
     <div
@@ -179,31 +362,19 @@ export function BlockingTimeline(props: BlockingTimelineProps) {
       onMouseMove={handleMouseMove}
       onMouseLeave={() => setTooltip(null)}
     >
-      <div className={styles.groupHeaders}>
-        {props.tracks.map((track) => (
-          <button
-            key={track.id}
-            type="button"
-            className={styles.groupHeader}
-            aria-expanded={!track.collapsed}
-            aria-label={
-              track.collapsed
-                ? t("timeline.expandGroup", { label: track.label })
-                : t("timeline.collapseGroup", { label: track.label })
-            }
-            onClick={() => props.onToggleTrack(track.id)}
-          >
-            <span className={styles.swatch} style={{ backgroundColor: track.color }} />
-            {track.label}
-          </button>
-        ))}
-      </div>
       <div
         ref={props.scrollRef}
         className={styles.tracksScroll}
         onScroll={(e) => props.onScroll?.(e.currentTarget.scrollLeft, e.currentTarget.clientWidth)}
       >
-        <canvas ref={canvasRef} className={styles.canvas} />
+        <canvas
+          ref={canvasRef}
+          className={styles.canvas}
+          onPointerDown={handlePointerDown}
+          onPointerMove={handlePointerMove}
+          onPointerUp={handlePointerUp}
+          onMouseMove={handleHoverCursor}
+        />
       </div>
       {tooltip && (
         <div className={styles.tooltip} style={{ left: tooltip.x, top: tooltip.y }}>

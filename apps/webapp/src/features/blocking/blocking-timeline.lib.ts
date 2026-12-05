@@ -1,6 +1,6 @@
-import type { Cue, CueKind, Keyframe, Timeline, Track } from "./blocking.models";
-import { CUE_KIND_COLORS, CUE_KIND_ORDER } from "./blocking.models";
-import { DEFAULT_WPM, TIMELINE_PX_PER_MS } from "./blocking.config";
+import type { Cue, Keyframe, MovementCueData, Pose, Timeline, Track } from "./blocking.models";
+import { CUE_KIND_COLORS } from "./blocking.models";
+import { DEFAULT_WPM, TIMELINE_GRID_MS, TIMELINE_PX_PER_MS } from "./blocking.config";
 
 interface LineLike {
   id: string;
@@ -110,29 +110,33 @@ export function estimateLineDurationMs(text: string, wpm: number = DEFAULT_WPM):
   return Math.round((words / wpm) * 60 * 1000);
 }
 
-let cueSeq = 0;
+/** Default duration cap for a newly added movement cue (10 s). */
+export const MOVEMENT_CUE_DEFAULT_MS = 10_000;
+/** Default translation of a newly added movement cue: 2 m in x. */
+export const MOVEMENT_CUE_DEFAULT_DX_MM = 2_000;
+/** Minimum cue duration in ms. */
+export const MIN_CUE_MS = TIMELINE_GRID_MS;
+
 function nextCueId(): string {
-  cueSeq += 1;
-  return `cue-${cueSeq}`;
+  return `cue-${crypto.randomUUID()}`;
+}
+
+export function lineTrackId(characterId: string): string {
+  return `track-line-${characterId}`;
+}
+export function movementTrackId(elementId: string): string {
+  return `track-movement-${elementId}`;
 }
 
 /**
- * Build the initial track list for a script: one track per cue kind (in
- * wireframe order), with read-only `lineAudio` cues generated from the
- * spoken (chartext) lines, laid out sequentially in ms.
+ * Build the derived line-audio tracks (#249): one track per character that
+ * has spoken (chartext) lines, each line's read-only cue assigned to its
+ * first speaker. Timings come from the keyframe pipeline (#209).
  */
-export function buildInitialTracks(lines: LineLike[], labels: Record<CueKind, string>): Track[] {
-  const tracks: Track[] = CUE_KIND_ORDER.map((kind) => ({
-    id: `track-${kind}`,
-    kind,
-    label: labels[kind],
-    color: CUE_KIND_COLORS[kind],
-    collapsed: false,
-    cues: [],
-  }));
-  const audioTrack = tracks.find((t) => t.kind === "lineAudio");
-  if (!audioTrack) return tracks;
-  // one read-only lineAudio cue per chartext line, timed via keyframes (#209)
+export function buildLineTracks(
+  lines: LineLike[],
+  characters: { id: string; label: string }[],
+): Track[] {
   const timeline = buildTimeline(lines);
   const byLine = new Map<string, { startMs: number; durationMs: number }>();
   for (const kf of timeline.keyframes) {
@@ -141,13 +145,29 @@ export function buildInitialTracks(lines: LineLike[], labels: Record<CueKind, st
     if (kf.kind === "lineStart") acc.startMs = kf.startMs;
     byLine.set(kf.lineId, acc);
   }
+  const tracks = new Map<string, Track>();
   for (const line of lines) {
     if (line.type !== "chartext") continue;
+    const speakerId = line.characters?.[0];
+    if (!speakerId) continue;
     const timing = byLine.get(line.id);
     if (!timing || timing.durationMs <= 0) continue;
-    audioTrack.cues.push({
-      id: nextCueId(),
-      trackId: audioTrack.id,
+    let track = tracks.get(speakerId);
+    if (!track) {
+      const character = characters.find((c) => c.id === speakerId);
+      track = {
+        id: lineTrackId(speakerId),
+        kind: "lineAudio",
+        subjectId: speakerId,
+        label: character?.label ?? speakerId,
+        color: CUE_KIND_COLORS.lineAudio,
+        cues: [],
+      };
+      tracks.set(speakerId, track);
+    }
+    track.cues.push({
+      id: `cue-line-${line.id}`,
+      trackId: track.id,
       startMs: timing.startMs,
       durationMs: timing.durationMs,
       kind: "lineAudio",
@@ -155,7 +175,206 @@ export function buildInitialTracks(lines: LineLike[], labels: Record<CueKind, st
       editable: false,
     });
   }
-  return tracks;
+  return [...tracks.values()].map((track) => ({
+    ...track,
+    cues: [...track.cues].sort((a, b) => a.startMs - b.startMs),
+  }));
+}
+
+/**
+ * Build the movement tracks (#249): one track per on-stage element, carrying
+ * the cues persisted in the stage plan state (matched by subjectId). Elements
+ * without persisted cues get an empty track so the timeline shows them.
+ */
+export function buildMovementTracks(
+  elements: { id: string; label: string }[],
+  persisted: Track[] | undefined,
+): Track[] {
+  // empty tracks are hidden by default (#249): only elements with persisted
+  // cues get a track (a track is created on demand when adding a cue)
+  return elements.flatMap((el) => {
+    const existing = persisted?.find((t) => t.kind === "movement" && t.subjectId === el.id);
+    if (!existing || existing.cues.length === 0) return [];
+    return [
+      {
+        id: movementTrackId(el.id),
+        kind: "movement" as const,
+        subjectId: el.id,
+        label: el.label,
+        color: CUE_KIND_COLORS.movement,
+        cues: [...existing.cues].sort((a, b) => a.startMs - b.startMs),
+      },
+    ];
+  });
+}
+
+/** Cues (of the given tracks) active at a timestamp, optionally filtered by subject. */
+export function cuesAtTime(tracks: Track[], ms: number, subjectId?: string): Cue[] {
+  return tracks
+    .filter((t) => !subjectId || t.subjectId === subjectId)
+    .flatMap((t) => t.cues)
+    .filter((cue) => ms >= cue.startMs && ms < cue.startMs + cue.durationMs)
+    .sort((a, b) => a.startMs - b.startMs);
+}
+
+/** Interpolate a pose along a movement (linear; rotation takes the shortest arc). */
+export function lerpPose(from: Pose, to: Pose, progress: number): Pose {
+  const dRot = ((((to.rotationDeg - from.rotationDeg) % 360) + 540) % 360) - 180;
+  return {
+    xMm: from.xMm + (to.xMm - from.xMm) * progress,
+    yMm: from.yMm + (to.yMm - from.yMm) * progress,
+    rotationDeg: from.rotationDeg + dRot * progress,
+  };
+}
+
+/**
+ * Add a movement cue to a track at `atMs` (#249). Length rule: the end is the
+ * character's current audio-line end when `untilMs` is given, otherwise
+ * min(next movement cue start on the track, atMs + 10s). The cue defaults to a
+ * simple translation of 2 m in x from the given pose (which should be the
+ * element's pose AT atMs). Returns the new track and the created cue.
+ */
+export function addMovementCue(
+  track: Track,
+  atMs: number,
+  from: Pose,
+  opts: { defaultDurationMs?: number; dxMm?: number; untilMs?: number } = {},
+): { track: Track; cue: Cue } {
+  const sorted = [...track.cues].sort((a, b) => a.startMs - b.startMs);
+  const nextStart = sorted.find((c) => c.startMs >= atMs)?.startMs;
+  const limit = opts.untilMs ?? atMs + (opts.defaultDurationMs ?? MOVEMENT_CUE_DEFAULT_MS);
+  const endMs = Math.max(atMs + MIN_CUE_MS, Math.min(nextStart ?? Infinity, limit));
+  const data: MovementCueData = {
+    elementId: track.subjectId,
+    from,
+    to: { ...from, xMm: from.xMm + (opts.dxMm ?? MOVEMENT_CUE_DEFAULT_DX_MM) },
+  };
+  const cue: Cue = {
+    id: nextCueId(),
+    trackId: track.id,
+    startMs: atMs,
+    durationMs: endMs - atMs,
+    kind: "movement",
+    data: data as unknown as Record<string, unknown>,
+    editable: true,
+  };
+  return { track: { ...track, cues: [...track.cues, cue] }, cue };
+}
+
+/**
+ * Resize a cue's right edge (#249): the new end snaps to the grid (unless
+ * bypassed) and cues on the track that would overlap are pushed to the right,
+ * cascading. Cues never overlap on a track.
+ */
+export function resizeCueRight(
+  track: Track,
+  cueId: string,
+  newEndMs: number,
+  gridMs: number = TIMELINE_GRID_MS,
+  bypass = false,
+): Track {
+  const cue = track.cues.find((c) => c.id === cueId);
+  if (!cue || !cue.editable) return track;
+  const end = Math.max(cue.startMs + MIN_CUE_MS, snapMs(newEndMs, gridMs, bypass));
+  const others = track.cues.filter((c) => c.id !== cueId).sort((a, b) => a.startMs - b.startMs);
+  const moved = new Map<string, number>(); // cueId -> new startMs
+  // wall = end of the resized cue; every later cue that starts before the
+  // wall is pushed right, cascading
+  let cursor = end;
+  for (const other of others) {
+    if (other.startMs < cue.startMs) continue; // cue before: untouched
+    const newStart = Math.max(other.startMs, cursor);
+    if (newStart !== other.startMs) moved.set(other.id, newStart);
+    cursor = newStart + other.durationMs;
+  }
+  return {
+    ...track,
+    cues: track.cues.map((c) => {
+      if (c.id === cueId) return { ...c, durationMs: end - c.startMs };
+      const newStart = moved.get(c.id);
+      return newStart === undefined ? c : { ...c, startMs: newStart };
+    }),
+  };
+}
+
+/**
+ * Resize a cue's left edge (#249): the new start snaps to the grid (unless
+ * bypassed) and is clamped after the previous cue's end so cues never overlap.
+ */
+export function resizeCueLeft(
+  track: Track,
+  cueId: string,
+  newStartMs: number,
+  gridMs: number = TIMELINE_GRID_MS,
+  bypass = false,
+): Track {
+  const cue = track.cues.find((c) => c.id === cueId);
+  if (!cue || !cue.editable) return track;
+  const prevEnd = Math.max(
+    0,
+    ...track.cues
+      .filter((c) => c.id !== cueId && c.startMs < cue.startMs)
+      .map((c) => c.startMs + c.durationMs),
+  );
+  const start = Math.min(
+    Math.max(prevEnd, snapMs(newStartMs, gridMs, bypass)),
+    cue.startMs + cue.durationMs - MIN_CUE_MS,
+  );
+  return {
+    ...track,
+    cues: track.cues.map((c) =>
+      c.id === cueId ? { ...c, startMs: start, durationMs: c.startMs + c.durationMs - start } : c,
+    ),
+  };
+}
+
+/**
+ * Move a cue's start keeping its duration (the inspector "from" field),
+ * clamped between the previous cue's end and the next cue's start so cues
+ * never overlap.
+ */
+export function moveCueStart(
+  track: Track,
+  cueId: string,
+  newStartMs: number,
+  gridMs: number = TIMELINE_GRID_MS,
+  bypass = false,
+): Track {
+  const cue = track.cues.find((c) => c.id === cueId);
+  if (!cue || !cue.editable) return track;
+  const prevEnd = Math.max(
+    0,
+    ...track.cues
+      .filter((c) => c.id !== cueId && c.startMs < cue.startMs)
+      .map((c) => c.startMs + c.durationMs),
+  );
+  const nextStart = Math.min(
+    Infinity,
+    ...track.cues.filter((c) => c.id !== cueId && c.startMs > cue.startMs).map((c) => c.startMs),
+  );
+  const start = Math.min(
+    Math.max(prevEnd, snapMs(newStartMs, gridMs, bypass)),
+    Math.max(prevEnd, nextStart - cue.durationMs),
+  );
+  return {
+    ...track,
+    cues: track.cues.map((c) => (c.id === cueId ? { ...c, startMs: start } : c)),
+  };
+}
+
+/** Set a cue's range from the inspector panel (from/to in ms): "from" moves the cue (duration kept), "to" resizes the right edge (pushing later cues). */
+export function setCueRange(
+  track: Track,
+  cueId: string,
+  range: { startMs?: number; endMs?: number },
+  gridMs: number = TIMELINE_GRID_MS,
+): Track {
+  const cue = track.cues.find((c) => c.id === cueId);
+  if (!cue || !cue.editable) return track;
+  let next = track;
+  if (range.startMs !== undefined) next = moveCueStart(next, cueId, range.startMs, gridMs, true);
+  if (range.endMs !== undefined) next = resizeCueRight(next, cueId, range.endMs, gridMs, true);
+  return next;
 }
 
 /** Total timeline duration in ms (end of the last cue). */

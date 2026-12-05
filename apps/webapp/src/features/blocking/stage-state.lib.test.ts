@@ -22,6 +22,7 @@ import {
   canMoveElementOrder,
   moveElementOrder,
   removeConfiguration,
+  removeCue,
   removeElement,
   removeGroup,
   resizeElement,
@@ -374,5 +375,49 @@ describe("setOnStage / missingElements (#238)", () => {
     const back = setOnStage(off, id, true);
     expect(findElement(back, id)?.onStage).toBe(true);
     expect(missingElements(back, "prop")).toEqual([]);
+  });
+});
+
+describe("removeCue (#249)", () => {
+  const track = {
+    id: "track-movement-el-1",
+    kind: "movement" as const,
+    subjectId: "el-1",
+    label: "DORANTE",
+    color: "#3b82f6",
+    cues: [
+      {
+        id: "cue-1",
+        trackId: "track-movement-el-1",
+        startMs: 0,
+        durationMs: 2000,
+        kind: "movement" as const,
+        editable: true,
+      },
+      {
+        id: "cue-2",
+        trackId: "track-movement-el-1",
+        startMs: 5000,
+        durationMs: 1000,
+        kind: "movement" as const,
+        editable: true,
+      },
+    ],
+  };
+
+  it("removes the cue and keeps the track when other cues remain", () => {
+    const state = { ...createEmptyStagePlanState("p"), tracks: [track] };
+    const next = removeCue(state, "cue-1");
+    expect(next.tracks).toHaveLength(1);
+    expect(next.tracks![0].cues.map((c) => c.id)).toEqual(["cue-2"]);
+  });
+
+  it("drops the track when its last cue is removed", () => {
+    const state = {
+      ...createEmptyStagePlanState("p"),
+      tracks: [{ ...track, cues: [track.cues[0]] }],
+    };
+    const next = removeCue(state, "cue-1");
+    expect(next.tracks).toEqual([]);
   });
 });

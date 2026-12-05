@@ -17,8 +17,8 @@
   },
   "timeline": {
     "label": "Timeline",
-    "collapseGroup": "Replier {{label}}",
-    "expandGroup": "Déplier {{label}}"
+    "groupLines": "Répliques",
+    "groupMovements": "Mouvements"
   },
   "stage": {
     "label": "Scène",
@@ -122,17 +122,27 @@
     "paramWidth": "Largeur (mm)",
     "paramHeight": "Hauteur (mm)"
   },
+  "cues": {
+    "add": "Ajouter",
+    "type": "Type",
+    "from": "Début (ms)",
+    "to": "Fin (ms)",
+    "empty": "Aucun cue à ce moment",
+    "delete": "Supprimer"
+  },
   "toolbar": {
     "undo": "Annuler",
     "redo": "Rétablir",
     "playback": "Lecture",
     "stageDirections": "Mises en scène",
-    "viewer": "Affichage"
+    "viewer": "Viewer",
+    "cues": "Cues"
   },
   "panels": {
     "playback": "Lecture",
     "stageDirections": "Mises en scène",
-    "viewer": "Affichage",
+    "viewer": "Viewer",
+    "cues": "Cues",
     "snapToGrid": "Aimanter à la grille",
     "charactersTab": "Personnages",
     "propsTab": "Accessoires",
