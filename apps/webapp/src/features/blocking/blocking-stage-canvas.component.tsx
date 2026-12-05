@@ -37,15 +37,17 @@ function makeSnapDragBound(gridMm: number) {
 
 /**
  * Trajectory of a movement cue (#249): a line from the "from" pose center to
- * the "to" pose center, with a triangle arrowhead at the end pointing along
- * the movement direction. Non-interactive.
+ * the "to" pose center, with a triangle arrowhead whose tip is exactly at the
+ * end center, pointing along the movement direction. Non-interactive.
+ * NOTE: the model's xMm/yMm IS the marker center (the canvas places the glyph
+ * center exactly at xMm/yMm), so no half-size offset here.
  */
-function MovementTrajectory(props: { from: Pose; to: Pose; widthMm: number; heightMm: number }) {
-  const { from, to, widthMm, heightMm } = props;
-  const x1 = from.xMm + widthMm / 2;
-  const y1 = from.yMm + heightMm / 2;
-  const x2 = to.xMm + widthMm / 2;
-  const y2 = to.yMm + heightMm / 2;
+function MovementTrajectory(props: { from: Pose; to: Pose }) {
+  const { from, to } = props;
+  const x1 = from.xMm;
+  const y1 = from.yMm;
+  const x2 = to.xMm;
+  const y2 = to.yMm;
   const angle = Math.atan2(y2 - y1, x2 - x1);
   const headLen = 220; // mm
   const headW = 140; // mm
@@ -586,8 +588,6 @@ export function BlockingStageCanvas(props: StageCanvasProps) {
                   <MovementTrajectory
                     from={props.focusMovementCue.from}
                     to={props.focusMovementCue.to}
-                    widthMm={activeConfiguration(focusEl)?.widthMm ?? focusEl.widthMm ?? 800}
-                    heightMm={activeConfiguration(focusEl)?.heightMm ?? focusEl.heightMm ?? 600}
                   />
                 </>
               ) : null}
