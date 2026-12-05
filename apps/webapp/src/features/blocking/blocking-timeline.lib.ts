@@ -190,16 +190,21 @@ export function buildMovementTracks(
   elements: { id: string; label: string }[],
   persisted: Track[] | undefined,
 ): Track[] {
-  return elements.map((el) => {
+  // empty tracks are hidden by default (#249): only elements with persisted
+  // cues get a track (a track is created on demand when adding a cue)
+  return elements.flatMap((el) => {
     const existing = persisted?.find((t) => t.kind === "movement" && t.subjectId === el.id);
-    return {
-      id: movementTrackId(el.id),
-      kind: "movement" as const,
-      subjectId: el.id,
-      label: el.label,
-      color: CUE_KIND_COLORS.movement,
-      cues: [...(existing?.cues ?? [])].sort((a, b) => a.startMs - b.startMs),
-    };
+    if (!existing || existing.cues.length === 0) return [];
+    return [
+      {
+        id: movementTrackId(el.id),
+        kind: "movement" as const,
+        subjectId: el.id,
+        label: el.label,
+        color: CUE_KIND_COLORS.movement,
+        cues: [...existing.cues].sort((a, b) => a.startMs - b.startMs),
+      },
+    ];
   });
 }
 
@@ -212,22 +217,33 @@ export function cuesAtTime(tracks: Track[], ms: number, subjectId?: string): Cue
     .sort((a, b) => a.startMs - b.startMs);
 }
 
+/** Interpolate a pose along a movement (linear; rotation takes the shortest arc). */
+export function lerpPose(from: Pose, to: Pose, progress: number): Pose {
+  const dRot = ((((to.rotationDeg - from.rotationDeg) % 360) + 540) % 360) - 180;
+  return {
+    xMm: from.xMm + (to.xMm - from.xMm) * progress,
+    yMm: from.yMm + (to.yMm - from.yMm) * progress,
+    rotationDeg: from.rotationDeg + dRot * progress,
+  };
+}
+
 /**
- * Add a movement cue to a track at `atMs` (#249): it lasts until
- * min(next cue start on the track, atMs + 10s), and defaults to a simple
- * translation of 2 m in x from the element's current pose.
- * Returns the new track and the created cue.
+ * Add a movement cue to a track at `atMs` (#249). Length rule: the end is the
+ * character's current audio-line end when `untilMs` is given, otherwise
+ * min(next movement cue start on the track, atMs + 10s). The cue defaults to a
+ * simple translation of 2 m in x from the given pose (which should be the
+ * element's pose AT atMs). Returns the new track and the created cue.
  */
 export function addMovementCue(
   track: Track,
   atMs: number,
   from: Pose,
-  opts: { defaultDurationMs?: number; dxMm?: number } = {},
+  opts: { defaultDurationMs?: number; dxMm?: number; untilMs?: number } = {},
 ): { track: Track; cue: Cue } {
   const sorted = [...track.cues].sort((a, b) => a.startMs - b.startMs);
   const nextStart = sorted.find((c) => c.startMs >= atMs)?.startMs;
-  const cap = atMs + (opts.defaultDurationMs ?? MOVEMENT_CUE_DEFAULT_MS);
-  const endMs = Math.max(atMs + MIN_CUE_MS, Math.min(nextStart ?? Infinity, cap));
+  const limit = opts.untilMs ?? atMs + (opts.defaultDurationMs ?? MOVEMENT_CUE_DEFAULT_MS);
+  const endMs = Math.max(atMs + MIN_CUE_MS, Math.min(nextStart ?? Infinity, limit));
   const data: MovementCueData = {
     elementId: track.subjectId,
     from,

@@ -4,6 +4,7 @@ import Konva from "konva";
 import DotsLoader from "../../components/dots-loader.component";
 import { STAGE_COLORS, STAGE_VIEW_MARGIN_PX } from "./blocking.config";
 import { activeConfiguration, fitScalePxPerMm, snapMmToGrid } from "./stage-state.lib";
+import { lerpPose } from "./blocking-timeline.lib";
 import { findVisual } from "./blocking-visuals.lib";
 import { CharacterMarkerNodes, PropShapeNodes } from "./blocking-visual-render";
 import type { Pose } from "./blocking.models";
@@ -298,16 +299,6 @@ export function BlockingStageCanvas(props: StageCanvasProps) {
         />
       );
     });
-
-  /** interpolate a pose along a movement (linear; rotation takes the shortest arc) */
-  const lerpPose = (from: Pose, to: Pose, progress: number): Pose => {
-    let dRot = ((((to.rotationDeg - from.rotationDeg) % 360) + 540) % 360) - 180;
-    return {
-      xMm: from.xMm + (to.xMm - from.xMm) * progress,
-      yMm: from.yMm + (to.yMm - from.yMm) * progress,
-      rotationDeg: from.rotationDeg + dRot * progress,
-    };
-  };
 
   const renderElement = (el: StagePlanState["elements"][number]) => {
     const isSelected = el.id === selectedId;

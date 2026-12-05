@@ -35,6 +35,7 @@ import {
   buildLineTracks,
   buildMovementTracks,
   cuesAtTime,
+  lerpPose,
   movementTrackId,
   resizeCueLeft,
   resizeCueRight,
@@ -219,9 +220,12 @@ function BlockingTab() {
   const handleStop = () => {
     setPlaying(false);
     setPlayheadMs(0);
+    // leave movement-cue edit mode: drop ghosts/trajectory, refresh the 2D
+    setSelectedCueId(null);
   };
   const handleJumpToLine = () => {
     if (currentCue) setPlayheadMs(currentCue.startMs);
+    setSelectedCueId(null);
   };
   // --- cue editing (#249) ---
   const findCueTrack = (cueId: string): Track | undefined =>
@@ -240,11 +244,25 @@ function BlockingTab() {
   };
 
   // Add button in the Cues panel: new movement cue at the playhead for the
-  // selected stage element (default: 2 m translation until the next cue or 10 s)
+  // selected stage element. The "from" pose is the element's pose AT the
+  // playhead (interpolated when inside another movement), and the cue ends at
+  // the character's current audio-line end when there is one, otherwise at
+  // min(next movement of this element, playhead + 10s).
   const handleAddMovement = (elementId: string) => {
     if (!stage.state) return;
     const el = findElement(stage.state, elementId);
     if (!el) return;
+    const active = activeMovementByElement.get(elementId);
+    const from = active ? lerpPose(active.from, active.to, active.progress) : poseOf(el);
+    // audio-line end for characters (the line cue of this character at the playhead)
+    const untilMs = (() => {
+      if (!el.refId) return undefined;
+      const lineTrack = lineTracks.find((tr) => tr.subjectId === el.refId);
+      const lineCue = lineTrack?.cues.find(
+        (c) => playheadMs >= c.startMs && playheadMs < c.startMs + c.durationMs,
+      );
+      return lineCue ? lineCue.startMs + lineCue.durationMs : undefined;
+    })();
     const existing = movementTracks.find((tr) => tr.subjectId === elementId);
     const track: Track = existing ?? {
       id: movementTrackId(elementId),
@@ -254,7 +272,7 @@ function BlockingTab() {
       color: CUE_KIND_COLORS.movement,
       cues: [],
     };
-    const { track: next, cue } = addMovementCue(track, playheadMs, poseOf(el));
+    const { track: next, cue } = addMovementCue(track, playheadMs, from, { untilMs });
     stage.commit(updateTrack(stage.state, next));
     setSelectedCueId(cue.id);
   };

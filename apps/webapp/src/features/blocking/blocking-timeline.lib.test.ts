@@ -8,6 +8,7 @@ import {
   cuesInWindow,
   estimateLineDurationMs,
   generateKeyframes,
+  lerpPose,
   movementTrackId,
   resizeCueLeft,
   resizeCueRight,
@@ -70,7 +71,7 @@ describe("blocking-timeline lib", () => {
     expect(c1.cues[0].data).toMatchObject({ lineId: "l2" });
   });
 
-  it("buildMovementTracks creates one track per element, carrying persisted cues (#249)", () => {
+  it("buildMovementTracks shows only elements with cues — empty tracks are hidden by default (#249)", () => {
     const persisted: Track[] = [
       { ...movementTrack("el-1"), cues: [cue("cue-1", movementTrackId("el-1"), 0, 2000)] },
     ];
@@ -81,9 +82,8 @@ describe("blocking-timeline lib", () => {
       ],
       persisted,
     );
-    expect(tracks.map((t) => t.subjectId)).toEqual(["el-1", "el-2"]);
+    expect(tracks.map((t) => t.subjectId)).toEqual(["el-1"]);
     expect(tracks[0].cues.map((c) => c.id)).toEqual(["cue-1"]);
-    expect(tracks[1].cues).toEqual([]);
   });
 
   it("timelineDurationMs is the end of the last cue", () => {
@@ -120,6 +120,43 @@ describe("cue math (#249)", () => {
     const { cue: capped } = addMovementCue(movementTrack("el-1"), 1000, pose);
     expect(capped.durationMs).toBe(10_000);
     expect(next.cues).toHaveLength(2);
+  });
+
+  it("addMovementCue ends at the audio-line end (untilMs) when given, still capped by the next movement", () => {
+    const tid = movementTrackId("el-1");
+    // line end at 6000, next movement at 8000 => cue ends at 6000
+    const withLine = addMovementCue(
+      movementTrack("el-1", [cue("c1", tid, 8000, 1000)]),
+      1000,
+      pose,
+      {
+        untilMs: 6000,
+      },
+    );
+    expect(withLine.cue.durationMs).toBe(5000);
+    // line end beyond the next movement => the next movement wins
+    const capped = addMovementCue(movementTrack("el-1", [cue("c1", tid, 3000, 1000)]), 1000, pose, {
+      untilMs: 9000,
+    });
+    expect(capped.cue.durationMs).toBe(2000);
+    // line end in the past => minimum duration
+    const past = addMovementCue(movementTrack("el-1"), 1000, pose, { untilMs: 500 });
+    expect(past.cue.durationMs).toBe(500);
+  });
+
+  it("lerpPose interpolates linearly and takes the shortest rotation arc", () => {
+    expect(
+      lerpPose({ xMm: 0, yMm: 0, rotationDeg: 0 }, { xMm: 2000, yMm: 1000, rotationDeg: 90 }, 0.5),
+    ).toEqual({
+      xMm: 1000,
+      yMm: 500,
+      rotationDeg: 45,
+    });
+    // 350 -> 10 goes through 0 (shortest arc: +20), not -340: 350 + 20*0.5 = 360
+    expect(
+      lerpPose({ xMm: 0, yMm: 0, rotationDeg: 350 }, { xMm: 0, yMm: 0, rotationDeg: 10 }, 0.5)
+        .rotationDeg,
+    ).toBe(360);
   });
 
   it("resizeCueRight pushes overlapping cues to the right, cascading", () => {
