@@ -144,13 +144,16 @@ describe("movement cue focus on the stage (#249)", () => {
     const arrow = lines.find(
       (l) =>
         l.props.closed === true &&
+        l.props.fill === "#3b82f6" &&
         Array.isArray(l.props.points) &&
         (l.props.points as number[]).length === 6,
     );
     expect(trajLine).toBeTruthy();
     expect(arrow).toBeTruthy();
-    // aligned with the ghost centers (character marker width = 600mm => +300)
+    // aligned with the ghost centers (character marker width = 600mm => +300):
+    // the line runs center-to-center and the arrow TIP is exactly at the end center
     expect(trajLine!.props.points).toEqual([1300, 2300, 3300, 2300]); // from/to centers
+    expect(arrow!.props.points).toEqual([3300, 2300, 3080, 2440, 3080, 2160]); // tip at end center
   });
 
   it("no ghosts/trajectory when no movement cue is focused", () => {

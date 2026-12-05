@@ -51,11 +51,12 @@ function MovementTrajectory(props: { from: Pose; to: Pose; widthMm: number; heig
   const headW = 140; // mm
   const cos = Math.cos(angle);
   const sin = Math.sin(angle);
-  // arrowhead triangle at (x2, y2), pointing along (cos, sin)
-  const tipX = x2 + cos * headLen;
-  const tipY = y2 + sin * headLen;
-  const baseX = x2 - cos * headLen * 0.6;
-  const baseY = y2 - sin * headLen * 0.6;
+  // the line runs center-to-center; the arrowhead TIP is exactly at the end
+  // center (x2, y2), with the triangle base behind it along the direction
+  const tipX = x2;
+  const tipY = y2;
+  const baseX = x2 - cos * headLen;
+  const baseY = y2 - sin * headLen;
   const leftX = baseX - sin * headW;
   const leftY = baseY + cos * headW;
   const rightX = baseX + sin * headW;
