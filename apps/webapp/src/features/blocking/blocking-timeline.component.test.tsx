@@ -33,7 +33,7 @@ function trackWithCue(): Track {
   };
 }
 
-function renderTimeline() {
+function renderTimeline(overrides: { playheadMs?: number } = {}) {
   const props = {
     tracks: [trackWithCue()],
     playheadMs: 0,
@@ -43,6 +43,7 @@ function renderTimeline() {
     onSeek: vi.fn(),
     windowStartMs: 0,
     windowEndMs: 12000,
+    ...overrides,
   };
   const utils = render(<BlockingTimeline {...props} />);
   const canvas = utils.container.querySelector("canvas") as HTMLCanvasElement;
@@ -99,29 +100,41 @@ describe("BlockingTimeline seek on click (#249)", () => {
   });
 });
 
-describe("BlockingTimeline scrub — click + drag without release (#249)", () => {
+describe("BlockingTimeline playhead drag (#249)", () => {
   afterEach(() => cleanup());
 
-  // ruler band: y 24..44 (line band is y < 24); track row: y 62..82
-  it("dragging on the ruler scrubs the playhead without release, and stops after release", () => {
+  // playheadMs=0 on window 0..12000, canvas 1000px, gutter 110 => playhead x=110
+  it("dragging the red playhead line seeks smoothly on every move, and stops after release", () => {
     const { canvas, props } = renderTimeline();
-    fireEvent.pointerDown(canvas, { clientX: 300, clientY: 30, pointerId: 1 });
+    fireEvent.pointerDown(canvas, { clientX: 112, clientY: 30, pointerId: 1 }); // on the line (hit zone 8px)
     expect(props.onSeek).toHaveBeenCalledTimes(1);
-    expect(props.onSeek.mock.calls[0][0]).toBeCloseTo((190 / 890) * 12000, 5);
+    expect(props.onSeek.mock.calls[0][0]).toBeCloseTo((2 / 890) * 12000, 5);
     fireEvent.pointerMove(canvas, { clientX: 600, clientY: 30, pointerId: 1 });
     expect(props.onSeek).toHaveBeenCalledTimes(2);
     expect(props.onSeek.mock.calls[1][0]).toBeCloseTo((490 / 890) * 12000, 5);
-    fireEvent.pointerUp(canvas, { clientX: 600, clientY: 30, pointerId: 1 });
+    fireEvent.pointerMove(canvas, { clientX: 300, clientY: 72, pointerId: 1 });
+    expect(props.onSeek).toHaveBeenCalledTimes(3);
+    fireEvent.pointerUp(canvas, { clientX: 300, clientY: 72, pointerId: 1 });
     fireEvent.pointerMove(canvas, { clientX: 700, clientY: 30, pointerId: 1 });
-    expect(props.onSeek).toHaveBeenCalledTimes(2); // released: no more scrubbing
+    expect(props.onSeek).toHaveBeenCalledTimes(3); // released: no more dragging
   });
 
-  it("dragging on the line-labels band also scrubs", () => {
-    const { canvas, props } = renderTimeline();
-    fireEvent.pointerDown(canvas, { clientX: 300, clientY: 10, pointerId: 1 });
-    fireEvent.pointerMove(canvas, { clientX: 450, clientY: 10, pointerId: 1 });
+  it("grabbing the playhead over a cue body drags the playhead, not the cue", () => {
+    // playhead at 10000ms => x = 110 + 10000*890/12000 = 851.3, inside the cue body (777.5..925.8)
+    const { canvas, props } = renderTimeline({ playheadMs: 10000 });
+    fireEvent.pointerDown(canvas, { clientX: 851, clientY: 72, pointerId: 1 });
+    fireEvent.pointerMove(canvas, { clientX: 400, clientY: 72, pointerId: 1 });
     expect(props.onSeek).toHaveBeenCalledTimes(2);
-    expect(props.onSeek.mock.calls[1][0]).toBeCloseTo((340 / 890) * 12000, 5);
+    expect(props.onSeek.mock.calls[1][0]).toBeCloseTo((290 / 890) * 12000, 5);
+    fireEvent.pointerUp(canvas, { clientX: 400, clientY: 72, pointerId: 1 });
+    expect(props.onCueResize).not.toHaveBeenCalled();
+  });
+
+  it("clicking away from the playhead still just seeks once (no drag scrub)", () => {
+    const { canvas, props } = renderTimeline();
+    fireEvent.pointerDown(canvas, { clientX: 300, clientY: 30, pointerId: 1 });
+    fireEvent.pointerMove(canvas, { clientX: 600, clientY: 30, pointerId: 1 });
+    expect(props.onSeek).toHaveBeenCalledTimes(1); // only the click seek, no scrub
   });
 
   it("a pointer move without pointer down does not seek", () => {
@@ -130,13 +143,13 @@ describe("BlockingTimeline scrub — click + drag without release (#249)", () =>
     expect(props.onSeek).not.toHaveBeenCalled();
   });
 
-  it("dragging from a cue handle resizes instead of scrubbing", () => {
+  it("dragging from a cue handle resizes instead of dragging the playhead", () => {
+    // playhead at 0 (x=110); left handle zone of cue 9000..11000ms: [773.5, 785.5]
     const { canvas, props } = renderTimeline();
-    // left handle zone of cue 9000..11000ms: x0 = 777.5, zone [773.5, 785.5]
     fireEvent.pointerDown(canvas, { clientX: 780, clientY: 72, pointerId: 1 });
     expect(props.onSeek).toHaveBeenCalledTimes(1); // seek on pointer-down only
     fireEvent.pointerMove(canvas, { clientX: 900, clientY: 72, pointerId: 1 });
-    expect(props.onSeek).toHaveBeenCalledTimes(1); // no scrub while resizing
+    expect(props.onSeek).toHaveBeenCalledTimes(1); // no playhead drag while resizing
     fireEvent.pointerUp(canvas, { clientX: 900, clientY: 72, pointerId: 1 });
     expect(props.onCueResize).toHaveBeenCalledTimes(1);
     expect(props.onCueResize.mock.calls[0][0]).toBe("cue-1");

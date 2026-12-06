@@ -24,6 +24,8 @@ const LABEL_GUTTER_PX = 110;
 const MIN_LABEL_PX = 48;
 /** max label width (px), even for wide cues */
 const MAX_LABEL_PX = 220;
+/** half-width of the grab zone around the red playhead line, in px */
+const PLAYHEAD_HIT_PX = 8;
 
 interface BlockingTimelineProps {
   tracks: Track[];
@@ -151,9 +153,19 @@ export function BlockingTimeline(props: BlockingTimelineProps) {
     const total = timelineDurationMs(props.tracks);
     props.onSeek?.(Math.max(0, Math.min(canvasMs(clientX), total)));
   };
-  // true while the pointer is down in the time area (but not on a resize
-  // handle): moving then scrubs the playhead without releasing
-  const scrubRef = useRef(false);
+
+  // canvas x of the red playhead line, using the paint mapping
+  const playheadCanvasX = (): number | null => {
+    const canvas = canvasRef.current;
+    if (!canvas) return null;
+    const startMs = props.windowStartMs;
+    const endMs = Math.max(props.windowEndMs, startMs + 1);
+    const pxPerMs = (canvas.width - LABEL_GUTTER_PX) / (endMs - startMs);
+    return LABEL_GUTTER_PX + (props.playheadMs - startMs) * pxPerMs;
+  };
+
+  // true while dragging the red playhead line: moving seeks smoothly
+  const playheadDragRef = useRef(false);
 
   const handlePointerDown = (e: React.PointerEvent<HTMLCanvasElement>) => {
     const canvas = canvasRef.current;
@@ -163,15 +175,18 @@ export function BlockingTimeline(props: BlockingTimelineProps) {
     const y = e.clientY - rect.top;
     const hit = hitTest(x, y);
     const onHandle = Boolean(hit?.edge && hit.cue.editable);
+    // grabbing the red playhead line (not a resize handle) starts a playhead
+    // drag: moving left/right changes the timestamp smoothly
+    const phX = playheadCanvasX();
+    const onPlayhead =
+      !onHandle && phX !== null && x >= LABEL_GUTTER_PX && Math.abs(x - phX) <= PLAYHEAD_HIT_PX;
     // clicking anywhere in the time area (ruler, line band, track rows — cue
     // or handle included) seeks the playhead to that timestamp
     if (x >= LABEL_GUTTER_PX) {
       seekToClientX(e.clientX);
-      // click + drag (no release) scrubs — except on a handle, where the drag
-      // resizes the cue
-      if (!onHandle) scrubRef.current = true;
       canvas.setPointerCapture(e.pointerId);
     }
+    if (onPlayhead) playheadDragRef.current = true;
     if (!hit) {
       props.onSelectCue(null);
       return;
@@ -202,13 +217,12 @@ export function BlockingTimeline(props: BlockingTimelineProps) {
       setDrag(d);
       return;
     }
-    // scrub: pointer down in the time area (ruler, line band, empty rows,
-    // cue bodies) + move without release travels the playhead
-    if (scrubRef.current) seekToClientX(e.clientX);
+    // playhead drag: seek on every move, smoothly, until release
+    if (playheadDragRef.current) seekToClientX(e.clientX);
   };
 
   const handlePointerUp = (e: React.PointerEvent<HTMLCanvasElement>) => {
-    scrubRef.current = false;
+    playheadDragRef.current = false;
     const d = dragRef.current;
     dragRef.current = null;
     setDrag(null);
@@ -427,13 +441,18 @@ export function BlockingTimeline(props: BlockingTimelineProps) {
     t,
   ]);
 
-  // cursor feedback: ew-resize near cue edges, pointer over a cue
+  // cursor feedback: ew-resize near cue handles and on the playhead line,
+  // pointer over a cue
   const handleHoverCursor = (e: React.MouseEvent<HTMLCanvasElement>) => {
     const canvas = canvasRef.current;
     if (!canvas) return;
     const rect = canvas.getBoundingClientRect();
-    const hit = hitTest(e.clientX - rect.left, e.clientY - rect.top);
-    canvas.style.cursor = !hit ? "default" : hit.edge ? "ew-resize" : "pointer";
+    const x = e.clientX - rect.left;
+    const hit = hitTest(x, e.clientY - rect.top);
+    const phX = playheadCanvasX();
+    const nearPlayhead =
+      phX !== null && x >= LABEL_GUTTER_PX && Math.abs(x - phX) <= PLAYHEAD_HIT_PX;
+    canvas.style.cursor = hit?.edge || nearPlayhead ? "ew-resize" : hit ? "pointer" : "default";
   };
 
   return (
