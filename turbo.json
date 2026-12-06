@@ -21,6 +21,11 @@
       "dependsOn": ["^build"],
       "cache": false,
       "persistent": true
+    },
+    "preview": {
+      "dependsOn": ["build"],
+      "cache": false,
+      "persistent": true
     }
   },
   "globalEnv": ["GARAGE_ACCESS_KEY", "GARAGE_ENDPOINT", "GARAGE_SECRET_KEY"]
