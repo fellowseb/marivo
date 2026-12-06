@@ -9,5 +9,7 @@
   "save": "Enregistrer",
   "delete": "Supprimer",
   "edit": "Modifier",
-  "loading": "Chargement…"
+  "loading": "Chargement…",
+  "collapsePanel": "Replier le panneau",
+  "expandPanel": "Dérouler le panneau"
 }

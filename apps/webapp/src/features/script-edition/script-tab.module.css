@@ -46,4 +46,21 @@
   flex-direction: column;
   justify-content: stretch;
   gap: 4px;
+  overflow-y: auto;
+  scrollbar-gutter: stable;
+}
+
+.panelsContainerLeft {
+  right: auto;
+  left: 0;
+}
+
+/* floating mode: overlay above the workspace, panels re-enable pointer events */
+.panelsFloating {
+  position: fixed;
+  top: 80px;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  pointer-events: none;
 }

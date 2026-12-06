@@ -1,5 +1,6 @@
 import { useTranslation } from "react-i18next";
 import Toolbar from "../../components/toolbar.component";
+import { panelsDockToolbarGroup } from "../../components/side-panels.context";
 import { useBlockingTabToolbar } from "./blocking-tab-toolbar.context";
 
 /**
@@ -45,32 +46,17 @@ export function BlockingToolbar() {
             disabled: !undoRedo.canRedo,
             onAction: undoRedo.redo,
           },
-          {
-            type: "exclusive-group" as const,
+          panelsDockToolbarGroup({
             id: "blocking-panels-layout",
-            label: t("toolbar.panelsLayout"),
-            activeId: dockMode,
-            options: [
-              {
-                id: "left",
-                label: t("toolbar.dockLeft"),
-                icon: "layoutLeft" as const,
-                onAction: () => setDockMode("left"),
-              },
-              {
-                id: "right",
-                label: t("toolbar.dockRight"),
-                icon: "layoutRight" as const,
-                onAction: () => setDockMode("right"),
-              },
-              {
-                id: "float",
-                label: t("toolbar.dockFloat"),
-                icon: "layoutFloat" as const,
-                onAction: () => setDockMode("float"),
-              },
-            ],
-          },
+            labels: {
+              panelsLayout: t("toolbar.panelsLayout"),
+              dockLeft: t("toolbar.dockLeft"),
+              dockRight: t("toolbar.dockRight"),
+              dockFloat: t("toolbar.dockFloat"),
+            },
+            dockMode,
+            setDockMode,
+          }),
           // per-panel show/hide only makes sense in floating mode, icon-only
           ...(floating
             ? ([

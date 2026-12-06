@@ -9,6 +9,7 @@ import Script from "../script/script.component";
 import { ScriptContextProvider, useScriptContext } from "../script/script.context";
 import {
   ScriptTabToolbarContextProvider,
+  useScriptPanels,
   useScriptTabToolbarContext,
 } from "../script-edition/script-tab-toolbar.context";
 import ScriptSearchPanel from "../script-edition/script-search-panel.component";
@@ -23,6 +24,7 @@ import {
   type ImportSelection,
 } from "./import-selection.lib";
 import styles from "./import-script.module.css";
+import { SidePanels } from "../../components/side-panels.component";
 
 export type PreviewScriptFrom = "import" | "collection";
 
@@ -93,21 +95,16 @@ function PreviewStepInner(props: {
     props.onReviewDone(keptLineIds.length === allLineIds.length ? undefined : keptLineIds);
   };
   const {
-    showSearchPanel,
-    showNavigatePanel,
-    showCharactersPanel,
-    showImportSelectionPanel,
     setShowSearchPanel,
     setShowNavigatePanel,
     setShowCharactersPanel,
     setShowImportSelectionPanel,
   } = useScriptTabToolbarContext();
+  const scriptPanels = useScriptPanels();
   // the import-selection panel is open by default (unlike the other panels)
   useEffect(() => {
     setShowImportSelectionPanel(true);
   }, [setShowImportSelectionPanel]);
-  const showPanels =
-    showSearchPanel || showNavigatePanel || showCharactersPanel || showImportSelectionPanel;
   const handleCloseSearchPanel = () => {
     setShowSearchPanel(false);
   };
@@ -118,12 +115,7 @@ function PreviewStepInner(props: {
     setShowCharactersPanel(false);
   };
   return (
-    <div
-      style={{
-        display: "flex",
-        flexDirection: "row",
-      }}
-    >
+    <div className={styles.previewContainer}>
       <FlowStep
         title={t("preview.title", { source: props.sourceLabel })}
         Actions={
@@ -163,34 +155,54 @@ function PreviewStepInner(props: {
           )}
         </MenuDropdown>
       ) : null}
-      {showPanels ? (
-        <div className={styles.panelsContainer}>
-          {showImportSelectionPanel && selectionModel ? (
-            <ImportSelectionPanel
-              model={selectionModel}
-              selection={selection}
-              onChange={setSelection}
-              keptCount={keptLineIds.length}
-              totalCount={allLineIds.length}
-              selectedLineIds={selectedLineIds}
-              onClose={() => setShowImportSelectionPanel(false)}
-            />
-          ) : null}
-          {showSearchPanel ? <ScriptSearchPanel onClose={handleCloseSearchPanel} /> : null}
-          {showNavigatePanel ? (
-            <ScriptNavigatePanel
-              onClose={handleCloseNavigatePanel}
-              outline={previewScriptContext?.outline ?? []}
-            />
-          ) : null}
-          {showCharactersPanel ? (
-            <ScriptCharactersPanel
-              onClose={handleCloseCharactersPanel}
-              characters={previewScriptContext?.characters ?? {}}
-            />
-          ) : null}
-        </div>
-      ) : null}
+      <SidePanels
+        panels={scriptPanels}
+        dockClassName={styles.panelsContainer}
+        dockLeftClassName={styles.panelsContainerLeft}
+        overlayClassName={styles.panelsFloating}
+        slots={[
+          ...(selectionModel
+            ? [
+                {
+                  id: "importSelection" as const,
+                  el: (
+                    <ImportSelectionPanel
+                      model={selectionModel}
+                      selection={selection}
+                      onChange={setSelection}
+                      keptCount={keptLineIds.length}
+                      totalCount={allLineIds.length}
+                      selectedLineIds={selectedLineIds}
+                      onClose={() => setShowImportSelectionPanel(false)}
+                    />
+                  ),
+                },
+              ]
+            : []),
+          {
+            id: "search",
+            el: <ScriptSearchPanel onClose={handleCloseSearchPanel} />,
+          },
+          {
+            id: "navigate",
+            el: (
+              <ScriptNavigatePanel
+                onClose={handleCloseNavigatePanel}
+                outline={previewScriptContext?.outline ?? []}
+              />
+            ),
+          },
+          {
+            id: "characters",
+            el: (
+              <ScriptCharactersPanel
+                onClose={handleCloseCharactersPanel}
+                characters={previewScriptContext?.characters ?? {}}
+              />
+            ),
+          },
+        ]}
+      />
     </div>
   );
 }

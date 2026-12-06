@@ -43,11 +43,15 @@ describe("BlockingToolbar dock modes (#253)", () => {
     expect(cuesBtn.textContent?.trim()).toBe("");
     fireEvent.click(cuesBtn);
     let saved = JSON.parse(localStorage.getItem(PANELS_LAYOUT_STORAGE_KEY)!);
-    expect(saved.visible.cues).toBe(false);
-    // switching back to a docked mode re-shows all panels
+    expect(saved.floatVisible.cues).toBe(false);
+    // switching back to a docked mode keeps the floating visibility as-is
+    // (per-mode persistence): in the dock all panels are visible anyway
     fireEvent.click(screen.getByRole("button", { name: "Dock panels left" }));
     saved = JSON.parse(localStorage.getItem(PANELS_LAYOUT_STORAGE_KEY)!);
     expect(saved.dockMode).toBe("left");
-    expect(saved.visible.cues).toBe(true);
+    expect(saved.floatVisible.cues).toBe(false);
+    // ...and switching back to float restores the hidden panel
+    fireEvent.click(screen.getByRole("button", { name: "Float panels" }));
+    expect(screen.queryByRole("button", { name: "Cues" })).not.toBeNull();
   });
 });

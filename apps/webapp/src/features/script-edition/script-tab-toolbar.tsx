@@ -1,17 +1,33 @@
 import { useTranslation } from "react-i18next";
 import Toolbar from "../../components/toolbar.component";
+import { panelsDockToolbarGroup } from "../../components/side-panels.context";
+import { useScriptPanels } from "./script-tab-toolbar.context";
 import { useScriptTabToolbarContext } from "./script-tab-toolbar.context";
 import { useScriptUndoRedo } from "../script/script-undo-redo.context";
 
+/**
+ * Script page toolbar: undo/redo, the panels dock-mode actions (left / right /
+ * floating, #253) and — only in floating mode — icon-only per-panel show/hide
+ * toggles. In docked mode the panels stay in the dock and collapse from their
+ * own title bar instead.
+ */
 export function ScriptToolbar() {
   const { t } = useTranslation("script");
-  const { setShowNavigatePanel, setShowSearchPanel, setShowCharactersPanel } =
-    useScriptTabToolbarContext();
+  const {
+    showSearchPanel,
+    setShowSearchPanel,
+    showNavigatePanel,
+    setShowNavigatePanel,
+    showCharactersPanel,
+    setShowCharactersPanel,
+  } = useScriptTabToolbarContext();
+  const { dockMode, setDockMode } = useScriptPanels();
   const { undo, getUndoItems, redo, getRedoItems } = useScriptUndoRedo();
   const handleUndo = () => undo(1);
   const undoDisabled = getUndoItems().length === 0;
   const handleRedo = () => redo(1);
   const redoDisabled = getRedoItems().length === 0;
+  const floating = dockMode === "float";
   return (
     <Toolbar
       definition={{
@@ -30,33 +46,55 @@ export function ScriptToolbar() {
             disabled: redoDisabled,
             onAction: handleRedo,
           },
-          {
-            id: "script-search",
-            label: t("toolbar.search"),
-            icon: "search",
-            disabled: false,
-            onAction: () => {
-              setShowSearchPanel((prev) => !prev);
+          panelsDockToolbarGroup({
+            id: "script-panels-layout",
+            labels: {
+              panelsLayout: t("toolbar.panelsLayout"),
+              dockLeft: t("toolbar.dockLeft"),
+              dockRight: t("toolbar.dockRight"),
+              dockFloat: t("toolbar.dockFloat"),
             },
-          },
-          {
-            id: "script-navigate",
-            label: t("toolbar.navigate"),
-            icon: "navigate",
-            disabled: false,
-            onAction: () => {
-              setShowNavigatePanel((prev) => !prev);
-            },
-          },
-          {
-            id: "script-characters",
-            label: t("toolbar.characters"),
-            icon: "characterLine",
-            disabled: false,
-            onAction: () => {
-              setShowCharactersPanel((prev) => !prev);
-            },
-          },
+            dockMode,
+            setDockMode,
+          }),
+          // per-panel show/hide only makes sense in floating mode, icon-only
+          ...(floating
+            ? ([
+                {
+                  id: "script-search",
+                  label: t("toolbar.search"),
+                  icon: "search" as const,
+                  disabled: false,
+                  active: showSearchPanel,
+                  iconOnly: true,
+                  onAction: () => {
+                    setShowSearchPanel((prev) => !prev);
+                  },
+                },
+                {
+                  id: "script-navigate",
+                  label: t("toolbar.navigate"),
+                  icon: "navigate" as const,
+                  disabled: false,
+                  active: showNavigatePanel,
+                  iconOnly: true,
+                  onAction: () => {
+                    setShowNavigatePanel((prev) => !prev);
+                  },
+                },
+                {
+                  id: "script-characters",
+                  label: t("toolbar.characters"),
+                  icon: "characterLine" as const,
+                  disabled: false,
+                  active: showCharactersPanel,
+                  iconOnly: true,
+                  onAction: () => {
+                    setShowCharactersPanel((prev) => !prev);
+                  },
+                },
+              ] as const)
+            : []),
         ],
       }}
     />

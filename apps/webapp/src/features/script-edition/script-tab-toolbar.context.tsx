@@ -1,11 +1,26 @@
 import {
   createContext,
   useContext,
-  useState,
   type Dispatch,
   type PropsWithChildren,
   type SetStateAction,
 } from "react";
+import { createSidePanels, resolvePanelVisible } from "../../components/side-panels.context";
+
+/**
+ * The Script page's own side-panels context (#253). The play page nests the
+ * Script and Blocking providers, so Script consumers must use this hook —
+ * never a shared one, which would resolve to the innermost provider.
+ */
+export const scriptPanels = createSidePanels();
+export const useScriptPanels = scriptPanels.useSidePanels;
+
+/** Panels of the Script page (and of the import preview steps) (#253). */
+export const SCRIPT_PANEL_IDS = ["search", "navigate", "characters", "importSelection"] as const;
+
+export type ScriptPanelId = (typeof SCRIPT_PANEL_IDS)[number];
+
+export const SCRIPT_PANELS_LAYOUT_STORAGE_KEY = "marivo:script-panels-layout";
 
 interface ScriptTabToolbarContext {
   showSearchPanel: boolean;
@@ -30,21 +45,43 @@ const ScriptTabToolbarContext = createContext<ScriptTabToolbarContext>({
 });
 
 export function ScriptTabToolbarContextProvider(props: PropsWithChildren) {
-  const [showSearchPanel, setShowSearchPanel] = useState(false);
-  const [showNavigatePanel, setShowNavigatePanel] = useState(false);
-  const [showCharactersPanel, setShowCharactersPanel] = useState(false);
-  const [showImportSelectionPanel, setShowImportSelectionPanel] = useState(false);
+  // the panels layout (dock left/right/float, per-mode visibility, collapsed
+  // state, float positions) is shared and persisted to localStorage (#253).
+  // Default: floating mode with every panel hidden, matching the historical
+  // behavior of the Script page where panels are opt-in from the toolbar.
+  return (
+    <scriptPanels.Provider
+      storageKey={SCRIPT_PANELS_LAYOUT_STORAGE_KEY}
+      panelIds={SCRIPT_PANEL_IDS}
+      defaults={{ dockMode: "float", floatVisible: false }}
+    >
+      <ScriptTabToolbarContextInner>{props.children}</ScriptTabToolbarContextInner>
+    </scriptPanels.Provider>
+  );
+}
+
+function ScriptTabToolbarContextInner(props: PropsWithChildren) {
+  const panels = scriptPanels.useSidePanels();
+  const bindPanel = (id: ScriptPanelId) => ({
+    visible: panels.isPanelVisible(id),
+    setVisible: (v: SetStateAction<boolean>) =>
+      panels.setPanelVisible(id, resolvePanelVisible(v, panels.isPanelVisible(id))),
+  });
+  const search = bindPanel("search");
+  const navigate = bindPanel("navigate");
+  const characters = bindPanel("characters");
+  const importSelection = bindPanel("importSelection");
   return (
     <ScriptTabToolbarContext.Provider
       value={{
-        showSearchPanel,
-        setShowSearchPanel,
-        showNavigatePanel,
-        setShowNavigatePanel,
-        showCharactersPanel,
-        setShowCharactersPanel,
-        showImportSelectionPanel,
-        setShowImportSelectionPanel,
+        showSearchPanel: search.visible,
+        setShowSearchPanel: search.setVisible,
+        showNavigatePanel: navigate.visible,
+        setShowNavigatePanel: navigate.setVisible,
+        showCharactersPanel: characters.visible,
+        setShowCharactersPanel: characters.setVisible,
+        showImportSelectionPanel: importSelection.visible,
+        setShowImportSelectionPanel: importSelection.setVisible,
       }}
     >
       {props.children}

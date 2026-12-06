@@ -7,10 +7,10 @@ import {
   type PointerEvent,
   type ReactElement,
 } from "react";
-import type { PanelPosition } from "./blocking-panels-layout.lib";
-import styles from "./blocking-floating-panel.module.css";
+import type { PanelPosition } from "./panels-layout.lib";
+import styles from "./floating-panel.module.css";
 
-interface BlockingFloatingPanelProps {
+interface FloatingPanelProps {
   /** persisted position (px, relative to the workspace overlay) */
   position: PanelPosition;
   /** called on drag end: commits the new position (persisted by the context) */
@@ -19,11 +19,11 @@ interface BlockingFloatingPanelProps {
 }
 
 /**
- * A panel floating over the workspace (#253): absolutely positioned inside
- * the overlay, draggable by its title bar (the Panel's header gets a
- * dragHandle class + headerRef when rendered inside here).
+ * A panel floating over the workspace: absolutely positioned inside the
+ * overlay, draggable by its title bar (the Panel's header gets a dragHandle
+ * class + headerRef when rendered inside here).
  */
-function BlockingFloatingPanel(props: BlockingFloatingPanelProps) {
+function FloatingPanel(props: FloatingPanelProps) {
   const wrapperRef = useRef<HTMLDivElement>(null);
   const headerRef = useRef<HTMLDivElement>(null);
   const dragRef = useRef<{ dx: number; dy: number; pointerId: number } | null>(null);
@@ -101,4 +101,4 @@ function BlockingFloatingPanel(props: BlockingFloatingPanelProps) {
   );
 }
 
-export default BlockingFloatingPanel;
+export default FloatingPanel;

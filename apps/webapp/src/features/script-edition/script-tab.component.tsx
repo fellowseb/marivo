@@ -15,7 +15,8 @@ import { ScriptChangeHeadingDialog } from "./script-change-heading-dialog.compon
 import { ScriptChangeCharactersDialog } from "./script-change-characters-dialog.component";
 import { ScriptLineVersionsDialog } from "./script-line-versions-dialog.component";
 import ScriptSearchPanel from "./script-search-panel.component";
-import { useScriptTabToolbarContext } from "./script-tab-toolbar.context";
+import { useScriptPanels, useScriptTabToolbarContext } from "./script-tab-toolbar.context";
+import { SidePanels } from "../../components/side-panels.component";
 import styles from "./script-tab.module.css";
 import ScriptNavigatePanel from "./script-navigate-panel.component";
 import ScriptCharactersPanel from "./script-characters-panel.component.tsx";
@@ -43,14 +44,9 @@ function ScriptTab() {
   const [showChangeCharactersDialog, setShowChangeCharactersDialog] = useState(false);
   const [showPreviousVersionsDialog, setShowPreviousVersionsDialog] = useState(false);
   const [showSharedDraftsDialog, setShowSharedDraftsDialog] = useState(false);
-  const {
-    showSearchPanel,
-    showNavigatePanel,
-    showCharactersPanel,
-    setShowSearchPanel,
-    setShowNavigatePanel,
-    setShowCharactersPanel,
-  } = useScriptTabToolbarContext();
+  const { setShowSearchPanel, setShowNavigatePanel, setShowCharactersPanel } =
+    useScriptTabToolbarContext();
+  const scriptPanels = useScriptPanels();
   const menuLine = lineIdForMenu ? scriptContext?.lines.get(lineIdForMenu) : undefined;
   const [menuLineContent, menuLineInfo] =
     menuLine && scriptContext
@@ -215,7 +211,6 @@ function ScriptTab() {
       showChangeCharactersDialog ||
       showSharedDraftsDialog ||
       showPreviousVersionsDialog);
-  const showPanels = showSearchPanel || showNavigatePanel || showCharactersPanel;
   const sharedDraftContents =
     (showSharedDraftsDialog &&
       menuLine &&
@@ -308,23 +303,36 @@ function ScriptTab() {
           ) : null}
         </MenuDropdown>
       ) : null}
-      {showPanels ? (
-        <div className={styles.panelsContainer}>
-          {showSearchPanel ? <ScriptSearchPanel onClose={handleCloseSearchPanel} /> : null}
-          {showNavigatePanel ? (
-            <ScriptNavigatePanel
-              onClose={handleCloseNavigatePanel}
-              outline={scriptContext?.outline ?? []}
-            />
-          ) : null}
-          {showCharactersPanel ? (
-            <ScriptCharactersPanel
-              onClose={handleCloseCharactersPanel}
-              characters={scriptContext?.characters ?? {}}
-            />
-          ) : null}
-        </div>
-      ) : null}
+      <SidePanels
+        panels={scriptPanels}
+        dockClassName={styles.panelsContainer}
+        dockLeftClassName={styles.panelsContainerLeft}
+        overlayClassName={styles.panelsFloating}
+        slots={[
+          {
+            id: "search",
+            el: <ScriptSearchPanel onClose={handleCloseSearchPanel} />,
+          },
+          {
+            id: "navigate",
+            el: (
+              <ScriptNavigatePanel
+                onClose={handleCloseNavigatePanel}
+                outline={scriptContext?.outline ?? []}
+              />
+            ),
+          },
+          {
+            id: "characters",
+            el: (
+              <ScriptCharactersPanel
+                onClose={handleCloseCharactersPanel}
+                characters={scriptContext?.characters ?? {}}
+              />
+            ),
+          },
+        ]}
+      />
       {showModalDialog && menuLineContent ? (
         <div className={styles.modalContainer} onClick={handleDialogOutsideClick}>
           {showChangeHeadingDialog ? (

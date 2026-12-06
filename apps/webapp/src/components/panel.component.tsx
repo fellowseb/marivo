@@ -1,27 +1,37 @@
 import type { CSSProperties, PropsWithChildren, Ref } from "react";
+import { useTranslation } from "react-i18next";
 import Button from "./button.component";
 import Icon, { type IconValue } from "./icon.component";
 import styles from "./panel.module.css";
 import classNames from "classnames";
 
-interface PanelProps {
-  title: string;
-  icon: IconValue;
-  closeLabel?: string;
-  onClose?: () => void;
+/** props a page's panel must forward to Panel to participate in the
+    side-panels dock (collapse in docked mode, drag handle when floating) */
+export interface PanelDockProps {
   /** docked mode: no cross, the header itself toggles collapse/expand and
       shows a triangle (up = expanded, down = collapsed) */
   collapsed?: boolean;
   onToggleCollapsed?: () => void;
-  collapseLabel?: string;
-  expandLabel?: string;
   /** ref on the header, used as drag handle by floating panels */
   headerRef?: Ref<HTMLDivElement>;
+}
+
+interface PanelProps extends PanelDockProps {
+  title: string;
+  icon: IconValue;
+  closeLabel?: string;
+  onClose?: () => void;
+  collapseLabel?: string;
+  expandLabel?: string;
   className?: string;
   style?: CSSProperties;
 }
 
 function Panel(props: PropsWithChildren<PanelProps>) {
+  const { t } = useTranslation("common");
+  const collapseLabel = props.collapseLabel ?? t("collapsePanel");
+  const expandLabel = props.expandLabel ?? t("expandPanel");
+  const closeLabel = props.closeLabel ?? t("close");
   const collapsible = props.onToggleCollapsed !== undefined;
   return (
     <div
@@ -38,12 +48,8 @@ function Panel(props: PropsWithChildren<PanelProps>) {
         onClick={collapsible ? props.onToggleCollapsed : undefined}
         role={collapsible ? "button" : undefined}
         aria-expanded={collapsible ? !props.collapsed : undefined}
-        aria-label={
-          collapsible ? (props.collapsed ? props.expandLabel : props.collapseLabel) : undefined
-        }
-        title={
-          collapsible ? (props.collapsed ? props.expandLabel : props.collapseLabel) : undefined
-        }
+        aria-label={collapsible ? (props.collapsed ? expandLabel : collapseLabel) : undefined}
+        title={collapsible ? (props.collapsed ? expandLabel : collapseLabel) : undefined}
       >
         <div className={styles.headerTitleIcon}>
           <Icon value={props.icon} mode="primary" size="small" />
@@ -60,8 +66,8 @@ function Panel(props: PropsWithChildren<PanelProps>) {
           <Button
             icon="close"
             variant="discrete"
-            ariaLabel={props.closeLabel}
-            title={props.closeLabel}
+            ariaLabel={closeLabel}
+            title={closeLabel}
             iconCustomClassNames={[styles.closeButton]}
             onClick={props.onClose}
           />

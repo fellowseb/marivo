@@ -9,5 +9,7 @@
   "save": "Save",
   "delete": "Delete",
   "edit": "Edit",
-  "loading": "Loading…"
+  "loading": "Loading…",
+  "collapsePanel": "Collapse panel",
+  "expandPanel": "Expand panel"
 }

@@ -12,7 +12,7 @@ describe("blocking panels layout persistence (#253)", () => {
   it("returns defaults when nothing is stored", () => {
     const layout = loadPanelsLayout();
     expect(layout.dockMode).toBe("right");
-    expect(layout.visible.cues).toBe(true);
+    expect(layout.floatVisible.cues).toBe(true);
     expect(layout.collapsed.playback).toBe(false);
     expect(layout.positions).toEqual({});
   });
@@ -20,13 +20,13 @@ describe("blocking panels layout persistence (#253)", () => {
   it("roundtrips a modified layout through localStorage", () => {
     const layout = defaultPanelsLayout();
     layout.dockMode = "float";
-    layout.visible.cues = false;
+    layout.floatVisible.cues = false;
     layout.collapsed.viewer = true;
     layout.positions.playback = { x: 120, y: 48 };
     savePanelsLayout(layout);
     const loaded = loadPanelsLayout();
     expect(loaded.dockMode).toBe("float");
-    expect(loaded.visible.cues).toBe(false);
+    expect(loaded.floatVisible.cues).toBe(false);
     expect(loaded.collapsed.viewer).toBe(true);
     expect(loaded.positions.playback).toEqual({ x: 120, y: 48 });
   });
@@ -38,14 +38,14 @@ describe("blocking panels layout persistence (#253)", () => {
       PANELS_LAYOUT_STORAGE_KEY,
       JSON.stringify({
         dockMode: "middle",
-        visible: { cues: false },
+        floatVisible: { cues: false },
         positions: { cues: { x: 1 } },
       }),
     );
     const loaded = loadPanelsLayout();
     expect(loaded.dockMode).toBe("right"); // invalid mode rejected
-    expect(loaded.visible.cues).toBe(false); // valid entry kept
-    expect(loaded.visible.playback).toBe(true); // missing entries defaulted
+    expect(loaded.floatVisible.cues).toBe(false); // valid entry kept
+    expect(loaded.floatVisible.playback).toBe(true); // missing entries defaulted
     expect(loaded.positions.cues).toBeUndefined(); // incomplete position rejected
   });
 });
