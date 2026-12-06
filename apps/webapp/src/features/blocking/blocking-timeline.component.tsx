@@ -9,6 +9,7 @@ import {
   msAtCanvasX,
   resizeCueLeft,
   resizeCueRight,
+  timelineDurationMs,
 } from "./blocking-timeline.lib";
 import styles from "./blocking-timeline.module.css";
 
@@ -31,6 +32,8 @@ interface BlockingTimelineProps {
   onSelectCue: (cueId: string | null) => void;
   /** committed on pointer-up after an edge drag: (cueId, edge, target ms, bypass snap) */
   onCueResize: (cueId: string, edge: "left" | "right", ms: number, bypass: boolean) => void;
+  /** pointer-down anywhere in the time area: seek the playhead to that timestamp */
+  onSeek?: (ms: number) => void;
   /** visible time window — only cues intersecting it are drawn (perf) */
   windowStartMs: number;
   windowEndMs: number;
@@ -143,7 +146,15 @@ export function BlockingTimeline(props: BlockingTimelineProps) {
     const canvas = canvasRef.current;
     if (!canvas) return;
     const rect = canvas.getBoundingClientRect();
-    const hit = hitTest(e.clientX - rect.left, e.clientY - rect.top);
+    const x = e.clientX - rect.left;
+    const y = e.clientY - rect.top;
+    // clicking anywhere in the time area (ruler, track rows — cue or handle
+    // included) seeks the playhead to that timestamp, clamped to the timeline
+    if (x >= LABEL_GUTTER_PX) {
+      const total = timelineDurationMs(props.tracks);
+      props.onSeek?.(Math.max(0, Math.min(canvasMs(e.clientX), total)));
+    }
+    const hit = hitTest(x, y);
     if (!hit) {
       props.onSelectCue(null);
       return;

@@ -228,6 +228,12 @@ function BlockingTab() {
     if (currentCue) setPlayheadMs(currentCue.startMs);
     setSelectedCueId(null);
   };
+  // click on the timeline (anywhere in the time area, cue included): move the
+  // playhead there and leave movement-cue edit mode, like STOP/JUMP do
+  const handleSeek = (ms: number) => {
+    setPlayheadMs(ms);
+    setSelectedCueId(null);
+  };
   // --- cue editing (#249) ---
   const findCueTrack = (cueId: string): Track | undefined =>
     tracks.find((track) => track.cues.some((c) => c.id === cueId));
@@ -417,6 +423,7 @@ function BlockingTab() {
             selectedCueId={selectedCueId}
             onSelectCue={setSelectedCueId}
             onCueResize={handleCueResize}
+            onSeek={handleSeek}
             windowStartMs={viewWindow.startMs}
             lineLabels={lineLabels}
             windowEndMs={viewWindow.endMs}
