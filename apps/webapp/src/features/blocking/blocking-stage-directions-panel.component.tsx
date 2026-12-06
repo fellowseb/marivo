@@ -59,6 +59,9 @@ interface BlockingStageDirectionsPanelProps {
   /** live (uncommitted) position/orientation of the element being dragged */
   livePatch?: { id: string; xMm?: number; yMm?: number; rotationDeg?: number } | null;
   onClose?: () => void;
+  /** docked mode: collapsed state + toggle (cross collapses instead of closing) */
+  collapsed?: boolean;
+  onToggleCollapsed?: () => void;
 }
 
 type Tab = "characters" | "props";
@@ -524,6 +527,10 @@ export function BlockingStageDirectionsPanel(props: BlockingStageDirectionsPanel
         icon="staging"
         closeLabel={t("panels.closePanel")}
         onClose={props.onClose}
+        collapsed={props.collapsed}
+        onToggleCollapsed={props.onToggleCollapsed}
+        collapseLabel={t("panels.collapsePanel")}
+        expandLabel={t("panels.expandPanel")}
       >
         <div
           className={props.disabled ? styles.disabledBody : undefined}

@@ -22,6 +22,9 @@ interface BlockingCuesPanelProps {
   /** delete the selected cue */
   onDeleteCue: (cueId: string) => void;
   onClose?: () => void;
+  /** docked mode: collapsed state + toggle (cross collapses instead of closing) */
+  collapsed?: boolean;
+  onToggleCollapsed?: () => void;
 }
 
 /**
@@ -53,6 +56,10 @@ export function BlockingCuesPanel(props: BlockingCuesPanelProps) {
       icon="planning"
       closeLabel={t("panels.closePanel")}
       onClose={props.onClose}
+      collapsed={props.collapsed}
+      onToggleCollapsed={props.onToggleCollapsed}
+      collapseLabel={t("panels.collapsePanel")}
+      expandLabel={t("panels.expandPanel")}
     >
       <div className={styles.body}>
         <div className={styles.addRow}>

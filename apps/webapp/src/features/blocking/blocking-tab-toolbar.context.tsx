@@ -1,11 +1,20 @@
 import {
   createContext,
   useContext,
+  useEffect,
   useState,
   type Dispatch,
   type PropsWithChildren,
   type SetStateAction,
 } from "react";
+import {
+  loadPanelsLayout,
+  savePanelsLayout,
+  type BlockingPanelId,
+  type PanelPosition,
+  type PanelsDockMode,
+  type PanelsLayout,
+} from "./blocking-panels-layout.lib";
 
 export interface BlockingUndoRedo {
   undo: () => void;
@@ -28,6 +37,15 @@ interface BlockingTabToolbarContextValue {
   setShowCuesPanel: Dispatch<SetStateAction<boolean>>;
   showNavigatePanel: boolean;
   setShowNavigatePanel: Dispatch<SetStateAction<boolean>>;
+  /** dock mode of the side panels: left/right of the workspace, or floating over it (#253) */
+  dockMode: PanelsDockMode;
+  setDockMode: (mode: PanelsDockMode) => void;
+  /** per-panel collapsed state (docked mode: the cross collapses instead of closing) */
+  isPanelCollapsed: (id: BlockingPanelId) => boolean;
+  togglePanelCollapsed: (id: BlockingPanelId) => void;
+  /** per-panel position in floating mode (px, relative to the workspace overlay) */
+  getPanelPosition: (id: BlockingPanelId) => PanelPosition | undefined;
+  setPanelPosition: (id: BlockingPanelId, pos: PanelPosition) => void;
 }
 
 const noopUndoRedo: BlockingUndoRedo = {
@@ -50,30 +68,64 @@ const BlockingTabToolbarContext = createContext<BlockingTabToolbarContextValue>(
   setShowCuesPanel: () => {},
   showNavigatePanel: true,
   setShowNavigatePanel: () => {},
+  dockMode: "right",
+  setDockMode: () => {},
+  isPanelCollapsed: () => false,
+  togglePanelCollapsed: () => {},
+  getPanelPosition: () => undefined,
+  setPanelPosition: () => {},
 });
 
 export function BlockingTabToolbarContextProvider(props: PropsWithChildren) {
+  // the whole panels layout (visibility, dock mode, collapsed, float positions)
+  // is persisted to localStorage (#253)
+  const [layout, setLayout] = useState<PanelsLayout>(() => loadPanelsLayout());
   const [undoRedo, setUndoRedo] = useState<BlockingUndoRedo>(noopUndoRedo);
-  const [showPlaybackPanel, setShowPlaybackPanel] = useState(true);
-  const [showStageDirectionsPanel, setShowStageDirectionsPanel] = useState(true);
-  const [showViewerPanel, setShowViewerPanel] = useState(true);
-  const [showCuesPanel, setShowCuesPanel] = useState(true);
-  const [showNavigatePanel, setShowNavigatePanel] = useState(true);
+
+  useEffect(() => {
+    savePanelsLayout(layout);
+  }, [layout]);
+
+  const setPanelVisible = (id: BlockingPanelId, visible: boolean) =>
+    setLayout((prev) => ({ ...prev, visible: { ...prev.visible, [id]: visible } }));
+  const togglePanelCollapsed = (id: BlockingPanelId) =>
+    setLayout((prev) => ({
+      ...prev,
+      collapsed: { ...prev.collapsed, [id]: !prev.collapsed[id] },
+    }));
+  const setDockMode = (dockMode: PanelsDockMode) => setLayout((prev) => ({ ...prev, dockMode }));
+  const setPanelPosition = (id: BlockingPanelId, pos: PanelPosition) =>
+    setLayout((prev) => ({ ...prev, positions: { ...prev.positions, [id]: pos } }));
+
   return (
     <BlockingTabToolbarContext.Provider
       value={{
         undoRedo,
         setUndoRedo,
-        showPlaybackPanel,
-        setShowPlaybackPanel,
-        showStageDirectionsPanel,
-        setShowStageDirectionsPanel,
-        showViewerPanel,
-        setShowViewerPanel,
-        showCuesPanel,
-        setShowCuesPanel,
-        showNavigatePanel,
-        setShowNavigatePanel,
+        showPlaybackPanel: layout.visible.playback,
+        setShowPlaybackPanel: (v) =>
+          setPanelVisible("playback", typeof v === "function" ? v(layout.visible.playback) : v),
+        showStageDirectionsPanel: layout.visible.stageDirections,
+        setShowStageDirectionsPanel: (v) =>
+          setPanelVisible(
+            "stageDirections",
+            typeof v === "function" ? v(layout.visible.stageDirections) : v,
+          ),
+        showViewerPanel: layout.visible.viewer,
+        setShowViewerPanel: (v) =>
+          setPanelVisible("viewer", typeof v === "function" ? v(layout.visible.viewer) : v),
+        showCuesPanel: layout.visible.cues,
+        setShowCuesPanel: (v) =>
+          setPanelVisible("cues", typeof v === "function" ? v(layout.visible.cues) : v),
+        showNavigatePanel: layout.visible.navigate,
+        setShowNavigatePanel: (v) =>
+          setPanelVisible("navigate", typeof v === "function" ? v(layout.visible.navigate) : v),
+        dockMode: layout.dockMode,
+        setDockMode,
+        isPanelCollapsed: (id) => layout.collapsed[id],
+        togglePanelCollapsed,
+        getPanelPosition: (id) => layout.positions[id],
+        setPanelPosition,
       }}
     >
       {props.children}

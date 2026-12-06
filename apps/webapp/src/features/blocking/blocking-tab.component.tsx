@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { cloneElement, useEffect, useMemo, useRef, useState, type ReactElement } from "react";
 import { useScriptContext } from "../script/script.context";
 import { getLineContentForDisplayWithInfo } from "../script/script.utils";
 import { usePlayContext } from "../play-admin/play.context";
@@ -12,6 +12,12 @@ import BlockingViewerPanel from "./blocking-viewer-panel.component";
 import BlockingCuesPanel from "./blocking-cues-panel.component";
 import Script from "../script/script.component";
 import BlockingNavigatePanel from "./blocking-navigate-panel.component";
+import BlockingFloatingPanel from "./blocking-floating-panel.component";
+import {
+  BLOCKING_PANEL_IDS,
+  type BlockingPanelId,
+  type PanelPosition,
+} from "./blocking-panels-layout.lib";
 import { useBlockingTabToolbar } from "./blocking-tab-toolbar.context";
 import {
   addCharacter,
@@ -514,7 +520,39 @@ function BlockingTab() {
     setShowCuesPanel,
     showNavigatePanel,
     setShowNavigatePanel,
+    dockMode,
+    isPanelCollapsed,
+    togglePanelCollapsed,
+    getPanelPosition,
+    setPanelPosition,
   } = useBlockingTabToolbar();
+  const docked = dockMode !== "float";
+  // default cascade position for a floating panel without a persisted one
+  const defaultFloatPosition = (id: BlockingPanelId): PanelPosition => {
+    const idx = BLOCKING_PANEL_IDS.indexOf(id);
+    return { x: 16 + idx * 28, y: 16 + idx * 28 };
+  };
+  // dock mode: the panel stays in the dock, collapsible from its title bar;
+  // float mode: the panel floats over the workspace and the cross hides it
+  const renderPanelSlot = (
+    id: BlockingPanelId,
+    el: ReactElement<{ collapsed?: boolean; onToggleCollapsed?: () => void }>,
+  ) => {
+    if (docked) {
+      return cloneElement(el, {
+        collapsed: isPanelCollapsed(id),
+        onToggleCollapsed: () => togglePanelCollapsed(id),
+      });
+    }
+    return (
+      <BlockingFloatingPanel
+        position={getPanelPosition(id) ?? defaultFloatPosition(id)}
+        onPositionChange={(pos) => setPanelPosition(id, pos)}
+      >
+        {el}
+      </BlockingFloatingPanel>
+    );
+  };
   useEffect(() => {
     setUndoRedo({
       undo: stage.undo,
@@ -568,7 +606,15 @@ function BlockingTab() {
   };
 
   return (
-    <div className={styles.container}>
+    <div
+      className={[
+        styles.container,
+        dockMode === "left" ? styles.dockLeft : "",
+        dockMode === "float" ? styles.dockFloat : "",
+      ]
+        .filter(Boolean)
+        .join(" ")}
+    >
       <div className={styles.main}>
         <div className={styles.stripSection}>
           <BlockingScriptStrip
@@ -639,70 +685,89 @@ function BlockingTab() {
           </div>
         </div>
       </div>
-      <div className={styles.panels}>
-        {showPlaybackPanel ? (
-          <BlockingPlaybackPanel
-            playing={playing}
-            playheadMs={playheadMs}
-            onPlayPause={handlePlayPause}
-            onStop={handleStop}
-            onJumpToLine={handleJumpToLine}
-            onSeek={handleSeek}
-            pxPerMs={pxPerMs}
-            zoomLevels={TIMELINE_ZOOM_LEVELS}
-            onZoomChange={setPxPerMs}
-            disabled={focusMovementCue !== null}
-            onClose={() => setShowPlaybackPanel(false)}
-          />
-        ) : null}
-        {showNavigatePanel ? (
-          <BlockingNavigatePanel
-            outline={outline}
-            onSelect={handleSeekLine}
-            onClose={() => setShowNavigatePanel(false)}
-          />
-        ) : null}
-        {showStageDirectionsPanel && stage.state ? (
-          <BlockingStageDirectionsPanel
-            disabled={focusMovementCue !== null}
-            state={stage.state}
-            characters={scriptCharacters}
-            selectedId={stage.selectedId}
-            onSelect={stage.setSelectedId}
-            onAddCharacter={handleAddCharacter}
-            onCreateProp={handleCreateProp}
-            onDeleteSelected={handleDeleteSelected}
-            onSwitchConfiguration={handleSwitchConfiguration}
-            onUpdateConfiguration={handleUpdateConfiguration}
-            onAddConfiguration={handleAddConfiguration}
-            onRemoveConfiguration={handleRemoveConfiguration}
-            onMoveElement={handleMoveElement}
-            onSetOnStage={handleSetOnStage}
-            livePatch={livePatch}
-            onClose={() => setShowStageDirectionsPanel(false)}
-          />
-        ) : null}
-        {showViewerPanel ? (
-          <BlockingViewerPanel
-            snapEnabled={stage.snapEnabled}
-            onToggleSnap={stage.toggleSnap}
-            onClose={() => setShowViewerPanel(false)}
-          />
-        ) : null}
-        {showCuesPanel ? (
-          <BlockingCuesPanel
-            movementTracks={movementTracks}
-            playheadMs={playheadMs}
-            gridMs={gridMs}
-            selectedElementId={stage.selectedId}
-            selectedCueId={selectedCueId}
-            onSelectCue={setSelectedCueId}
-            onAddMovement={handleAddMovement}
-            onCueRangeChange={handleCueRangeChange}
-            onDeleteCue={handleDeleteCue}
-            onClose={() => setShowCuesPanel(false)}
-          />
-        ) : null}
+      <div
+        className={[styles.panels, dockMode === "float" ? styles.panelsFloating : ""]
+          .filter(Boolean)
+          .join(" ")}
+      >
+        {showPlaybackPanel
+          ? renderPanelSlot(
+              "playback",
+              <BlockingPlaybackPanel
+                playing={playing}
+                playheadMs={playheadMs}
+                onPlayPause={handlePlayPause}
+                onStop={handleStop}
+                onJumpToLine={handleJumpToLine}
+                onSeek={handleSeek}
+                pxPerMs={pxPerMs}
+                zoomLevels={TIMELINE_ZOOM_LEVELS}
+                onZoomChange={setPxPerMs}
+                disabled={focusMovementCue !== null}
+                onClose={() => setShowPlaybackPanel(false)}
+              />,
+            )
+          : null}
+        {showNavigatePanel
+          ? renderPanelSlot(
+              "navigate",
+              <BlockingNavigatePanel
+                outline={outline}
+                onSelect={handleSeekLine}
+                onClose={() => setShowNavigatePanel(false)}
+              />,
+            )
+          : null}
+        {showStageDirectionsPanel && stage.state
+          ? renderPanelSlot(
+              "stageDirections",
+              <BlockingStageDirectionsPanel
+                disabled={focusMovementCue !== null}
+                state={stage.state}
+                characters={scriptCharacters}
+                selectedId={stage.selectedId}
+                onSelect={stage.setSelectedId}
+                onAddCharacter={handleAddCharacter}
+                onCreateProp={handleCreateProp}
+                onDeleteSelected={handleDeleteSelected}
+                onSwitchConfiguration={handleSwitchConfiguration}
+                onUpdateConfiguration={handleUpdateConfiguration}
+                onAddConfiguration={handleAddConfiguration}
+                onRemoveConfiguration={handleRemoveConfiguration}
+                onMoveElement={handleMoveElement}
+                onSetOnStage={handleSetOnStage}
+                livePatch={livePatch}
+                onClose={() => setShowStageDirectionsPanel(false)}
+              />,
+            )
+          : null}
+        {showViewerPanel
+          ? renderPanelSlot(
+              "viewer",
+              <BlockingViewerPanel
+                snapEnabled={stage.snapEnabled}
+                onToggleSnap={stage.toggleSnap}
+                onClose={() => setShowViewerPanel(false)}
+              />,
+            )
+          : null}
+        {showCuesPanel
+          ? renderPanelSlot(
+              "cues",
+              <BlockingCuesPanel
+                movementTracks={movementTracks}
+                playheadMs={playheadMs}
+                gridMs={gridMs}
+                selectedElementId={stage.selectedId}
+                selectedCueId={selectedCueId}
+                onSelectCue={setSelectedCueId}
+                onAddMovement={handleAddMovement}
+                onCueRangeChange={handleCueRangeChange}
+                onDeleteCue={handleDeleteCue}
+                onClose={() => setShowCuesPanel(false)}
+              />,
+            )
+          : null}
       </div>
     </div>
   );

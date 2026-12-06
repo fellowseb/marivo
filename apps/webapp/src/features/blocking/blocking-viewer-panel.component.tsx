@@ -6,6 +6,9 @@ interface BlockingViewerPanelProps {
   snapEnabled: boolean;
   onToggleSnap: () => void;
   onClose?: () => void;
+  /** docked mode: collapsed state + toggle (cross collapses instead of closing) */
+  collapsed?: boolean;
+  onToggleCollapsed?: () => void;
 }
 
 /** Viewer panel: view options for the stage — currently the snap-to-grid toggle. */
@@ -17,6 +20,10 @@ export function BlockingViewerPanel(props: BlockingViewerPanelProps) {
       icon="web"
       closeLabel={t("panels.closePanel")}
       onClose={props.onClose}
+      collapsed={props.collapsed}
+      onToggleCollapsed={props.onToggleCollapsed}
+      collapseLabel={t("panels.collapsePanel")}
+      expandLabel={t("panels.expandPanel")}
     >
       <ToggleButton
         label={t("panels.snapToGrid")}

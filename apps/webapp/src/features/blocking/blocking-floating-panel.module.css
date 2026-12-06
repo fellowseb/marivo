@@ -1,0 +1,12 @@
+/* a panel floating over the workspace; the overlay container has
+   pointer-events: none, panels re-enable them */
+.floatingPanel {
+  position: absolute;
+  width: 300px;
+  max-height: 80%;
+  overflow-y: auto;
+  pointer-events: auto;
+  z-index: 20;
+  box-shadow: var(--shadow-md);
+  touch-action: none;
+}

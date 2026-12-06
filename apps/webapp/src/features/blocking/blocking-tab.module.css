@@ -106,3 +106,33 @@
   pointer-events: none;
   z-index: 5;
 }
+
+/* dock the panels column on the left of the workspace */
+.container.dockLeft {
+  flex-direction: row-reverse;
+}
+
+.container.dockLeft .panels {
+  border-left: none;
+  border-right: 1px solid var(--color-border-strong);
+}
+
+/* floating mode: the panels overlay the whole workspace */
+.container.dockFloat {
+  position: relative;
+}
+
+/* in floating mode the panels container is a transparent overlay layer;
+   the floating panels themselves re-enable pointer events */
+.panelsFloating {
+  position: absolute;
+  inset: 0;
+  flex: none;
+  width: auto;
+  border: none;
+  background: transparent;
+  padding: 8px;
+  display: block;
+  overflow: visible;
+  pointer-events: none;
+}

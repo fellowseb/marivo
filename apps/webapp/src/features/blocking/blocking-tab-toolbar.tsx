@@ -4,19 +4,29 @@ import { useBlockingTabToolbar } from "./blocking-tab-toolbar.context";
 
 /**
  * Blocking page toolbar: global undo/redo (registered by the tab from the
- * stage-plan controller) + panel toggles (Playback, Stage directions,
- * Viewer).
+ * stage-plan controller), the panels dock-mode actions (left / right /
+ * floating, #253) and — only in floating mode — icon-only per-panel
+ * show/hide toggles. In docked mode the panels stay in the dock and are
+ * collapsed/expanded from their own title bar instead.
  */
 export function BlockingToolbar() {
   const { t } = useTranslation("blocking");
   const {
     undoRedo,
+    showPlaybackPanel,
     setShowPlaybackPanel,
+    showStageDirectionsPanel,
     setShowStageDirectionsPanel,
+    showViewerPanel,
     setShowViewerPanel,
+    showCuesPanel,
     setShowCuesPanel,
+    showNavigatePanel,
     setShowNavigatePanel,
+    dockMode,
+    setDockMode,
   } = useBlockingTabToolbar();
+  const floating = dockMode === "float";
   return (
     <Toolbar
       definition={{
@@ -36,40 +46,79 @@ export function BlockingToolbar() {
             onAction: undoRedo.redo,
           },
           {
-            id: "blocking-playback",
-            label: t("toolbar.playback"),
-            icon: "voiceRecording",
+            id: "blocking-dock-left",
+            label: t("toolbar.dockLeft"),
+            icon: "layoutLeft",
             disabled: false,
-            onAction: () => setShowPlaybackPanel((prev) => !prev),
+            active: dockMode === "left",
+            onAction: () => setDockMode("left"),
           },
           {
-            id: "blocking-stage-directions",
-            label: t("toolbar.stageDirections"),
-            icon: "staging",
+            id: "blocking-dock-right",
+            label: t("toolbar.dockRight"),
+            icon: "layoutRight",
             disabled: false,
-            onAction: () => setShowStageDirectionsPanel((prev) => !prev),
+            active: dockMode === "right",
+            onAction: () => setDockMode("right"),
           },
           {
-            id: "blocking-viewer",
-            label: t("toolbar.viewer"),
-            icon: "web",
+            id: "blocking-dock-float",
+            label: t("toolbar.dockFloat"),
+            icon: "layoutFloat",
             disabled: false,
-            onAction: () => setShowViewerPanel((prev) => !prev),
+            active: dockMode === "float",
+            onAction: () => setDockMode("float"),
           },
-          {
-            id: "blocking-cues",
-            label: t("toolbar.cues"),
-            icon: "planning",
-            disabled: false,
-            onAction: () => setShowCuesPanel((prev) => !prev),
-          },
-          {
-            id: "blocking-navigate",
-            label: t("toolbar.navigate"),
-            icon: "navigate",
-            disabled: false,
-            onAction: () => setShowNavigatePanel((prev) => !prev),
-          },
+          // per-panel show/hide only makes sense in floating mode, icon-only
+          ...(floating
+            ? ([
+                {
+                  id: "blocking-playback",
+                  label: t("toolbar.playback"),
+                  icon: "voiceRecording" as const,
+                  disabled: false,
+                  active: showPlaybackPanel,
+                  iconOnly: true,
+                  onAction: () => setShowPlaybackPanel((prev) => !prev),
+                },
+                {
+                  id: "blocking-navigate",
+                  label: t("toolbar.navigate"),
+                  icon: "navigate" as const,
+                  disabled: false,
+                  active: showNavigatePanel,
+                  iconOnly: true,
+                  onAction: () => setShowNavigatePanel((prev) => !prev),
+                },
+                {
+                  id: "blocking-stage-directions",
+                  label: t("toolbar.stageDirections"),
+                  icon: "staging" as const,
+                  disabled: false,
+                  active: showStageDirectionsPanel,
+                  iconOnly: true,
+                  onAction: () => setShowStageDirectionsPanel((prev) => !prev),
+                },
+                {
+                  id: "blocking-viewer",
+                  label: t("toolbar.viewer"),
+                  icon: "web" as const,
+                  disabled: false,
+                  active: showViewerPanel,
+                  iconOnly: true,
+                  onAction: () => setShowViewerPanel((prev) => !prev),
+                },
+                {
+                  id: "blocking-cues",
+                  label: t("toolbar.cues"),
+                  icon: "planning" as const,
+                  disabled: false,
+                  active: showCuesPanel,
+                  iconOnly: true,
+                  onAction: () => setShowCuesPanel((prev) => !prev),
+                },
+              ] as const)
+            : []),
         ],
       }}
     />

@@ -22,6 +22,9 @@ interface BlockingPlaybackPanelProps {
   /** disabled in movement-cue edit mode (#249) */
   disabled?: boolean;
   onClose?: () => void;
+  /** docked mode: collapsed state + toggle (cross collapses instead of closing) */
+  collapsed?: boolean;
+  onToggleCollapsed?: () => void;
 }
 
 /**
@@ -54,6 +57,10 @@ export function BlockingPlaybackPanel(props: BlockingPlaybackPanelProps) {
       icon="voiceRecording"
       closeLabel={t("panels.closePanel")}
       onClose={props.onClose}
+      collapsed={props.collapsed}
+      onToggleCollapsed={props.onToggleCollapsed}
+      collapseLabel={t("panels.collapsePanel")}
+      expandLabel={t("panels.expandPanel")}
     >
       <div className={styles.controls}>
         <Button

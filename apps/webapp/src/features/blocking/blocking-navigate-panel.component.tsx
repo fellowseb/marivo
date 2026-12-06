@@ -8,6 +8,9 @@ interface BlockingNavigatePanelProps {
   /** select a heading: scroll the script view to it AND seek the playhead */
   onSelect: (lineId: string) => void;
   onClose?: () => void;
+  /** docked mode: collapsed state + toggle (cross collapses instead of closing) */
+  collapsed?: boolean;
+  onToggleCollapsed?: () => void;
 }
 
 /**
@@ -28,7 +31,15 @@ function BlockingNavigatePanel(props: BlockingNavigatePanelProps) {
     },
   );
   return (
-    <Panel title={t("panels.navigate")} icon="navigate" onClose={props.onClose}>
+    <Panel
+      title={t("panels.navigate")}
+      icon="navigate"
+      onClose={props.onClose}
+      collapsed={props.collapsed}
+      onToggleCollapsed={props.onToggleCollapsed}
+      collapseLabel={t("panels.collapsePanel")}
+      expandLabel={t("panels.expandPanel")}
+    >
       <div className={styles.content}>
         <div className={styles.section}>
           <div className={styles.sectionTitle}>{t("navigate.outline")}</div>
