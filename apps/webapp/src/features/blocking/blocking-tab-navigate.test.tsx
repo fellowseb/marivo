@@ -1,11 +1,7 @@
 import { describe, it, expect, vi, afterEach } from "vitest";
-import { useEffect } from "react";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import BlockingTab from "./blocking-tab.component";
-import {
-  BlockingTabToolbarContextProvider,
-  useBlockingTabToolbar,
-} from "./blocking-tab-toolbar.context";
+import { BlockingTabToolbarContextProvider } from "./blocking-tab-toolbar.context";
 
 const lineContents = new Map([
   [
@@ -85,16 +81,9 @@ vi.mock("../script/script.context", () => ({
   }),
 }));
 
-function NavigatePanelOpener() {
-  const { setShowNavigatePanel } = useBlockingTabToolbar();
-  useEffect(() => setShowNavigatePanel(true), [setShowNavigatePanel]);
-  return null;
-}
-
-function renderWithNavigatePanel() {
+function renderTab() {
   return render(
     <BlockingTabToolbarContextProvider>
-      <NavigatePanelOpener />
       <BlockingTab />
     </BlockingTabToolbarContextProvider>,
   );
@@ -103,8 +92,17 @@ function renderWithNavigatePanel() {
 describe("Blocking navigate panel (#251)", () => {
   afterEach(() => cleanup());
 
+  it("Navigate panel is shown by default, right below the Playback panel", () => {
+    renderTab();
+    const column = document.querySelector('[class*="panels"]');
+    const titles = Array.from(column?.children ?? []).map((p) => p.textContent ?? "");
+    // first two panels in the column: Playback, then Navigate
+    expect(titles[0]).toContain("Playback");
+    expect(titles[1]).toContain("Navigate");
+  });
+
   it("selecting a heading in the Navigate panel seeks the playhead (timestamp input)", () => {
-    renderWithNavigatePanel();
+    renderTab();
     const ts = screen.getByLabelText("Current timestamp in seconds") as HTMLInputElement;
     expect(ts.value).toBe("0.00");
     // click the outline entry: SCENE 2 maps to the next speaking line (l2)

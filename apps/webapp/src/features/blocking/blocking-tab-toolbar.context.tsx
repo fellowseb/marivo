@@ -48,7 +48,7 @@ const BlockingTabToolbarContext = createContext<BlockingTabToolbarContextValue>(
   setShowViewerPanel: () => {},
   showCuesPanel: true,
   setShowCuesPanel: () => {},
-  showNavigatePanel: false,
+  showNavigatePanel: true,
   setShowNavigatePanel: () => {},
 });
 
@@ -58,7 +58,7 @@ export function BlockingTabToolbarContextProvider(props: PropsWithChildren) {
   const [showStageDirectionsPanel, setShowStageDirectionsPanel] = useState(true);
   const [showViewerPanel, setShowViewerPanel] = useState(true);
   const [showCuesPanel, setShowCuesPanel] = useState(true);
-  const [showNavigatePanel, setShowNavigatePanel] = useState(false);
+  const [showNavigatePanel, setShowNavigatePanel] = useState(true);
   return (
     <BlockingTabToolbarContext.Provider
       value={{

@@ -640,13 +640,6 @@ function BlockingTab() {
         </div>
       </div>
       <div className={styles.panels}>
-        {showNavigatePanel ? (
-          <BlockingNavigatePanel
-            outline={outline}
-            onSelect={handleSeekLine}
-            onClose={() => setShowNavigatePanel(false)}
-          />
-        ) : null}
         {showPlaybackPanel ? (
           <BlockingPlaybackPanel
             playing={playing}
@@ -660,6 +653,13 @@ function BlockingTab() {
             onZoomChange={setPxPerMs}
             disabled={focusMovementCue !== null}
             onClose={() => setShowPlaybackPanel(false)}
+          />
+        ) : null}
+        {showNavigatePanel ? (
+          <BlockingNavigatePanel
+            outline={outline}
+            onSelect={handleSeekLine}
+            onClose={() => setShowNavigatePanel(false)}
           />
         ) : null}
         {showStageDirectionsPanel && stage.state ? (
