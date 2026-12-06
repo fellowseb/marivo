@@ -3,6 +3,8 @@ from enum import Enum
 from typing import Any, Optional, TypedDict, TypeVar
 
 import requests
+from requests.adapters import HTTPAdapter
+from urllib3.util.retry import Retry
 
 # Generic types for procedure input/output
 T = TypeVar("T")
@@ -51,6 +53,23 @@ class TRPCClient:
         """
         self.base_url = base_url.rstrip("/")
         self.session = requests.Session()
+        # The worker is a long-lived process: after an API restart its pooled
+        # keep-alive connections are dead, and urllib3 does not retry POSTs on
+        # dead reused connections by default — every progress/failure report
+        # would then be silently lost (#257). Retry connection/read errors and
+        # 5xx for POST as well (worker reports are idempotent upserts).
+        retry = Retry(
+            total=3,
+            connect=3,
+            read=3,
+            backoff_factor=0.5,
+            status_forcelist=[500, 502, 503, 504],
+            allowed_methods=frozenset(["GET", "POST"]),
+            respect_retry_after_header=True,
+        )
+        adapter = HTTPAdapter(max_retries=retry)
+        self.session.mount("http://", adapter)
+        self.session.mount("https://", adapter)
         self.session.headers.update({"Content-Type": "application/json"})
         if api_key:
             self.session.headers.update({"x-marivo-worker-api-key": api_key})

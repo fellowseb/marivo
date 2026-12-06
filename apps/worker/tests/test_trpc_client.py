@@ -159,3 +159,19 @@ def test_connection_error_raises_trpc_error_minus_32003():
     with pytest.raises(TRPCError) as exc:
         client.query("some.query")
     assert exc.value.code == -32003
+
+
+def test_session_retries_connection_errors_and_5xx_for_post():
+    # #257: the worker is long-lived; after an API restart its pooled
+    # keep-alive sockets are dead and POSTs must still be retried,
+    # otherwise progress/failure reports are silently lost
+    from trpc_client import TRPCClient
+
+    client = TRPCClient("http://api.test", api_key="k")
+    for scheme in ("http://", "https://"):
+        adapter = client.session.get_adapter(scheme + "api.test")
+        retry = adapter.max_retries
+        assert retry.total >= 3
+        assert retry.connect >= 3
+        assert "POST" in (retry.allowed_methods or set())
+        assert 503 in retry.status_forcelist
