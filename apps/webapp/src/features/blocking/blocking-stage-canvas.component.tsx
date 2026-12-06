@@ -140,6 +140,14 @@ export function BlockingStageCanvas(props: StageCanvasProps) {
   // live pose of a from/to ghost while dragging: the trajectory follows in
   // real time (#249); committed on drag end
   const [liveGhost, setLiveGhost] = useState<{ which: "from" | "to"; pose: Pose } | null>(null);
+  // in movement-cue edit mode, which ghost (from/to) is selected — the
+  // transformer attaches to it so its rotation can be edited too
+  const [selectedGhost, setSelectedGhost] = useState<"from" | "to" | null>(null);
+  // reset ghost selection / live pose when the focused cue changes or exits
+  useEffect(() => {
+    setSelectedGhost(null);
+    setLiveGhost(null);
+  }, [props.focusMovementCue]);
 
   // measure the container; Konva needs explicit pixel sizes
   useEffect(() => {
@@ -163,6 +171,9 @@ export function BlockingStageCanvas(props: StageCanvasProps) {
   }, []);
 
   const { state, editable, selectedId } = props;
+  // movement-cue edit mode: a movement cue is selected — only its from/to
+  // ghosts are selectable, movable AND rotatable
+  const editMode = Boolean(props.focusMovementCue) && editable;
   // fit with a margin around the scene, then center the plan in the viewport
   // (view is a placeholder until the first measurement; the Stage only mounts then)
   const view = size ?? { width: 800, height: 300 };
@@ -175,17 +186,29 @@ export function BlockingStageCanvas(props: StageCanvasProps) {
   const worldX = (view.width - planW * scale) / 2;
   const worldY = (view.height - planH * scale) / 2;
 
-  // attach the transformer to the selected node
+  // attach the transformer to the selected node — the selected element, or
+  // the selected from/to ghost in movement-cue edit mode (rotation editing)
   useEffect(() => {
     const transformer = transformerRef.current;
     if (!transformer) return;
-    const node = selectedId ? stageRef.current?.findOne(`#${CSS.escape(selectedId)}`) : null;
+    let node: Konva.Node | null = null;
+    if (editMode && selectedGhost && props.focusMovementCue) {
+      node =
+        stageRef.current?.findOne(
+          `#ghost-${selectedGhost}-${CSS.escape(props.focusMovementCue.elementId)}`,
+        ) ?? null;
+    } else if (!editMode && selectedId) {
+      node = stageRef.current?.findOne(`#${CSS.escape(selectedId)}`) ?? null;
+    }
     transformer.nodes(node ? [node as Konva.Shape] : []);
     transformer.getLayer()?.batchDraw();
-  }, [selectedId, state.elements]);
+  }, [selectedId, state.elements, editMode, selectedGhost, props.focusMovementCue]);
 
   const handleStageMouseDown = (e: Konva.KonvaEventObject<MouseEvent>) => {
-    if (e.target === e.target.getStage()) props.onSelect(null);
+    if (e.target === e.target.getStage()) {
+      props.onSelect(null);
+      setSelectedGhost(null);
+    }
   };
 
   /**
@@ -311,10 +334,6 @@ export function BlockingStageCanvas(props: StageCanvasProps) {
         />
       );
     });
-
-  // movement-cue edit mode (#249): a movement cue is selected — only its
-  // from/to ghosts are selectable and movable
-  const editMode = Boolean(props.focusMovementCue) && editable;
 
   const renderElement = (el: StagePlanState["elements"][number]) => {
     const isSelected = el.id === selectedId;
@@ -538,6 +557,45 @@ export function BlockingStageCanvas(props: StageCanvasProps) {
             xMm: Math.round(e.target.x()),
             yMm: Math.round(e.target.y()),
             rotationDeg: Math.round(e.target.rotation()),
+          };
+          setLiveGhost(null);
+          props.onGhostMove?.(suffix, pose);
+        }}
+        onClick={(e: Konva.KonvaEventObject<MouseEvent>) => {
+          // in edit mode a ghost click selects the ghost (for the transformer
+          // rotation handle), NOT an element
+          if (editMode) {
+            e.cancelBubble = true;
+            setSelectedGhost(suffix);
+          }
+        }}
+        onTap={(e: Konva.KonvaEventObject<TouchEvent>) => {
+          if (editMode) {
+            e.cancelBubble = true;
+            setSelectedGhost(suffix);
+          }
+        }}
+        onTransform={(e: Konva.KonvaEventObject<Event>) => {
+          // live: the trajectory follows the rotation in real time
+          const node = e.target as Konva.Shape;
+          setLiveGhost({
+            which: suffix,
+            pose: {
+              xMm: Math.round(node.x()),
+              yMm: Math.round(node.y()),
+              rotationDeg: Math.round(node.rotation()),
+            },
+          });
+        }}
+        onTransformEnd={(e: Konva.KonvaEventObject<Event>) => {
+          // commit the endpoint pose, rotation included
+          const node = e.target as Konva.Shape;
+          node.scaleX(1);
+          node.scaleY(1);
+          const pose = {
+            xMm: Math.round(node.x()),
+            yMm: Math.round(node.y()),
+            rotationDeg: Math.round(node.rotation()),
           };
           setLiveGhost(null);
           props.onGhostMove?.(suffix, pose);

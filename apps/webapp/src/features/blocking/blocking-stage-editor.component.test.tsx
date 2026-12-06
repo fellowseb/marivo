@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, afterEach } from "vitest";
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import BlockingStageEditor from "./blocking-stage-editor.component";
 import {
   addCharacter,
@@ -170,6 +170,41 @@ describe("movement cue focus on the stage (#249)", () => {
     expect(rects.length).toBeGreaterThanOrEqual(2); // the two ghost bodies
     // ESC hint in the top right of the viewer
     expect(screen.getByText("Hit ESC to exit movement cue mode")).toBeTruthy();
+  });
+
+  it("in edit mode a ghost is rotatable: transform-end commits the endpoint pose incl. rotation, and ghost clicks don't select elements (#249)", () => {
+    const props = renderEditor({
+      state: twoChars(),
+      focusMovementCue: focus,
+      onGhostMove: vi.fn(),
+    });
+    const ghost = konvaNodes.find(
+      (n) => n.name === "Group" && String(n.props.id ?? "").startsWith("ghost-to-"),
+    )!;
+    expect(ghost.props.draggable).toBe(true);
+    // rotating the "to" ghost commits its full pose (x, y, rotation)
+    act(() => {
+      ghost.props.onTransformEnd({
+        target: {
+          x: () => 3000,
+          y: () => 2500,
+          rotation: () => 90,
+          scaleX: () => 1,
+          scaleY: () => 1,
+        },
+      });
+    });
+    expect(props.onGhostMove).toHaveBeenCalledWith("to", {
+      xMm: 3000,
+      yMm: 2500,
+      rotationDeg: 90,
+    });
+    // clicking a ghost selects it for the transformer but never changes the
+    // element selection
+    act(() => {
+      ghost.props.onClick({ cancelBubble: false });
+    });
+    expect(props.onSelect).not.toHaveBeenCalled();
   });
 
   it("Escape in movement-cue edit mode bubbles to window listeners so the tab can exit the mode (#249)", () => {

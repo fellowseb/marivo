@@ -557,17 +557,31 @@ describe("movementPoseAtTime (#249)", () => {
     expect(movementPoseAtTime([track], "el-1", 0)).toEqual(p(0, 0, 0));
   });
 
-  it("turns to face the trajectory during the first 200ms, then keeps facing it", () => {
+  it("turns to face the trajectory in the first 200ms and to the end rotation in the last 200ms", () => {
+    // heading is 0 (+x); start rotation 90, editable end rotation 270
+    const track = movementTrack("el-1", [
+      movementCue("a", "el-1", 0, 4000, p(0, 0, 90), p(4000, 0, 270)),
+    ]);
+    // t=0: still the start rotation
+    expect(movementPoseAtTime([track], "el-1", 0)!.rotationDeg).toBeCloseTo(90);
+    // halfway through the first 200ms align window (eased): 90 -> 0 at 50% = 45
+    expect(movementPoseAtTime([track], "el-1", 100)!.rotationDeg).toBeCloseTo(45);
+    // middle of the cue: facing the trajectory exactly
+    expect(movementPoseAtTime([track], "el-1", 2000)!.rotationDeg).toBeCloseTo(0);
+    // last 200ms: turning from the heading (0) to the end rotation (270);
+    // shortest arc is -90, at 50% of the eased window => -45
+    expect(movementPoseAtTime([track], "el-1", 3900)!.rotationDeg).toBeCloseTo(-45);
+    // cue end is exclusive: the stored end pose is kept
+    expect(movementPoseAtTime([track], "el-1", 4000)).toEqual(p(4000, 0, 270));
+  });
+
+  it("when the end rotation equals the heading (default), the last 200ms is a no-op", () => {
     const track = movementTrack("el-1", [
       movementCue("a", "el-1", 0, 4000, p(0, 0, 90), p(4000, 0, 0)),
     ]);
-    // heading is 0deg (+x); at t=0 the marker still has its start rotation
-    expect(movementPoseAtTime([track], "el-1", 0)!.rotationDeg).toBeCloseTo(90);
-    // halfway through the 200ms align window (eased): 90 -> 0 at 50% = 45
-    expect(movementPoseAtTime([track], "el-1", 100)!.rotationDeg).toBeCloseTo(45);
-    // after 200ms the marker faces the trajectory exactly
     expect(movementPoseAtTime([track], "el-1", 200)!.rotationDeg).toBeCloseTo(0);
     expect(movementPoseAtTime([track], "el-1", 2000)!.rotationDeg).toBeCloseTo(0);
+    expect(movementPoseAtTime([track], "el-1", 3900)!.rotationDeg).toBeCloseTo(0);
   });
 
   it("keeps the start rotation on a zero-length move (no heading)", () => {
