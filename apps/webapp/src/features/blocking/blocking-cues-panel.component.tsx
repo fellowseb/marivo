@@ -84,7 +84,10 @@ export function BlockingCuesPanel(props: BlockingCuesPanelProps) {
                 >
                   <span className={styles.cueLabel}>{track?.label ?? cue.trackId}</span>
                   <span className={styles.cueRange}>
-                    {cue.startMs}–{cue.startMs + cue.durationMs} ms
+                    {t("cues.range", {
+                      from: formatMsAsSeconds(cue.startMs),
+                      to: formatMsAsSeconds(cue.startMs + cue.durationMs),
+                    })}
                   </span>
                 </button>
                 <Button

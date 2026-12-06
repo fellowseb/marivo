@@ -98,6 +98,13 @@ describe("BlockingCuesPanel (#249)", () => {
     expect(props.onSelectCue).toHaveBeenCalledWith("cue-1");
   });
 
+  it("cue rows show their range in seconds with centiseconds, not ms (#249)", () => {
+    renderPanel();
+    // cue-1 is 0..2000ms at playhead 1500
+    expect(screen.getByText("0.00–2.00 s")).toBeTruthy();
+    expect(screen.queryByText(/ms/)).toBeNull();
+  });
+
   it("shows the selected cue's editable type/from/to properties in seconds with centiseconds, like the Playback panel (#249)", () => {
     const props = renderPanel({ selectedCueId: "cue-1" });
     // properties of the selected cue

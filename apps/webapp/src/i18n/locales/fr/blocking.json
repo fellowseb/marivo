@@ -132,7 +132,8 @@
     "from": "Début (s)",
     "to": "Fin (s)",
     "empty": "Aucun cue à ce moment",
-    "delete": "Supprimer"
+    "delete": "Supprimer",
+    "range": "{{from}}–{{to}} s"
   },
   "toolbar": {
     "undo": "Annuler",

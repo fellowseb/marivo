@@ -132,7 +132,8 @@
     "from": "From (s)",
     "to": "To (s)",
     "empty": "No cue at this timestamp",
-    "delete": "Delete"
+    "delete": "Delete",
+    "range": "{{from}}–{{to}} s"
   },
   "toolbar": {
     "undo": "Undo",
