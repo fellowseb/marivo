@@ -143,13 +143,13 @@ describe("BlockingTimeline playhead drag (#249)", () => {
     expect(props.onSeek).not.toHaveBeenCalled();
   });
 
-  it("dragging from a cue handle resizes instead of dragging the playhead", () => {
+  it("grabbing a cue handle does NOT seek (no timestamp change) and drags resize the cue", () => {
     // playhead at 0 (x=110); left handle zone of cue 9000..11000ms: [773.5, 785.5]
     const { canvas, props } = renderTimeline();
     fireEvent.pointerDown(canvas, { clientX: 780, clientY: 72, pointerId: 1 });
-    expect(props.onSeek).toHaveBeenCalledTimes(1); // seek on pointer-down only
+    expect(props.onSeek).not.toHaveBeenCalled(); // handle grab must not move the playhead
     fireEvent.pointerMove(canvas, { clientX: 900, clientY: 72, pointerId: 1 });
-    expect(props.onSeek).toHaveBeenCalledTimes(1); // no playhead drag while resizing
+    expect(props.onSeek).not.toHaveBeenCalled(); // no playhead drag while resizing
     fireEvent.pointerUp(canvas, { clientX: 900, clientY: 72, pointerId: 1 });
     expect(props.onCueResize).toHaveBeenCalledTimes(1);
     expect(props.onCueResize.mock.calls[0][0]).toBe("cue-1");

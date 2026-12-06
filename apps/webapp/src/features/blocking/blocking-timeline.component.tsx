@@ -180,10 +180,12 @@ export function BlockingTimeline(props: BlockingTimelineProps) {
     const phX = playheadCanvasX();
     const onPlayhead =
       !onHandle && phX !== null && x >= LABEL_GUTTER_PX && Math.abs(x - phX) <= PLAYHEAD_HIT_PX;
-    // clicking anywhere in the time area (ruler, line band, track rows — cue
-    // or handle included) seeks the playhead to that timestamp
+    // clicking in the time area (ruler, line band, track rows, cue bodies)
+    // seeks the playhead to that timestamp — EXCEPT on a resize handle:
+    // grabbing a handle must not move the playhead (the handle zone sits
+    // inside the cue edge, which would shift the timestamp)
     if (x >= LABEL_GUTTER_PX) {
-      seekToClientX(e.clientX);
+      if (!onHandle) seekToClientX(e.clientX);
       canvas.setPointerCapture(e.pointerId);
     }
     if (onPlayhead) playheadDragRef.current = true;
