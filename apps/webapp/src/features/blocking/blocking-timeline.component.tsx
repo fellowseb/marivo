@@ -151,23 +151,21 @@ export function BlockingTimeline(props: BlockingTimelineProps) {
         bypass: e.shiftKey,
         startClientX: e.clientX,
       };
+      // pending drag only: no visual preview until the pointer actually
+      // moves, so a plain click on a handle doesn't flash a smaller ghost
       dragRef.current = d;
-      setDrag(d);
       canvas.setPointerCapture(e.pointerId);
     }
   };
 
   const handlePointerMove = (e: React.PointerEvent<HTMLCanvasElement>) => {
-    if (dragRef.current) {
-      const d = {
-        ...dragRef.current,
-        ms: canvasMs(e.clientX),
-        bypass: e.shiftKey,
-        startClientX: dragRef.current.startClientX,
-      };
-      dragRef.current = d;
-      setDrag(d);
-    }
+    const pending = dragRef.current;
+    if (!pending) return;
+    // promote to a real drag only once the pointer has moved
+    if (e.clientX === pending.startClientX) return;
+    const d = { ...pending, ms: canvasMs(e.clientX), bypass: e.shiftKey };
+    dragRef.current = d;
+    setDrag(d);
   };
 
   const handlePointerUp = (e: React.PointerEvent<HTMLCanvasElement>) => {
