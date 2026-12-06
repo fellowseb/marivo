@@ -6,6 +6,7 @@ import signal
 from bullmq import Job, Worker
 
 from process_script_text_files import process_script_text_files
+from trpc_client import TRPCClient
 from worker_logging import setup_logging
 
 setup_logging()
@@ -13,6 +14,34 @@ logger = logging.getLogger("worker.main")
 
 JOB_TIMEOUT_SECONDS = int(os.getenv("JOB_TIMEOUT_SECONDS", "600"))
 WORKER_CONCURRENCY = int(os.getenv("WORKER_CONCURRENCY", "2"))
+
+
+def _is_final_attempt(job: Job) -> bool:
+    attempts = (job.opts or {}).get("attempts") or 1
+    return job.attemptsMade >= attempts
+
+
+def _report_failure_api(job: Job, error: str) -> None:
+    """Best-effort: mark the import as failed in the API so the UI shows an
+    error state instead of being stuck on "Processing files" forever. The
+    in-processor handler covers exceptions raised inside the processor; this
+    one covers timeouts (and anything else escaping it)."""
+    import_id = (job.data or {}).get("importId")
+    if import_id is None:
+        return
+    try:
+        client = TRPCClient(
+            os.getenv("API_URL"), use_superjson=True, api_key=os.getenv("WORKER_API_KEY")
+        )
+        client.mutate(
+            "worker/plays.setScriptImportResult",
+            {"importId": import_id, "result": {"success": False, "error": error}},
+        )
+    except Exception:
+        logger.exception(
+            "could not report import failure to the API",
+            extra={"job_id": job.id, "import_id": import_id},
+        )
 
 
 async def process(job: Job, token: str) -> None:
@@ -32,6 +61,13 @@ async def process(job: Job, token: str) -> None:
                 "timeout_s": JOB_TIMEOUT_SECONDS,
             },
         )
+        # The processor never saw this timeout: report it ourselves so the
+        # import does not stay stuck in "processing_files" once retries are
+        # exhausted.
+        if _is_final_attempt(job):
+            _report_failure_api(
+                job, f"Processing timed out after {JOB_TIMEOUT_SECONDS}s"
+            )
         raise TimeoutError(
             f"job {job.id} exceeded timeout of {JOB_TIMEOUT_SECONDS}s"
         ) from None

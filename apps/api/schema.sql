@@ -182,6 +182,7 @@ CREATE TABLE script_imports (
     status                  script_import_status_enum   NOT NULL,
     files                   jsonb                NOT NULL,
     error                   varchar              ,
+    progress                smallint             NOT NULL DEFAULT 0 CHECK (progress BETWEEN 0 AND 100),
     result_script_id        integer              REFERENCES scripts(id) ON DELETE SET NULL,
     result_metadata_title   text              ,
     result_metadata_author  text              ,

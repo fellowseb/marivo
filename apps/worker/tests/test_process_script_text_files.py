@@ -53,10 +53,31 @@ def test_success_uploads_results_and_reports_success(mocks):
         os.path.join("imp-1", "result-lines.csv"),
         os.path.join("imp-1", "result-metadata.json"),
     ]
-    trpc.mutate.assert_called_once_with(
-        "worker/plays.setScriptImportResult",
-        {"importId": "imp-1", "result": {"success": True, "metadata": {"title": "A play"}}},
-    )
+    result_calls = [
+        c.args for c in trpc.mutate.call_args_list if c.args[0] == "worker/plays.setScriptImportResult"
+    ]
+    assert len(result_calls) == 1
+    _, payload = result_calls[0]
+    assert payload == {
+        "importId": "imp-1",
+        "result": {"success": True, "metadata": {"title": "A play"}},
+    }
+
+
+def test_success_reports_progress_stages(mocks):
+    trpc, _, _ = mocks
+    pstf.process_script_text_files(make_job())
+
+    progress_calls = [
+        c.args[1]["progress"]
+        for c in trpc.mutate.call_args_list
+        if c.args[0] == "worker/plays.setScriptImportProgress"
+    ]
+    # starts at 5, ends at 100, monotonically non-decreasing
+    assert progress_calls[0] == 5
+    assert progress_calls[-1] == 100
+    assert progress_calls == sorted(progress_calls)
+    assert all(c.args[1]["importId"] == "imp-1" for c in trpc.mutate.call_args_list)
 
 
 def test_failure_on_non_final_attempt_does_not_report(mocks):
@@ -66,7 +87,13 @@ def test_failure_on_non_final_attempt_does_not_report(mocks):
     with pytest.raises(RuntimeError, match="LLM exploded"):
         pstf.process_script_text_files(make_job(attempts=3, attempts_made=1))
 
-    trpc.mutate.assert_not_called()
+    # progress was reported, but no failure result on a non-final attempt
+    assert not any(
+        c.args[0] == "worker/plays.setScriptImportResult" for c in trpc.mutate.call_args_list
+    )
+    assert any(
+        c.args[0] == "worker/plays.setScriptImportProgress" for c in trpc.mutate.call_args_list
+    )
 
 
 def test_failure_on_final_attempt_reports_error_status(mocks):
@@ -76,9 +103,11 @@ def test_failure_on_final_attempt_reports_error_status(mocks):
     with pytest.raises(RuntimeError, match="LLM exploded"):
         pstf.process_script_text_files(make_job(attempts=3, attempts_made=3))
 
-    trpc.mutate.assert_called_once()
-    procedure, payload = trpc.mutate.call_args.args
-    assert procedure == "worker/plays.setScriptImportResult"
+    result_calls = [
+        c.args for c in trpc.mutate.call_args_list if c.args[0] == "worker/plays.setScriptImportResult"
+    ]
+    assert len(result_calls) == 1
+    procedure, payload = result_calls[0]
     assert payload["importId"] == "imp-1"
     assert payload["result"]["success"] is False
     assert "LLM exploded" in payload["result"]["error"]
@@ -88,7 +117,7 @@ def test_missing_import_id_raises_without_reporting(mocks):
     trpc, _, _ = mocks
     with pytest.raises(ValueError, match="importId"):
         pstf.process_script_text_files(make_job(data={"files": ["a.txt"]}))
-    trpc.mutate.assert_not_called()
+    trpc.mutate.assert_not_called()  # no progress either: import id is unknown
 
 
 def test_failure_report_error_is_swallowed(mocks):

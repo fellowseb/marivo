@@ -18,6 +18,7 @@ import { getStorage } from "../../infra/storage.ts";
 import { getMessageBroker } from "../../infra/message-broker.ts";
 import { ScriptRepository } from "../script/script.repository.ts";
 import { SetScriptImportResultUseCase } from "./set-script-import-result.use-case.ts";
+import { SetScriptImportProgressUseCase } from "./set-script-import-progress.use-case.ts";
 import CreatePlayFromImportUseCase from "./create-play-from-import.use-case.ts";
 import CreatePlayFromCollectionUseCase from "./create-play-from-collection.use-case.ts";
 import { GetAllScriptImportsUseCase } from "./get-all-script-imports.use-case.ts";
@@ -209,6 +210,13 @@ export const providers = {
       );
     },
   } as Provider<SetScriptImportResultUseCase>,
+  SetScriptImportProgressUseCase: {
+    instantiate({ req, sql }) {
+      const userContextService = new UserContextService(req);
+      const scriptImportsRepository = new ScriptImportsRepository(sql, userContextService);
+      return new SetScriptImportProgressUseCase(userContextService, scriptImportsRepository);
+    },
+  } as Provider<SetScriptImportProgressUseCase>,
   CreatePlayFromImportUseCase: {
     instantiate({ req, sql }) {
       const userContextService = new UserContextService(req);

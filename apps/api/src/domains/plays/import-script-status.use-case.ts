@@ -17,6 +17,8 @@ export const ImportScriptStatusUseCaseOutputSchema = z.discriminatedUnion("statu
       z.literal("error"),
     ]),
     error: z.string().nullable(),
+    /** Processing progress in percent (0-100). */
+    progress: z.number().int().min(0).max(100),
   }),
   z.object({
     id: z.string().length(36),

@@ -21,6 +21,11 @@ DEFAULT_PROMPT_PATH = os.path.join(
 # HTTP statuses (and transport errors) worth retrying
 TRANSIENT_STATUS_CODES = {429, 500, 502, 503, 504}
 MAX_COMPLETION_ATTEMPTS = 3
+
+# Hard per-request timeout for LLM calls: without it a hung API would block
+# the worker thread forever and the import would be stuck in
+# "processing_files" (the job-level timeout cannot interrupt the HTTP call).
+LLM_READ_TIMEOUT_SECONDS = float(os.getenv("LLM_READ_TIMEOUT_SECONDS", "300"))
 RETRY_BACKOFF_SECONDS = 1.0
 
 VALID_LINE_TYPES = {"heading", "chartext", "freetext"}
@@ -92,7 +97,14 @@ class MistralParser:
         self.model = os.getenv("MISTRAL_MODEL", DEFAULT_MODEL)
         self.prompt_path = prompt_path or os.getenv("IMPORT_SCRIPT_PROMPT_PATH") or DEFAULT_PROMPT_PATH
         self.breaker = breaker or CircuitBreaker()
-        self.http_client = httpx.Client(timeout=None)
+        self.http_client = httpx.Client(
+            timeout=httpx.Timeout(
+                connect=10.0,
+                read=LLM_READ_TIMEOUT_SECONDS,
+                write=30.0,
+                pool=10.0,
+            )
+        )
         self.client = Mistral(
             # `or None`: an empty key would produce an illegal "Bearer " header
             # (httpx LocalProtocolError); None lets the SDK skip the header,
@@ -231,7 +243,15 @@ class MistralParser:
         if problems:
             raise ParseError("invalid csv data: " + "; ".join(problems[:5]))
 
-    def parse_script(self, script_text, theatrical_genres, theatrical_periods):
+    def parse_script(
+        self,
+        script_text,
+        theatrical_genres,
+        theatrical_periods,
+        progress_cb=None,
+    ):
+        """Parse the script; progress_cb(fraction 0..1) is called after each
+        chunk so the caller can report a live progress percent."""
         if not script_text or not script_text.strip():
             raise ParseError("script text is empty")
         try:
@@ -278,6 +298,8 @@ class MistralParser:
 
                 all_csv_data += csv_data
                 all_metadata = metadata
+                if progress_cb is not None:
+                    progress_cb(chunk_count / len(chunks))
 
             all_csv_data = all_csv_data.replace('|""|', "||")
             all_csv_data = all_csv_data.replace('""', '"')

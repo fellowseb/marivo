@@ -59,7 +59,7 @@ describe("ImportScriptStatusUseCase", () => {
 
   it("non-reviewing status output validates", async () => {
     scriptImportsRepository.getScriptImportStatus.mockResolvedValue(
-      Result.ok({ id: IMPORT_ID, status: "processing_files", error: null }),
+      Result.ok({ id: IMPORT_ID, status: "processing_files", error: null, progress: 42 }),
     );
 
     const result = await useCase.execute({ importId: IMPORT_ID });
@@ -67,11 +67,12 @@ describe("ImportScriptStatusUseCase", () => {
     expect(result.isOk()).toBe(true);
     const parsed = ImportScriptStatusUseCaseOutputSchema.safeParse(result.dataOrThrow());
     expect(parsed.success).toBe(true);
+    expect(parsed.data).toMatchObject({ status: "processing_files", progress: 42 });
   });
 
   it("error status carries the failure reason", async () => {
     scriptImportsRepository.getScriptImportStatus.mockResolvedValue(
-      Result.ok({ id: IMPORT_ID, status: "error", error: "LLM request failed" }),
+      Result.ok({ id: IMPORT_ID, status: "error", error: "LLM request failed", progress: 100 }),
     );
 
     const result = await useCase.execute({ importId: IMPORT_ID });
@@ -79,7 +80,11 @@ describe("ImportScriptStatusUseCase", () => {
     expect(result.isOk()).toBe(true);
     const parsed = ImportScriptStatusUseCaseOutputSchema.safeParse(result.dataOrThrow());
     expect(parsed.success).toBe(true);
-    expect(parsed.data).toMatchObject({ status: "error", error: "LLM request failed" });
+    expect(parsed.data).toMatchObject({
+      status: "error",
+      error: "LLM request failed",
+      progress: 100,
+    });
   });
 
   it("returns failure when import not found", async () => {
