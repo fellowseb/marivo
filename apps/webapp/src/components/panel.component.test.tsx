@@ -6,9 +6,9 @@ import Panel from "./panel.component";
 describe("Panel collapse support (#253)", () => {
   afterEach(() => cleanup());
 
-  it("with onToggleCollapsed, the cross toggles collapse and hides content", () => {
+  it("docked mode: no cross, header click toggles collapse, triangle shows state", () => {
     const onToggleCollapsed = vi.fn();
-    const { rerender } = render(
+    const { container, rerender } = render(
       <Panel
         title="Playback"
         icon="navigate"
@@ -21,7 +21,13 @@ describe("Panel collapse support (#253)", () => {
       </Panel>,
     );
     expect(screen.getByText("panel body")).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "Collapse panel" }));
+    // no cross <button> in docked mode (the header div is the toggle)
+    expect(container.querySelectorAll("button").length).toBe(0);
+    // expanded: triangle points up
+    const header = container.querySelector('[class*="header"]')!;
+    expect(header.getAttribute("aria-expanded")).toBe("true");
+    expect(container.querySelector('[class*="triangleUp"]')).toBeTruthy();
+    fireEvent.click(header);
     expect(onToggleCollapsed).toHaveBeenCalledTimes(1);
     rerender(
       <Panel
@@ -36,7 +42,10 @@ describe("Panel collapse support (#253)", () => {
       </Panel>,
     );
     expect(screen.queryByText("panel body")).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: "Expand panel" }));
+    // collapsed: triangle points down (no rotation)
+    expect(container.querySelector('[class*="triangleUp"]')).toBeNull();
+    expect(container.querySelector('[class*="collapseTriangle"]')).toBeTruthy();
+    fireEvent.click(header);
     expect(onToggleCollapsed).toHaveBeenCalledTimes(2);
   });
 

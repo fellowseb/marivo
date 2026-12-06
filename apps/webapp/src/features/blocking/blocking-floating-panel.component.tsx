@@ -47,8 +47,10 @@ function BlockingFloatingPanel(props: BlockingFloatingPanelProps) {
   };
 
   const onPointerDown = (e: PointerEvent<HTMLDivElement>) => {
-    // only the title bar drags the panel
+    // only the title bar drags the panel; never swallow clicks on interactive
+    // elements inside the header (e.g. the close cross)
     if (e.button !== 0) return;
+    if ((e.target as HTMLElement).closest("button, a, input, select, textarea")) return;
     if (!(e.target as HTMLElement).closest('[class*="dragHandle"]')) return;
     const el = wrapperRef.current;
     if (!el) return;

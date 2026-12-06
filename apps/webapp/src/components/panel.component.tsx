@@ -9,7 +9,8 @@ interface PanelProps {
   icon: IconValue;
   closeLabel?: string;
   onClose?: () => void;
-  /** docked mode: the cross becomes a collapse/expand toggle; collapsed hides the content */
+  /** docked mode: no cross, the header itself toggles collapse/expand and
+      shows a triangle (up = expanded, down = collapsed) */
   collapsed?: boolean;
   onToggleCollapsed?: () => void;
   collapseLabel?: string;
@@ -31,21 +32,29 @@ function Panel(props: PropsWithChildren<PanelProps>) {
         className={classNames({
           [styles.header]: true,
           [styles.dragHandle]: props.headerRef !== undefined,
+          [styles.collapsibleHeader]: collapsible,
         })}
         ref={props.headerRef}
+        onClick={collapsible ? props.onToggleCollapsed : undefined}
+        role={collapsible ? "button" : undefined}
+        aria-expanded={collapsible ? !props.collapsed : undefined}
+        aria-label={
+          collapsible ? (props.collapsed ? props.expandLabel : props.collapseLabel) : undefined
+        }
+        title={
+          collapsible ? (props.collapsed ? props.expandLabel : props.collapseLabel) : undefined
+        }
       >
         <div className={styles.headerTitleIcon}>
           <Icon value={props.icon} mode="primary" size="small" />
           {props.title}
         </div>
         {collapsible ? (
-          <Button
-            icon="close"
-            variant="discrete"
-            ariaLabel={props.collapsed ? props.expandLabel : props.collapseLabel}
-            title={props.collapsed ? props.expandLabel : props.collapseLabel}
-            iconCustomClassNames={[styles.closeButton]}
-            onClick={props.onToggleCollapsed}
+          <Icon
+            value="triangleDown"
+            mode="primary"
+            size="small"
+            customClassNames={[styles.collapseTriangle, props.collapsed ? "" : styles.triangleUp]}
           />
         ) : (
           <Button
