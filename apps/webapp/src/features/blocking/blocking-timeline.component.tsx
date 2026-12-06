@@ -45,6 +45,8 @@ interface DragState {
   edge: "left" | "right";
   ms: number;
   bypass: boolean;
+  /** clientX at pointer-down: a click without movement must not resize */
+  startClientX: number;
 }
 
 /**
@@ -142,7 +144,13 @@ export function BlockingTimeline(props: BlockingTimelineProps) {
     }
     props.onSelectCue(hit.cue.id);
     if (hit.edge && hit.cue.editable) {
-      const d = { cueId: hit.cue.id, edge: hit.edge, ms: canvasMs(e.clientX), bypass: e.shiftKey };
+      const d = {
+        cueId: hit.cue.id,
+        edge: hit.edge,
+        ms: canvasMs(e.clientX),
+        bypass: e.shiftKey,
+        startClientX: e.clientX,
+      };
       dragRef.current = d;
       setDrag(d);
       canvas.setPointerCapture(e.pointerId);
@@ -151,7 +159,12 @@ export function BlockingTimeline(props: BlockingTimelineProps) {
 
   const handlePointerMove = (e: React.PointerEvent<HTMLCanvasElement>) => {
     if (dragRef.current) {
-      const d = { ...dragRef.current, ms: canvasMs(e.clientX), bypass: e.shiftKey };
+      const d = {
+        ...dragRef.current,
+        ms: canvasMs(e.clientX),
+        bypass: e.shiftKey,
+        startClientX: dragRef.current.startClientX,
+      };
       dragRef.current = d;
       setDrag(d);
     }
@@ -161,8 +174,10 @@ export function BlockingTimeline(props: BlockingTimelineProps) {
     const d = dragRef.current;
     dragRef.current = null;
     setDrag(null);
-    if (d) props.onCueResize(d.cueId, d.edge, d.ms, d.bypass);
-    void e;
+    // a click on a handle without any movement (0px drag) must NOT resize —
+    // the pointer-down position sits inside the handle zone, which would
+    // otherwise shrink the cue
+    if (d && e.clientX !== d.startClientX) props.onCueResize(d.cueId, d.edge, d.ms, d.bypass);
   };
 
   // hover tooltip: hit-test the lineAudio cues under the cursor (line band)

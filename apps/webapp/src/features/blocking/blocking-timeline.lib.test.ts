@@ -196,6 +196,20 @@ describe("cue math (#249)", () => {
     expect(resizeCueRight(track, "a", 9000, 500, false)).toBe(track);
   });
 
+  it("resizeCueRight/Left return the SAME track reference on a no-op (handle click without drag, or snapped back to the same grid cell)", () => {
+    const tid = movementTrackId("el-1");
+    const track = movementTrack("el-1", [cue("a", tid, 1000, 2000), cue("b", tid, 5000, 1000)]);
+    // identical target
+    expect(resizeCueRight(track, "a", 3000, 500, false)).toBe(track);
+    expect(resizeCueLeft(track, "a", 1000, 500, false)).toBe(track);
+    // off-grid targets that snap back to the current edge
+    expect(resizeCueRight(track, "a", 3100, 500, false)).toBe(track); // snaps to 3000
+    expect(resizeCueLeft(track, "a", 1100, 500, false)).toBe(track); // snaps to 1000
+    // a real change still returns a new track
+    expect(resizeCueRight(track, "a", 3600, 500, false)).not.toBe(track);
+    expect(resizeCueLeft(track, "a", 1400, 500, false)).not.toBe(track);
+  });
+
   it("resizeCueLeft clamps after the previous cue's end (no overlap)", () => {
     const tid = movementTrackId("el-1");
     const track = movementTrack("el-1", [cue("a", tid, 0, 2000), cue("b", tid, 5000, 2000)]);

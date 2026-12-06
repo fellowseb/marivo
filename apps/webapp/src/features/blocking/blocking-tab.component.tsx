@@ -241,6 +241,9 @@ function BlockingTab() {
       edge === "right"
         ? resizeCueRight(track, cueId, ms, TIMELINE_GRID_MS, bypass)
         : resizeCueLeft(track, cueId, ms, TIMELINE_GRID_MS, bypass);
+    // no-op resize (handle clicked without moving): same reference, don't
+    // commit — keeps the undo stack clean
+    if (next === track) return;
     stage.commit(updateTrack(stage.state, next));
   };
 

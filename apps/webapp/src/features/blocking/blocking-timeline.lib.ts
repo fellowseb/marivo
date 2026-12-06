@@ -318,6 +318,9 @@ export function resizeCueRight(
     if (newStart !== other.startMs) moved.set(other.id, newStart);
     cursor = newStart + other.durationMs;
   }
+  // no-op (handle clicked without dragging, or snapped back to the same grid
+  // cell): return the SAME reference so callers can skip committing
+  if (end === cue.startMs + cue.durationMs && moved.size === 0) return track;
   return {
     ...track,
     cues: track.cues.map((c) => {
@@ -351,6 +354,8 @@ export function resizeCueLeft(
     Math.max(prevEnd, snapMs(newStartMs, gridMs, bypass)),
     cue.startMs + cue.durationMs - MIN_CUE_MS,
   );
+  // no-op: same reference so callers can skip committing
+  if (start === cue.startMs) return track;
   return {
     ...track,
     cues: track.cues.map((c) =>
