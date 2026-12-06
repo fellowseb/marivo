@@ -51,6 +51,9 @@ export function BlockingToolbar() {
             icon: "layoutLeft",
             disabled: false,
             active: dockMode === "left",
+            iconOnly: true,
+            group: "panels-layout",
+            groupLabel: t("toolbar.panelsLayout"),
             onAction: () => setDockMode("left"),
           },
           {
@@ -59,6 +62,8 @@ export function BlockingToolbar() {
             icon: "layoutRight",
             disabled: false,
             active: dockMode === "right",
+            iconOnly: true,
+            group: "panels-layout",
             onAction: () => setDockMode("right"),
           },
           {
@@ -67,6 +72,8 @@ export function BlockingToolbar() {
             icon: "layoutFloat",
             disabled: false,
             active: dockMode === "float",
+            iconOnly: true,
+            group: "panels-layout",
             onAction: () => setDockMode("float"),
           },
           // per-panel show/hide only makes sense in floating mode, icon-only

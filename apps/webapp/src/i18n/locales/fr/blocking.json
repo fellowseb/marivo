@@ -145,7 +145,8 @@
     "navigate": "Naviguer",
     "dockLeft": "Ancrer les panneaux à gauche",
     "dockRight": "Ancrer les panneaux à droite",
-    "dockFloat": "Panneaux flottants"
+    "dockFloat": "Panneaux flottants",
+    "panelsLayout": "Mise en page des panneaux"
   },
   "panels": {
     "playback": "Lecture",

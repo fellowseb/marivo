@@ -145,7 +145,8 @@
     "navigate": "Navigate",
     "dockLeft": "Dock panels left",
     "dockRight": "Dock panels right",
-    "dockFloat": "Float panels"
+    "dockFloat": "Float panels",
+    "panelsLayout": "Panels layout"
   },
   "panels": {
     "playback": "Playback",

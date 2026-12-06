@@ -1,3 +1,4 @@
+import { Fragment } from "react";
 import styles from "./toolbar.module.css";
 import type { IconValue } from "./icon.component";
 import Icon from "./icon.component";
@@ -25,6 +26,7 @@ function ToolbarItem(props: ToolbarItemProps) {
       })}
       disabled={props.disabled}
       aria-pressed={props.active ?? false}
+      aria-label={props.label}
       title={props.tooltip ?? props.label}
       onClick={props.onAction}
     >
@@ -45,6 +47,10 @@ export interface ToolbarDefinition {
     active?: boolean;
     iconOnly?: boolean;
     tooltip?: string;
+    /** group consecutive items with the same group id (separator + a11y group) */
+    group?: string;
+    /** accessible label of the group, set on the group's first item */
+    groupLabel?: string;
     onAction: () => void;
   }[];
 }
@@ -54,22 +60,50 @@ export interface ToolbarProps {
 }
 
 function Toolbar(props: ToolbarProps) {
+  // group consecutive items sharing the same `group` id into a labelled
+  // group, with a visual separator before each group
+  const groups: { key: string; label?: string; items: ToolbarDefinition["items"] }[] = [];
+  for (const item of props.definition.items) {
+    const key = item.group ?? "";
+    const last = groups[groups.length - 1];
+    if (last && last.key === key) {
+      last.items.push(item);
+    } else {
+      groups.push({ key, label: item.group ? item.groupLabel : undefined, items: [item] });
+    }
+  }
   return (
     <div className={styles.container}>
-      {props.definition.items.map(
-        ({ id, label, icon, disabled, active, iconOnly, tooltip, onAction }) => (
-          <ToolbarItem
-            key={id}
-            label={label}
-            icon={icon}
-            disabled={disabled}
-            active={active}
-            iconOnly={iconOnly}
-            tooltip={tooltip}
-            onAction={onAction}
-          />
-        ),
-      )}
+      {groups.map((group, gi) => {
+        const items = group.items.map(
+          ({ id, label, icon, disabled, active, iconOnly, tooltip, onAction }) => (
+            <ToolbarItem
+              key={id}
+              label={label}
+              icon={icon}
+              disabled={disabled}
+              active={active}
+              iconOnly={iconOnly}
+              tooltip={tooltip}
+              onAction={onAction}
+            />
+          ),
+        );
+        return (
+          <Fragment key={gi}>
+            {gi > 0 && (group.label !== undefined || groups[gi - 1].label !== undefined) ? (
+              <span className={styles.separator} aria-hidden />
+            ) : null}
+            {group.label !== undefined ? (
+              <span className={styles.group} role="group" aria-label={group.label}>
+                {items}
+              </span>
+            ) : (
+              items
+            )}
+          </Fragment>
+        );
+      })}
     </div>
   );
 }

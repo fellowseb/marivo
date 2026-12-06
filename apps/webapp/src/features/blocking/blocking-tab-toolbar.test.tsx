@@ -18,11 +18,15 @@ describe("BlockingToolbar dock modes (#253)", () => {
     localStorage.clear();
   });
 
-  it("docked mode: dock actions present, no per-panel toggles; dock mode persisted", () => {
+  it("docked mode: dock actions in an icon-only 'Panels layout' group, no per-panel toggles; dock mode persisted", () => {
     renderToolbar();
-    expect(screen.getByRole("button", { name: "Dock panels left" })).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Dock panels right" })).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Float panels" })).toBeTruthy();
+    // the 3 dock actions are regrouped and icon-only
+    const group = screen.getByRole("group", { name: "Panels layout" });
+    for (const name of ["Dock panels left", "Dock panels right", "Float panels"]) {
+      const btn = screen.getByRole("button", { name });
+      expect(group.contains(btn)).toBe(true);
+      expect(btn.textContent?.trim()).toBe(""); // icon-only
+    }
     // no per-panel show/hide in docked mode
     expect(screen.queryByRole("button", { name: "Playback" })).toBeNull();
     // switch to left dock: persisted
