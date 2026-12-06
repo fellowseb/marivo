@@ -68,11 +68,11 @@ function renderTimeline(overrides: { playheadMs?: number } = {}) {
 describe("BlockingTimeline seek on click (#249)", () => {
   afterEach(() => cleanup());
 
-  // first track row spans y 62..82 (line band 24 + ruler 20 + group header 18).
+  // first track row spans y 20..40 (directly below the 20px ruler).
   // cue 9000..11000ms maps to x0 = 110 + 9000*890/12000 = 777.5, x1 = 925.8
   it("clicking a cue seeks the playhead AND selects the cue", () => {
     const { canvas, props } = renderTimeline();
-    fireEvent.pointerDown(canvas, { clientX: 850, clientY: 72, pointerId: 1 });
+    fireEvent.pointerDown(canvas, { clientX: 850, clientY: 30, pointerId: 1 });
     expect(props.onSelectCue).toHaveBeenCalledWith("cue-1");
     // seek ms = (850 - 110) / 890 * 12000
     expect(props.onSeek.mock.calls[0][0]).toBeCloseTo((740 / 890) * 12000, 5);
@@ -81,21 +81,21 @@ describe("BlockingTimeline seek on click (#249)", () => {
 
   it("clicking an empty part of a track row seeks and deselects the cue", () => {
     const { canvas, props } = renderTimeline();
-    fireEvent.pointerDown(canvas, { clientX: 300, clientY: 72, pointerId: 1 });
+    fireEvent.pointerDown(canvas, { clientX: 300, clientY: 30, pointerId: 1 });
     expect(props.onSelectCue).toHaveBeenCalledWith(null);
     expect(props.onSeek.mock.calls[0][0]).toBeCloseTo((190 / 890) * 12000, 5);
   });
 
   it("clicking the label gutter does not seek", () => {
     const { canvas, props } = renderTimeline();
-    fireEvent.pointerDown(canvas, { clientX: 50, clientY: 72, pointerId: 1 });
+    fireEvent.pointerDown(canvas, { clientX: 50, clientY: 30, pointerId: 1 });
     expect(props.onSeek).not.toHaveBeenCalled();
     expect(props.onSelectCue).toHaveBeenCalledWith(null);
   });
 
   it("seek is clamped to the timeline duration (last cue end = 11000)", () => {
     const { canvas, props } = renderTimeline();
-    fireEvent.pointerDown(canvas, { clientX: 990, clientY: 72, pointerId: 1 });
+    fireEvent.pointerDown(canvas, { clientX: 990, clientY: 30, pointerId: 1 });
     expect(props.onSeek).toHaveBeenCalledWith(11000);
   });
 });
@@ -106,15 +106,15 @@ describe("BlockingTimeline playhead drag (#249)", () => {
   // playheadMs=0 on window 0..12000, canvas 1000px, gutter 110 => playhead x=110
   it("dragging the red playhead line seeks smoothly on every move, and stops after release", () => {
     const { canvas, props } = renderTimeline();
-    fireEvent.pointerDown(canvas, { clientX: 112, clientY: 30, pointerId: 1 }); // on the line (hit zone 8px)
+    fireEvent.pointerDown(canvas, { clientX: 112, clientY: 10, pointerId: 1 }); // on the line (hit zone 8px)
     expect(props.onSeek).toHaveBeenCalledTimes(1);
     expect(props.onSeek.mock.calls[0][0]).toBeCloseTo((2 / 890) * 12000, 5);
     fireEvent.pointerMove(canvas, { clientX: 600, clientY: 30, pointerId: 1 });
     expect(props.onSeek).toHaveBeenCalledTimes(2);
     expect(props.onSeek.mock.calls[1][0]).toBeCloseTo((490 / 890) * 12000, 5);
-    fireEvent.pointerMove(canvas, { clientX: 300, clientY: 72, pointerId: 1 });
+    fireEvent.pointerMove(canvas, { clientX: 300, clientY: 30, pointerId: 1 });
     expect(props.onSeek).toHaveBeenCalledTimes(3);
-    fireEvent.pointerUp(canvas, { clientX: 300, clientY: 72, pointerId: 1 });
+    fireEvent.pointerUp(canvas, { clientX: 300, clientY: 30, pointerId: 1 });
     fireEvent.pointerMove(canvas, { clientX: 700, clientY: 30, pointerId: 1 });
     expect(props.onSeek).toHaveBeenCalledTimes(3); // released: no more dragging
   });
@@ -122,11 +122,11 @@ describe("BlockingTimeline playhead drag (#249)", () => {
   it("grabbing the playhead over a cue body drags the playhead, not the cue", () => {
     // playhead at 10000ms => x = 110 + 10000*890/12000 = 851.3, inside the cue body (777.5..925.8)
     const { canvas, props } = renderTimeline({ playheadMs: 10000 });
-    fireEvent.pointerDown(canvas, { clientX: 851, clientY: 72, pointerId: 1 });
-    fireEvent.pointerMove(canvas, { clientX: 400, clientY: 72, pointerId: 1 });
+    fireEvent.pointerDown(canvas, { clientX: 851, clientY: 30, pointerId: 1 });
+    fireEvent.pointerMove(canvas, { clientX: 400, clientY: 30, pointerId: 1 });
     expect(props.onSeek).toHaveBeenCalledTimes(2);
     expect(props.onSeek.mock.calls[1][0]).toBeCloseTo((290 / 890) * 12000, 5);
-    fireEvent.pointerUp(canvas, { clientX: 400, clientY: 72, pointerId: 1 });
+    fireEvent.pointerUp(canvas, { clientX: 400, clientY: 30, pointerId: 1 });
     expect(props.onCueResize).not.toHaveBeenCalled();
   });
 
@@ -146,11 +146,11 @@ describe("BlockingTimeline playhead drag (#249)", () => {
   it("grabbing a cue handle does NOT seek (no timestamp change) and drags resize the cue", () => {
     // playhead at 0 (x=110); left handle zone of cue 9000..11000ms: [773.5, 785.5]
     const { canvas, props } = renderTimeline();
-    fireEvent.pointerDown(canvas, { clientX: 780, clientY: 72, pointerId: 1 });
+    fireEvent.pointerDown(canvas, { clientX: 780, clientY: 30, pointerId: 1 });
     expect(props.onSeek).not.toHaveBeenCalled(); // handle grab must not move the playhead
-    fireEvent.pointerMove(canvas, { clientX: 900, clientY: 72, pointerId: 1 });
+    fireEvent.pointerMove(canvas, { clientX: 900, clientY: 30, pointerId: 1 });
     expect(props.onSeek).not.toHaveBeenCalled(); // no playhead drag while resizing
-    fireEvent.pointerUp(canvas, { clientX: 900, clientY: 72, pointerId: 1 });
+    fireEvent.pointerUp(canvas, { clientX: 900, clientY: 30, pointerId: 1 });
     expect(props.onCueResize).toHaveBeenCalledTimes(1);
     expect(props.onCueResize.mock.calls[0][0]).toBe("cue-1");
     expect(props.onCueResize.mock.calls[0][1]).toBe("left");

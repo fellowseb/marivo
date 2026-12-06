@@ -15,10 +15,7 @@ import styles from "./blocking-timeline.module.css";
 
 const TRACK_HEIGHT_PX = 20;
 const RULER_HEIGHT_PX = 20;
-const GROUP_HEADER_PX = 18;
-/** band above the ruler where line labels are drawn */
-const LINE_BAND_PX = 24;
-/** left gutter with group + track labels, in px */
+/** left gutter with track labels, in px */
 const LABEL_GUTTER_PX = 110;
 /** below this cue width (px), the label is hidden */
 const MIN_LABEL_PX = 48;
@@ -41,7 +38,7 @@ interface BlockingTimelineProps {
   /** visible time window — only cues intersecting it are drawn (perf) */
   windowStartMs: number;
   windowEndMs: number;
-  /** line labels keyed by line id, drawn on the line band at their lineAudio cue position */
+  /** line labels keyed by line id, drawn ON the lineAudio tracks at their cue position */
   lineLabels?: Map<string, { text: string; speaker: string | null }>;
   /** ref to the horizontal scroller, synced with the script strip */
   scrollRef?: React.RefObject<HTMLDivElement | null>;
@@ -58,9 +55,11 @@ interface DragState {
 }
 
 /**
- * Timeline (#249): two track groups (Lines, Movements), one track per subject
- * with its label in a left gutter, cues as rectangles on a raw 2D canvas.
- * Click a cue to select it (inspector panel); each editable cue has visible
+ * Timeline (#249): one track per subject with its label in a left gutter —
+ * lineAudio tracks first, then movement tracks, no group headers — with cues
+ * as rectangles on a raw 2D canvas; line texts are drawn on the lineAudio
+ * cues themselves (ellipsis-truncated). Click a cue to select it (inspector
+ * panel); each editable cue has visible
  * handles at its left/right ends — drag one to resize (snapped to the grid
  * unless Shift is held). The canvas is
  * viewport-sized (never the whole timeline) and only the window around the
@@ -75,25 +74,18 @@ export function BlockingTimeline(props: BlockingTimelineProps) {
   const [drag, setDrag] = useState<DragState | null>(null);
   const dragRef = useRef<DragState | null>(null);
 
-  // group tracks: Lines (lineAudio) first, then Movements
-  const groups: { kind: Track["kind"]; label: string; tracks: Track[] }[] = [
-    {
-      kind: "lineAudio",
-      label: t("timeline.groupLines"),
-      tracks: props.tracks.filter((tr) => tr.kind === "lineAudio"),
-    },
-    {
-      kind: "movement",
-      label: t("timeline.groupMovements"),
-      tracks: props.tracks.filter((tr) => tr.kind === "movement"),
-    },
+  // order the tracks: Lines (lineAudio) first, then Movements — no group
+  // header lines, rows sit directly below the ruler
+  const groups: { kind: Track["kind"]; tracks: Track[] }[] = [
+    { kind: "lineAudio", tracks: props.tracks.filter((tr) => tr.kind === "lineAudio") },
+    { kind: "movement", tracks: props.tracks.filter((tr) => tr.kind === "movement") },
   ].filter((g) => g.tracks.length > 0);
 
-  // row y-offset of each track within the canvas (below line band + ruler)
+  // row y-offset of each track within the canvas (directly below the ruler —
+  // no group header lines)
   const trackRowY = (trackId: string): number => {
-    let y = LINE_BAND_PX + RULER_HEIGHT_PX;
+    let y = RULER_HEIGHT_PX;
     for (const group of groups) {
-      y += GROUP_HEADER_PX;
       for (const track of group.tracks) {
         if (track.id === trackId) return y;
         y += TRACK_HEIGHT_PX;
@@ -236,7 +228,8 @@ export function BlockingTimeline(props: BlockingTimelineProps) {
     if (d && e.clientX !== d.startClientX) props.onCueResize(d.cueId, d.edge, d.ms, d.bypass);
   };
 
-  // hover tooltip: hit-test the lineAudio cues under the cursor (line band)
+  // hover tooltip: hit-test the lineAudio cues under the cursor (on their
+  // track rows, below the ruler)
   const handleMouseMove = (e: React.MouseEvent<HTMLDivElement>) => {
     const container = containerRef.current;
     const canvas = canvasRef.current;
@@ -248,7 +241,12 @@ export function BlockingTimeline(props: BlockingTimelineProps) {
     const containerRect = container.getBoundingClientRect();
     const x = e.clientX - canvasRect.left;
     const y = e.clientY - canvasRect.top;
-    if (y < 0 || y > LINE_BAND_PX || x < LABEL_GUTTER_PX || x > canvasRect.width) {
+    if (
+      y < RULER_HEIGHT_PX ||
+      y > canvasRect.height ||
+      x < LABEL_GUTTER_PX ||
+      x > canvasRect.width
+    ) {
       setTooltip(null);
       return;
     }
@@ -274,9 +272,7 @@ export function BlockingTimeline(props: BlockingTimelineProps) {
     const viewWidth = scroller?.clientWidth ?? 800;
     const width = Math.min(Math.max(50, Math.floor(viewWidth)), MAX_CANVAS_WIDTH_PX);
     const height =
-      LINE_BAND_PX +
-      RULER_HEIGHT_PX +
-      groups.reduce((acc, g) => acc + GROUP_HEADER_PX + g.tracks.length * TRACK_HEIGHT_PX, 0);
+      RULER_HEIGHT_PX + groups.reduce((acc, g) => acc + g.tracks.length * TRACK_HEIGHT_PX, 0);
     canvas.width = width;
     canvas.height = height;
     const ctx = canvas.getContext("2d");
@@ -301,35 +297,9 @@ export function BlockingTimeline(props: BlockingTimelineProps) {
     ctx.lineTo(LABEL_GUTTER_PX + 0.5, height);
     ctx.stroke();
 
-    // line labels in the band ABOVE the ruler, each at its lineAudio cue's
-    // position; truncated with an ellipsis to the cue width, hidden when too
-    // narrow, capped at MAX_LABEL_PX
-    ctx.fillStyle = textColor;
-    ctx.font = "14px sans-serif";
-    for (const group of groups) {
-      for (const track of group.tracks) {
-        if (track.kind !== "lineAudio" || !props.lineLabels) continue;
-        for (const cue of track.cues) {
-          if (cue.startMs >= endMs || cue.startMs + cue.durationMs <= startMs) continue;
-          const label = props.lineLabels.get(cue.data?.lineId as string);
-          if (!label) continue;
-          const x = toX(cue.startMs);
-          const cueW = Math.max(4, cue.durationMs * pxPerMs);
-          const labelW = Math.min(cueW - 4, MAX_LABEL_PX);
-          if (labelW < MIN_LABEL_PX - 4) continue;
-          let text = label.text;
-          while (text.length > 1 && ctx.measureText(text + "…").width > labelW) {
-            text = text.slice(0, -1);
-          }
-          if (text !== label.text) text += "…";
-          ctx.fillText(text, x + 2, 17);
-        }
-      }
-    }
-
-    // ruler with grid marks (below the line band, time area only); the grid
-    // step follows the zoom so marks stay readable, but text labels are
-    // always whole seconds, whatever the resolution
+    // ruler with grid marks at the TOP (time area only); the grid step
+    // follows the zoom so marks stay readable, but text labels are always
+    // whole seconds, whatever the resolution
     ctx.strokeStyle = "#888";
     ctx.fillStyle = "#888";
     ctx.font = "10px sans-serif";
@@ -338,22 +308,19 @@ export function BlockingTimeline(props: BlockingTimelineProps) {
     for (let ms = firstGrid; ms <= endMs; ms += gridStep) {
       const x = toX(ms);
       ctx.beginPath();
-      ctx.moveTo(x, LINE_BAND_PX + RULER_HEIGHT_PX - 6);
-      ctx.lineTo(x, LINE_BAND_PX + RULER_HEIGHT_PX);
+      ctx.moveTo(x, RULER_HEIGHT_PX - 6);
+      ctx.lineTo(x, RULER_HEIGHT_PX);
       ctx.stroke();
       if (ms % 1000 === 0 && ms >= 0) {
-        ctx.fillText(`${ms / 1000}s`, x + 2, LINE_BAND_PX + 10);
+        ctx.fillText(`${ms / 1000}s`, x + 2, 10);
       }
     }
 
-    // group headers + track rows + cues (only cues inside the window are painted)
-    let y = LINE_BAND_PX + RULER_HEIGHT_PX;
-    ctx.font = "bold 10px sans-serif";
+    // track rows + cues, directly below the ruler (no group header lines);
+    // only cues inside the window are painted
+    let y = RULER_HEIGHT_PX;
+    ctx.font = "11px sans-serif";
     for (const group of groups) {
-      ctx.fillStyle = textColor;
-      ctx.fillText(group.label.toUpperCase(), 4, y + 12);
-      y += GROUP_HEADER_PX;
-      ctx.font = "11px sans-serif";
       for (const track of group.tracks) {
         // track row background
         ctx.fillStyle = "#DEDEDE";
@@ -373,6 +340,27 @@ export function BlockingTimeline(props: BlockingTimelineProps) {
           const w = Math.max(2, cue.durationMs * pxPerMs);
           ctx.fillStyle = track.color;
           ctx.fillRect(x0, y + 4, w, TRACK_HEIGHT_PX - 10);
+          // line text ON the lineAudio cue itself: ellipsis-truncated to the
+          // cue width, hidden when too narrow, capped at MAX_LABEL_PX
+          if (cue.kind === "lineAudio" && props.lineLabels) {
+            const label = props.lineLabels.get(cue.data?.lineId as string);
+            if (label) {
+              const labelW = Math.min(w - 4, MAX_LABEL_PX);
+              if (labelW >= MIN_LABEL_PX - 4) {
+                ctx.font = "10px sans-serif";
+                ctx.fillStyle = "#ffffff";
+                let text = label.text;
+                while (text.length > 1 && ctx.measureText(text + "…").width > labelW) {
+                  text = text.slice(0, -1);
+                }
+                if (text !== label.text) text += "…";
+                ctx.textBaseline = "middle";
+                ctx.fillText(text, x0 + 2, y + 4 + (TRACK_HEIGHT_PX - 10) / 2);
+                ctx.textBaseline = "alphabetic";
+                ctx.font = "11px sans-serif";
+              }
+            }
+          }
           // drag preview: the cue resized to the drag position; the handles
           // follow the previewed ends. The preview is NOT grid-snapped
           // (bypass=true) so the dragged edge stays exactly under the cursor;
