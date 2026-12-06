@@ -101,7 +101,7 @@ def test_failure_on_final_attempt_reports_error_status(mocks):
     parser.parse_script.side_effect = RuntimeError("LLM exploded")
 
     with pytest.raises(RuntimeError, match="LLM exploded"):
-        pstf.process_script_text_files(make_job(attempts=3, attempts_made=3))
+        pstf.process_script_text_files(make_job(attempts=3, attempts_made=2))
 
     result_calls = [
         c.args for c in trpc.mutate.call_args_list if c.args[0] == "worker/plays.setScriptImportResult"
@@ -111,6 +111,16 @@ def test_failure_on_final_attempt_reports_error_status(mocks):
     assert payload["importId"] == "imp-1"
     assert payload["result"]["success"] is False
     assert "LLM exploded" in payload["result"]["error"]
+
+
+def test_is_final_attempt_boundary_regression(mocks):
+    # BullMQ increments attemptsMade after a failure, so during the final
+    # run attemptsMade == attempts - 1 (#257): the old `>= attempts` check
+    # never fired and the failure was never reported.
+    assert pstf._is_final_attempt(make_job(attempts=3, attempts_made=0)) is False
+    assert pstf._is_final_attempt(make_job(attempts=3, attempts_made=1)) is False
+    assert pstf._is_final_attempt(make_job(attempts=3, attempts_made=2)) is True
+    assert pstf._is_final_attempt(make_job(attempts=1, attempts_made=0)) is True
 
 
 def test_missing_import_id_raises_without_reporting(mocks):
@@ -127,7 +137,7 @@ def test_failure_report_error_is_swallowed(mocks):
 
     # original error still propagates, reporting failure must not mask it
     with pytest.raises(RuntimeError, match="LLM exploded"):
-        pstf.process_script_text_files(make_job(attempts=1, attempts_made=1))
+        pstf.process_script_text_files(make_job(attempts=1, attempts_made=0))
 
 
 def test_temp_dir_is_cleaned_up_on_failure(mocks):

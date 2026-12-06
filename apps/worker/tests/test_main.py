@@ -47,7 +47,7 @@ def test_process_raises_timeout_error_when_processor_hangs():
 def test_process_timeout_on_final_attempt_reports_failure_to_api():
     # regression #255: a timeout escapes the processor, so without this the
     # import stays stuck in "processing_files" forever
-    job = make_job(attempts=3, attempts_made=3)
+    job = make_job(attempts=3, attempts_made=2)  # final run: attemptsMade == attempts - 1
 
     def slow(_job):
         time.sleep(5)
@@ -63,6 +63,13 @@ def test_process_timeout_on_final_attempt_reports_failure_to_api():
     args = report.call_args.args
     assert args[0] is job
     assert "timed out" in args[1]
+
+
+def test_is_final_attempt_boundary_regression():
+    # #257: BullMQ increments attemptsMade after a failure, so the final run
+    # has attemptsMade == attempts - 1
+    assert worker_main._is_final_attempt(make_job(attempts=3, attempts_made=1)) is False
+    assert worker_main._is_final_attempt(make_job(attempts=3, attempts_made=2)) is True
 
 
 def test_report_failure_api_calls_set_script_import_result():

@@ -17,8 +17,11 @@ WORKER_CONCURRENCY = int(os.getenv("WORKER_CONCURRENCY", "2"))
 
 
 def _is_final_attempt(job: Job) -> bool:
+    # BullMQ increments attemptsMade AFTER a failed attempt (its retry
+    # decision is `attemptsMade + 1 < attempts`), so during the final run
+    # attemptsMade == attempts - 1 (#257).
     attempts = (job.opts or {}).get("attempts") or 1
-    return job.attemptsMade >= attempts
+    return job.attemptsMade + 1 >= attempts
 
 
 def _report_failure_api(job: Job, error: str) -> None:

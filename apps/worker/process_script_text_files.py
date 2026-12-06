@@ -19,8 +19,11 @@ parser = MistralParser()
 
 
 def _is_final_attempt(job: Job) -> bool:
+    # BullMQ increments attemptsMade AFTER a failed attempt (its retry
+    # decision is `attemptsMade + 1 < attempts`), so during the final run
+    # attemptsMade == attempts - 1 (#257).
     attempts = (job.opts or {}).get("attempts") or 1
-    return job.attemptsMade >= attempts
+    return job.attemptsMade + 1 >= attempts
 
 
 def _report_failure(client: TRPCClient, import_id: str, error: str) -> None:
