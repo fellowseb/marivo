@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, afterEach } from "vitest";
+import { createRef } from "react";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import Panel from "./panel.component";
 
@@ -37,6 +38,18 @@ describe("Panel collapse support (#253)", () => {
     expect(screen.queryByText("panel body")).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Expand panel" }));
     expect(onToggleCollapsed).toHaveBeenCalledTimes(2);
+  });
+
+  it("passes headerRef to the header and marks it as drag handle (floating mode)", () => {
+    const ref = createRef<HTMLDivElement>();
+    const { container } = render(
+      <Panel title="Playback" icon="navigate" headerRef={ref} onClose={() => {}}>
+        <div>body</div>
+      </Panel>,
+    );
+    expect(ref.current).toBeTruthy();
+    expect(ref.current?.className).toContain("dragHandle");
+    expect(container.querySelector('[class*="dragHandle"]')).toBe(ref.current);
   });
 
   it("without onToggleCollapsed, the cross calls onClose (floating mode)", () => {

@@ -1,3 +1,4 @@
+import { type Ref } from "react";
 import { useTranslation } from "react-i18next";
 import Button from "../../components/button.component";
 import Panel from "../../components/panel.component";
@@ -25,6 +26,8 @@ interface BlockingCuesPanelProps {
   /** docked mode: collapsed state + toggle (cross collapses instead of closing) */
   collapsed?: boolean;
   onToggleCollapsed?: () => void;
+  /** set on the Panel header, used as drag handle by floating panels */
+  headerRef?: Ref<HTMLDivElement>;
 }
 
 /**
@@ -58,6 +61,7 @@ export function BlockingCuesPanel(props: BlockingCuesPanelProps) {
       onClose={props.onClose}
       collapsed={props.collapsed}
       onToggleCollapsed={props.onToggleCollapsed}
+      headerRef={props.headerRef}
       collapseLabel={t("panels.collapsePanel")}
       expandLabel={t("panels.expandPanel")}
     >

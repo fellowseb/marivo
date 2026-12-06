@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode, type Ref } from "react";
 import { useTranslation } from "react-i18next";
 import Button from "../../components/button.component";
 import Icon from "../../components/icon.component";
@@ -62,6 +62,8 @@ interface BlockingStageDirectionsPanelProps {
   /** docked mode: collapsed state + toggle (cross collapses instead of closing) */
   collapsed?: boolean;
   onToggleCollapsed?: () => void;
+  /** set on the Panel header, used as drag handle by floating panels */
+  headerRef?: Ref<HTMLDivElement>;
 }
 
 type Tab = "characters" | "props";
@@ -529,6 +531,7 @@ export function BlockingStageDirectionsPanel(props: BlockingStageDirectionsPanel
         onClose={props.onClose}
         collapsed={props.collapsed}
         onToggleCollapsed={props.onToggleCollapsed}
+        headerRef={props.headerRef}
         collapseLabel={t("panels.collapsePanel")}
         expandLabel={t("panels.expandPanel")}
       >
