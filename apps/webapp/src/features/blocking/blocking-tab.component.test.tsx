@@ -93,8 +93,10 @@ describe("BlockingTab layout (issue #215)", () => {
     expect(screen.getByRole("button", { name: "Play" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Stop" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Jump to line" })).toBeTruthy();
-    // current timestamp on its own line in the playback panel
-    expect(screen.getByText("t = 0s")).toBeTruthy();
+    // current timestamp on its own line in the playback panel, at
+    // centisecond precision, editable (#249)
+    const ts = screen.getByLabelText("Current timestamp in seconds") as HTMLInputElement;
+    expect(ts.value).toBe("0.00");
     // timeline canvas (labels are drawn on the canvas, not in the DOM)
     expect(screen.getByLabelText("Timeline")).toBeTruthy();
     // cues panel is shown by default; with nothing selected, Add is disabled

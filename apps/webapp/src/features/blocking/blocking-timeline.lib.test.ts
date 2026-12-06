@@ -11,6 +11,7 @@ import {
   easeInOut,
   estimateLineDurationMs,
   generateKeyframes,
+  gridMsForZoom,
   lerpAngleDeg,
   lerpPose,
   msAtCanvasX,
@@ -421,6 +422,18 @@ describe("moveCueEndpoint (#249)", () => {
     // range unchanged
     expect(moved.cues[0].startMs).toBe(0);
     expect(moved.cues[0].durationMs).toBe(2000);
+  });
+});
+
+describe("gridMsForZoom (#249)", () => {
+  it("keeps grid marks ~25px+ apart at every zoom level", () => {
+    expect(gridMsForZoom(0.05)).toBe(500); // default zoom: unchanged 500ms grid
+    expect(gridMsForZoom(0.005)).toBe(5000);
+    expect(gridMsForZoom(0.2)).toBe(250);
+    expect(gridMsForZoom(1)).toBe(25);
+    // zoomed all the way in: 10ms = 1/100th of a second precision
+    expect(gridMsForZoom(4)).toBe(10);
+    expect(gridMsForZoom(100)).toBe(10); // clamped to the finest step
   });
 });
 

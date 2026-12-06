@@ -4,7 +4,10 @@
     "pause": "Pause",
     "stop": "Stop",
     "jumpToLine": "Jump to line",
-    "timestamp": "t = {{seconds}}s"
+    "timestamp": "t =",
+    "timestampInput": "Current timestamp in seconds",
+    "resolution": "Resolution",
+    "msPerPx": "{{ms}} ms/px"
   },
   "tracks": {
     "lineAudio": "Line audio",

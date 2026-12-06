@@ -36,6 +36,8 @@ interface BlockingTimelineProps {
   onCueResize: (cueId: string, edge: "left" | "right", ms: number, bypass: boolean) => void;
   /** pointer-down anywhere in the time area: seek the playhead to that timestamp */
   onSeek?: (ms: number) => void;
+  /** snap/ruler grid step in ms, adapted to the current zoom (resolution) */
+  gridMs?: number;
   /** visible time window — only cues intersecting it are drawn (perf) */
   windowStartMs: number;
   windowEndMs: number;
@@ -325,11 +327,13 @@ export function BlockingTimeline(props: BlockingTimelineProps) {
       }
     }
 
-    // ruler with grid marks (below the line band, time area only)
+    // ruler with grid marks (below the line band, time area only); the grid
+    // step follows the zoom so marks stay readable, and labels go down to
+    // centiseconds when zoomed in
     ctx.strokeStyle = "#888";
     ctx.fillStyle = "#888";
     ctx.font = "10px sans-serif";
-    const gridStep = TIMELINE_GRID_MS;
+    const gridStep = props.gridMs ?? TIMELINE_GRID_MS;
     const firstGrid = Math.ceil(startMs / gridStep) * gridStep;
     for (let ms = firstGrid; ms <= endMs; ms += gridStep) {
       const x = toX(ms);
@@ -337,8 +341,10 @@ export function BlockingTimeline(props: BlockingTimelineProps) {
       ctx.moveTo(x, LINE_BAND_PX + RULER_HEIGHT_PX - 6);
       ctx.lineTo(x, LINE_BAND_PX + RULER_HEIGHT_PX);
       ctx.stroke();
-      if (ms % 1000 === 0 && ms >= 0) {
-        ctx.fillText(`${Math.round(ms / 1000)}s`, x + 2, LINE_BAND_PX + 10);
+      if (ms >= 0) {
+        const label =
+          ms % 1000 === 0 ? `${ms / 1000}s` : gridStep < 1000 ? `${(ms / 1000).toFixed(2)}s` : null;
+        if (label) ctx.fillText(label, x + 2, LINE_BAND_PX + 10);
       }
     }
 
@@ -378,8 +384,8 @@ export function BlockingTimeline(props: BlockingTimelineProps) {
           if (drag && drag.cueId === cue.id) {
             const previewTrack =
               drag.edge === "right"
-                ? resizeCueRight(track, cue.id, drag.ms, TIMELINE_GRID_MS, true)
-                : resizeCueLeft(track, cue.id, drag.ms, TIMELINE_GRID_MS, true);
+                ? resizeCueRight(track, cue.id, drag.ms, gridStep, true)
+                : resizeCueLeft(track, cue.id, drag.ms, gridStep, true);
             const previewCue = previewTrack.cues.find((c) => c.id === cue.id);
             if (previewCue) {
               ctx.fillStyle = "rgba(239, 68, 68, 0.45)";
@@ -435,6 +441,7 @@ export function BlockingTimeline(props: BlockingTimelineProps) {
     props.playheadMs,
     props.windowStartMs,
     props.windowEndMs,
+    props.gridMs,
     props.lineLabels,
     props.selectedCueId,
     drag,

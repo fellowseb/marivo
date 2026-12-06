@@ -4,7 +4,10 @@
     "pause": "Pause",
     "stop": "Stop",
     "jumpToLine": "Aller à la réplique",
-    "timestamp": "t = {{seconds}} s"
+    "timestamp": "t =",
+    "timestampInput": "Horodatage courant en secondes",
+    "resolution": "Résolution",
+    "msPerPx": "{{ms}} ms/px"
   },
   "tracks": {
     "lineAudio": "Audio des répliques",

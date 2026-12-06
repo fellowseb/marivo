@@ -35,6 +35,7 @@ import {
   addMovementCue,
   buildLineTracks,
   buildMovementTracks,
+  gridMsForZoom,
   moveCueEndpoint,
   movementPoseAtTime,
   movementTrackId,
@@ -45,7 +46,7 @@ import {
 } from "./blocking-timeline.lib";
 import { CUE_KIND_COLORS, type MovementCueData, type Track } from "./blocking.models";
 import type { StagePlanState } from "./stage-plan.models";
-import { PRELOAD_MS, TIMELINE_GRID_MS, TIMELINE_PX_PER_MS } from "./blocking.config";
+import { PRELOAD_MS, TIMELINE_PX_PER_MS, TIMELINE_ZOOM_LEVELS } from "./blocking.config";
 import styles from "./blocking-tab.module.css";
 
 /**
@@ -62,6 +63,10 @@ function BlockingTab() {
   const [playing, setPlaying] = useState(false);
   // viewport width of the timeline scroller, to derive the centered window
   const [tracksViewportPx, setTracksViewportPx] = useState(800);
+  // timeline resolution (zoom) in px per ms; the snap grid adapts to it, so
+  // zooming in reaches the 10ms (1/100th of a second) precision
+  const [pxPerMs, setPxPerMs] = useState(TIMELINE_PX_PER_MS);
+  const gridMs = useMemo(() => gridMsForZoom(pxPerMs), [pxPerMs]);
   const lineScrollRef = useRef<HTMLDivElement>(null);
   const tracksScrollRef = useRef<HTMLDivElement>(null);
 
@@ -145,12 +150,12 @@ function BlockingTab() {
   // never paints an off-center playhead for one frame — that intermediate
   // paint was the "red line jumps a few pixels" on every tick/drag move.
   const viewWindow = useMemo(() => {
-    const visibleMs = tracksViewportPx / TIMELINE_PX_PER_MS;
+    const visibleMs = tracksViewportPx / pxPerMs;
     const half = visibleMs / 2;
     // never clamped: the playhead is always drawn at the exact center,
     // leaving empty canvas on the left at the start / right at the end
     return { startMs: playheadMs - half, endMs: playheadMs + half };
-  }, [playheadMs, tracksViewportPx]);
+  }, [playheadMs, tracksViewportPx, pxPerMs]);
 
   // track the timeline scroller's width
   useEffect(() => {
@@ -170,11 +175,11 @@ function BlockingTab() {
   // the strip has a 50% left padding, so scrollLeft = playheadX centers it
   // (the tracks canvas is viewport-sized and never scrolls; scrollbars hidden)
   useEffect(() => {
-    const targetLeft = playheadMs * TIMELINE_PX_PER_MS;
+    const targetLeft = playheadMs * pxPerMs;
     for (const el of [tracksScrollRef.current, lineScrollRef.current]) {
       if (el) el.scrollLeft = targetLeft;
     }
-  }, [playheadMs, totalMs, tracks.length]);
+  }, [playheadMs, totalMs, tracks.length, pxPerMs]);
 
   // per-line start/duration on the line-audio tracks, for the one-line strip
   const stripLines = useMemo(() => {
@@ -268,8 +273,8 @@ function BlockingTab() {
     if (!track || track.kind !== "movement") return;
     const next =
       edge === "right"
-        ? resizeCueRight(track, cueId, ms, TIMELINE_GRID_MS, bypass)
-        : resizeCueLeft(track, cueId, ms, TIMELINE_GRID_MS, bypass);
+        ? resizeCueRight(track, cueId, ms, gridMs, bypass)
+        : resizeCueLeft(track, cueId, ms, gridMs, bypass);
     // no-op resize (handle clicked without moving): same reference, don't
     // commit — keeps the undo stack clean
     if (next === track) return;
@@ -455,6 +460,7 @@ function BlockingTab() {
             onSelectCue={setSelectedCueId}
             onCueResize={handleCueResize}
             onSeek={handleSeek}
+            gridMs={gridMs}
             windowStartMs={viewWindow.startMs}
             lineLabels={lineLabels}
             windowEndMs={viewWindow.endMs}
@@ -493,6 +499,10 @@ function BlockingTab() {
             onPlayPause={handlePlayPause}
             onStop={handleStop}
             onJumpToLine={handleJumpToLine}
+            onSeek={handleSeek}
+            pxPerMs={pxPerMs}
+            zoomLevels={TIMELINE_ZOOM_LEVELS}
+            onZoomChange={setPxPerMs}
             disabled={focusMovementCue !== null}
             onClose={() => setShowPlaybackPanel(false)}
           />

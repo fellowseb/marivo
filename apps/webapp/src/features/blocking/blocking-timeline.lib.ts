@@ -584,6 +584,16 @@ export function snapMs(valueMs: number, gridMs: number, bypass: boolean): number
 }
 
 /**
+ * Snap/grid step (ms) for a given zoom (px per ms), so grid marks stay
+ * ~25px+ apart on the ruler. At the default 0.05 px/ms this is 500ms; zoomed
+ * all the way in (4 px/ms) it goes down to 10ms = 1/100th of a second.
+ */
+export function gridMsForZoom(pxPerMs: number): number {
+  const steps = [10, 25, 50, 100, 250, 500, 1000, 2500, 5000, 10000, 30000, 60000];
+  return steps.find((s) => s * pxPerMs >= 25) ?? 60000;
+}
+
+/**
  * Visible time window from a horizontal scroll position, expanded by the
  * preload margin on both sides. Used to render only what's near the viewport.
  */
