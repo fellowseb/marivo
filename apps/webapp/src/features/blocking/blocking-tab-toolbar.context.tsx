@@ -93,7 +93,19 @@ export function BlockingTabToolbarContextProvider(props: PropsWithChildren) {
       ...prev,
       collapsed: { ...prev.collapsed, [id]: !prev.collapsed[id] },
     }));
-  const setDockMode = (dockMode: PanelsDockMode) => setLayout((prev) => ({ ...prev, dockMode }));
+  const setDockMode = (dockMode: PanelsDockMode) =>
+    setLayout((prev) => ({
+      ...prev,
+      dockMode,
+      // docking re-shows every panel: panels hidden in floating mode come
+      // back in the dock (in the dock there are no per-panel hide actions)
+      visible:
+        dockMode === "float"
+          ? prev.visible
+          : (Object.fromEntries(
+              Object.keys(prev.visible).map((id) => [id, true]),
+            ) as PanelsLayout["visible"]),
+    }));
   const setPanelPosition = (id: BlockingPanelId, pos: PanelPosition) =>
     setLayout((prev) => ({ ...prev, positions: { ...prev.positions, [id]: pos } }));
 

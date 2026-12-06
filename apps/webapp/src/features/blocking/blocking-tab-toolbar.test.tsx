@@ -38,7 +38,12 @@ describe("BlockingToolbar dock modes (#253)", () => {
     // icon-only: the button contains no text label
     expect(cuesBtn.textContent?.trim()).toBe("");
     fireEvent.click(cuesBtn);
-    const saved = JSON.parse(localStorage.getItem(PANELS_LAYOUT_STORAGE_KEY)!);
+    let saved = JSON.parse(localStorage.getItem(PANELS_LAYOUT_STORAGE_KEY)!);
     expect(saved.visible.cues).toBe(false);
+    // switching back to a docked mode re-shows all panels
+    fireEvent.click(screen.getByRole("button", { name: "Dock panels left" }));
+    saved = JSON.parse(localStorage.getItem(PANELS_LAYOUT_STORAGE_KEY)!);
+    expect(saved.dockMode).toBe("left");
+    expect(saved.visible.cues).toBe(true);
   });
 });
