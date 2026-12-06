@@ -172,6 +172,22 @@ describe("movement cue focus on the stage (#249)", () => {
     expect(screen.getByText("Hit ESC to exit movement cue mode")).toBeTruthy();
   });
 
+  it("Escape in movement-cue edit mode bubbles to window listeners so the tab can exit the mode (#249)", () => {
+    renderEditor({ state: twoChars(), focusMovementCue: focus });
+    const canvas = screen.getByRole("application", { name: "Stage" });
+    const received: string[] = [];
+    const onWin = (e: KeyboardEvent) => received.push(e.key);
+    window.addEventListener("keydown", onWin);
+    try {
+      fireEvent.keyDown(canvas, { key: "Escape" });
+      // the editor must NOT stopPropagation: the tab's window listener is
+      // what clears the selected cue and exits movement-cue edit mode
+      expect(received).toContain("Escape");
+    } finally {
+      window.removeEventListener("keydown", onWin);
+    }
+  });
+
   it("no ghosts/trajectory when no movement cue is focused", () => {
     renderEditor({ state: twoChars() });
     const ghosts = konvaNodes.filter(

@@ -68,10 +68,11 @@ export function BlockingStageEditor(props: BlockingStageEditorProps) {
   };
 
   const handleKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
-    // in movement-cue edit mode, Escape exits the mode (handled by the tab
-    // clearing the selected cue); arrows/others don't apply
+    // in movement-cue edit mode, arrows/others don't apply. Escape must
+    // BUBBLE to the window listener in the tab (which clears the selected
+    // cue and exits the mode) — stopPropagation here would swallow it,
+    // e.g. when the canvas has focus after clicking the viewer background
     if (props.focusMovementCue) {
-      if (e.key === "Escape") e.stopPropagation();
       return;
     }
     if (!selected) return;
