@@ -609,6 +609,27 @@ describe("movementPoseAtTime (#249)", () => {
     expect(movementPoseAtTime([track], "el-1", 4000, F)).toEqual(p(4000, 0, 0));
   });
 
+  it("rotation NEVER changes while translating: constant facing rotation across the whole move window", () => {
+    // cue 0..4000 from rot 90 to rot 180; heading 0 => facing -90
+    const track = movementTrack("el-1", [
+      movementCue("a", "el-1", 0, 4000, p(0, 0, 90), p(4000, 0, 180)),
+    ]);
+    const F = { faceTrajectory: true };
+    // translation window is [200, 3800]: at t=2500 and t=3700 the marker is
+    // STILL MOVING (x < 4000) and the rotation must still be exactly facing
+    const mid1 = movementPoseAtTime([track], "el-1", 2500, F)!;
+    expect(mid1.xMm).toBeLessThan(4000); // still moving
+    expect(mid1.rotationDeg).toBeCloseTo(-90);
+    const mid2 = movementPoseAtTime([track], "el-1", 3700, F)!;
+    expect(mid2.xMm).toBeLessThan(4000); // still moving
+    expect(mid2.rotationDeg).toBeCloseTo(-90);
+    // only in the last 200ms (t >= 3800, already at the destination) does the
+    // rotation turn towards the end rotation
+    const late = movementPoseAtTime([track], "el-1", 3900, F)!;
+    expect(late.xMm).toBeCloseTo(4000); // not moving anymore
+    expect(late.rotationDeg).toBeCloseTo(-135); // halfway -90 -> 180 (shortest arc -90)
+  });
+
   it("when the end rotation equals the facing rotation (default), the last 200ms is a no-op", () => {
     const track = movementTrack("el-1", [
       movementCue("a", "el-1", 0, 4000, p(0, 0, 90), p(4000, 0, -90)),

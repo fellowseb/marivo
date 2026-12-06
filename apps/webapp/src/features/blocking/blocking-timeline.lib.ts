@@ -486,33 +486,52 @@ export function movementPoseAtTime(
       // rotation 0, so the rotation that faces heading H is H - 90.
       const heading = opts.faceTrajectory ? trajectoryHeadingDeg(data.from, data.to) : null;
       let progress = easeInOut(t / D);
-      if (heading !== null && D > 2 * MOVEMENT_FACE_ALIGN_MS) {
-        // the entering/leaving rotations happen BEFORE and AFTER the
-        // translation: the marker turns in place during the first/last
-        // MOVEMENT_FACE_ALIGN_MS, and translates in between
-        progress = easeInOut(
-          Math.min(1, Math.max(0, (t - MOVEMENT_FACE_ALIGN_MS) / (D - 2 * MOVEMENT_FACE_ALIGN_MS))),
-        );
-      }
-      const pose = lerpPose(data.from, data.to, progress);
+      let rotOverride: number | null = null;
       if (heading !== null) {
         const facing = heading - CHARACTER_ARROW_FORWARD_DEG;
-        // first 200ms: turn from the start orientation to the facing
-        // rotation; last 200ms: turn from it to the cue's (editable) end
-        // rotation; in between: facing the trajectory
-        pose.rotationDeg =
-          t <= D / 2
-            ? lerpAngleDeg(
-                data.from.rotationDeg,
-                facing,
-                easeInOut(Math.min(1, t / MOVEMENT_FACE_ALIGN_MS)),
-              )
-            : lerpAngleDeg(
-                facing,
-                data.to.rotationDeg,
-                easeInOut(Math.min(1, (D - t) / MOVEMENT_FACE_ALIGN_MS)),
-              );
+        if (D > 2 * MOVEMENT_FACE_ALIGN_MS) {
+          // the entering/leaving rotations happen strictly BEFORE and AFTER
+          // the translation — NEVER while moving: turn in place during the
+          // first MOVEMENT_FACE_ALIGN_MS (progress pinned to 0), translate in
+          // between (rotation constant = facing), then turn in place to the
+          // cue's (editable) end rotation during the last
+          // MOVEMENT_FACE_ALIGN_MS (progress pinned to 1)
+          if (t <= MOVEMENT_FACE_ALIGN_MS) {
+            progress = 0;
+            rotOverride = lerpAngleDeg(
+              data.from.rotationDeg,
+              facing,
+              easeInOut(t / MOVEMENT_FACE_ALIGN_MS),
+            );
+          } else if (t >= D - MOVEMENT_FACE_ALIGN_MS) {
+            progress = 1;
+            rotOverride = lerpAngleDeg(
+              facing,
+              data.to.rotationDeg,
+              easeInOut((D - t) / MOVEMENT_FACE_ALIGN_MS),
+            );
+          } else {
+            progress = easeInOut((t - MOVEMENT_FACE_ALIGN_MS) / (D - 2 * MOVEMENT_FACE_ALIGN_MS));
+            rotOverride = facing;
+          }
+        } else {
+          // cue too short for separate phases: rotate across the whole cue
+          rotOverride =
+            t <= D / 2
+              ? lerpAngleDeg(
+                  data.from.rotationDeg,
+                  facing,
+                  easeInOut(Math.min(1, t / MOVEMENT_FACE_ALIGN_MS)),
+                )
+              : lerpAngleDeg(
+                  facing,
+                  data.to.rotationDeg,
+                  easeInOut(Math.min(1, (D - t) / MOVEMENT_FACE_ALIGN_MS)),
+                );
+        }
       }
+      const pose = lerpPose(data.from, data.to, progress);
+      if (rotOverride !== null) pose.rotationDeg = rotOverride;
       return pose;
     }
     if (cue.startMs + cue.durationMs <= ms) lastTo = data.to;
