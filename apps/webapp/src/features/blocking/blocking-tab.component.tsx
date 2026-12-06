@@ -47,6 +47,7 @@ import {
 import { CUE_KIND_COLORS, type MovementCueData, type Track } from "./blocking.models";
 import type { StagePlanState } from "./stage-plan.models";
 import { PRELOAD_MS, TIMELINE_PX_PER_MS, TIMELINE_ZOOM_LEVELS } from "./blocking.config";
+import { logger } from "../../lib/logger";
 import styles from "./blocking-tab.module.css";
 
 /**
@@ -54,6 +55,21 @@ import styles from "./blocking-tab.module.css";
  * (speaker name above, single full-width line, inline play/stop/jump),
  * multi-track canvas timeline, stage viewer canvas.
  */
+const RESOLUTION_STORAGE_KEY = "marivo:blocking-resolution";
+
+/** Load the saved timeline resolution (px/ms); only known zoom levels are accepted. */
+function loadPxPerMs(): number {
+  try {
+    const raw = localStorage.getItem(RESOLUTION_STORAGE_KEY);
+    if (!raw) return TIMELINE_PX_PER_MS;
+    const v = Number(raw);
+    return (TIMELINE_ZOOM_LEVELS as readonly number[]).includes(v) ? v : TIMELINE_PX_PER_MS;
+  } catch (error) {
+    logger.warn("failed to load blocking resolution from localStorage", { error });
+    return TIMELINE_PX_PER_MS;
+  }
+}
+
 function BlockingTab() {
   const scriptContext = useScriptContext();
   const playContext = usePlayContext();
@@ -63,9 +79,17 @@ function BlockingTab() {
   const [playing, setPlaying] = useState(false);
   // viewport width of the timeline scroller, to derive the centered window
   const [tracksViewportPx, setTracksViewportPx] = useState(800);
-  // timeline resolution (zoom) in px per ms; the snap grid adapts to it, so
-  // zooming in reaches the 10ms (1/100th of a second) precision
-  const [pxPerMs, setPxPerMs] = useState(TIMELINE_PX_PER_MS);
+  // timeline resolution (zoom) in px per ms, persisted to localStorage; the
+  // snap grid adapts to it, so zooming in reaches the 10ms (1/100s) precision
+  const [pxPerMs, setPxPerMsState] = useState(loadPxPerMs);
+  const setPxPerMs = (v: number) => {
+    setPxPerMsState(v);
+    try {
+      localStorage.setItem(RESOLUTION_STORAGE_KEY, String(v));
+    } catch (error) {
+      logger.warn("failed to save blocking resolution to localStorage", { error });
+    }
+  };
   const gridMs = useMemo(() => gridMsForZoom(pxPerMs), [pxPerMs]);
   const lineScrollRef = useRef<HTMLDivElement>(null);
   const tracksScrollRef = useRef<HTMLDivElement>(null);

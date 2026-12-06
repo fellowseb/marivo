@@ -164,3 +164,28 @@ describe("create prop selects the new element (#238)", () => {
     expect(stageSpies.setSelectedId).toHaveBeenCalledWith(newProp!.id);
   });
 });
+
+describe("resolution persistence (#249)", () => {
+  afterEach(() => {
+    cleanup();
+    localStorage.clear();
+  });
+
+  it("saves the chosen resolution to localStorage and restores it on the next mount", () => {
+    render(<BlockingTab />);
+    const select = screen.getByLabelText("Resolution") as HTMLSelectElement;
+    expect(select.value).toBe("0.05"); // default zoom
+    fireEvent.change(select, { target: { value: "4" } });
+    expect(localStorage.getItem("marivo:blocking-resolution")).toBe("4");
+    cleanup();
+    // next visit: the saved resolution is selected
+    render(<BlockingTab />);
+    expect((screen.getByLabelText("Resolution") as HTMLSelectElement).value).toBe("4");
+  });
+
+  it("ignores an unknown saved resolution and falls back to the default", () => {
+    localStorage.setItem("marivo:blocking-resolution", "999");
+    render(<BlockingTab />);
+    expect((screen.getByLabelText("Resolution") as HTMLSelectElement).value).toBe("0.05");
+  });
+});
