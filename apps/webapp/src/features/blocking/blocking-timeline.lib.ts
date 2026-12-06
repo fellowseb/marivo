@@ -228,6 +228,16 @@ export function lerpPose(from: Pose, to: Pose, progress: number): Pose {
 }
 
 /**
+ * Cubic ease-in-out applied to movement progress (#249): movements start and
+ * end slowly, so characters accelerate into and decelerate out of a move.
+ * Endpoints are exact: easeInOut(0) = 0, easeInOut(1) = 1, easeInOut(0.5) = 0.5.
+ */
+export function easeInOut(t: number): number {
+  const x = Math.min(1, Math.max(0, t));
+  return x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2;
+}
+
+/**
  * Add a movement cue to a track at `atMs` (#249). Length rule: the end is the
  * character's current audio-line end when `untilMs` is given, otherwise
  * min(next movement cue start on the track, atMs + 10s). The cue defaults to a
@@ -364,7 +374,8 @@ export function moveCueStart(
 
 /**
  * Resolved pose of an element at a timestamp (#249): while the playhead is
- * inside one of its movement cues, the interpolated pose; after a cue ends,
+ * inside one of its movement cues, the interpolated pose (eased in/out);
+ * after a cue ends,
  * its "to" pose is KEPT until the next movement (or the end of the timeline).
  * Returns undefined when the element has no movement cue at or before `ms`.
  */
@@ -381,7 +392,9 @@ export function movementPoseAtTime(
     if (cue.kind !== "movement" || !cue.data) continue;
     const data = cue.data as unknown as MovementCueData;
     if (ms >= cue.startMs && ms < cue.startMs + cue.durationMs) {
-      return lerpPose(data.from, data.to, (ms - cue.startMs) / cue.durationMs);
+      // ease in/out: the raw progress is eased before interpolating (#249)
+      const progress = easeInOut((ms - cue.startMs) / cue.durationMs);
+      return lerpPose(data.from, data.to, progress);
     }
     if (cue.startMs + cue.durationMs <= ms) lastTo = data.to;
   }

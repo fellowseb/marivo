@@ -6,6 +6,7 @@ import {
   computeTimings,
   cuesAtTime,
   cuesInWindow,
+  easeInOut,
   estimateLineDurationMs,
   generateKeyframes,
   lerpPose,
@@ -375,6 +376,21 @@ describe("moveCueEndpoint (#249)", () => {
   });
 });
 
+describe("easeInOut (#249)", () => {
+  it("is exact at the endpoints and at the midpoint, and eases elsewhere", () => {
+    expect(easeInOut(0)).toBe(0);
+    expect(easeInOut(1)).toBe(1);
+    expect(easeInOut(0.5)).toBe(0.5);
+    // cubic ease-in-out: at 25% of the cue only 6.25% of the move is done
+    expect(easeInOut(0.25)).toBeCloseTo(0.0625);
+    // symmetric: 75% of the time => 93.75% of the move
+    expect(easeInOut(0.75)).toBeCloseTo(0.9375);
+    // clamps out-of-range input
+    expect(easeInOut(-1)).toBe(0);
+    expect(easeInOut(2)).toBe(1);
+  });
+});
+
 describe("movementPoseAtTime (#249)", () => {
   const p = (xMm: number, yMm: number, rotationDeg = 0): Pose => ({ xMm, yMm, rotationDeg });
 
@@ -405,6 +421,19 @@ describe("movementPoseAtTime (#249)", () => {
     expect(movementPoseAtTime([track], "el-1", 2000)).toEqual(p(1000, 500, 45));
     // end is exclusive: exactly at start+duration the cue is over
     expect(movementPoseAtTime([track], "el-1", 3000)).toEqual(p(2000, 1000, 90));
+  });
+
+  it("eases in and out inside a cue instead of moving linearly", () => {
+    const track = movementTrack("el-1", [
+      movementCue("a", "el-1", 0, 4000, p(0, 0, 0), p(4000, 2000, 90)),
+    ]);
+    // at 25% of the cue, a linear move would be at 1000/500/22.5 — eased it is
+    // at 6.25%: 250/125/5.625
+    expect(movementPoseAtTime([track], "el-1", 1000)).toEqual(p(250, 125, 5.625));
+    // midpoint is unchanged by a symmetric ease
+    expect(movementPoseAtTime([track], "el-1", 2000)).toEqual(p(2000, 1000, 45));
+    // start of the cue is exactly the "from" pose
+    expect(movementPoseAtTime([track], "el-1", 0)).toEqual(p(0, 0, 0));
   });
 
   it("keeps the cue's end pose after the cue ends, until the next movement or the end of the timeline", () => {
