@@ -505,29 +505,24 @@ export function movementPoseAtTime(
             );
           } else if (t >= D - MOVEMENT_FACE_ALIGN_MS) {
             progress = 1;
+            // leave window runs 0 -> 1 (facing at D-ALIGN, end rotation at
+            // D) via the shortest arc — no snap at the boundary, no flicker
             rotOverride = lerpAngleDeg(
               facing,
               data.to.rotationDeg,
-              easeInOut((D - t) / MOVEMENT_FACE_ALIGN_MS),
+              easeInOut((t - (D - MOVEMENT_FACE_ALIGN_MS)) / MOVEMENT_FACE_ALIGN_MS),
             );
           } else {
             progress = easeInOut((t - MOVEMENT_FACE_ALIGN_MS) / (D - 2 * MOVEMENT_FACE_ALIGN_MS));
             rotOverride = facing;
           }
         } else {
-          // cue too short for separate phases: rotate across the whole cue
+          // cue too short for separate phases: rotate across the whole cue,
+          // split at the midpoint (continuous there: both halves = facing)
           rotOverride =
             t <= D / 2
-              ? lerpAngleDeg(
-                  data.from.rotationDeg,
-                  facing,
-                  easeInOut(Math.min(1, t / MOVEMENT_FACE_ALIGN_MS)),
-                )
-              : lerpAngleDeg(
-                  facing,
-                  data.to.rotationDeg,
-                  easeInOut(Math.min(1, (D - t) / MOVEMENT_FACE_ALIGN_MS)),
-                );
+              ? lerpAngleDeg(data.from.rotationDeg, facing, easeInOut(t / (D / 2)))
+              : lerpAngleDeg(facing, data.to.rotationDeg, easeInOut((t - D / 2) / (D / 2)));
         }
       }
       const pose = lerpPose(data.from, data.to, progress);

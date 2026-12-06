@@ -605,6 +605,11 @@ describe("movementPoseAtTime (#249)", () => {
     // last 200ms: turning from facing (-90) to the end rotation (0),
     // halfway through the eased window => -45
     expect(movementPoseAtTime([track], "el-1", 3900, F)!.rotationDeg).toBeCloseTo(-45);
+    // at the START of the leave window (t = D-200) still exactly facing —
+    // no snap; near the cue end it approaches the end rotation via the
+    // shortest arc
+    expect(movementPoseAtTime([track], "el-1", 3800, F)!.rotationDeg).toBeCloseTo(-90);
+    expect(movementPoseAtTime([track], "el-1", 3999, F)!.rotationDeg).toBeCloseTo(0, 0);
     // cue end is exclusive: the stored end pose is kept
     expect(movementPoseAtTime([track], "el-1", 4000, F)).toEqual(p(4000, 0, 0));
   });
@@ -624,7 +629,11 @@ describe("movementPoseAtTime (#249)", () => {
     expect(mid2.xMm).toBeLessThan(4000); // still moving
     expect(mid2.rotationDeg).toBeCloseTo(-90);
     // only in the last 200ms (t >= 3800, already at the destination) does the
-    // rotation turn towards the end rotation
+    // rotation turn towards the end rotation — and at the window start it is
+    // still exactly facing (no snap/flicker at the boundary)
+    const atBoundary = movementPoseAtTime([track], "el-1", 3800, F)!;
+    expect(atBoundary.xMm).toBeCloseTo(4000); // arrived
+    expect(atBoundary.rotationDeg).toBeCloseTo(-90); // still facing, no jump
     const late = movementPoseAtTime([track], "el-1", 3900, F)!;
     expect(late.xMm).toBeCloseTo(4000); // not moving anymore
     expect(late.rotationDeg).toBeCloseTo(-135); // halfway -90 -> 180 (shortest arc -90)
