@@ -1,17 +1,24 @@
 import { useTranslation } from "react-i18next";
 import Button from "../../components/button.component";
 import CollapsibleSection from "../../components/collapsible-section.component";
-import Panel from "../../components/panel.component";
+import Panel, { type PanelDockProps } from "../../components/panel.component";
 import styles from "./script-search-panel.module.css";
 
-interface ScriptSearchPanelProps {
+interface ScriptSearchPanelProps extends PanelDockProps {
   onClose?: () => void;
 }
 
 function ScriptSearchPanel(props: ScriptSearchPanelProps) {
   const { t } = useTranslation("script");
   return (
-    <Panel title={t("panels.search")} icon="search" onClose={props.onClose}>
+    <Panel
+      title={t("panels.search")}
+      icon="search"
+      onClose={props.onClose}
+      collapsed={props.collapsed}
+      onToggleCollapsed={props.onToggleCollapsed}
+      headerRef={props.headerRef}
+    >
       <div className={styles.searchRow}>
         <input type="search" placeholder="Text..." />
       </div>

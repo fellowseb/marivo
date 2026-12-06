@@ -142,7 +142,11 @@
     "stageDirections": "Stage directions",
     "viewer": "Viewer",
     "cues": "Cues",
-    "navigate": "Navigate"
+    "navigate": "Navigate",
+    "dockLeft": "Dock panels left",
+    "dockRight": "Dock panels right",
+    "dockFloat": "Float panels",
+    "panelsLayout": "Panels layout"
   },
   "panels": {
     "playback": "Playback",
@@ -158,7 +162,9 @@
     "position": "Position: {{x}} mm, {{y}} mm",
     "orientation": "Orientation: {{deg}}°",
     "closePanel": "Close panel",
-    "navigate": "Navigate"
+    "navigate": "Navigate",
+    "collapsePanel": "Collapse panel",
+    "expandPanel": "Expand panel"
   },
   "navigate": {
     "outline": "Outline"

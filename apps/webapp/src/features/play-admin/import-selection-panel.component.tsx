@@ -1,10 +1,10 @@
 import { useTranslation } from "react-i18next";
-import Panel from "../../components/panel.component";
+import Panel, { type PanelDockProps } from "../../components/panel.component";
 import Button from "../../components/button.component";
 import type { ImportSection, ImportSelection, ImportSelectionModel } from "./import-selection.lib";
 import styles from "./import-selection-panel.module.css";
 
-interface ImportSelectionPanelProps {
+interface ImportSelectionPanelProps extends PanelDockProps {
   model: ImportSelectionModel;
   selection: ImportSelection;
   onChange: (selection: ImportSelection) => void;
@@ -88,7 +88,14 @@ export function ImportSelectionPanel(props: ImportSelectionPanelProps) {
     selected.length > 0 && selected.every((id) => selection.excludedLines.has(id));
 
   return (
-    <Panel title={t("panels.importSelection")} icon="filter" onClose={props.onClose}>
+    <Panel
+      title={t("panels.importSelection")}
+      icon="filter"
+      onClose={props.onClose}
+      collapsed={props.collapsed}
+      onToggleCollapsed={props.onToggleCollapsed}
+      headerRef={props.headerRef}
+    >
       <div className={styles.summary}>
         {props.keptCount} / {props.totalCount} lines selected
       </div>

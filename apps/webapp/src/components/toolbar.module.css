@@ -27,6 +27,12 @@
   background-color: var(--color-white-a13);
 }
 
+/* pushed-down state, same look as Button's active state */
+.item.active {
+  background-color: var(--color-accent-a33);
+  border-color: var(--color-accent);
+}
+
 .item:focus-visible {
   background-color: var(--color-focus);
 }
@@ -51,4 +57,17 @@
 
 .label {
   margin: 0px 4px;
+}
+
+.group {
+  display: flex;
+  flex-direction: row;
+  gap: 4px;
+}
+
+.separator {
+  width: 1px;
+  align-self: stretch;
+  margin: 2px 4px;
+  background-color: var(--color-text-secondary-a20);
 }

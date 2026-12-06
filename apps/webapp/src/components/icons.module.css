@@ -186,6 +186,18 @@
   mask-image: url("/src/assets/icons/map-01.svg");
 }
 
+.layoutLeft {
+  mask-image: url("/src/assets/icons/layout-left.svg");
+}
+
+.layoutRight {
+  mask-image: url("/src/assets/icons/layout-right.svg");
+}
+
+.layoutFloat {
+  mask-image: url("/src/assets/icons/layout-float.svg");
+}
+
 .info {
   mask-image: url("/src/assets/icons/info-circle.svg");
 }

@@ -34,3 +34,28 @@
 .closeButton {
   background-color: var(--color-accent-a47);
 }
+
+/* title bar used as drag handle by floating panels */
+.dragHandle {
+  cursor: grab;
+  user-select: none;
+}
+
+.dragHandle:active {
+  cursor: grabbing;
+}
+
+/* docked mode: the header itself toggles collapse/expand (no cross) */
+.collapsibleHeader {
+  cursor: pointer;
+  user-select: none;
+}
+
+.collapseTriangle {
+  margin-right: 6px;
+}
+
+/* expanded panels show the triangle pointing up (collapse affordance) */
+.triangleUp {
+  transform: rotate(180deg);
+}

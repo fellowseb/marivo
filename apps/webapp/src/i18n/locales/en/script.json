@@ -5,7 +5,11 @@
     "search": "search",
     "navigate": "navigate",
     "characters": "characters",
-    "importSelection": "import selection"
+    "importSelection": "import selection",
+    "dockLeft": "Dock panels left",
+    "dockRight": "Dock panels right",
+    "dockFloat": "Float panels",
+    "panelsLayout": "Panels layout"
   },
   "panels": {
     "navigate": "Navigate",

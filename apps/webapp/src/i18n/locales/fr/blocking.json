@@ -142,7 +142,11 @@
     "stageDirections": "Mises en scène",
     "viewer": "Viewer",
     "cues": "Cues",
-    "navigate": "Naviguer"
+    "navigate": "Naviguer",
+    "dockLeft": "Ancrer les panneaux à gauche",
+    "dockRight": "Ancrer les panneaux à droite",
+    "dockFloat": "Panneaux flottants",
+    "panelsLayout": "Mise en page des panneaux"
   },
   "panels": {
     "playback": "Lecture",
@@ -158,7 +162,9 @@
     "position": "Position : {{x}} mm, {{y}} mm",
     "orientation": "Orientation : {{deg}}°",
     "closePanel": "Fermer le panneau",
-    "navigate": "Naviguer"
+    "navigate": "Naviguer",
+    "collapsePanel": "Réduire le panneau",
+    "expandPanel": "Déplier le panneau"
   },
   "navigate": {
     "outline": "Plan"

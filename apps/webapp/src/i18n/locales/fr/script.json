@@ -5,7 +5,11 @@
     "search": "rechercher",
     "navigate": "naviguer",
     "characters": "personnages",
-    "importSelection": "sélection d'import"
+    "importSelection": "sélection d'import",
+    "dockLeft": "Ancrer les panneaux à gauche",
+    "dockRight": "Ancrer les panneaux à droite",
+    "dockFloat": "Panneaux flottants",
+    "panelsLayout": "Mise en page des panneaux"
   },
   "panels": {
     "navigate": "Navigation",

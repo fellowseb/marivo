@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, type Ref } from "react";
 import { useTranslation } from "react-i18next";
 import Button from "../../components/button.component";
 import Panel from "../../components/panel.component";
@@ -22,6 +22,11 @@ interface BlockingPlaybackPanelProps {
   /** disabled in movement-cue edit mode (#249) */
   disabled?: boolean;
   onClose?: () => void;
+  /** docked mode: collapsed state + toggle (cross collapses instead of closing) */
+  collapsed?: boolean;
+  onToggleCollapsed?: () => void;
+  /** set on the Panel header, used as drag handle by floating panels */
+  headerRef?: Ref<HTMLDivElement>;
 }
 
 /**
@@ -54,6 +59,11 @@ export function BlockingPlaybackPanel(props: BlockingPlaybackPanelProps) {
       icon="voiceRecording"
       closeLabel={t("panels.closePanel")}
       onClose={props.onClose}
+      collapsed={props.collapsed}
+      onToggleCollapsed={props.onToggleCollapsed}
+      headerRef={props.headerRef}
+      collapseLabel={t("panels.collapsePanel")}
+      expandLabel={t("panels.expandPanel")}
     >
       <div className={styles.controls}>
         <Button

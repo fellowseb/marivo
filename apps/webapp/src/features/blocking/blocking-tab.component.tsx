@@ -12,7 +12,8 @@ import BlockingViewerPanel from "./blocking-viewer-panel.component";
 import BlockingCuesPanel from "./blocking-cues-panel.component";
 import Script from "../script/script.component";
 import BlockingNavigatePanel from "./blocking-navigate-panel.component";
-import { useBlockingTabToolbar } from "./blocking-tab-toolbar.context";
+import { SidePanels } from "../../components/side-panels.component";
+import { useBlockingPanels, useBlockingTabToolbar } from "./blocking-tab-toolbar.context";
 import {
   addCharacter,
   addConfiguration,
@@ -504,17 +505,14 @@ function BlockingTab() {
   // global undo/redo for the stage plan, exposed to the page toolbar
   const {
     setUndoRedo,
-    showPlaybackPanel,
     setShowPlaybackPanel,
-    showStageDirectionsPanel,
     setShowStageDirectionsPanel,
-    showViewerPanel,
     setShowViewerPanel,
-    showCuesPanel,
     setShowCuesPanel,
-    showNavigatePanel,
     setShowNavigatePanel,
+    dockMode,
   } = useBlockingTabToolbar();
+  const panels = useBlockingPanels();
   useEffect(() => {
     setUndoRedo({
       undo: stage.undo,
@@ -568,7 +566,15 @@ function BlockingTab() {
   };
 
   return (
-    <div className={styles.container}>
+    <div
+      className={[
+        styles.container,
+        dockMode === "left" ? styles.dockLeft : "",
+        dockMode === "float" ? styles.dockFloat : "",
+      ]
+        .filter(Boolean)
+        .join(" ")}
+    >
       <div className={styles.main}>
         <div className={styles.stripSection}>
           <BlockingScriptStrip
@@ -639,71 +645,95 @@ function BlockingTab() {
           </div>
         </div>
       </div>
-      <div className={styles.panels}>
-        {showPlaybackPanel ? (
-          <BlockingPlaybackPanel
-            playing={playing}
-            playheadMs={playheadMs}
-            onPlayPause={handlePlayPause}
-            onStop={handleStop}
-            onJumpToLine={handleJumpToLine}
-            onSeek={handleSeek}
-            pxPerMs={pxPerMs}
-            zoomLevels={TIMELINE_ZOOM_LEVELS}
-            onZoomChange={setPxPerMs}
-            disabled={focusMovementCue !== null}
-            onClose={() => setShowPlaybackPanel(false)}
-          />
-        ) : null}
-        {showNavigatePanel ? (
-          <BlockingNavigatePanel
-            outline={outline}
-            onSelect={handleSeekLine}
-            onClose={() => setShowNavigatePanel(false)}
-          />
-        ) : null}
-        {showStageDirectionsPanel && stage.state ? (
-          <BlockingStageDirectionsPanel
-            disabled={focusMovementCue !== null}
-            state={stage.state}
-            characters={scriptCharacters}
-            selectedId={stage.selectedId}
-            onSelect={stage.setSelectedId}
-            onAddCharacter={handleAddCharacter}
-            onCreateProp={handleCreateProp}
-            onDeleteSelected={handleDeleteSelected}
-            onSwitchConfiguration={handleSwitchConfiguration}
-            onUpdateConfiguration={handleUpdateConfiguration}
-            onAddConfiguration={handleAddConfiguration}
-            onRemoveConfiguration={handleRemoveConfiguration}
-            onMoveElement={handleMoveElement}
-            onSetOnStage={handleSetOnStage}
-            livePatch={livePatch}
-            onClose={() => setShowStageDirectionsPanel(false)}
-          />
-        ) : null}
-        {showViewerPanel ? (
-          <BlockingViewerPanel
-            snapEnabled={stage.snapEnabled}
-            onToggleSnap={stage.toggleSnap}
-            onClose={() => setShowViewerPanel(false)}
-          />
-        ) : null}
-        {showCuesPanel ? (
-          <BlockingCuesPanel
-            movementTracks={movementTracks}
-            playheadMs={playheadMs}
-            gridMs={gridMs}
-            selectedElementId={stage.selectedId}
-            selectedCueId={selectedCueId}
-            onSelectCue={setSelectedCueId}
-            onAddMovement={handleAddMovement}
-            onCueRangeChange={handleCueRangeChange}
-            onDeleteCue={handleDeleteCue}
-            onClose={() => setShowCuesPanel(false)}
-          />
-        ) : null}
-      </div>
+      <SidePanels
+        panels={panels}
+        dockClassName={styles.panels}
+        overlayClassName={styles.panelsFloating}
+        slots={[
+          {
+            id: "playback",
+            el: (
+              <BlockingPlaybackPanel
+                playing={playing}
+                playheadMs={playheadMs}
+                onPlayPause={handlePlayPause}
+                onStop={handleStop}
+                onJumpToLine={handleJumpToLine}
+                onSeek={handleSeek}
+                pxPerMs={pxPerMs}
+                zoomLevels={TIMELINE_ZOOM_LEVELS}
+                onZoomChange={setPxPerMs}
+                disabled={focusMovementCue !== null}
+                onClose={() => setShowPlaybackPanel(false)}
+              />
+            ),
+          },
+          {
+            id: "navigate",
+            el: (
+              <BlockingNavigatePanel
+                outline={outline}
+                onSelect={handleSeekLine}
+                onClose={() => setShowNavigatePanel(false)}
+              />
+            ),
+          },
+          ...(stage.state
+            ? [
+                {
+                  id: "stageDirections" as const,
+                  el: (
+                    <BlockingStageDirectionsPanel
+                      disabled={focusMovementCue !== null}
+                      state={stage.state}
+                      characters={scriptCharacters}
+                      selectedId={stage.selectedId}
+                      onSelect={stage.setSelectedId}
+                      onAddCharacter={handleAddCharacter}
+                      onCreateProp={handleCreateProp}
+                      onDeleteSelected={handleDeleteSelected}
+                      onSwitchConfiguration={handleSwitchConfiguration}
+                      onUpdateConfiguration={handleUpdateConfiguration}
+                      onAddConfiguration={handleAddConfiguration}
+                      onRemoveConfiguration={handleRemoveConfiguration}
+                      onMoveElement={handleMoveElement}
+                      onSetOnStage={handleSetOnStage}
+                      livePatch={livePatch}
+                      onClose={() => setShowStageDirectionsPanel(false)}
+                    />
+                  ),
+                },
+              ]
+            : []),
+          {
+            id: "viewer",
+            el: (
+              <BlockingViewerPanel
+                snapEnabled={stage.snapEnabled}
+                onToggleSnap={stage.toggleSnap}
+                onClose={() => setShowViewerPanel(false)}
+              />
+            ),
+          },
+          {
+            id: "cues",
+            el: (
+              <BlockingCuesPanel
+                movementTracks={movementTracks}
+                playheadMs={playheadMs}
+                gridMs={gridMs}
+                selectedElementId={stage.selectedId}
+                selectedCueId={selectedCueId}
+                onSelectCue={setSelectedCueId}
+                onAddMovement={handleAddMovement}
+                onCueRangeChange={handleCueRangeChange}
+                onDeleteCue={handleDeleteCue}
+                onClose={() => setShowCuesPanel(false)}
+              />
+            ),
+          },
+        ]}
+      />
     </div>
   );
 }

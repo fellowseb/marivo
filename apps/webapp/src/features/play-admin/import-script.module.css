@@ -19,3 +19,32 @@
   min-width: 200px;
   text-align: right;
 }
+
+.previewContainer {
+  position: relative;
+  display: flex;
+  flex-direction: row;
+}
+
+.panelsContainer {
+  width: 300px;
+  min-width: 300px;
+  padding: 1ch;
+  display: flex;
+  flex-direction: column;
+  justify-content: stretch;
+  gap: 4px;
+  overflow-y: auto;
+  scrollbar-gutter: stable;
+}
+
+.panelsContainerLeft {
+  order: -1;
+}
+
+/* floating mode: overlay above the workspace, panels re-enable pointer events */
+.panelsFloating {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}

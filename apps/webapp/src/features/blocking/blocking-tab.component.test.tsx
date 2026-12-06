@@ -135,8 +135,10 @@ describe("BlockingTab layout (issue #215)", () => {
 
   it("track show/hide filtering is gone: no collapse/expand controls on the timeline (#249)", () => {
     render(<BlockingTab />);
-    expect(screen.queryByRole("button", { name: /Collapse/ })).toBeNull();
-    expect(screen.queryByRole("button", { name: /Expand/ })).toBeNull();
+    // (panel collapse toggles are named "Collapse panel"/"Expand panel" and
+    // live in the side dock, not on the timeline)
+    expect(screen.queryByRole("button", { name: "Collapse", exact: true })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Expand", exact: true })).toBeNull();
   });
 });
 

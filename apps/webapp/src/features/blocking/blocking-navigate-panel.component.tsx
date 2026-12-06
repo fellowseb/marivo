@@ -1,3 +1,4 @@
+import { type Ref } from "react";
 import { useTranslation } from "react-i18next";
 import Panel from "../../components/panel.component";
 import Select, { type SelectItem } from "../../components/select.component";
@@ -8,6 +9,11 @@ interface BlockingNavigatePanelProps {
   /** select a heading: scroll the script view to it AND seek the playhead */
   onSelect: (lineId: string) => void;
   onClose?: () => void;
+  /** docked mode: collapsed state + toggle (cross collapses instead of closing) */
+  collapsed?: boolean;
+  onToggleCollapsed?: () => void;
+  /** set on the Panel header, used as drag handle by floating panels */
+  headerRef?: Ref<HTMLDivElement>;
 }
 
 /**
@@ -28,7 +34,16 @@ function BlockingNavigatePanel(props: BlockingNavigatePanelProps) {
     },
   );
   return (
-    <Panel title={t("panels.navigate")} icon="navigate" onClose={props.onClose}>
+    <Panel
+      title={t("panels.navigate")}
+      icon="navigate"
+      onClose={props.onClose}
+      collapsed={props.collapsed}
+      onToggleCollapsed={props.onToggleCollapsed}
+      headerRef={props.headerRef}
+      collapseLabel={t("panels.collapsePanel")}
+      expandLabel={t("panels.expandPanel")}
+    >
       <div className={styles.content}>
         <div className={styles.section}>
           <div className={styles.sectionTitle}>{t("navigate.outline")}</div>
