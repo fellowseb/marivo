@@ -60,7 +60,8 @@ function BlockingTab() {
   const canWriteStage = Boolean(playContext?.dataOr(undefined)?.permissions?.blockingWrite);
   const [playheadMs, setPlayheadMs] = useState(0);
   const [playing, setPlaying] = useState(false);
-  const [viewWindow, setViewWindow] = useState({ startMs: 0, endMs: PRELOAD_MS * 2 });
+  // viewport width of the timeline scroller, to derive the centered window
+  const [tracksViewportPx, setTracksViewportPx] = useState(800);
   const lineScrollRef = useRef<HTMLDivElement>(null);
   const tracksScrollRef = useRef<HTMLDivElement>(null);
 
@@ -140,20 +141,35 @@ function BlockingTab() {
   const totalMs = timelineDurationMs(tracks);
 
   // the drawn window is exactly centered on the playhead (red line stays in
-  // the middle); scrollers follow it programmatically (scrollbars hidden)
-  useEffect(() => {
-    const scroller = tracksScrollRef.current;
-    const clientWidth = scroller?.clientWidth ?? 800;
-    const visibleMs = clientWidth / TIMELINE_PX_PER_MS;
+  // the middle). Derived synchronously (useMemo, not an effect) so the canvas
+  // never paints an off-center playhead for one frame — that intermediate
+  // paint was the "red line jumps a few pixels" on every tick/drag move.
+  const viewWindow = useMemo(() => {
+    const visibleMs = tracksViewportPx / TIMELINE_PX_PER_MS;
     const half = visibleMs / 2;
     // never clamped: the playhead is always drawn at the exact center,
     // leaving empty canvas on the left at the start / right at the end
-    setViewWindow({
-      startMs: playheadMs - half,
-      endMs: playheadMs + half,
-    });
-    // the strip has a 50% left padding, so scrollLeft = playheadX centers it
-    // (the tracks canvas is viewport-sized and never scrolls)
+    return { startMs: playheadMs - half, endMs: playheadMs + half };
+  }, [playheadMs, tracksViewportPx]);
+
+  // track the timeline scroller's width
+  useEffect(() => {
+    const el = tracksScrollRef.current;
+    if (!el) return;
+    const measure = () => setTracksViewportPx(el.clientWidth || 800);
+    measure();
+    if (typeof ResizeObserver === "undefined") {
+      window.addEventListener("resize", measure);
+      return () => window.removeEventListener("resize", measure);
+    }
+    const observer = new ResizeObserver(measure);
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
+
+  // the strip has a 50% left padding, so scrollLeft = playheadX centers it
+  // (the tracks canvas is viewport-sized and never scrolls; scrollbars hidden)
+  useEffect(() => {
     const targetLeft = playheadMs * TIMELINE_PX_PER_MS;
     for (const el of [tracksScrollRef.current, lineScrollRef.current]) {
       if (el) el.scrollLeft = targetLeft;
@@ -196,17 +212,23 @@ function BlockingTab() {
     [stripLines],
   );
 
-  // playback clock: advance the playhead in real time while playing
+  // playback clock: advance the playhead in real time while playing.
+  // requestAnimationFrame (not setInterval): at 60fps the timeline content
+  // scrolls smoothly under the fixed red line instead of jumping ~2.5px
+  // every 50ms tick
   useEffect(() => {
     if (!playing) return;
-    let last = Date.now();
-    const interval = setInterval(() => {
-      const now = Date.now();
-      const dt = now - last;
+    let raf = 0;
+    // use the rAF timestamp (frame clock), so fake timers can drive it in tests
+    let last: number | null = null;
+    const tick = (now: number) => {
+      const dt = last === null ? 0 : now - last;
       last = now;
       setPlayheadMs((prev) => Math.min(prev + dt, totalMs));
-    }, 50);
-    return () => clearInterval(interval);
+      raf = requestAnimationFrame(tick);
+    };
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
   }, [playing, totalMs]);
 
   // stop at the end of the timeline
