@@ -131,14 +131,20 @@ describe("cue math (#249)", () => {
     expect(next.cues).toHaveLength(2);
   });
 
-  it("addMovementCue defaults the end pose to face the trajectory (heading of the translation)", () => {
+  it("addMovementCue with faceTrajectory defaults the end rotation to face the move (arrow forward is +y at rotation 0)", () => {
     const from = { xMm: 1000, yMm: 2000, rotationDeg: 90 };
-    const { cue } = addMovementCue(movementTrack("el-1"), 1000, from);
-    // default move is +2000mm in x => heading 0deg, so no snap at cue end
-    expect(cue.data).toMatchObject({ to: { xMm: 3000, yMm: 2000, rotationDeg: 0 } });
-    // a negative dx faces backwards
-    const back = addMovementCue(movementTrack("el-1"), 1000, from, { dxMm: -2000 });
-    expect((back.cue.data as { to: Pose }).to.rotationDeg).toBeCloseTo(180);
+    // default move is +2000mm in x => heading 0deg => facing rotation 0 - 90
+    const { cue } = addMovementCue(movementTrack("el-1"), 1000, from, { faceTrajectory: true });
+    expect(cue.data).toMatchObject({ to: { xMm: 3000, yMm: 2000, rotationDeg: -90 } });
+    // a negative dx faces backwards: heading 180 => facing 90
+    const back = addMovementCue(movementTrack("el-1"), 1000, from, {
+      dxMm: -2000,
+      faceTrajectory: true,
+    });
+    expect((back.cue.data as { to: Pose }).to.rotationDeg).toBeCloseTo(90);
+    // without faceTrajectory (props) the end rotation is copied from "from"
+    const prop = addMovementCue(movementTrack("el-1"), 1000, from);
+    expect((prop.cue.data as { to: Pose }).to.rotationDeg).toBe(90);
   });
 
   it("addMovementCue rounds fractional timestamps to integers (API safeint schema)", () => {
@@ -524,71 +530,102 @@ describe("movementPoseAtTime (#249)", () => {
     };
   }
 
-  it("interpolates while the playhead is inside a cue, facing the trajectory", () => {
+  it("interpolates while the playhead is inside a cue, facing the trajectory (arrow forward is +y at rotation 0)", () => {
     const track = movementTrack("el-1", [
       movementCue("a", "el-1", 1000, 2000, p(0, 0, 0), p(2000, 1000, 90)),
     ]);
-    expect(movementPoseAtTime([track], "el-1", 1000)).toEqual(p(0, 0, 0));
-    const mid = movementPoseAtTime([track], "el-1", 2000)!;
+    const F = { faceTrajectory: true };
+    expect(movementPoseAtTime([track], "el-1", 1000, F)).toEqual(p(0, 0, 0));
+    const mid = movementPoseAtTime([track], "el-1", 2000, F)!;
     expect(mid.xMm).toBeCloseTo(1000);
     expect(mid.yMm).toBeCloseTo(500);
-    // rotation faces the trajectory heading atan2(1000, 2000) = 26.565deg,
-    // NOT the cue's stored end rotation (90): the align window (200ms) is over
-    expect(mid.rotationDeg).toBeCloseTo(26.565, 2);
+    // heading atan2(1000, 2000) = 26.565deg; the marker arrow points +y at
+    // rotation 0, so the facing rotation is heading - 90 = -63.435deg — NOT
+    // the cue's stored end rotation (90)
+    expect(mid.rotationDeg).toBeCloseTo(26.565 - 90, 2);
     // end is exclusive: exactly at start+duration the cue is over
-    expect(movementPoseAtTime([track], "el-1", 3000)).toEqual(p(2000, 1000, 90));
+    expect(movementPoseAtTime([track], "el-1", 3000, F)).toEqual(p(2000, 1000, 90));
   });
 
-  it("eases in and out inside a cue instead of moving linearly", () => {
+  it("props (no faceTrajectory) just lerp from->to over the whole cue, no 200ms delay", () => {
     const track = movementTrack("el-1", [
       movementCue("a", "el-1", 0, 4000, p(0, 0, 0), p(4000, 2000, 90)),
     ]);
-    // at 25% of the cue, a linear move would be at 1000/500 — eased it is
-    // at 6.25%: 250/125 (rotation faces the trajectory: atan2(2000,4000))
+    // at 25% of the cue: eased progress 6.25% => 250/125, rotation 5.625
     const q = movementPoseAtTime([track], "el-1", 1000)!;
     expect(q.xMm).toBeCloseTo(250);
     expect(q.yMm).toBeCloseTo(125);
-    expect(q.rotationDeg).toBeCloseTo(26.565, 2);
-    // midpoint position is unchanged by a symmetric ease
+    expect(q.rotationDeg).toBeCloseTo(5.625);
     const mid = movementPoseAtTime([track], "el-1", 2000)!;
     expect(mid.xMm).toBeCloseTo(2000);
     expect(mid.yMm).toBeCloseTo(1000);
-    // start of the cue is exactly the "from" pose
-    expect(movementPoseAtTime([track], "el-1", 0)).toEqual(p(0, 0, 0));
+    expect(mid.rotationDeg).toBeCloseTo(45);
+  });
+
+  it("the 200ms turns happen BEFORE and AFTER the translation (rotate in place, then translate)", () => {
+    const track = movementTrack("el-1", [
+      movementCue("a", "el-1", 0, 4000, p(0, 0, 0), p(4000, 2000, 90)),
+    ]);
+    const F = { faceTrajectory: true };
+    // during the first 200ms the marker turns in place: no translation yet
+    const early = movementPoseAtTime([track], "el-1", 100, F)!;
+    expect(early.xMm).toBe(0);
+    expect(early.yMm).toBe(0);
+    // heading atan2(2000,4000) = 26.565 => facing -63.435; halfway through the
+    // eased 200ms window: lerp(0, -63.435, 0.5)
+    expect(early.rotationDeg).toBeCloseTo(-31.7, 1);
+    // at t=200ms the translation has not started yet (progress 0)
+    expect(movementPoseAtTime([track], "el-1", 200, F)!.xMm).toBe(0);
+    // midpoint of the translation window [200, 3800]: pos = 50% of the move
+    const mid = movementPoseAtTime([track], "el-1", 2000, F)!;
+    expect(mid.xMm).toBeCloseTo(2000);
+    expect(mid.yMm).toBeCloseTo(1000);
+    expect(mid.rotationDeg).toBeCloseTo(-63.435, 2);
+    // last 200ms: already at the end position, turning to the end rotation
+    const late = movementPoseAtTime([track], "el-1", 3900, F)!;
+    expect(late.xMm).toBeCloseTo(4000);
+    expect(late.yMm).toBeCloseTo(2000);
+    expect(late.rotationDeg).toBeCloseTo((-63.435 + 90) / 2, 1);
   });
 
   it("turns to face the trajectory in the first 200ms and to the end rotation in the last 200ms", () => {
-    // heading is 0 (+x); start rotation 90, editable end rotation 270
-    const track = movementTrack("el-1", [
-      movementCue("a", "el-1", 0, 4000, p(0, 0, 90), p(4000, 0, 270)),
-    ]);
-    // t=0: still the start rotation
-    expect(movementPoseAtTime([track], "el-1", 0)!.rotationDeg).toBeCloseTo(90);
-    // halfway through the first 200ms align window (eased): 90 -> 0 at 50% = 45
-    expect(movementPoseAtTime([track], "el-1", 100)!.rotationDeg).toBeCloseTo(45);
-    // middle of the cue: facing the trajectory exactly
-    expect(movementPoseAtTime([track], "el-1", 2000)!.rotationDeg).toBeCloseTo(0);
-    // last 200ms: turning from the heading (0) to the end rotation (270);
-    // shortest arc is -90, at 50% of the eased window => -45
-    expect(movementPoseAtTime([track], "el-1", 3900)!.rotationDeg).toBeCloseTo(-45);
-    // cue end is exclusive: the stored end pose is kept
-    expect(movementPoseAtTime([track], "el-1", 4000)).toEqual(p(4000, 0, 270));
-  });
-
-  it("when the end rotation equals the heading (default), the last 200ms is a no-op", () => {
+    // heading is 0 (+x) => facing rotation -90; start rotation 90, end 0
     const track = movementTrack("el-1", [
       movementCue("a", "el-1", 0, 4000, p(0, 0, 90), p(4000, 0, 0)),
     ]);
-    expect(movementPoseAtTime([track], "el-1", 200)!.rotationDeg).toBeCloseTo(0);
-    expect(movementPoseAtTime([track], "el-1", 2000)!.rotationDeg).toBeCloseTo(0);
-    expect(movementPoseAtTime([track], "el-1", 3900)!.rotationDeg).toBeCloseTo(0);
+    const F = { faceTrajectory: true };
+    // t=0: still the start rotation
+    expect(movementPoseAtTime([track], "el-1", 0, F)!.rotationDeg).toBeCloseTo(90);
+    // halfway through the first 200ms align window (eased): 90 -> -90 at 50% = 0
+    expect(movementPoseAtTime([track], "el-1", 100, F)!.rotationDeg).toBeCloseTo(0);
+    // at 200ms: facing the trajectory exactly
+    expect(movementPoseAtTime([track], "el-1", 200, F)!.rotationDeg).toBeCloseTo(-90);
+    // middle: still facing
+    expect(movementPoseAtTime([track], "el-1", 2000, F)!.rotationDeg).toBeCloseTo(-90);
+    // last 200ms: turning from facing (-90) to the end rotation (0),
+    // halfway through the eased window => -45
+    expect(movementPoseAtTime([track], "el-1", 3900, F)!.rotationDeg).toBeCloseTo(-45);
+    // cue end is exclusive: the stored end pose is kept
+    expect(movementPoseAtTime([track], "el-1", 4000, F)).toEqual(p(4000, 0, 0));
+  });
+
+  it("when the end rotation equals the facing rotation (default), the last 200ms is a no-op", () => {
+    const track = movementTrack("el-1", [
+      movementCue("a", "el-1", 0, 4000, p(0, 0, 90), p(4000, 0, -90)),
+    ]);
+    const F = { faceTrajectory: true };
+    expect(movementPoseAtTime([track], "el-1", 200, F)!.rotationDeg).toBeCloseTo(-90);
+    expect(movementPoseAtTime([track], "el-1", 2000, F)!.rotationDeg).toBeCloseTo(-90);
+    expect(movementPoseAtTime([track], "el-1", 3900, F)!.rotationDeg).toBeCloseTo(-90);
   });
 
   it("keeps the start rotation on a zero-length move (no heading)", () => {
     const track = movementTrack("el-1", [
       movementCue("a", "el-1", 0, 4000, p(500, 500, 45), p(500, 500, 45)),
     ]);
-    expect(movementPoseAtTime([track], "el-1", 2000)).toEqual(p(500, 500, 45));
+    expect(movementPoseAtTime([track], "el-1", 2000, { faceTrajectory: true })).toEqual(
+      p(500, 500, 45),
+    );
   });
 
   it("keeps the cue's end pose after the cue ends, until the next movement or the end of the timeline", () => {
@@ -611,11 +648,11 @@ describe("movementPoseAtTime (#249)", () => {
     // far beyond every cue (e.g. a 3-hour play): the LAST cue's end pose
     expect(movementPoseAtTime([track], "el-1", 3 * 3600 * 1000)).toEqual(p(9000, 500, 180));
     // far jump landing inside a cue interpolates it; rotation faces the
-    // trajectory heading atan2(500, 8000) = 3.576deg
-    const mid = movementPoseAtTime([track], "el-1", 6000)!;
+    // trajectory: heading atan2(500, 8000) = 3.576deg, facing = heading - 90
+    const mid = movementPoseAtTime([track], "el-1", 6000, { faceTrajectory: true })!;
     expect(mid.xMm).toBeCloseTo(5000);
     expect(mid.yMm).toBeCloseTo(250);
-    expect(mid.rotationDeg).toBeCloseTo(3.576, 2);
+    expect(mid.rotationDeg).toBeCloseTo(3.576 - 90, 2);
   });
 
   it("returns undefined before the first cue, and for unknown elements/tracks", () => {

@@ -273,6 +273,13 @@ export function lerpPose(from: Pose, to: Pose, progress: number): Pose {
 export const MOVEMENT_FACE_ALIGN_MS = 200;
 
 /**
+ * Direction the character marker's orientation arrow points at node
+ * rotation 0: the arrow tip is at local (0, +r), i.e. +y = 90deg in the
+ * atan2(dy, dx) convention. So a marker with rotation R faces R + 90deg.
+ */
+export const CHARACTER_ARROW_FORWARD_DEG = 90;
+
+/**
  * Heading (deg, 0 = +x axis) of the trajectory from -> to, or null when the
  * move has zero length (no direction to face).
  */
@@ -304,7 +311,13 @@ export function addMovementCue(
   track: Track,
   atMs: number,
   from: Pose,
-  opts: { defaultDurationMs?: number; dxMm?: number; untilMs?: number } = {},
+  opts: {
+    defaultDurationMs?: number;
+    dxMm?: number;
+    untilMs?: number;
+    /** characters: the default end rotation faces the trajectory arrow along the move */
+    faceTrajectory?: boolean;
+  } = {},
 ): { track: Track; cue: Cue } {
   // the API schema requires integer ms (safeint): round everything, the
   // playhead can be fractional (seek/playback clock)
@@ -320,10 +333,13 @@ export function addMovementCue(
     from,
     to: { ...from, xMm: from.xMm + (opts.dxMm ?? MOVEMENT_CUE_DEFAULT_DX_MM) },
   };
-  // by default the end pose faces the trajectory, so the marker does not
-  // snap when the cue ends (it keeps facing the move direction)
-  const heading = trajectoryHeadingDeg(from, data.to);
-  if (heading !== null) data.to.rotationDeg = heading;
+  // for characters, the default end rotation faces the trajectory (arrow
+  // forward is +y at rotation 0), so the marker does not snap when the cue
+  // ends (it keeps facing the move direction)
+  if (opts.faceTrajectory) {
+    const heading = trajectoryHeadingDeg(from, data.to);
+    if (heading !== null) data.to.rotationDeg = heading - CHARACTER_ARROW_FORWARD_DEG;
+  }
   const cue: Cue = {
     id: nextCueId(),
     trackId: track.id,
@@ -454,6 +470,7 @@ export function movementPoseAtTime(
   tracks: Track[],
   elementId: string,
   ms: number,
+  opts: { faceTrajectory?: boolean } = {},
 ): Pose | undefined {
   const track = tracks.find((t) => t.kind === "movement" && t.subjectId === elementId);
   if (!track) return undefined;
@@ -463,27 +480,37 @@ export function movementPoseAtTime(
     if (cue.kind !== "movement" || !cue.data) continue;
     const data = cue.data as unknown as MovementCueData;
     if (ms >= cue.startMs && ms < cue.startMs + cue.durationMs) {
-      // ease in/out: the raw progress is eased before interpolating (#249)
       const t = ms - cue.startMs;
-      const progress = easeInOut(t / cue.durationMs);
+      const D = cue.durationMs;
+      // characters face the trajectory (#249): the marker arrow points +y at
+      // rotation 0, so the rotation that faces heading H is H - 90.
+      const heading = opts.faceTrajectory ? trajectoryHeadingDeg(data.from, data.to) : null;
+      let progress = easeInOut(t / D);
+      if (heading !== null && D > 2 * MOVEMENT_FACE_ALIGN_MS) {
+        // the entering/leaving rotations happen BEFORE and AFTER the
+        // translation: the marker turns in place during the first/last
+        // MOVEMENT_FACE_ALIGN_MS, and translates in between
+        progress = easeInOut(
+          Math.min(1, Math.max(0, (t - MOVEMENT_FACE_ALIGN_MS) / (D - 2 * MOVEMENT_FACE_ALIGN_MS))),
+        );
+      }
       const pose = lerpPose(data.from, data.to, progress);
-      // face the trajectory (#249): during the first MOVEMENT_FACE_ALIGN_MS
-      // the marker turns from its start orientation to the move heading, and
-      // during the LAST MOVEMENT_FACE_ALIGN_MS it turns from the heading to
-      // the cue's (editable) end rotation
-      const heading = trajectoryHeadingDeg(data.from, data.to);
       if (heading !== null) {
+        const facing = heading - CHARACTER_ARROW_FORWARD_DEG;
+        // first 200ms: turn from the start orientation to the facing
+        // rotation; last 200ms: turn from it to the cue's (editable) end
+        // rotation; in between: facing the trajectory
         pose.rotationDeg =
-          t <= cue.durationMs / 2
+          t <= D / 2
             ? lerpAngleDeg(
                 data.from.rotationDeg,
-                heading,
+                facing,
                 easeInOut(Math.min(1, t / MOVEMENT_FACE_ALIGN_MS)),
               )
             : lerpAngleDeg(
-                heading,
+                facing,
                 data.to.rotationDeg,
-                easeInOut(Math.min(1, (cue.durationMs - t) / MOVEMENT_FACE_ALIGN_MS)),
+                easeInOut(Math.min(1, (D - t) / MOVEMENT_FACE_ALIGN_MS)),
               );
       }
       return pose;

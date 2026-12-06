@@ -98,3 +98,48 @@ describe("BlockingTimeline seek on click (#249)", () => {
     expect(props.onSeek).toHaveBeenCalledWith(11000);
   });
 });
+
+describe("BlockingTimeline scrub — click + drag without release (#249)", () => {
+  afterEach(() => cleanup());
+
+  // ruler band: y 24..44 (line band is y < 24); track row: y 62..82
+  it("dragging on the ruler scrubs the playhead without release, and stops after release", () => {
+    const { canvas, props } = renderTimeline();
+    fireEvent.pointerDown(canvas, { clientX: 300, clientY: 30, pointerId: 1 });
+    expect(props.onSeek).toHaveBeenCalledTimes(1);
+    expect(props.onSeek.mock.calls[0][0]).toBeCloseTo((190 / 890) * 12000, 5);
+    fireEvent.pointerMove(canvas, { clientX: 600, clientY: 30, pointerId: 1 });
+    expect(props.onSeek).toHaveBeenCalledTimes(2);
+    expect(props.onSeek.mock.calls[1][0]).toBeCloseTo((490 / 890) * 12000, 5);
+    fireEvent.pointerUp(canvas, { clientX: 600, clientY: 30, pointerId: 1 });
+    fireEvent.pointerMove(canvas, { clientX: 700, clientY: 30, pointerId: 1 });
+    expect(props.onSeek).toHaveBeenCalledTimes(2); // released: no more scrubbing
+  });
+
+  it("dragging on the line-labels band also scrubs", () => {
+    const { canvas, props } = renderTimeline();
+    fireEvent.pointerDown(canvas, { clientX: 300, clientY: 10, pointerId: 1 });
+    fireEvent.pointerMove(canvas, { clientX: 450, clientY: 10, pointerId: 1 });
+    expect(props.onSeek).toHaveBeenCalledTimes(2);
+    expect(props.onSeek.mock.calls[1][0]).toBeCloseTo((340 / 890) * 12000, 5);
+  });
+
+  it("a pointer move without pointer down does not seek", () => {
+    const { canvas, props } = renderTimeline();
+    fireEvent.pointerMove(canvas, { clientX: 600, clientY: 30, pointerId: 1 });
+    expect(props.onSeek).not.toHaveBeenCalled();
+  });
+
+  it("dragging from a cue handle resizes instead of scrubbing", () => {
+    const { canvas, props } = renderTimeline();
+    // left handle zone of cue 9000..11000ms: x0 = 777.5, zone [773.5, 785.5]
+    fireEvent.pointerDown(canvas, { clientX: 780, clientY: 72, pointerId: 1 });
+    expect(props.onSeek).toHaveBeenCalledTimes(1); // seek on pointer-down only
+    fireEvent.pointerMove(canvas, { clientX: 900, clientY: 72, pointerId: 1 });
+    expect(props.onSeek).toHaveBeenCalledTimes(1); // no scrub while resizing
+    fireEvent.pointerUp(canvas, { clientX: 900, clientY: 72, pointerId: 1 });
+    expect(props.onCueResize).toHaveBeenCalledTimes(1);
+    expect(props.onCueResize.mock.calls[0][0]).toBe("cue-1");
+    expect(props.onCueResize.mock.calls[0][1]).toBe("left");
+  });
+});

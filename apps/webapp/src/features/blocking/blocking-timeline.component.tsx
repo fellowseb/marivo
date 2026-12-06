@@ -142,19 +142,36 @@ export function BlockingTimeline(props: BlockingTimelineProps) {
     );
   };
 
+  // seek to a clientX, clamped to the timeline; ignored in the label gutter
+  const seekToClientX = (clientX: number) => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const rect = canvas.getBoundingClientRect();
+    if (clientX - rect.left < LABEL_GUTTER_PX) return;
+    const total = timelineDurationMs(props.tracks);
+    props.onSeek?.(Math.max(0, Math.min(canvasMs(clientX), total)));
+  };
+  // true while the pointer is down in the time area (but not on a resize
+  // handle): moving then scrubs the playhead without releasing
+  const scrubRef = useRef(false);
+
   const handlePointerDown = (e: React.PointerEvent<HTMLCanvasElement>) => {
     const canvas = canvasRef.current;
     if (!canvas) return;
     const rect = canvas.getBoundingClientRect();
     const x = e.clientX - rect.left;
     const y = e.clientY - rect.top;
-    // clicking anywhere in the time area (ruler, track rows — cue or handle
-    // included) seeks the playhead to that timestamp, clamped to the timeline
-    if (x >= LABEL_GUTTER_PX) {
-      const total = timelineDurationMs(props.tracks);
-      props.onSeek?.(Math.max(0, Math.min(canvasMs(e.clientX), total)));
-    }
     const hit = hitTest(x, y);
+    const onHandle = Boolean(hit?.edge && hit.cue.editable);
+    // clicking anywhere in the time area (ruler, line band, track rows — cue
+    // or handle included) seeks the playhead to that timestamp
+    if (x >= LABEL_GUTTER_PX) {
+      seekToClientX(e.clientX);
+      // click + drag (no release) scrubs — except on a handle, where the drag
+      // resizes the cue
+      if (!onHandle) scrubRef.current = true;
+      canvas.setPointerCapture(e.pointerId);
+    }
     if (!hit) {
       props.onSelectCue(null);
       return;
@@ -177,15 +194,21 @@ export function BlockingTimeline(props: BlockingTimelineProps) {
 
   const handlePointerMove = (e: React.PointerEvent<HTMLCanvasElement>) => {
     const pending = dragRef.current;
-    if (!pending) return;
-    // promote to a real drag only once the pointer has moved
-    if (e.clientX === pending.startClientX) return;
-    const d = { ...pending, ms: canvasMs(e.clientX), bypass: e.shiftKey };
-    dragRef.current = d;
-    setDrag(d);
+    if (pending) {
+      // promote to a real drag only once the pointer has moved
+      if (e.clientX === pending.startClientX) return;
+      const d = { ...pending, ms: canvasMs(e.clientX), bypass: e.shiftKey };
+      dragRef.current = d;
+      setDrag(d);
+      return;
+    }
+    // scrub: pointer down in the time area (ruler, line band, empty rows,
+    // cue bodies) + move without release travels the playhead
+    if (scrubRef.current) seekToClientX(e.clientX);
   };
 
   const handlePointerUp = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    scrubRef.current = false;
     const d = dragRef.current;
     dragRef.current = null;
     setDrag(null);

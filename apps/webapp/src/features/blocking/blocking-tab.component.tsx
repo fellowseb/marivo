@@ -282,8 +282,13 @@ function BlockingTab() {
       color: CUE_KIND_COLORS.movement,
       cues: [],
     };
-    // playhead can be fractional mid-playback; addMovementCue rounds to int
-    const { track: next, cue } = addMovementCue(track, Math.round(playheadMs), from, { untilMs });
+    // playhead can be fractional mid-playback; addMovementCue rounds to int.
+    // characters face their trajectory by default (arrow forward is +y at
+    // rotation 0, accounted for in the lib)
+    const { track: next, cue } = addMovementCue(track, Math.round(playheadMs), from, {
+      untilMs,
+      faceTrajectory: el.kind === "character",
+    });
     stage.commit(updateTrack(stage.state, next));
     setSelectedCueId(cue.id);
   };
@@ -335,7 +340,9 @@ function BlockingTab() {
     const map = new Map<string, MovementCueData["from"]>();
     for (const el of stage.state?.elements ?? []) {
       if (el.onStage === false) continue;
-      const pose = movementPoseAtTime(movementTracks, el.id, playheadMs);
+      const pose = movementPoseAtTime(movementTracks, el.id, playheadMs, {
+        faceTrajectory: el.kind === "character",
+      });
       if (pose) map.set(el.id, pose);
     }
     return map;
