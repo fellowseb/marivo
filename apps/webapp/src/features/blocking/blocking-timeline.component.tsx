@@ -285,15 +285,12 @@ export function BlockingTimeline(props: BlockingTimelineProps) {
     const pxPerMs = (width - LABEL_GUTTER_PX) / (endMs - startMs);
     const toX = (ms: number) => LABEL_GUTTER_PX + (ms - startMs) * pxPerMs;
 
-    const textColor =
-      getComputedStyle(document.documentElement).getPropertyValue("--color-text").trim() || "#000";
-
-    // gutter separator line only — no background fill
-    ctx.strokeStyle = "#888";
+    // clip everything to the time area (right of the gutter): cues that
+    // start before the visible window must not overflow onto the names
+    ctx.save();
     ctx.beginPath();
-    ctx.moveTo(LABEL_GUTTER_PX + 0.5, 0);
-    ctx.lineTo(LABEL_GUTTER_PX + 0.5, height);
-    ctx.stroke();
+    ctx.rect(LABEL_GUTTER_PX, 0, width - LABEL_GUTTER_PX, height);
+    ctx.clip();
 
     // ruler with grid marks at the TOP (time area only); the grid step
     // follows the zoom so marks stay readable, but text labels are always
@@ -413,9 +410,19 @@ export function BlockingTimeline(props: BlockingTimelineProps) {
     ctx.lineTo(playheadX, height);
     ctx.stroke();
 
-    // track names LAST, on top of everything (cues, playhead), truncated
+    ctx.restore();
+
+    // gutter separator line only — no background fill
+    ctx.strokeStyle = "#888";
+    ctx.beginPath();
+    ctx.moveTo(LABEL_GUTTER_PX + 0.5, 0);
+    ctx.lineTo(LABEL_GUTTER_PX + 0.5, height);
+    ctx.stroke();
+
+    // track names LAST, on top of everything (cues, playhead), in black,
+    // truncated with an ellipsis to the gutter width
     ctx.font = "11px sans-serif";
-    ctx.fillStyle = textColor;
+    ctx.fillStyle = "#000000";
     for (const group of groups) {
       for (const track of group.tracks) {
         let label = track.label;

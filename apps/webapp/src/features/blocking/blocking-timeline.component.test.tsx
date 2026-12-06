@@ -115,6 +115,10 @@ describe("BlockingTimeline gutter names (#249)", () => {
             calls.push({ method: String(prop), args });
             return prop === "measureText" ? { width: 10 } : undefined;
           },
+        set: (_t, prop, v) => {
+          calls.push({ method: `set:${String(prop)}`, args: [v] });
+          return true;
+        },
       },
     );
     const spy = vi
@@ -124,9 +128,14 @@ describe("BlockingTimeline gutter names (#249)", () => {
       renderTimeline();
       const nameCalls = calls.filter((c) => c.method === "fillText" && c.args[1] === 4);
       expect(nameCalls.some((c) => c.args[0] === "DORANTE")).toBe(true);
-      // names are painted after the playhead was stroked (on top of everything)
-      const playheadIdx = calls.findIndex((c) => c.method === "stroke" && c.args.length === 0);
+      // names are painted black, after the playhead was stroked (on top)
       const nameIdx = calls.findIndex((c) => c.method === "fillText" && c.args[1] === 4);
+      const blackSet = calls.findIndex(
+        (c) => c.method === "set:fillStyle" && c.args[0] === "#000000",
+      );
+      expect(blackSet).toBeGreaterThan(-1);
+      expect(blackSet).toBeLessThan(nameIdx);
+      const playheadIdx = calls.findIndex((c) => c.method === "stroke" && c.args.length === 0);
       expect(nameIdx).toBeGreaterThan(playheadIdx);
     } finally {
       spy.mockRestore();
