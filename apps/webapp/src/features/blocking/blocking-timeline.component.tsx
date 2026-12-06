@@ -322,24 +322,30 @@ export function BlockingTimeline(props: BlockingTimelineProps) {
               effW = Math.max(2, previewCue.durationMs * pxPerMs);
             }
           }
-          // resize handles: small white bars centered on each end of editable
-          // cues (read-only lineAudio cues have none)
+          const selected = cue.id === props.selectedCueId;
+          // selection outline — follows the drag preview while resizing
+          if (selected) {
+            ctx.strokeStyle = "#111827";
+            ctx.lineWidth = 2;
+            ctx.strokeRect(effX0, y + 4, effW, TRACK_HEIGHT_PX - 10);
+            ctx.lineWidth = 1;
+          }
+          // resize handles, drawn ON TOP of the selection border: black when
+          // the cue is selected so they cover the left/right border segments;
+          // white bars with a dark outline otherwise (read-only lineAudio
+          // cues have no handles)
           if (cue.editable) {
             const hy = y + 4;
             const hh = TRACK_HEIGHT_PX - 10;
-            ctx.fillStyle = "#ffffff";
-            ctx.strokeStyle = "#111827";
-            ctx.lineWidth = 1;
+            ctx.fillStyle = selected ? "#111827" : "#ffffff";
             for (const hx of [effX0 - CUE_HANDLE_PX / 2, effX0 + effW - CUE_HANDLE_PX / 2]) {
               ctx.fillRect(hx, hy, CUE_HANDLE_PX, hh);
-              ctx.strokeRect(hx, hy, CUE_HANDLE_PX, hh);
+              if (!selected) {
+                ctx.strokeStyle = "#111827";
+                ctx.lineWidth = 1;
+                ctx.strokeRect(hx, hy, CUE_HANDLE_PX, hh);
+              }
             }
-          }
-          if (cue.id === props.selectedCueId) {
-            ctx.strokeStyle = "#111827";
-            ctx.lineWidth = 2;
-            ctx.strokeRect(x0, y + 4, w, TRACK_HEIGHT_PX - 10);
-            ctx.lineWidth = 1;
           }
         }
         y += TRACK_HEIGHT_PX;
