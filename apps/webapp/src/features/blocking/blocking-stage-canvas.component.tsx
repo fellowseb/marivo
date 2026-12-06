@@ -4,7 +4,6 @@ import Konva from "konva";
 import DotsLoader from "../../components/dots-loader.component";
 import { STAGE_COLORS, STAGE_VIEW_MARGIN_PX } from "./blocking.config";
 import { activeConfiguration, fitScalePxPerMm, snapMmToGrid } from "./stage-state.lib";
-import { lerpPose } from "./blocking-timeline.lib";
 import { findVisual } from "./blocking-visuals.lib";
 import { CharacterMarkerNodes, PropShapeNodes } from "./blocking-visual-render";
 import type { Pose } from "./blocking.models";
@@ -114,8 +113,12 @@ export interface StageCanvasProps {
    * trajectory (line + arrow) from -> to is shown.
    */
   focusMovementCue?: { elementId: string; from: Pose; to: Pose } | null;
-  /** movement cues active at the playhead, per element: rendered pose interpolates from->to (#249) */
-  activeMovementByElement?: Map<string, { from: Pose; to: Pose; progress: number }>;
+  /**
+   * resolved pose per element at the playhead (#249): interpolated inside a
+   * movement cue, KEPT at the cue's end pose after it — so any jump to a
+   * timestamp, however far, resolves the correct position
+   */
+  poseByElement?: Map<string, Pose>;
   /** drag of a from/to ghost in movement-cue edit mode (#249) */
   onGhostMove?: (which: "from" | "to", pose: Pose) => void;
 }
@@ -318,10 +321,10 @@ export function BlockingStageCanvas(props: StageCanvasProps) {
     const isHovered = el.id === hoveredId;
     // when a movement cue is focused (#249), all OTHER objects are dimmed
     const dimmed = Boolean(props.focusMovementCue && el.id !== props.focusMovementCue.elementId);
-    // while the playhead is inside one of the element's movement cues, the
-    // rendered pose interpolates along the cue (visual only, not committed)
-    const activeMove = props.activeMovementByElement?.get(el.id);
-    const pose = activeMove ? lerpPose(activeMove.from, activeMove.to, activeMove.progress) : null;
+    // resolved pose at the playhead (visual only, not committed): inside a
+    // movement cue the element is interpolated; after the cue it stays at the
+    // cue's end pose until the next movement (#249)
+    const pose = props.poseByElement?.get(el.id) ?? null;
     const stroke = isSelected
       ? STAGE_COLORS.selected
       : isHovered

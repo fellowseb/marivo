@@ -10,6 +10,7 @@ import {
   generateKeyframes,
   lerpPose,
   moveCueEndpoint,
+  movementPoseAtTime,
   movementTrackId,
   resizeCueLeft,
   resizeCueRight,
@@ -18,7 +19,7 @@ import {
   timelineDurationMs,
   visibleWindowMs,
 } from "./blocking-timeline.lib";
-import type { Track } from "./blocking.models";
+import type { Pose, Track } from "./blocking.models";
 
 function movementTrack(id: string, cues: Track["cues"] = []): Track {
   return {
@@ -371,5 +372,87 @@ describe("moveCueEndpoint (#249)", () => {
     // range unchanged
     expect(moved.cues[0].startMs).toBe(0);
     expect(moved.cues[0].durationMs).toBe(2000);
+  });
+});
+
+describe("movementPoseAtTime (#249)", () => {
+  const p = (xMm: number, yMm: number, rotationDeg = 0): Pose => ({ xMm, yMm, rotationDeg });
+
+  function movementCue(
+    id: string,
+    subjectId: string,
+    startMs: number,
+    durationMs: number,
+    from: Pose,
+    to: Pose,
+  ) {
+    return {
+      id,
+      trackId: movementTrackId(subjectId),
+      startMs,
+      durationMs,
+      kind: "movement" as const,
+      editable: true,
+      data: { elementId: subjectId, from, to } as unknown as Record<string, unknown>,
+    };
+  }
+
+  it("interpolates while the playhead is inside a cue", () => {
+    const track = movementTrack("el-1", [
+      movementCue("a", "el-1", 1000, 2000, p(0, 0, 0), p(2000, 1000, 90)),
+    ]);
+    expect(movementPoseAtTime([track], "el-1", 1000)).toEqual(p(0, 0, 0));
+    expect(movementPoseAtTime([track], "el-1", 2000)).toEqual(p(1000, 500, 45));
+    // end is exclusive: exactly at start+duration the cue is over
+    expect(movementPoseAtTime([track], "el-1", 3000)).toEqual(p(2000, 1000, 90));
+  });
+
+  it("keeps the cue's end pose after the cue ends, until the next movement or the end of the timeline", () => {
+    const track = movementTrack("el-1", [
+      movementCue("a", "el-1", 1000, 2000, p(0, 0), p(2000, 0)),
+      movementCue("b", "el-1", 10_000, 2000, p(2000, 0), p(4000, 0)),
+    ]);
+    // gap between the two cues: the first cue's "to" is kept
+    expect(movementPoseAtTime([track], "el-1", 5000)).toEqual(p(2000, 0));
+    expect(movementPoseAtTime([track], "el-1", 9999)).toEqual(p(2000, 0));
+    // inside the second cue the SECOND cue interpolates (from its own from)
+    expect(movementPoseAtTime([track], "el-1", 11_000)).toEqual(p(3000, 0));
+  });
+
+  it("resolves the correct pose when jumping instantly far ahead in the play", () => {
+    const track = movementTrack("el-1", [
+      movementCue("a", "el-1", 0, 2000, p(0, 0), p(1000, 0)),
+      movementCue("b", "el-1", 5000, 2000, p(1000, 0), p(9000, 500, 180)),
+    ]);
+    // far beyond every cue (e.g. a 3-hour play): the LAST cue's end pose
+    expect(movementPoseAtTime([track], "el-1", 3 * 3600 * 1000)).toEqual(p(9000, 500, 180));
+    // far jump landing inside a cue interpolates it (shortest arc 0 -> 180
+    // breaks the tie towards -180, so the midpoint rotation is -90)
+    expect(movementPoseAtTime([track], "el-1", 6000)).toEqual(p(5000, 250, -90));
+  });
+
+  it("returns undefined before the first cue, and for unknown elements/tracks", () => {
+    const track = movementTrack("el-1", [movementCue("a", "el-1", 5000, 2000, p(0, 0), p(1, 1))]);
+    expect(movementPoseAtTime([track], "el-1", 0)).toBeUndefined();
+    expect(movementPoseAtTime([track], "el-1", 4999)).toBeUndefined();
+    expect(movementPoseAtTime([track], "el-2", 10_000)).toBeUndefined();
+    expect(movementPoseAtTime([], "el-1", 10_000)).toBeUndefined();
+    // lineAudio tracks never resolve a movement pose
+    const lineTrack: Track = {
+      ...movementTrack("el-1"),
+      kind: "lineAudio",
+      cues: [{ ...movementCue("a", "el-1", 0, 2000, p(0, 0), p(1, 1)), kind: "lineAudio" }],
+    };
+    expect(movementPoseAtTime([lineTrack], "el-1", 10_000)).toBeUndefined();
+  });
+
+  it("resolves correctly even when cues are stored out of order", () => {
+    const track = movementTrack("el-1", [
+      movementCue("b", "el-1", 10_000, 2000, p(2000, 0), p(4000, 0)),
+      movementCue("a", "el-1", 1000, 2000, p(0, 0), p(2000, 0)),
+    ]);
+    expect(movementPoseAtTime([track], "el-1", 5000)).toEqual(p(2000, 0));
+    expect(movementPoseAtTime([track], "el-1", 11_000)).toEqual(p(3000, 0));
+    expect(movementPoseAtTime([track], "el-1", 20_000)).toEqual(p(4000, 0));
   });
 });

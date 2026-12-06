@@ -35,9 +35,8 @@ import {
   addMovementCue,
   buildLineTracks,
   buildMovementTracks,
-  cuesAtTime,
-  lerpPose,
   moveCueEndpoint,
+  movementPoseAtTime,
   movementTrackId,
   resizeCueLeft,
   resizeCueRight,
@@ -254,8 +253,7 @@ function BlockingTab() {
     if (!stage.state) return;
     const el = findElement(stage.state, elementId);
     if (!el) return;
-    const active = activeMovementByElement.get(elementId);
-    const from = active ? lerpPose(active.from, active.to, active.progress) : poseOf(el);
+    const from = poseByElement.get(elementId) ?? poseOf(el);
     // audio-line end for characters (the line cue of this character at the playhead)
     const untilMs = (() => {
       if (!el.refId) return undefined;
@@ -319,21 +317,18 @@ function BlockingTab() {
       ? (selectedCue.data as unknown as MovementCueData)
       : null;
 
-  // movement cues active at the playhead, per element: while the playhead is
-  // inside a movement cue, the element's rendered pose interpolates from->to
-  const activeMovementByElement = useMemo(() => {
-    const map = new Map<
-      string,
-      { from: MovementCueData["from"]; to: MovementCueData["to"]; progress: number }
-    >();
-    for (const cue of cuesAtTime(movementTracks, playheadMs)) {
-      if (cue.kind !== "movement" || !cue.data) continue;
-      const data = cue.data as unknown as MovementCueData;
-      const progress = Math.min(1, Math.max(0, (playheadMs - cue.startMs) / cue.durationMs));
-      map.set(data.elementId, { from: data.from, to: data.to, progress });
+  // resolved pose per on-stage element at the playhead (#249): interpolated
+  // inside a movement cue, KEPT at the cue's end pose after it ends, until
+  // the element's next movement cue or the end of the timeline
+  const poseByElement = useMemo(() => {
+    const map = new Map<string, MovementCueData["from"]>();
+    for (const el of stage.state?.elements ?? []) {
+      if (el.onStage === false) continue;
+      const pose = movementPoseAtTime(movementTracks, el.id, playheadMs);
+      if (pose) map.set(el.id, pose);
     }
     return map;
-  }, [movementTracks, playheadMs]);
+  }, [movementTracks, playheadMs, stage.state?.elements]);
 
   // global undo/redo for the stage plan, exposed to the page toolbar
   const {
@@ -440,7 +435,7 @@ function BlockingTab() {
                 saving={stage.saving}
                 saveError={stage.saveError}
                 focusMovementCue={focusMovementCue}
-                activeMovementByElement={activeMovementByElement}
+                poseByElement={poseByElement}
                 onGhostMove={handleGhostMove}
               />
             ) : (

@@ -199,16 +199,15 @@ describe("movement cue focus on the stage (#249)", () => {
     expect(c1.props.rotation).toBe(90);
   });
 
-  it("while the playhead is inside a movement cue, the element renders at the interpolated pose", () => {
+  it("renders the element at the resolved pose passed for the playhead (interpolated OR kept end pose) (#249)", () => {
     renderEditor({
       state: twoChars(),
-      activeMovementByElement: new Map([
-        ["char-c1", { from: focus.from, to: focus.to, progress: 0.5 }],
-      ]),
+      poseByElement: new Map([["char-c1", { xMm: 2000, yMm: 2000, rotationDeg: 45 }]]),
     });
     const c1 = konvaNodes.find((n) => n.name === "Group" && n.props.id === "char-c1")!;
-    // the node position IS the element center (model xMm): interpolated pose x = 2000
+    // the node position IS the element center (model xMm)
     expect(c1.props.x).toBe(2000);
-    expect(c1.props.rotation).toBe(45); // 0 -> 90 at 50%
+    expect(c1.props.y).toBe(2000);
+    expect(c1.props.rotation).toBe(45);
   });
 });

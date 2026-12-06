@@ -362,6 +362,32 @@ export function moveCueStart(
   };
 }
 
+/**
+ * Resolved pose of an element at a timestamp (#249): while the playhead is
+ * inside one of its movement cues, the interpolated pose; after a cue ends,
+ * its "to" pose is KEPT until the next movement (or the end of the timeline).
+ * Returns undefined when the element has no movement cue at or before `ms`.
+ */
+export function movementPoseAtTime(
+  tracks: Track[],
+  elementId: string,
+  ms: number,
+): Pose | undefined {
+  const track = tracks.find((t) => t.kind === "movement" && t.subjectId === elementId);
+  if (!track) return undefined;
+  const sorted = [...track.cues].sort((a, b) => a.startMs - b.startMs);
+  let lastTo: Pose | undefined;
+  for (const cue of sorted) {
+    if (cue.kind !== "movement" || !cue.data) continue;
+    const data = cue.data as unknown as MovementCueData;
+    if (ms >= cue.startMs && ms < cue.startMs + cue.durationMs) {
+      return lerpPose(data.from, data.to, (ms - cue.startMs) / cue.durationMs);
+    }
+    if (cue.startMs + cue.durationMs <= ms) lastTo = data.to;
+  }
+  return lastTo;
+}
+
 /** Update a movement cue's endpoint pose ("from" or "to") by dragging its ghost (#249). */
 export function moveCueEndpoint(
   track: Track,
