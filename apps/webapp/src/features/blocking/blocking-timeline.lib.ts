@@ -362,6 +362,26 @@ export function moveCueStart(
   };
 }
 
+/** Update a movement cue's endpoint pose ("from" or "to") by dragging its ghost (#249). */
+export function moveCueEndpoint(
+  track: Track,
+  cueId: string,
+  which: "from" | "to",
+  pose: Pose,
+): Track {
+  const cue = track.cues.find((c) => c.id === cueId);
+  if (!cue || cue.kind !== "movement" || !cue.data) return track;
+  const data = cue.data as unknown as MovementCueData;
+  return {
+    ...track,
+    cues: track.cues.map((c) =>
+      c.id === cueId
+        ? { ...c, data: { ...data, [which]: pose } as unknown as Record<string, unknown> }
+        : c,
+    ),
+  };
+}
+
 /** Set a cue's range from the inspector panel (from/to in ms): "from" moves the cue (duration kept), "to" resizes the right edge (pushing later cues). */
 export function setCueRange(
   track: Track,

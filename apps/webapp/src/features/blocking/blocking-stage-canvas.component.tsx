@@ -116,6 +116,8 @@ export interface StageCanvasProps {
   focusMovementCue?: { elementId: string; from: Pose; to: Pose } | null;
   /** movement cues active at the playhead, per element: rendered pose interpolates from->to (#249) */
   activeMovementByElement?: Map<string, { from: Pose; to: Pose; progress: number }>;
+  /** drag of a from/to ghost in movement-cue edit mode (#249) */
+  onGhostMove?: (which: "from" | "to", pose: Pose) => void;
 }
 
 /**
@@ -304,6 +306,10 @@ export function BlockingStageCanvas(props: StageCanvasProps) {
       );
     });
 
+  // movement-cue edit mode (#249): a movement cue is selected — only its
+  // from/to ghosts are selectable and movable
+  const editMode = Boolean(props.focusMovementCue) && editable;
+
   const renderElement = (el: StagePlanState["elements"][number]) => {
     const isSelected = el.id === selectedId;
     const isHovered = el.id === hoveredId;
@@ -340,7 +346,8 @@ export function BlockingStageCanvas(props: StageCanvasProps) {
       offsetX: 0,
       offsetY: 0,
       rotation: pose?.rotationDeg ?? el.rotationDeg ?? 0,
-      draggable: editable && !el.locked,
+      // in movement-cue edit mode, regular elements are not movable
+      draggable: editable && !el.locked && !editMode,
       // alpha + greyscale on every object except the focused cue's element
       opacity: dimmed ? 0.35 : 1,
       filters: dimmed ? [Konva.Filters.Grayscale] : undefined,
@@ -356,11 +363,12 @@ export function BlockingStageCanvas(props: StageCanvasProps) {
       },
       onClick: (e: Konva.KonvaEventObject<MouseEvent>) => {
         e.cancelBubble = true;
-        props.onSelect(el.id);
+        // in movement-cue edit mode, regular elements are not selectable
+        if (!editMode) props.onSelect(el.id);
       },
       onTap: (e: Konva.KonvaEventObject<TouchEvent>) => {
         e.cancelBubble = true;
-        props.onSelect(el.id);
+        if (!editMode) props.onSelect(el.id);
       },
       onDragMove: (e: Konva.KonvaEventObject<DragEvent>) => {
         props.onLiveChange?.(el.id, {
@@ -487,14 +495,17 @@ export function BlockingStageCanvas(props: StageCanvasProps) {
 
   // ghost of a movement cue's pose (#249): the element's visual at from/to,
   // dashed outline, non-interactive
-  const renderGhost = (el: StagePlanState["elements"][number], pose: Pose, suffix: string) => {
+  // ghost of a movement cue endpoint (#249): BLACK, and in edit mode it is
+  // the draggable handle that moves the endpoint
+  const renderGhost = (
+    el: StagePlanState["elements"][number],
+    pose: Pose,
+    suffix: "from" | "to",
+  ) => {
     const cfg = activeConfiguration(el);
     const w = cfg?.widthMm ?? el.widthMm ?? 800;
     const h = cfg?.heightMm ?? el.heightMm ?? 600;
-    const bodyColor =
-      el.kind === "character"
-        ? (cfg?.color ?? STAGE_COLORS.character)
-        : (cfg?.color ?? el.color ?? STAGE_COLORS.prop);
+    const ghostColor = STAGE_COLORS.wallFill; // black
     return (
       <KonvaGroup
         key={`ghost-${suffix}-${el.id}`}
@@ -502,25 +513,39 @@ export function BlockingStageCanvas(props: StageCanvasProps) {
         x={pose.xMm}
         y={pose.yMm}
         rotation={pose.rotationDeg}
-        opacity={0.35}
-        listening={false}
+        opacity={0.45}
+        draggable={editMode}
+        dragBoundFunc={editMode && props.snapEnabled ? makeSnapDragBound(props.gridMm) : undefined}
+        onDragEnd={(e: Konva.KonvaEventObject<DragEvent>) => {
+          props.onGhostMove?.(suffix, {
+            xMm: Math.round(e.target.x()),
+            yMm: Math.round(e.target.y()),
+            rotationDeg: Math.round(e.target.rotation()),
+          });
+        }}
+        onMouseEnter={(e) => {
+          if (editMode) e.target.getStage()!.container().style.cursor = "move";
+        }}
+        onMouseLeave={(e) => {
+          if (editMode) e.target.getStage()!.container().style.cursor = "default";
+        }}
       >
         {el.kind === "character" ? (
           <CharacterMarkerNodes
             r={w / 2}
-            color={bodyColor}
+            color={ghostColor}
             accessory={findVisual(cfg?.visualId ?? "")?.accessory}
-            stroke="#3b82f6"
-            strokeWidth={40}
+            stroke={ghostColor}
+            strokeWidth={60}
           />
         ) : (
           <PropShapeNodes
             w={w}
             h={h}
-            color={bodyColor}
+            color={ghostColor}
             visualId={cfg?.visualId ?? "prop-rect"}
-            stroke="#3b82f6"
-            strokeWidth={40}
+            stroke={ghostColor}
+            strokeWidth={60}
             params={cfg?.params}
           />
         )}

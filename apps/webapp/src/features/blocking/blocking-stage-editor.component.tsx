@@ -22,6 +22,8 @@ export interface BlockingStageEditorProps {
   focusMovementCue?: { elementId: string; from: Pose; to: Pose } | null;
   /** movement cues active at the playhead, per element: rendered pose interpolates (#249) */
   activeMovementByElement?: Map<string, { from: Pose; to: Pose; progress: number }>;
+  /** drag of a from/to ghost in movement-cue edit mode (#249) */
+  onGhostMove?: (which: "from" | "to", pose: Pose) => void;
 }
 
 /**
@@ -63,6 +65,12 @@ export function BlockingStageEditor(props: BlockingStageEditorProps) {
   };
 
   const handleKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
+    // in movement-cue edit mode, Escape exits the mode (handled by the tab
+    // clearing the selected cue); arrows/others don't apply
+    if (props.focusMovementCue) {
+      if (e.key === "Escape") e.stopPropagation();
+      return;
+    }
     if (!selected) return;
     const step = props.gridMm * (e.shiftKey ? 10 : 1);
     let next: StagePlanState | null = null;
@@ -144,7 +152,11 @@ export function BlockingStageEditor(props: BlockingStageEditorProps) {
         onKeyDown={handleKeyDown}
         focusMovementCue={props.focusMovementCue}
         activeMovementByElement={props.activeMovementByElement}
+        onGhostMove={props.onGhostMove}
       />
+      {props.focusMovementCue ? (
+        <div className={styles.escHint}>{t("stage.escMovementMode")}</div>
+      ) : null}
       {/* visually-hidden textual representation: Tab-accessible element list */}
       <ul className={styles.srOnly} aria-label={t("stage.elementsList")}>
         {state.elements.length === 0 ? <li>{t("stage.emptyList")}</li> : null}

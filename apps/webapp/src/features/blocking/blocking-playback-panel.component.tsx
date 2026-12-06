@@ -10,6 +10,8 @@ interface BlockingPlaybackPanelProps {
   onPlayPause: () => void;
   onStop: () => void;
   onJumpToLine: () => void;
+  /** disabled in movement-cue edit mode (#249) */
+  disabled?: boolean;
   onClose?: () => void;
 }
 
@@ -34,13 +36,21 @@ export function BlockingPlaybackPanel(props: BlockingPlaybackPanelProps) {
           ariaLabel={playLabel}
           title={playLabel}
           active={props.playing}
+          disabled={props.disabled}
           onClick={props.onPlayPause}
         />
-        <Button icon="stop" ariaLabel={stopLabel} title={stopLabel} onClick={props.onStop} />
+        <Button
+          icon="stop"
+          ariaLabel={stopLabel}
+          title={stopLabel}
+          disabled={props.disabled}
+          onClick={props.onStop}
+        />
         <Button
           icon="skipBack"
           ariaLabel={jumpLabel}
           title={jumpLabel}
+          disabled={props.disabled}
           onClick={props.onJumpToLine}
         />
       </div>

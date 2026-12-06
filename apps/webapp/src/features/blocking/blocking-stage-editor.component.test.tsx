@@ -156,6 +156,22 @@ describe("movement cue focus on the stage (#249)", () => {
     expect(arrow!.props.points).toEqual([3000, 2000, 2780, 2140, 2780, 1860]); // tip at end center
   });
 
+  it("in edit mode ghosts are black and draggable, other elements are inert, ESC hint shows (#249)", () => {
+    renderEditor({ state: twoChars(), focusMovementCue: focus });
+    const groups = konvaNodes.filter((n) => n.name === "Group" && typeof n.props.id === "string");
+    const ghosts = groups.filter((g) => String(g.props.id).startsWith("ghost-"));
+    expect(ghosts).toHaveLength(2);
+    // ghosts are the only draggable items
+    expect(ghosts.every((g) => g.props.draggable === true)).toBe(true);
+    expect(groups.find((g) => g.props.id === "char-c1")!.props.draggable).toBe(false);
+    expect(groups.find((g) => g.props.id === "char-c2")!.props.draggable).toBe(false);
+    // ghosts are all black
+    const rects = konvaNodes.filter((n) => n.name === "Rect" && n.props.fill === "#000000");
+    expect(rects.length).toBeGreaterThanOrEqual(2); // the two ghost bodies
+    // ESC hint in the top right of the viewer
+    expect(screen.getByText("Hit ESC to exit movement cue mode")).toBeTruthy();
+  });
+
   it("no ghosts/trajectory when no movement cue is focused", () => {
     renderEditor({ state: twoChars() });
     const ghosts = konvaNodes.filter(

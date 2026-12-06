@@ -37,6 +37,7 @@ import {
   buildMovementTracks,
   cuesAtTime,
   lerpPose,
+  moveCueEndpoint,
   movementTrackId,
   resizeCueLeft,
   resizeCueRight,
@@ -293,6 +294,24 @@ function BlockingTab() {
     setSelectedCueId(null);
   };
 
+  // dragging a from/to ghost in movement-cue edit mode updates the cue (#249)
+  const handleGhostMove = (which: "from" | "to", pose: MovementCueData["from"]) => {
+    if (!stage.state || !selectedCueId) return;
+    const track = findCueTrack(selectedCueId);
+    if (!track || track.kind !== "movement") return;
+    stage.commit(updateTrack(stage.state, moveCueEndpoint(track, selectedCueId, which, pose)));
+  };
+
+  // Escape exits movement-cue edit mode (#249)
+  useEffect(() => {
+    if (!selectedCueId) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setSelectedCueId(null);
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [selectedCueId]);
+
   // the selected movement cue drives the stage ghosts/dimming/trajectory (#249)
   const selectedCue = tracks.flatMap((tr) => tr.cues).find((c) => c.id === selectedCueId);
   const focusMovementCue =
@@ -422,6 +441,7 @@ function BlockingTab() {
                 saveError={stage.saveError}
                 focusMovementCue={focusMovementCue}
                 activeMovementByElement={activeMovementByElement}
+                onGhostMove={handleGhostMove}
               />
             ) : (
               <BlockingStageViewer state={stage.state} />
@@ -437,11 +457,13 @@ function BlockingTab() {
             onPlayPause={handlePlayPause}
             onStop={handleStop}
             onJumpToLine={handleJumpToLine}
+            disabled={focusMovementCue !== null}
             onClose={() => setShowPlaybackPanel(false)}
           />
         ) : null}
         {showStageDirectionsPanel && stage.state ? (
           <BlockingStageDirectionsPanel
+            disabled={focusMovementCue !== null}
             state={stage.state}
             characters={scriptCharacters}
             selectedId={stage.selectedId}
