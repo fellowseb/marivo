@@ -254,14 +254,33 @@ export function cuesAtTime(tracks: Track[], ms: number, subjectId?: string): Cue
     .sort((a, b) => a.startMs - b.startMs);
 }
 
+/** Interpolate an angle (deg) taking the shortest arc. */
+export function lerpAngleDeg(a: number, b: number, t: number): number {
+  const d = ((((b - a) % 360) + 540) % 360) - 180;
+  return a + d * t;
+}
+
 /** Interpolate a pose along a movement (linear; rotation takes the shortest arc). */
 export function lerpPose(from: Pose, to: Pose, progress: number): Pose {
-  const dRot = ((((to.rotationDeg - from.rotationDeg) % 360) + 540) % 360) - 180;
   return {
     xMm: from.xMm + (to.xMm - from.xMm) * progress,
     yMm: from.yMm + (to.yMm - from.yMm) * progress,
-    rotationDeg: from.rotationDeg + dRot * progress,
+    rotationDeg: lerpAngleDeg(from.rotationDeg, to.rotationDeg, progress),
   };
+}
+
+/** how long a moving character takes to turn and face its trajectory (#249) */
+export const MOVEMENT_FACE_ALIGN_MS = 200;
+
+/**
+ * Heading (deg, 0 = +x axis) of the trajectory from -> to, or null when the
+ * move has zero length (no direction to face).
+ */
+export function trajectoryHeadingDeg(from: Pose, to: Pose): number | null {
+  const dx = to.xMm - from.xMm;
+  const dy = to.yMm - from.yMm;
+  if (dx === 0 && dy === 0) return null;
+  return (Math.atan2(dy, dx) * 180) / Math.PI;
 }
 
 /**
@@ -296,6 +315,10 @@ export function addMovementCue(
     from,
     to: { ...from, xMm: from.xMm + (opts.dxMm ?? MOVEMENT_CUE_DEFAULT_DX_MM) },
   };
+  // by default the end pose faces the trajectory, so the marker does not
+  // snap when the cue ends (it keeps facing the move direction)
+  const heading = trajectoryHeadingDeg(from, data.to);
+  if (heading !== null) data.to.rotationDeg = heading;
   const cue: Cue = {
     id: nextCueId(),
     trackId: track.id,
@@ -416,8 +439,9 @@ export function moveCueStart(
 
 /**
  * Resolved pose of an element at a timestamp (#249): while the playhead is
- * inside one of its movement cues, the interpolated pose (eased in/out);
- * after a cue ends,
+ * inside one of its movement cues, the interpolated pose (eased in/out) with
+ * the marker FACING the trajectory (turning during the first
+ * MOVEMENT_FACE_ALIGN_MS); after a cue ends,
  * its "to" pose is KEPT until the next movement (or the end of the timeline).
  * Returns undefined when the element has no movement cue at or before `ms`.
  */
@@ -436,7 +460,16 @@ export function movementPoseAtTime(
     if (ms >= cue.startMs && ms < cue.startMs + cue.durationMs) {
       // ease in/out: the raw progress is eased before interpolating (#249)
       const progress = easeInOut((ms - cue.startMs) / cue.durationMs);
-      return lerpPose(data.from, data.to, progress);
+      const pose = lerpPose(data.from, data.to, progress);
+      // face the trajectory: during the first MOVEMENT_FACE_ALIGN_MS the
+      // marker turns from its start orientation to the move heading, then
+      // keeps facing it for the rest of the cue (#249)
+      const heading = trajectoryHeadingDeg(data.from, data.to);
+      if (heading !== null) {
+        const align = easeInOut(Math.min(1, (ms - cue.startMs) / MOVEMENT_FACE_ALIGN_MS));
+        pose.rotationDeg = lerpAngleDeg(data.from.rotationDeg, heading, align);
+      }
+      return pose;
     }
     if (cue.startMs + cue.durationMs <= ms) lastTo = data.to;
   }
