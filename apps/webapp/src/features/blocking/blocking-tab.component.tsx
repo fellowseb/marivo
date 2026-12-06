@@ -25,6 +25,7 @@ import {
   setActiveConfiguration,
   setOnStage,
   updateConfiguration,
+  updateElement,
   updateTrack,
   type ScriptCharacter,
 } from "./stage-state.lib";
@@ -375,7 +376,15 @@ function BlockingTab() {
     if (!stage.state || !selectedCueId) return;
     const track = findCueTrack(selectedCueId);
     if (!track || track.kind !== "movement") return;
-    stage.commit(updateTrack(stage.state, moveCueEndpoint(track, selectedCueId, which, pose)));
+    let next = updateTrack(stage.state, moveCueEndpoint(track, selectedCueId, which, pose));
+    // chained with the NON-MOVING section before the first cue (#249): that
+    // section renders the element's base pose, so editing the first cue's
+    // "from" also moves the element's base position
+    const first = [...track.cues].sort((a, b) => a.startMs - b.startMs)[0];
+    if (first && first.id === selectedCueId && which === "from" && focusMovementCue) {
+      next = updateElement(next, focusMovementCue.elementId, pose);
+    }
+    stage.commit(next);
   };
 
   // Escape exits movement-cue edit mode (#249)

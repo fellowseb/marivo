@@ -161,6 +161,29 @@ describe("cue math (#249)", () => {
     expect(withLine.cue.durationMs).toBe(5000);
   });
 
+  it("addMovementCue chains the FOLLOWING cue's from to the new cue's to (#249)", () => {
+    const tid = movementTrackId("el-1");
+    const existing = {
+      id: "c1",
+      trackId: tid,
+      startMs: 8000,
+      durationMs: 1000,
+      kind: "movement" as const,
+      editable: true,
+      data: {
+        elementId: "el-1",
+        from: { xMm: 5000, yMm: 0, rotationDeg: 0 },
+        to: { xMm: 6000, yMm: 0, rotationDeg: 0 },
+      } as unknown as Record<string, unknown>,
+    };
+    const { track: next, cue } = addMovementCue(movementTrack("el-1", [existing]), 1000, pose);
+    const c1 = next.cues.find((c) => c.id === "c1")!;
+    // the cue after the new one now starts where the new one ends
+    expect((c1.data as unknown as { from: Pose }).from).toEqual(
+      (cue.data as unknown as { to: Pose }).to,
+    );
+  });
+
   it("addMovementCue ends at the audio-line end (untilMs) when given, still capped by the next movement", () => {
     const tid = movementTrackId("el-1");
     // line end at 6000, next movement at 8000 => cue ends at 6000
@@ -395,6 +418,48 @@ describe("keyframe generation & timing (#209)", () => {
 });
 
 describe("moveCueEndpoint (#249)", () => {
+  const mc = (
+    id: string,
+    tid: string,
+    startMs: number,
+    durationMs: number,
+    from: Pose,
+    to: Pose,
+  ) => ({
+    id,
+    trackId: tid,
+    startMs,
+    durationMs,
+    kind: "movement" as const,
+    editable: true,
+    data: { elementId: "el-1", from, to } as unknown as Record<string, unknown>,
+  });
+  const poseOf = (c: Track["cues"][number]) => c.data as unknown as { from: Pose; to: Pose };
+
+  it("chains endpoints: editing a cue's 'to' updates the NEXT cue's 'from', and editing 'from' updates the PREVIOUS cue's 'to'", () => {
+    const p = (xMm: number, yMm: number, rotationDeg = 0): Pose => ({ xMm, yMm, rotationDeg });
+    const tid = movementTrackId("el-1");
+    const track = movementTrack("el-1", [
+      mc("a", tid, 0, 2000, p(0, 0, 0), p(1000, 0, 0)),
+      mc("b", tid, 5000, 2000, p(1000, 0, 0), p(3000, 0, 0)),
+    ]);
+    // a.to -> b.from
+    const n1 = moveCueEndpoint(track, "a", "to", p(2000, 500, 90));
+    expect(poseOf(n1.cues.find((c) => c.id === "a")!).to).toEqual(p(2000, 500, 90));
+    expect(poseOf(n1.cues.find((c) => c.id === "b")!).from).toEqual(p(2000, 500, 90));
+    // b.from -> a.to
+    const n2 = moveCueEndpoint(track, "b", "from", p(1500, 0, 0));
+    expect(poseOf(n2.cues.find((c) => c.id === "b")!).from).toEqual(p(1500, 0, 0));
+    expect(poseOf(n2.cues.find((c) => c.id === "a")!).to).toEqual(p(1500, 0, 0));
+    // no neighbor on the outer sides: only the edited cue changes
+    const n3 = moveCueEndpoint(track, "a", "from", p(50, 0, 0));
+    expect(poseOf(n3.cues.find((c) => c.id === "a")!).from).toEqual(p(50, 0, 0));
+    expect(poseOf(n3.cues.find((c) => c.id === "b")!).from).toEqual(p(1000, 0, 0));
+    const n4 = moveCueEndpoint(track, "b", "to", p(9000, 0, 0));
+    expect(poseOf(n4.cues.find((c) => c.id === "b")!).to).toEqual(p(9000, 0, 0));
+    expect(poseOf(n4.cues.find((c) => c.id === "a")!).to).toEqual(p(1000, 0, 0));
+  });
+
   it("updates the from/to pose of a movement cue", () => {
     const tid = movementTrackId("el-1");
     const data = {

@@ -349,7 +349,17 @@ export function addMovementCue(
     data: data as unknown as Record<string, unknown>,
     editable: true,
   };
-  return { track: { ...track, cues: [...track.cues, cue] }, cue };
+  // chained endpoints: the cue after the new one starts where the new one
+  // ends — its "from" becomes the new cue's "to"
+  const after = sorted.find((c) => c.startMs >= start);
+  const cues = track.cues.map((c) => {
+    if (after && c.id === after.id && c.kind === "movement" && c.data) {
+      const nd = c.data as unknown as MovementCueData;
+      return { ...c, data: { ...nd, from: data.to } as unknown as Record<string, unknown> };
+    }
+    return c;
+  });
+  return { track: { ...track, cues: [...cues, cue] }, cue };
 }
 
 /**
@@ -544,13 +554,27 @@ export function moveCueEndpoint(
   const cue = track.cues.find((c) => c.id === cueId);
   if (!cue || cue.kind !== "movement" || !cue.data) return track;
   const data = cue.data as unknown as MovementCueData;
+  // chained endpoints (#249): a cue's "to" IS the next cue's "from" and
+  // vice versa — updating one updates the adjacent cue's opposite endpoint
+  const sorted = [...track.cues].sort((a, b) => a.startMs - b.startMs);
+  const idx = sorted.findIndex((c) => c.id === cueId);
+  const neighbor = which === "to" ? sorted[idx + 1] : sorted[idx - 1];
+  const neighborWhich = which === "to" ? ("from" as const) : ("to" as const);
   return {
     ...track,
-    cues: track.cues.map((c) =>
-      c.id === cueId
-        ? { ...c, data: { ...data, [which]: pose } as unknown as Record<string, unknown> }
-        : c,
-    ),
+    cues: track.cues.map((c) => {
+      if (c.id === cueId) {
+        return { ...c, data: { ...data, [which]: pose } as unknown as Record<string, unknown> };
+      }
+      if (neighbor && c.id === neighbor.id && c.kind === "movement" && c.data) {
+        const nd = c.data as unknown as MovementCueData;
+        return {
+          ...c,
+          data: { ...nd, [neighborWhich]: pose } as unknown as Record<string, unknown>,
+        };
+      }
+      return c;
+    }),
   };
 }
 
