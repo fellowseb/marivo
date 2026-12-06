@@ -355,6 +355,12 @@ function BlockingTab() {
 
   const handlePlayPause = () => {
     if (!playing && playheadMs >= totalMs) setPlayheadMs(0);
+    // starting playback: make sure the script view shows the current line
+    // (the user may have scrolled it away, e.g. all the way up on the first line)
+    if (!playing && currentLineId) {
+      scriptScrollSeekLineRef.current = null;
+      scrollScriptToLine(currentLineId);
+    }
     setPlaying((prev) => !prev);
   };
   const handleStop = () => {
