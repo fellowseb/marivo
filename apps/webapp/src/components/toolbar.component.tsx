@@ -2,6 +2,9 @@ import { Fragment } from "react";
 import styles from "./toolbar.module.css";
 import type { IconValue } from "./icon.component";
 import Icon from "./icon.component";
+import ToolbarExclusiveGroup, {
+  type ToolbarExclusiveOption,
+} from "./toolbar-exclusive-group.component";
 import classNames from "classnames";
 
 interface ToolbarItemProps {
@@ -38,21 +41,29 @@ function ToolbarItem(props: ToolbarItemProps) {
   );
 }
 
+export interface ToolbarItemDefinition {
+  id: string;
+  label: string;
+  icon: IconValue;
+  disabled: boolean;
+  active?: boolean;
+  iconOnly?: boolean;
+  tooltip?: string;
+  onAction: () => void;
+}
+
+export interface ToolbarExclusiveGroupDefinition {
+  type: "exclusive-group";
+  id: string;
+  /** accessible label of the group */
+  label: string;
+  /** id of the currently active option (exactly one is active) */
+  activeId: string;
+  options: ToolbarExclusiveOption[];
+}
+
 export interface ToolbarDefinition {
-  items: {
-    id: string;
-    label: string;
-    icon: IconValue;
-    disabled: boolean;
-    active?: boolean;
-    iconOnly?: boolean;
-    tooltip?: string;
-    /** group consecutive items with the same group id (separator + a11y group) */
-    group?: string;
-    /** accessible label of the group, set on the group's first item */
-    groupLabel?: string;
-    onAction: () => void;
-  }[];
+  items: (ToolbarItemDefinition | ToolbarExclusiveGroupDefinition)[];
 }
 
 export interface ToolbarProps {
@@ -60,47 +71,38 @@ export interface ToolbarProps {
 }
 
 function Toolbar(props: ToolbarProps) {
-  // group consecutive items sharing the same `group` id into a labelled
-  // group, with a visual separator before each group
-  const groups: { key: string; label?: string; items: ToolbarDefinition["items"] }[] = [];
-  for (const item of props.definition.items) {
-    const key = item.group ?? "";
-    const last = groups[groups.length - 1];
-    if (last && last.key === key) {
-      last.items.push(item);
-    } else {
-      groups.push({ key, label: item.group ? item.groupLabel : undefined, items: [item] });
-    }
-  }
+  const items = props.definition.items;
   return (
     <div className={styles.container}>
-      {groups.map((group, gi) => {
-        const items = group.items.map(
-          ({ id, label, icon, disabled, active, iconOnly, tooltip, onAction }) => (
-            <ToolbarItem
-              key={id}
-              label={label}
-              icon={icon}
-              disabled={disabled}
-              active={active}
-              iconOnly={iconOnly}
-              tooltip={tooltip}
-              onAction={onAction}
-            />
-          ),
-        );
+      {items.map((item, i) => {
+        const isGroup = "type" in item;
+        const prevIsGroup = i > 0 && "type" in items[i - 1];
+        // separator between a plain item and an exclusive group
+        const separator = isGroup !== prevIsGroup && i > 0;
+        if (isGroup) {
+          return (
+            <Fragment key={item.id}>
+              {separator ? <span className={styles.separator} aria-hidden /> : null}
+              <ToolbarExclusiveGroup
+                label={item.label}
+                activeId={item.activeId}
+                options={item.options}
+              />
+            </Fragment>
+          );
+        }
         return (
-          <Fragment key={gi}>
-            {gi > 0 && (group.label !== undefined || groups[gi - 1].label !== undefined) ? (
-              <span className={styles.separator} aria-hidden />
-            ) : null}
-            {group.label !== undefined ? (
-              <span className={styles.group} role="group" aria-label={group.label}>
-                {items}
-              </span>
-            ) : (
-              items
-            )}
+          <Fragment key={item.id}>
+            {separator ? <span className={styles.separator} aria-hidden /> : null}
+            <ToolbarItem
+              label={item.label}
+              icon={item.icon}
+              disabled={item.disabled}
+              active={item.active}
+              iconOnly={item.iconOnly}
+              tooltip={item.tooltip}
+              onAction={item.onAction}
+            />
           </Fragment>
         );
       })}
