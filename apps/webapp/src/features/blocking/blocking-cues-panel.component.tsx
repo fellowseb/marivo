@@ -2,17 +2,16 @@ import { useTranslation } from "react-i18next";
 import Button from "../../components/button.component";
 import Panel from "../../components/panel.component";
 import type { Cue, Track } from "./blocking.models";
-import { cuesAtTime } from "./blocking-timeline.lib";
+import { cuesAtTime, formatMsAsSeconds } from "./blocking-timeline.lib";
 import styles from "./blocking-cues-panel.module.css";
-
-/** step of the from/to numeric fields (the timeline grid) */
-const TIMELINE_STEP = 500;
 
 interface BlockingCuesPanelProps {
   /** movement tracks (one per stage element) */
   movementTracks: Track[];
   /** current playhead position in ms */
   playheadMs: number;
+  /** snap grid in ms (adapted to the zoom): step of the from/to fields, in s */
+  gridMs: number;
   /** stage element currently selected: filters the list and enables Add */
   selectedElementId: string | null;
   selectedCueId: string | null;
@@ -108,12 +107,12 @@ export function BlockingCuesPanel(props: BlockingCuesPanelProps) {
               <input
                 type="number"
                 min={0}
-                step={TIMELINE_STEP}
+                step={props.gridMs / 1000}
                 aria-label={t("cues.from")}
-                value={selectedCue.startMs}
+                value={formatMsAsSeconds(selectedCue.startMs)}
                 onChange={(e) =>
                   props.onCueRangeChange(selectedCue.id, {
-                    startMs: Number(e.target.value) || 0,
+                    startMs: Math.round((Number(e.target.value) || 0) * 1000),
                   })
                 }
               />
@@ -121,12 +120,12 @@ export function BlockingCuesPanel(props: BlockingCuesPanelProps) {
               <input
                 type="number"
                 min={0}
-                step={TIMELINE_STEP}
+                step={props.gridMs / 1000}
                 aria-label={t("cues.to")}
-                value={selectedCue.startMs + selectedCue.durationMs}
+                value={formatMsAsSeconds(selectedCue.startMs + selectedCue.durationMs)}
                 onChange={(e) =>
                   props.onCueRangeChange(selectedCue.id, {
-                    endMs: Number(e.target.value) || 0,
+                    endMs: Math.round((Number(e.target.value) || 0) * 1000),
                   })
                 }
               />

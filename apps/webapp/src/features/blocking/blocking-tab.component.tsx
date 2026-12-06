@@ -538,6 +538,7 @@ function BlockingTab() {
           <BlockingCuesPanel
             movementTracks={movementTracks}
             playheadMs={playheadMs}
+            gridMs={gridMs}
             selectedElementId={stage.selectedId}
             selectedCueId={selectedCueId}
             onSelectCue={setSelectedCueId}

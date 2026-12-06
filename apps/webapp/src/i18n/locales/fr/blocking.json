@@ -129,8 +129,8 @@
   "cues": {
     "add": "Ajouter",
     "type": "Type",
-    "from": "Début (ms)",
-    "to": "Fin (ms)",
+    "from": "Début (s)",
+    "to": "Fin (s)",
     "empty": "Aucun cue à ce moment",
     "delete": "Supprimer"
   },

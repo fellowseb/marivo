@@ -584,6 +584,15 @@ export function snapMs(valueMs: number, gridMs: number, bypass: boolean): number
 }
 
 /**
+ * Format a ms timestamp as seconds with centisecond (1/100s) precision,
+ * e.g. 12345 -> "12.35". Shared by the Playback panel timestamp and the Cues
+ * panel from/to fields so both show the same digits and unit (#249).
+ */
+export function formatMsAsSeconds(ms: number): string {
+  return (ms / 1000).toFixed(2);
+}
+
+/**
  * Snap/grid step (ms) for a given zoom (px per ms), so grid marks stay
  * ~25px+ apart on the ruler. At the default 0.05 px/ms this is 500ms; zoomed
  * all the way in (4 px/ms) it goes down to 10ms = 1/100th of a second.

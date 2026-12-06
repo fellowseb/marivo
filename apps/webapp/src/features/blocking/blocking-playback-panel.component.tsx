@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import Button from "../../components/button.component";
 import Panel from "../../components/panel.component";
+import { formatMsAsSeconds } from "./blocking-timeline.lib";
 import styles from "./blocking-playback-panel.module.css";
 
 interface BlockingPlaybackPanelProps {
@@ -36,7 +37,7 @@ export function BlockingPlaybackPanel(props: BlockingPlaybackPanelProps) {
   // timestamp at centisecond (1/100th of a second) precision; while editing,
   // the raw typed text is shown and committed (as ms) on blur / Enter
   const [editing, setEditing] = useState<string | null>(null);
-  const secondsDisplay = (props.playheadMs / 1000).toFixed(2);
+  const secondsDisplay = formatMsAsSeconds(props.playheadMs);
   const commitSeek = (raw: string) => {
     const v = parseFloat(raw);
     if (!Number.isNaN(v) && props.onSeek) {

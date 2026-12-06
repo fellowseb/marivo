@@ -49,6 +49,7 @@ function renderPanel(overrides: Partial<Parameters<typeof BlockingCuesPanel>[0]>
       ]),
     ],
     playheadMs: 1500,
+    gridMs: 500,
     selectedElementId: null,
     selectedCueId: null,
     onSelectCue: vi.fn(),
@@ -97,17 +98,19 @@ describe("BlockingCuesPanel (#249)", () => {
     expect(props.onSelectCue).toHaveBeenCalledWith("cue-1");
   });
 
-  it("shows the selected cue's editable type/from/to properties", () => {
+  it("shows the selected cue's editable type/from/to properties in seconds with centiseconds, like the Playback panel (#249)", () => {
     const props = renderPanel({ selectedCueId: "cue-1" });
     // properties of the selected cue
     expect(screen.getByText("Movements")).toBeTruthy(); // type
-    const from = screen.getByLabelText("From (ms)") as HTMLInputElement;
-    const to = screen.getByLabelText("To (ms)") as HTMLInputElement;
-    expect(from.value).toBe("0");
-    expect(to.value).toBe("2000");
-    fireEvent.change(to, { target: { value: "5000" } });
+    const from = screen.getByLabelText("From (s)") as HTMLInputElement;
+    const to = screen.getByLabelText("To (s)") as HTMLInputElement;
+    // cue-1: 0..2000ms -> "0.00" / "2.00" (same digits + unit as the playback panel)
+    expect(from.value).toBe("0.00");
+    expect(to.value).toBe("2.00");
+    expect(from.step).toBe("0.5"); // grid 500ms expressed in s
+    fireEvent.change(to, { target: { value: "5.00" } });
     expect(props.onCueRangeChange).toHaveBeenCalledWith("cue-1", { endMs: 5000 });
-    fireEvent.change(from, { target: { value: "1000" } });
+    fireEvent.change(from, { target: { value: "1.00" } });
     expect(props.onCueRangeChange).toHaveBeenCalledWith("cue-1", { startMs: 1000 });
   });
 

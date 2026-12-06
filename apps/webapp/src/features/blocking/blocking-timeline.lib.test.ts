@@ -10,6 +10,7 @@ import {
   cuesInWindow,
   easeInOut,
   estimateLineDurationMs,
+  formatMsAsSeconds,
   generateKeyframes,
   gridMsForZoom,
   lerpAngleDeg,
@@ -422,6 +423,15 @@ describe("moveCueEndpoint (#249)", () => {
     // range unchanged
     expect(moved.cues[0].startMs).toBe(0);
     expect(moved.cues[0].durationMs).toBe(2000);
+  });
+});
+
+describe("formatMsAsSeconds (#249)", () => {
+  it("formats ms as seconds with centisecond precision", () => {
+    expect(formatMsAsSeconds(0)).toBe("0.00");
+    expect(formatMsAsSeconds(12345)).toBe("12.35"); // 1/100s precision
+    expect(formatMsAsSeconds(100)).toBe("0.10");
+    expect(formatMsAsSeconds(2000)).toBe("2.00");
   });
 });
 

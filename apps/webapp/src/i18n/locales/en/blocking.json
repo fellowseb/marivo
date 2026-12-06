@@ -129,8 +129,8 @@
   "cues": {
     "add": "Add",
     "type": "Type",
-    "from": "From (ms)",
-    "to": "To (ms)",
+    "from": "From (s)",
+    "to": "To (s)",
     "empty": "No cue at this timestamp",
     "delete": "Delete"
   },
