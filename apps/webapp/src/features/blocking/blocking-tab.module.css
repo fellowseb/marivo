@@ -84,15 +84,13 @@
   /* block (not flex row) so the page grows in height with its text instead
      of being stretched/clipped to the column height */
   display: block;
-  /* page color under the transparent scrollbar gutter, which sits right on
-     the page's right edge; the scrollbar itself uses the design system
-     default (inherited scrollbar-color from html) */
-  background: var(--color-panel);
-  padding-right: 10px;
 }
 
+/* right margin = the scrollbar gutter, so the default (inherited) scrollbar
+   sits right on the page's far right, over the same background as the panels
+   container, and a classic-width scrollbar never clips the page border */
 .scriptPageColumn > div {
-  margin: 0;
+  margin: 0 16px 0 0;
 }
 
 /* read-line marker at 1/3 of the column height: the line under it is the
@@ -100,7 +98,8 @@
 .scriptReadLine {
   position: absolute;
   left: 0;
-  right: 0;
+  /* stop at the page's right edge, before the scrollbar gutter */
+  right: 16px;
   top: 33.333%;
   height: 0;
   border-top: 1px dashed var(--color-accent);
