@@ -9,6 +9,7 @@ import {
   estimateLineDurationMs,
   generateKeyframes,
   lerpPose,
+  moveCueEndpoint,
   movementTrackId,
   resizeCueLeft,
   resizeCueRight,
@@ -338,5 +339,37 @@ describe("keyframe generation & timing (#209)", () => {
     const audio = tracks.find((t) => t.kind === "lineAudio")!;
     expect(audio.cues[0]).toMatchObject({ startMs: 0, durationMs: 3000, editable: false });
     expect(audio.cues[1].startMs).toBe(3000);
+  });
+});
+
+describe("moveCueEndpoint (#249)", () => {
+  it("updates the from/to pose of a movement cue", () => {
+    const tid = movementTrackId("el-1");
+    const data = {
+      elementId: "el-1",
+      from: { xMm: 0, yMm: 0, rotationDeg: 0 },
+      to: { xMm: 2000, yMm: 0, rotationDeg: 0 },
+    };
+    const track: Track = {
+      ...movementTrack("el-1"),
+      cues: [
+        {
+          id: "cue-1",
+          trackId: tid,
+          startMs: 0,
+          durationMs: 2000,
+          kind: "movement",
+          data: data as unknown as Record<string, unknown>,
+          editable: true,
+        },
+      ],
+    };
+    const moved = moveCueEndpoint(track, "cue-1", "to", { xMm: 5000, yMm: 1000, rotationDeg: 90 });
+    const cueData = moved.cues[0].data as unknown as typeof data;
+    expect(cueData.to).toEqual({ xMm: 5000, yMm: 1000, rotationDeg: 90 });
+    expect(cueData.from).toEqual(data.from); // from untouched
+    // range unchanged
+    expect(moved.cues[0].startMs).toBe(0);
+    expect(moved.cues[0].durationMs).toBe(2000);
   });
 });
