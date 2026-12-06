@@ -79,8 +79,14 @@
   min-height: 0;
   overflow-y: auto;
   overflow-x: auto;
-  display: flex;
-  justify-content: center;
+  /* block (not flex row) so the page grows in height with its text instead
+     of being stretched/clipped to the column height */
+  display: block;
+}
+
+.scriptPageColumn > div {
+  margin-left: auto;
+  margin-right: auto;
 }
 
 /* read-line marker at 1/3 of the column height: the line under it is the
