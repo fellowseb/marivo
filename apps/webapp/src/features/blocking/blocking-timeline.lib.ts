@@ -208,6 +208,27 @@ export function buildMovementTracks(
   });
 }
 
+/** px width of the resize handle drawn at each end of an editable cue (#249) */
+export const CUE_HANDLE_PX = 8;
+
+/**
+ * Which resize handle is at canvas x, given the cue's pixel span [x0, x1]:
+ * a CUE_HANDLE_PX-wide zone around each end, including the half sticking out
+ * of the cue, so a handle is grabbable from slightly outside the cue too.
+ * Read-only cues (lineAudio) have no handles.
+ */
+export function cueEdgeAt(
+  x: number,
+  x0: number,
+  x1: number,
+  editable: boolean,
+): "left" | "right" | null {
+  if (!editable) return null;
+  if (x >= x0 - CUE_HANDLE_PX / 2 && x - x0 <= CUE_HANDLE_PX) return "left";
+  if (x <= x1 + CUE_HANDLE_PX / 2 && x1 - x <= CUE_HANDLE_PX) return "right";
+  return null;
+}
+
 /** Cues (of the given tracks) active at a timestamp, optionally filtered by subject. */
 export function cuesAtTime(tracks: Track[], ms: number, subjectId?: string): Cue[] {
   return tracks

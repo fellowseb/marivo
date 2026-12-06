@@ -2,7 +2,13 @@ import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { Cue, Track } from "./blocking.models";
 import { MAX_CANVAS_WIDTH_PX, TIMELINE_GRID_MS } from "./blocking.config";
-import { cuesInWindow, resizeCueLeft, resizeCueRight } from "./blocking-timeline.lib";
+import {
+  CUE_HANDLE_PX,
+  cueEdgeAt,
+  cuesInWindow,
+  resizeCueLeft,
+  resizeCueRight,
+} from "./blocking-timeline.lib";
 import styles from "./blocking-timeline.module.css";
 
 const TRACK_HEIGHT_PX = 20;
@@ -16,8 +22,6 @@ const LABEL_GUTTER_PX = 110;
 const MIN_LABEL_PX = 48;
 /** max label width (px), even for wide cues */
 const MAX_LABEL_PX = 220;
-/** width of the draggable zone at each cue end, in px */
-const EDGE_PX = 6;
 
 interface BlockingTimelineProps {
   tracks: Track[];
@@ -46,8 +50,9 @@ interface DragState {
 /**
  * Timeline (#249): two track groups (Lines, Movements), one track per subject
  * with its label in a left gutter, cues as rectangles on a raw 2D canvas.
- * Click a cue to select it (inspector panel); drag its far-left/far-right end
- * to resize (snapped to the grid unless Shift is held). The canvas is
+ * Click a cue to select it (inspector panel); each editable cue has visible
+ * handles at its left/right ends — drag one to resize (snapped to the grid
+ * unless Shift is held). The canvas is
  * viewport-sized (never the whole timeline) and only the window around the
  * playhead is painted; the playhead stays centered.
  */
@@ -87,7 +92,8 @@ export function BlockingTimeline(props: BlockingTimelineProps) {
     return y;
   };
 
-  // hit-test: cue at canvas coords (x, y), plus which edge when near an end
+  // hit-test: cue at canvas coords (x, y), plus which resize handle (if any)
+  // is under the pointer — handles are a CUE_HANDLE_PX zone around each end
   const hitTest = (
     x: number,
     y: number,
@@ -96,9 +102,8 @@ export function BlockingTimeline(props: BlockingTimelineProps) {
     const startMs = props.windowStartMs;
     const endMs = Math.max(props.windowEndMs, startMs + 1);
     const canvas = canvasRef.current;
-    const pxPerMs = (canvas?.width ?? 800) / (endMs - startMs);
-    const ms = startMs + ((x - LABEL_GUTTER_PX) / (canvas?.width ?? 800)) * (endMs - startMs);
-    void pxPerMs;
+    // same mapping as the paint pass: the time area starts after the gutter
+    const pxPerMs = ((canvas?.width ?? 800) - LABEL_GUTTER_PX) / (endMs - startMs);
     for (const group of groups) {
       for (const track of group.tracks) {
         const rowY = trackRowY(track.id);
@@ -106,12 +111,10 @@ export function BlockingTimeline(props: BlockingTimelineProps) {
         for (const cue of cuesInWindow(track, startMs, endMs)) {
           const x0 = LABEL_GUTTER_PX + (cue.startMs - startMs) * pxPerMs;
           const x1 = LABEL_GUTTER_PX + (cue.startMs + cue.durationMs - startMs) * pxPerMs;
-          if (ms < cue.startMs || ms >= cue.startMs + cue.durationMs) continue;
+          const edge = cueEdgeAt(x, x0, x1, cue.editable);
+          if (edge) return { cue, track, edge };
           if (x < x0 || x > x1) continue;
-          let edge: "left" | "right" | null = null;
-          if (cue.editable && x - x0 <= EDGE_PX) edge = "left";
-          else if (cue.editable && x1 - x <= EDGE_PX) edge = "right";
-          return { cue, track, edge };
+          return { cue, track, edge: null };
         }
       }
     }
@@ -297,7 +300,10 @@ export function BlockingTimeline(props: BlockingTimelineProps) {
           const w = Math.max(2, cue.durationMs * pxPerMs);
           ctx.fillStyle = track.color;
           ctx.fillRect(x0, y + 4, w, TRACK_HEIGHT_PX - 10);
-          // drag preview: the cue resized to the drag position
+          // drag preview: the cue resized to the drag position; the handles
+          // follow the previewed ends
+          let effX0 = x0;
+          let effW = w;
           if (drag && drag.cueId === cue.id) {
             const previewTrack =
               drag.edge === "right"
@@ -312,6 +318,21 @@ export function BlockingTimeline(props: BlockingTimelineProps) {
                 Math.max(2, previewCue.durationMs * pxPerMs),
                 TRACK_HEIGHT_PX - 10,
               );
+              effX0 = toX(previewCue.startMs);
+              effW = Math.max(2, previewCue.durationMs * pxPerMs);
+            }
+          }
+          // resize handles: small white bars centered on each end of editable
+          // cues (read-only lineAudio cues have none)
+          if (cue.editable) {
+            const hy = y + 4;
+            const hh = TRACK_HEIGHT_PX - 10;
+            ctx.fillStyle = "#ffffff";
+            ctx.strokeStyle = "#111827";
+            ctx.lineWidth = 1;
+            for (const hx of [effX0 - CUE_HANDLE_PX / 2, effX0 + effW - CUE_HANDLE_PX / 2]) {
+              ctx.fillRect(hx, hy, CUE_HANDLE_PX, hh);
+              ctx.strokeRect(hx, hy, CUE_HANDLE_PX, hh);
             }
           }
           if (cue.id === props.selectedCueId) {

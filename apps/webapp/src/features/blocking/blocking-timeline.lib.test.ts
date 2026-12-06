@@ -4,6 +4,8 @@ import {
   buildLineTracks,
   buildMovementTracks,
   computeTimings,
+  CUE_HANDLE_PX,
+  cueEdgeAt,
   cuesAtTime,
   cuesInWindow,
   easeInOut,
@@ -373,6 +375,36 @@ describe("moveCueEndpoint (#249)", () => {
     // range unchanged
     expect(moved.cues[0].startMs).toBe(0);
     expect(moved.cues[0].durationMs).toBe(2000);
+  });
+});
+
+describe("cueEdgeAt — resize handles (#249)", () => {
+  // cue spans [100, 200] px; handles are CUE_HANDLE_PX around each end,
+  // including the half sticking out of the cue
+  it("detects the left handle zone around the cue start", () => {
+    expect(cueEdgeAt(100, 100, 200, true)).toBe("left"); // exactly on the edge
+    expect(cueEdgeAt(100 - CUE_HANDLE_PX / 2, 100, 200, true)).toBe("left"); // outer half
+    expect(cueEdgeAt(100 + CUE_HANDLE_PX, 100, 200, true)).toBe("left"); // inner limit
+    expect(cueEdgeAt(100 + CUE_HANDLE_PX + 1, 100, 200, true)).toBeNull();
+    expect(cueEdgeAt(100 - CUE_HANDLE_PX / 2 - 1, 100, 200, true)).toBeNull();
+  });
+
+  it("detects the right handle zone around the cue end", () => {
+    expect(cueEdgeAt(200, 100, 200, true)).toBe("right");
+    expect(cueEdgeAt(200 + CUE_HANDLE_PX / 2, 100, 200, true)).toBe("right");
+    expect(cueEdgeAt(200 - CUE_HANDLE_PX, 100, 200, true)).toBe("right");
+    expect(cueEdgeAt(200 - CUE_HANDLE_PX - 1, 100, 200, true)).toBeNull();
+    expect(cueEdgeAt(200 + CUE_HANDLE_PX / 2 + 1, 100, 200, true)).toBeNull();
+  });
+
+  it("returns null in the cue body and for read-only cues", () => {
+    expect(cueEdgeAt(150, 100, 200, true)).toBeNull();
+    expect(cueEdgeAt(100, 100, 200, false)).toBeNull();
+    expect(cueEdgeAt(200, 100, 200, false)).toBeNull();
+  });
+
+  it("on a very narrow cue the left handle wins where the zones overlap", () => {
+    expect(cueEdgeAt(10, 10, 14, true)).toBe("left");
   });
 });
 
