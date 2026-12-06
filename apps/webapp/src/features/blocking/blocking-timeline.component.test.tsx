@@ -100,6 +100,40 @@ describe("BlockingTimeline seek on click (#249)", () => {
   });
 });
 
+describe("BlockingTimeline gutter names (#249)", () => {
+  afterEach(() => cleanup());
+
+  it("paints track names in the gutter at x=4, in a final pass after the playhead", () => {
+    // record all 2D context calls (jsdom has no canvas impl)
+    const calls: { method: string; args: unknown[] }[] = [];
+    const fakeCtx = new Proxy(
+      {},
+      {
+        get:
+          (_t, prop) =>
+          (...args: unknown[]) => {
+            calls.push({ method: String(prop), args });
+            return prop === "measureText" ? { width: 10 } : undefined;
+          },
+      },
+    );
+    const spy = vi
+      .spyOn(HTMLCanvasElement.prototype, "getContext")
+      .mockReturnValue(fakeCtx as unknown as CanvasRenderingContext2D);
+    try {
+      renderTimeline();
+      const nameCalls = calls.filter((c) => c.method === "fillText" && c.args[1] === 4);
+      expect(nameCalls.some((c) => c.args[0] === "DORANTE")).toBe(true);
+      // names are painted after the playhead was stroked (on top of everything)
+      const playheadIdx = calls.findIndex((c) => c.method === "stroke" && c.args.length === 0);
+      const nameIdx = calls.findIndex((c) => c.method === "fillText" && c.args[1] === 4);
+      expect(nameIdx).toBeGreaterThan(playheadIdx);
+    } finally {
+      spy.mockRestore();
+    }
+  });
+});
+
 describe("BlockingTimeline playhead drag (#249)", () => {
   afterEach(() => cleanup());
 
