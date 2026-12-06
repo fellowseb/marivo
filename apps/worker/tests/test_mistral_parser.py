@@ -270,3 +270,39 @@ def test_parse_script_accepts_chunk_objects_with_text_attr(monkeypatch):
     metadata, csv_data = parser.parse_script("hello script", "drama, comedy", "modern")
     assert metadata["title"] == "T"
     assert "chartext" in csv_data
+
+
+def test_llm_http_client_has_hard_timeout(monkeypatch):
+    # regression #255: timeout=None let a hung LLM call wedge the worker forever
+    parser, _, _ = build_parser(monkeypatch)
+    timeout = parser.http_client.timeout
+    assert timeout is not None
+    assert timeout.read is not None and timeout.read > 0
+
+
+def test_parse_script_reports_progress_per_chunk(monkeypatch, tmp_path):
+    prompt = tmp_path / "prompt.md"
+    prompt.write_text(
+        "{script_text}|{chunk_num}|{chunk_num_total}|{metadata}|{theatrical_genres}|{theatrical_periods}"
+    )
+    parser, _, client = build_parser(monkeypatch)
+    parser.prompt_path = str(prompt)
+
+    response = MagicMock()
+    response.choices = [MagicMock()]
+    response.choices[0].message.content = "```metadata\n{...}\n```\n```csv\nline\n```"
+
+    calls = []
+    with (
+        patch.object(client.chat, "complete", return_value=response) as complete,
+        patch.object(parser, "_extract_blocks", return_value=({"characters": []}, "csv")),
+        patch.object(parser, "_validate_metadata"),
+        patch.object(parser, "_validate_csv"),
+        patch.object(
+            mistral_parser, "split_script_strategically", return_value=["chunk1", "chunk2"]
+        ),
+    ):
+        parser.parse_script("some script text", "comedy", "ancient", progress_cb=calls.append)
+
+    assert complete.call_count == 2
+    assert calls == [0.5, 1.0]

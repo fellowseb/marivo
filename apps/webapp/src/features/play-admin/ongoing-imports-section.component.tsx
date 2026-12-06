@@ -15,11 +15,14 @@ interface ScriptImport {
   createdAt: Date;
   status: "uploading_files" | "processing_files" | "reviewing" | "done" | "error";
   error: string | null;
+  /** Processing progress in percent (0-100). */
+  progress: number;
   /** Imported script title, present when status is "reviewing". */
   title: string | null;
 }
 
-const ONGOING_STATUSES = ["uploading_files", "processing_files", "reviewing"];
+// errored imports are listed too: the user must see the failure and its message
+const ONGOING_STATUSES = ["uploading_files", "processing_files", "reviewing", "error"];
 
 function getStatusLabel(t: TFunction<"newPlay">, status: ScriptImport["status"]): string {
   switch (status) {
@@ -57,6 +60,8 @@ function OngoingImportItem({ imp }: { imp: ScriptImport }) {
   const [resuming, setResuming] = useState(false);
   const isReviewing = imp.status === "reviewing";
   const statusVariant = getStatusVariant(imp.status);
+  const statusLabel = getStatusLabel(t, imp.status);
+  const showProgress = imp.status === "uploading_files" || imp.status === "processing_files";
 
   const deleteMutation = useMutation(
     trpc.plays.deleteScriptImport.mutationOptions({
@@ -101,8 +106,18 @@ function OngoingImportItem({ imp }: { imp: ScriptImport }) {
             styles[`statusBadge${statusVariant.charAt(0).toUpperCase() + statusVariant.slice(1)}`]
           }
         >
-          {getStatusLabel(t, imp.status)}
+          {showProgress
+            ? t("ongoingImports.statusWithProgress", {
+                status: statusLabel,
+                progress: imp.progress,
+              })
+            : statusLabel}
         </span>
+        {imp.status === "error" && imp.error ? (
+          <span className={styles.itemError} title={imp.error}>
+            {imp.error}
+          </span>
+        ) : null}
         {isReviewing && imp.title ? (
           <span className={styles.itemTitle} title={imp.title}>
             ({imp.title})

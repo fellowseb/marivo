@@ -22,6 +22,7 @@ interface GetScriptImportsRecordValues {
   created_at: Date;
   status: string;
   error: string | null;
+  progress: number;
   result_metadata_title: string;
   result_metadata_author: string;
   result_metadata_language: string;
@@ -60,6 +61,7 @@ export class GetScriptImportsRecord extends DbRecord<GetScriptImportsRecordValue
           createdAt: this.get("created_at"),
           status,
           error: this.get("error"),
+          progress: this.get("progress"),
         };
   }
 }
@@ -237,6 +239,7 @@ export class ScriptImportsRepository extends UserRepositoryBase {
           created_at,
           status,
           error,
+          progress,
           result_metadata_title,
           result_metadata_author,
           result_metadata_language,
@@ -282,6 +285,7 @@ export class ScriptImportsRepository extends UserRepositoryBase {
           id,
           status,
           error,
+          progress,
           result_metadata_title,
           result_metadata_author,
           result_metadata_language,
@@ -332,6 +336,7 @@ export class ScriptImportsRepository extends UserRepositoryBase {
     await this.sql`
       UPDATE script_imports
         SET status = 'reviewing'::script_import_status_enum,
+          progress = 100,
           result_script_id = ${params.scriptId},
           result_metadata_title = ${params.metadata.title},
           result_metadata_author = ${params.metadata.author},
@@ -350,9 +355,26 @@ export class ScriptImportsRepository extends UserRepositoryBase {
   async setScriptImportFailure(params: { importId: string; error: string }): Promise<void> {
     await this.sql`
       UPDATE script_imports
-        SET status = 'error'::script_import_status_enum, error = ${!!params.error}
+        SET status = 'error'::script_import_status_enum, error = ${params.error}, progress = 100
         WHERE id = ${params.importId};
       `;
+  }
+
+  /** Worker-reported processing progress in percent (0-100). */
+  async setScriptImportProgress(params: {
+    importId: string;
+    progress: number;
+  }): Promise<Result<undefined, ScriptImportNotFound>> {
+    const records = await this.sql<{ id: string }[]>`
+      UPDATE script_imports
+        SET progress = ${params.progress}
+        WHERE id = ${params.importId}
+        RETURNING id;
+      `;
+    if (records.length === 0) {
+      return Result.failure(new ScriptImportNotFound());
+    }
+    return Result.ok(undefined);
   }
 
   async setScriptImportDone(params: { importId: string }): Promise<void> {

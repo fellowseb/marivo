@@ -6,6 +6,7 @@ import { OngoingImportsSection } from "./ongoing-imports-section.component";
 
 const PROCESSING_ID = "10000000-0000-4000-8000-0000000000p1";
 const REVIEWING_ID = "10000000-0000-4000-8000-0000000000r2";
+const ERROR_ID = "10000000-0000-4000-8000-0000000000e3";
 
 let capturedQueryOpts: Record<string, unknown> | null = null;
 let prefetchCalls: { uri: string; from: string }[] = [];
@@ -18,6 +19,7 @@ let listValue: unknown[] = [
     createdAt: new Date("2026-11-06T10:00:00Z"),
     status: "processing_files",
     error: null,
+    progress: 42,
     title: null,
   },
   {
@@ -25,6 +27,7 @@ let listValue: unknown[] = [
     createdAt: new Date("2026-11-06T11:00:00Z"),
     status: "reviewing",
     error: null,
+    progress: 100,
     title: "A very long imported script title that should be truncated with an ellipsis",
   },
 ];
@@ -103,6 +106,7 @@ describe("OngoingImportsSection", () => {
         createdAt: new Date("2026-11-06T10:00:00Z"),
         status: "processing_files",
         error: null,
+        progress: 42,
         title: null,
       },
       {
@@ -110,6 +114,7 @@ describe("OngoingImportsSection", () => {
         createdAt: new Date("2026-11-06T11:00:00Z"),
         status: "reviewing",
         error: null,
+        progress: 100,
         title: "A very long imported script title that should be truncated with an ellipsis",
       },
     ];
@@ -119,7 +124,7 @@ describe("OngoingImportsSection", () => {
   it("renders ongoing imports with their start date and status, and polls every 5s", async () => {
     renderSection();
     fireEvent.click(await screen.findByRole("button", { name: /Ongoing imports \(2\)/ }));
-    expect(await screen.findByText("Processing files")).toBeTruthy();
+    expect(await screen.findByText("Processing files · 42%")).toBeTruthy();
     expect(screen.getByText("Reviewing")).toBeTruthy();
     expect(screen.getByText(new Date("2026-11-06T10:00:00Z").toLocaleString("en"))).toBeTruthy();
     expect(capturedQueryOpts?.refetchInterval).toBe(5000);
@@ -138,6 +143,23 @@ describe("OngoingImportsSection", () => {
     expect(title.className).toContain("itemTitle");
     // not shown for non-reviewing imports: only one title element
     expect(screen.getAllByText(/^\(.*\)$/).length).toBe(1);
+  });
+
+  it("shows the error message for failed imports", async () => {
+    listValue = [
+      {
+        id: ERROR_ID,
+        createdAt: new Date("2026-11-06T12:00:00Z"),
+        status: "error",
+        error: "Processing timed out after 600s",
+        progress: 100,
+        title: null,
+      },
+    ];
+    renderSection();
+    fireEvent.click(await screen.findByRole("button", { name: /Ongoing imports \(1\)/ }));
+    expect(await screen.findByText("Error")).toBeTruthy();
+    expect(screen.getByText("Processing timed out after 600s")).toBeTruthy();
   });
 
   it("renders nothing when there are no ongoing imports", async () => {

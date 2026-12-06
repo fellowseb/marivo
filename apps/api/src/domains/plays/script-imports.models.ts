@@ -19,6 +19,8 @@ export type ScriptImport =
       status: Exclude<ScriptImportStatus, "reviewing">;
       /** Failure reason when status is "error". */
       error: string | null;
+      /** Processing progress in percent (0-100), updated by the worker. */
+      progress: number;
     }
   | {
       id: string;

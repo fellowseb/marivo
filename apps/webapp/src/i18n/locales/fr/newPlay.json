@@ -47,7 +47,8 @@
       "reviewing": "Vérification",
       "done": "Terminé",
       "error": "Erreur"
-    }
+    },
+    "statusWithProgress": "{{status}} · {{progress}} %"
   },
   "nameStep": {
     "defaultSource": "Créer depuis une source externe",
