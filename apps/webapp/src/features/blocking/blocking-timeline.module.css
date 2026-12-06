@@ -6,12 +6,14 @@
   flex: 1;
 }
 
-/* internal scrollbars live here only — the page itself never scrolls */
+/* internal scrollbars live here only — the page itself never scrolls.
+   No padding: the canvas is sized to clientWidth exactly, so the section
+   fits its container without a useless sliver of scrollable overflow */
 .tracksScroll {
   flex: 1;
   min-height: 0;
   overflow: auto;
-  padding: 0 8px 8px;
+  padding: 0;
 }
 
 .canvas {
