@@ -26,6 +26,8 @@ interface BlockingTabToolbarContextValue {
   setShowViewerPanel: Dispatch<SetStateAction<boolean>>;
   showCuesPanel: boolean;
   setShowCuesPanel: Dispatch<SetStateAction<boolean>>;
+  showNavigatePanel: boolean;
+  setShowNavigatePanel: Dispatch<SetStateAction<boolean>>;
 }
 
 const noopUndoRedo: BlockingUndoRedo = {
@@ -46,6 +48,8 @@ const BlockingTabToolbarContext = createContext<BlockingTabToolbarContextValue>(
   setShowViewerPanel: () => {},
   showCuesPanel: true,
   setShowCuesPanel: () => {},
+  showNavigatePanel: false,
+  setShowNavigatePanel: () => {},
 });
 
 export function BlockingTabToolbarContextProvider(props: PropsWithChildren) {
@@ -54,6 +58,7 @@ export function BlockingTabToolbarContextProvider(props: PropsWithChildren) {
   const [showStageDirectionsPanel, setShowStageDirectionsPanel] = useState(true);
   const [showViewerPanel, setShowViewerPanel] = useState(true);
   const [showCuesPanel, setShowCuesPanel] = useState(true);
+  const [showNavigatePanel, setShowNavigatePanel] = useState(false);
   return (
     <BlockingTabToolbarContext.Provider
       value={{
@@ -67,6 +72,8 @@ export function BlockingTabToolbarContextProvider(props: PropsWithChildren) {
         setShowViewerPanel,
         showCuesPanel,
         setShowCuesPanel,
+        showNavigatePanel,
+        setShowNavigatePanel,
       }}
     >
       {props.children}

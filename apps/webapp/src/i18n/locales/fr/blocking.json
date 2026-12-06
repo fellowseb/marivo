@@ -141,7 +141,8 @@
     "playback": "Lecture",
     "stageDirections": "Mises en scène",
     "viewer": "Viewer",
-    "cues": "Cues"
+    "cues": "Cues",
+    "navigate": "Naviguer"
   },
   "panels": {
     "playback": "Lecture",
@@ -156,6 +157,13 @@
     "configuration": "Configuration",
     "position": "Position : {{x}} mm, {{y}} mm",
     "orientation": "Orientation : {{deg}}°",
-    "closePanel": "Fermer le panneau"
+    "closePanel": "Fermer le panneau",
+    "navigate": "Naviguer"
+  },
+  "navigate": {
+    "outline": "Plan"
+  },
+  "scriptView": {
+    "label": "Script"
   }
 }

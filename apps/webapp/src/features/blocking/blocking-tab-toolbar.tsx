@@ -15,6 +15,7 @@ export function BlockingToolbar() {
     setShowStageDirectionsPanel,
     setShowViewerPanel,
     setShowCuesPanel,
+    setShowNavigatePanel,
   } = useBlockingTabToolbar();
   return (
     <Toolbar
@@ -61,6 +62,13 @@ export function BlockingToolbar() {
             icon: "planning",
             disabled: false,
             onAction: () => setShowCuesPanel((prev) => !prev),
+          },
+          {
+            id: "blocking-navigate",
+            label: t("toolbar.navigate"),
+            icon: "navigate",
+            disabled: false,
+            onAction: () => setShowNavigatePanel((prev) => !prev),
           },
         ],
       }}

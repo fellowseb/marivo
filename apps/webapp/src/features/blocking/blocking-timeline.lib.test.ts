@@ -15,6 +15,7 @@ import {
   gridMsForZoom,
   lerpAngleDeg,
   lerpPose,
+  lineStartMsByLineId,
   msAtCanvasX,
   moveCueEndpoint,
   MOVEMENT_FACE_ALIGN_MS,
@@ -25,6 +26,7 @@ import {
   resizeCueRight,
   setCueRange,
   snapMs,
+  timestampForLine,
   timelineDurationMs,
   visibleWindowMs,
 } from "./blocking-timeline.lib";
@@ -796,5 +798,103 @@ describe("movementPoseAtTime (#249)", () => {
     expect(movementPoseAtTime([track], "el-1", 5000)).toEqual(p(2000, 0));
     expect(movementPoseAtTime([track], "el-1", 11_000)).toEqual(p(3000, 0));
     expect(movementPoseAtTime([track], "el-1", 20_000)).toEqual(p(4000, 0));
+  });
+});
+
+function lineAudioTrack(
+  speaker: string,
+  cues: { lineId: string; startMs: number; durationMs: number }[],
+): Track {
+  const trackId = `line-${speaker}`;
+  return {
+    id: trackId,
+    kind: "lineAudio",
+    subjectId: speaker,
+    label: speaker,
+    color: "#000000",
+    cues: cues.map((c) => ({
+      id: `cue-line-${c.lineId}`,
+      trackId,
+      startMs: c.startMs,
+      durationMs: c.durationMs,
+      kind: "lineAudio" as const,
+      data: { lineId: c.lineId },
+      editable: false,
+    })),
+  };
+}
+
+describe("lineStartMsByLineId (#251)", () => {
+  it("maps each line id to the start of its (first) lineAudio cue", () => {
+    const tracks = [
+      lineAudioTrack("c1", [
+        { lineId: "l1", startMs: 0, durationMs: 1000 },
+        { lineId: "l3", startMs: 2000, durationMs: 1000 },
+      ]),
+      lineAudioTrack("c2", [{ lineId: "l2", startMs: 1000, durationMs: 1000 }]),
+    ];
+    const map = lineStartMsByLineId(tracks);
+    expect(map.get("l1")).toBe(0);
+    expect(map.get("l2")).toBe(1000);
+    expect(map.get("l3")).toBe(2000);
+  });
+
+  it("ignores movement cues even when they carry a lineId, and keeps the first cue on duplicate line ids", () => {
+    const tracks: Track[] = [
+      {
+        id: "mv-1",
+        kind: "movement",
+        subjectId: "el-1",
+        label: "el-1",
+        color: "#000000",
+        cues: [
+          {
+            id: "cue-mv",
+            trackId: "mv-1",
+            startMs: 500,
+            durationMs: 100,
+            kind: "movement" as const,
+            data: { lineId: "l1" },
+            editable: true,
+          },
+        ],
+      },
+      lineAudioTrack("c1", [
+        { lineId: "l1", startMs: 1000, durationMs: 500 },
+        { lineId: "l1", startMs: 5000, durationMs: 500 },
+      ]),
+    ];
+    const map = lineStartMsByLineId(tracks);
+    expect(map.get("l1")).toBe(1000);
+    expect(map.size).toBe(1);
+  });
+});
+
+describe("timestampForLine (#251)", () => {
+  const linesOrder = ["h1", "l1", "d1", "l2", "l3", "h2", "d2"];
+  const cueStart = new Map([
+    ["l1", 0],
+    ["l2", 1000],
+    ["l3", 2000],
+  ]);
+
+  it("returns the line's own cue start for a speaking line", () => {
+    expect(timestampForLine("l2", linesOrder, cueStart)).toBe(1000);
+    expect(timestampForLine("l1", linesOrder, cueStart)).toBe(0);
+  });
+
+  it("maps a non-speaking line (heading, didascalie) to the NEXT speaking line's start", () => {
+    expect(timestampForLine("h1", linesOrder, cueStart)).toBe(0);
+    expect(timestampForLine("d1", linesOrder, cueStart)).toBe(1000);
+    expect(timestampForLine("h2", linesOrder, cueStart)).toBe(2000);
+  });
+
+  it("falls back to the previous speaking line's start when none follows", () => {
+    expect(timestampForLine("d2", linesOrder, cueStart)).toBe(2000);
+  });
+
+  it("returns undefined for an unknown line id or empty order", () => {
+    expect(timestampForLine("nope", linesOrder, cueStart)).toBeUndefined();
+    expect(timestampForLine("l1", [], cueStart)).toBeUndefined();
   });
 });

@@ -87,8 +87,8 @@ describe("BlockingTab layout (issue #215)", () => {
     render(<BlockingTab />);
     // speaker name of the current (first) line, above the strip
     expect(screen.getAllByText("DORANTE").length).toBeGreaterThan(0); // speaker strip + characters list
-    // single-line script strip shows the current réplique
-    expect(screen.getByText("Bonjour, monsieur.")).toBeTruthy();
+    // single-line script strip + left script view show the current réplique
+    expect(screen.getAllByText("Bonjour, monsieur.").length).toBeGreaterThan(0);
     // inline play/stop/jump controls, no time slider
     expect(screen.getByRole("button", { name: "Play" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Stop" })).toBeTruthy();
@@ -125,7 +125,7 @@ describe("BlockingTab layout (issue #215)", () => {
       act(() => {
         vi.advanceTimersByTime(1000);
       });
-      expect(screen.getByText("Bonjour.")).toBeTruthy();
+      expect(screen.getAllByText("Bonjour.").length).toBeGreaterThan(0);
       expect(screen.getAllByText("CLÉON").length).toBeGreaterThan(0); // speaker strip + characters list
     } finally {
       vi.useRealTimers();
