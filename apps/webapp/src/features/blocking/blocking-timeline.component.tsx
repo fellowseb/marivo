@@ -328,8 +328,8 @@ export function BlockingTimeline(props: BlockingTimelineProps) {
     }
 
     // ruler with grid marks (below the line band, time area only); the grid
-    // step follows the zoom so marks stay readable, and labels go down to
-    // centiseconds when zoomed in
+    // step follows the zoom so marks stay readable, but text labels are
+    // always whole seconds, whatever the resolution
     ctx.strokeStyle = "#888";
     ctx.fillStyle = "#888";
     ctx.font = "10px sans-serif";
@@ -341,10 +341,8 @@ export function BlockingTimeline(props: BlockingTimelineProps) {
       ctx.moveTo(x, LINE_BAND_PX + RULER_HEIGHT_PX - 6);
       ctx.lineTo(x, LINE_BAND_PX + RULER_HEIGHT_PX);
       ctx.stroke();
-      if (ms >= 0) {
-        const label =
-          ms % 1000 === 0 ? `${ms / 1000}s` : gridStep < 1000 ? `${(ms / 1000).toFixed(2)}s` : null;
-        if (label) ctx.fillText(label, x + 2, LINE_BAND_PX + 10);
+      if (ms % 1000 === 0 && ms >= 0) {
+        ctx.fillText(`${ms / 1000}s`, x + 2, LINE_BAND_PX + 10);
       }
     }
 
