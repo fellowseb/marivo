@@ -236,6 +236,17 @@ function BlockingTab() {
     );
   }, [tracks, playheadMs]);
   const currentLineId = currentCue?.data?.lineId as string | undefined;
+  // stage characters whose script character is speaking on the current line
+  // (yellow border in the 2D view, #249)
+  const speakingElementIds = useMemo(() => {
+    const line = lines.find((l) => l.id === currentLineId);
+    const speakerIds = new Set(line?.characters ?? []);
+    return new Set(
+      (stage.state?.elements ?? [])
+        .filter((el) => el.refId !== undefined && speakerIds.has(el.refId))
+        .map((el) => el.id),
+    );
+  }, [lines, currentLineId, stage.state?.elements]);
   const lineLabels = useMemo(
     () => new Map(stripLines.map((line) => [line.id, { text: line.text, speaker: line.speaker }])),
     [stripLines],
@@ -507,6 +518,7 @@ function BlockingTab() {
                 saveError={stage.saveError}
                 focusMovementCue={focusMovementCue}
                 poseByElement={poseByElement}
+                speakingElementIds={speakingElementIds}
                 onGhostMove={handleGhostMove}
               />
             ) : (

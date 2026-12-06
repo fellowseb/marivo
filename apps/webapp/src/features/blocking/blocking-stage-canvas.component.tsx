@@ -119,6 +119,8 @@ export interface StageCanvasProps {
    * timestamp, however far, resolves the correct position
    */
   poseByElement?: Map<string, Pose>;
+  /** ids of the stage elements currently speaking (yellow border) (#249) */
+  speakingElementIds?: ReadonlySet<string>;
   /** drag of a from/to ghost in movement-cue edit mode (#249) */
   onGhostMove?: (which: "from" | "to", pose: Pose) => void;
 }
@@ -344,12 +346,17 @@ export function BlockingStageCanvas(props: StageCanvasProps) {
     // movement cue the element is interpolated; after the cue it stays at the
     // cue's end pose until the next movement (#249)
     const pose = props.poseByElement?.get(el.id) ?? null;
-    const stroke = isSelected
-      ? STAGE_COLORS.selected
-      : isHovered
-        ? STAGE_COLORS.hover
-        : "transparent";
-    const strokeWidth = isSelected ? 60 : isHovered ? 30 : 0;
+    // the currently speaking character(s) get a yellow border (#249),
+    // taking precedence over selection/hover
+    const isSpeaking = props.speakingElementIds?.has(el.id) ?? false;
+    const stroke = isSpeaking
+      ? STAGE_COLORS.speaking
+      : isSelected
+        ? STAGE_COLORS.selected
+        : isHovered
+          ? STAGE_COLORS.hover
+          : "transparent";
+    const strokeWidth = isSpeaking || isSelected ? 60 : isHovered ? 30 : 0;
     // labels appear only on hover of an unselected element
     const showLabel = isHovered && !isSelected;
     // the model stores the element CENTER (xMm, yMm). The glyph is drawn

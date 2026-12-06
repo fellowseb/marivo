@@ -8,6 +8,7 @@ import {
   moveElement,
   removeElement,
 } from "./stage-state.lib";
+import { STAGE_COLORS } from "./blocking.config";
 
 // react-konva needs a real canvas; replace it with DOM stubs — the Konva
 // interactions themselves are covered by the pure lib tests. Node props are
@@ -221,6 +222,22 @@ describe("movement cue focus on the stage (#249)", () => {
     } finally {
       window.removeEventListener("keydown", onWin);
     }
+  });
+
+  it("the currently speaking character gets a yellow border; others don't (#249)", () => {
+    renderEditor({ state: twoChars(), speakingElementIds: new Set(["char-c1"]) });
+    // the stroke is passed to the marker's inner shapes (pill rect, head
+    // circle), so slice the node list between the two character groups
+    const idx = (id: string) =>
+      konvaNodes.findIndex((n) => n.name === "Group" && n.props.id === id);
+    const i1 = idx("char-c1");
+    const i2 = idx("char-c2");
+    const c1Nodes = konvaNodes.slice(i1, i2);
+    const c2Nodes = konvaNodes.slice(i2);
+    expect(
+      c1Nodes.some((n) => n.props.stroke === STAGE_COLORS.speaking && n.props.strokeWidth === 60),
+    ).toBe(true);
+    expect(c2Nodes.some((n) => n.props.stroke === STAGE_COLORS.speaking)).toBe(false);
   });
 
   it("no ghosts/trajectory when no movement cue is focused", () => {

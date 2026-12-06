@@ -25,6 +25,8 @@ export interface BlockingStageEditorProps {
    * movement cue, kept at the cue's end pose afterwards
    */
   poseByElement?: Map<string, Pose>;
+  /** ids of the stage elements currently speaking (yellow border) (#249) */
+  speakingElementIds?: ReadonlySet<string>;
   /** drag of a from/to ghost in movement-cue edit mode (#249) */
   onGhostMove?: (which: "from" | "to", pose: Pose) => void;
 }
@@ -156,6 +158,7 @@ export function BlockingStageEditor(props: BlockingStageEditorProps) {
         onKeyDown={handleKeyDown}
         focusMovementCue={props.focusMovementCue}
         poseByElement={props.poseByElement}
+        speakingElementIds={props.speakingElementIds}
         onGhostMove={props.onGhostMove}
       />
       {props.focusMovementCue ? (

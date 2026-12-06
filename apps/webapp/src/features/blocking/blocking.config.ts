@@ -40,6 +40,7 @@ export const STAGE_COLORS = {
   prop: "#f97316",
   selected: "#666666",
   hover: "#666666",
+  speaking: "#eab308", // yellow border around the currently speaking character(s)
   label: "#111827",
 } as const;
 
