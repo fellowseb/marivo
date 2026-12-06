@@ -8,7 +8,7 @@
     "dev": "vite --host 0.0.0.0 --port 8080 --clearScreen false",
     "lint": "oxlint src/ --deny-warnings",
     "check-types": "tsc --noEmit",
-    "preview": "vite preview"
+    "preview": "vite preview --host 0.0.0.0 --port 4174 --strictPort --clearScreen false"
   },
   "devDependencies": {
     "@marivo/typescript-config": "workspace:*",

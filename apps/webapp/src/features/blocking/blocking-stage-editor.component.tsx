@@ -2,6 +2,7 @@ import { type KeyboardEvent } from "react";
 import { useTranslation } from "react-i18next";
 import BlockingStageCanvas from "./blocking-stage-canvas.component";
 import { findElement, moveElement, removeElement, updateElement } from "./stage-state.lib";
+import type { Pose } from "./blocking.models";
 import type { StagePlanState } from "./stage-plan.models";
 import styles from "./blocking-stage-editor.module.css";
 
@@ -17,6 +18,17 @@ export interface BlockingStageEditorProps {
   gridMm: number;
   saving: boolean;
   saveError: string | null;
+  /** selected movement cue: other objects dimmed, from/to ghosts drawn (#249) */
+  focusMovementCue?: { elementId: string; from: Pose; to: Pose } | null;
+  /**
+   * resolved pose per element at the playhead (#249): interpolated inside a
+   * movement cue, kept at the cue's end pose afterwards
+   */
+  poseByElement?: Map<string, Pose>;
+  /** ids of the stage elements currently speaking (yellow border) (#249) */
+  speakingElementIds?: ReadonlySet<string>;
+  /** drag of a from/to ghost in movement-cue edit mode (#249) */
+  onGhostMove?: (which: "from" | "to", pose: Pose) => void;
 }
 
 /**
@@ -58,6 +70,13 @@ export function BlockingStageEditor(props: BlockingStageEditorProps) {
   };
 
   const handleKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
+    // in movement-cue edit mode, arrows/others don't apply. Escape must
+    // BUBBLE to the window listener in the tab (which clears the selected
+    // cue and exits the mode) — stopPropagation here would swallow it,
+    // e.g. when the canvas has focus after clicking the viewer background
+    if (props.focusMovementCue) {
+      return;
+    }
     if (!selected) return;
     const step = props.gridMm * (e.shiftKey ? 10 : 1);
     let next: StagePlanState | null = null;
@@ -137,7 +156,14 @@ export function BlockingStageEditor(props: BlockingStageEditorProps) {
         onTransformEnd={handleTransformEnd}
         onLiveChange={props.onLiveChange}
         onKeyDown={handleKeyDown}
+        focusMovementCue={props.focusMovementCue}
+        poseByElement={props.poseByElement}
+        speakingElementIds={props.speakingElementIds}
+        onGhostMove={props.onGhostMove}
       />
+      {props.focusMovementCue ? (
+        <div className={styles.escHint}>{t("stage.escMovementMode")}</div>
+      ) : null}
       {/* visually-hidden textual representation: Tab-accessible element list */}
       <ul className={styles.srOnly} aria-label={t("stage.elementsList")}>
         {state.elements.length === 0 ? <li>{t("stage.emptyList")}</li> : null}

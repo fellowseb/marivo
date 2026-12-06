@@ -35,6 +35,8 @@ interface BlockingStageDirectionsPanelProps {
   characters: ScriptCharacter[];
   selectedId: string | null;
   onSelect: (id: string | null) => void;
+  /** disabled in movement-cue edit mode (#249): the panel content is inert */
+  disabled?: boolean;
   onAddCharacter: (c: ScriptCharacter, config?: ElementConfiguration) => void;
   onCreateProp: (label: string, config?: ElementConfiguration) => void;
   onDeleteSelected: () => void;
@@ -523,15 +525,20 @@ export function BlockingStageDirectionsPanel(props: BlockingStageDirectionsPanel
         closeLabel={t("panels.closePanel")}
         onClose={props.onClose}
       >
-        <Tabs
-          key={tab}
-          activeTab={tab === "characters" ? 0 : 1}
-          onTabChange={(i) => setTab(i === 0 ? "characters" : "props")}
-          tabs={[
-            { name: t("panels.charactersTab"), ContentComponent: charactersContent },
-            { name: t("panels.propsTab"), ContentComponent: propsContent },
-          ]}
-        />
+        <div
+          className={props.disabled ? styles.disabledBody : undefined}
+          aria-disabled={props.disabled || undefined}
+        >
+          <Tabs
+            key={tab}
+            activeTab={tab === "characters" ? 0 : 1}
+            onTabChange={(i) => setTab(i === 0 ? "characters" : "props")}
+            tabs={[
+              { name: t("panels.charactersTab"), ContentComponent: charactersContent },
+              { name: t("panels.propsTab"), ContentComponent: propsContent },
+            ]}
+          />
+        </div>
       </Panel>
       {dialog ? (
         <ConfigurationDialog

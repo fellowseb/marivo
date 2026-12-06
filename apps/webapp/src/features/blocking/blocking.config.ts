@@ -5,6 +5,13 @@ export const TIMELINE_GRID_MS = 500;
 export const TIMELINE_PX_PER_MS = 0.05;
 
 /**
+ * Selectable timeline resolutions (px per ms), from zoomed out to zoomed in.
+ * At the max level (4 px/ms) a 800px viewport shows 200ms, so the 10ms
+ * (1/100th of a second) precision is visible and editable.
+ */
+export const TIMELINE_ZOOM_LEVELS = [0.005, 0.01, 0.02, 0.05, 0.1, 0.2, 0.5, 1, 2, 4] as const;
+
+/**
  * Rendering window: only cues/lines intersecting the visible time range
  * (expanded by this preload margin on both sides) are rendered.
  */
@@ -33,6 +40,7 @@ export const STAGE_COLORS = {
   prop: "#f97316",
   selected: "#666666",
   hover: "#666666",
+  speaking: "#eab308", // yellow border around the currently speaking character(s)
   label: "#111827",
 } as const;
 

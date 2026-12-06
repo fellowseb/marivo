@@ -93,11 +93,16 @@ describe("BlockingTab layout (issue #215)", () => {
     expect(screen.getByRole("button", { name: "Play" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Stop" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Jump to line" })).toBeTruthy();
-    // current timestamp on its own line in the playback panel
-    expect(screen.getByText("t = 0s")).toBeTruthy();
-    // multi-track timeline with group headers
-    expect(screen.getByRole("button", { name: /Collapse Line audio/ })).toBeTruthy();
-    expect(screen.getByRole("button", { name: /Collapse Movements/ })).toBeTruthy();
+    // current timestamp on its own line in the playback panel, at
+    // centisecond precision, editable (#249)
+    const ts = screen.getByLabelText("Current timestamp in seconds") as HTMLInputElement;
+    expect(ts.value).toBe("0.00");
+    // timeline canvas (labels are drawn on the canvas, not in the DOM)
+    expect(screen.getByLabelText("Timeline")).toBeTruthy();
+    // cues panel is shown by default; with nothing selected, Add is disabled
+    expect(screen.getByText("Cues")).toBeTruthy();
+    expect((screen.getByRole("button", { name: "Add" }) as HTMLButtonElement).disabled).toBe(true);
+    expect(screen.getByText("No cue at this timestamp")).toBeTruthy();
     // stage editor below (mocked play context grants blockingWrite)
     expect(screen.getByText("Stage editor")).toBeTruthy();
   });
@@ -128,11 +133,10 @@ describe("BlockingTab layout (issue #215)", () => {
     }
   });
 
-  it("collapsing a track group hides its header from the expanded state", () => {
+  it("track show/hide filtering is gone: no collapse/expand controls on the timeline (#249)", () => {
     render(<BlockingTab />);
-    const header = screen.getByRole("button", { name: /Collapse Movements/ });
-    fireEvent.click(header);
-    expect(screen.getByRole("button", { name: /Expand Movements/ })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /Collapse/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: /Expand/ })).toBeNull();
   });
 });
 
@@ -158,5 +162,30 @@ describe("create prop selects the new element (#238)", () => {
     const newProp = nextState.elements.find((el) => el.kind === "prop");
     expect(newProp).toBeTruthy();
     expect(stageSpies.setSelectedId).toHaveBeenCalledWith(newProp!.id);
+  });
+});
+
+describe("resolution persistence (#249)", () => {
+  afterEach(() => {
+    cleanup();
+    localStorage.clear();
+  });
+
+  it("saves the chosen resolution to localStorage and restores it on the next mount", () => {
+    render(<BlockingTab />);
+    const select = screen.getByLabelText("Resolution") as HTMLSelectElement;
+    expect(select.value).toBe("0.05"); // default zoom
+    fireEvent.change(select, { target: { value: "4" } });
+    expect(localStorage.getItem("marivo:blocking-resolution")).toBe("4");
+    cleanup();
+    // next visit: the saved resolution is selected
+    render(<BlockingTab />);
+    expect((screen.getByLabelText("Resolution") as HTMLSelectElement).value).toBe("4");
+  });
+
+  it("ignores an unknown saved resolution and falls back to the default", () => {
+    localStorage.setItem("marivo:blocking-resolution", "999");
+    render(<BlockingTab />);
+    expect((screen.getByLabelText("Resolution") as HTMLSelectElement).value).toBe("0.05");
   });
 });

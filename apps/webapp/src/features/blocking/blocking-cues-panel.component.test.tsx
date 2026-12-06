@@ -1,0 +1,130 @@
+import { describe, it, expect, vi, afterEach } from "vitest";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import BlockingCuesPanel from "./blocking-cues-panel.component";
+import { movementTrackId, type Track } from "./blocking-timeline.lib";
+import type { MovementCueData } from "./blocking.models";
+
+function movementTrack(subjectId: string, label: string, cues: Track["cues"]): Track {
+  return {
+    id: movementTrackId(subjectId),
+    kind: "movement",
+    subjectId,
+    label,
+    color: "#3b82f6",
+    cues,
+  };
+}
+
+function movementCue(
+  id: string,
+  trackId: string,
+  startMs: number,
+  durationMs: number,
+  elementId: string,
+) {
+  const data: MovementCueData = {
+    elementId,
+    from: { xMm: 1000, yMm: 2000, rotationDeg: 0 },
+    to: { xMm: 3000, yMm: 2000, rotationDeg: 0 },
+  };
+  return {
+    id,
+    trackId,
+    startMs,
+    durationMs,
+    kind: "movement" as const,
+    data: data as unknown as Record<string, unknown>,
+    editable: true,
+  };
+}
+
+function renderPanel(overrides: Partial<Parameters<typeof BlockingCuesPanel>[0]> = {}) {
+  const props = {
+    movementTracks: [
+      movementTrack("el-1", "DORANTE", [
+        movementCue("cue-1", movementTrackId("el-1"), 0, 2000, "el-1"),
+      ]),
+      movementTrack("el-2", "Table", [
+        movementCue("cue-2", movementTrackId("el-2"), 1000, 3000, "el-2"),
+      ]),
+    ],
+    playheadMs: 1500,
+    gridMs: 500,
+    selectedElementId: null,
+    selectedCueId: null,
+    onSelectCue: vi.fn(),
+    onAddMovement: vi.fn(),
+    onCueRangeChange: vi.fn(),
+    onDeleteCue: vi.fn(),
+    onClose: vi.fn(),
+    ...overrides,
+  };
+  render(<BlockingCuesPanel {...props} />);
+  return props;
+}
+
+describe("BlockingCuesPanel (#249)", () => {
+  afterEach(() => cleanup());
+
+  it("lists all movement cues active at the playhead when nothing is selected", () => {
+    renderPanel();
+    expect(screen.getByRole("button", { name: /DORANTE/ })).toBeTruthy();
+    expect(screen.getByRole("button", { name: /Table/ })).toBeTruthy();
+    // Add is disabled: no stage item selected
+    expect((screen.getByRole("button", { name: "Add" }) as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  it("filters the list to the selected item and enables Add when it has no cue at the playhead", () => {
+    const props = renderPanel({ selectedElementId: "el-2", playheadMs: 5000 });
+    // el-2's cue ended at 4000, so nothing is listed at 5000 and Add is enabled
+    expect(screen.getByText("No cue at this timestamp")).toBeTruthy();
+    const add = screen.getByRole("button", { name: "Add" }) as HTMLButtonElement;
+    expect(add.disabled).toBe(false);
+    fireEvent.click(add);
+    expect(props.onAddMovement).toHaveBeenCalledWith("el-2");
+  });
+
+  it("disables Add when the selected item already has a cue at the playhead", () => {
+    renderPanel({ selectedElementId: "el-1", playheadMs: 1000 });
+    // only el-1's cue is listed
+    expect(screen.getByRole("button", { name: /DORANTE/ })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /Table/ })).toBeNull();
+    expect((screen.getByRole("button", { name: "Add" }) as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  it("clicking a cue row selects it", () => {
+    const props = renderPanel();
+    fireEvent.click(screen.getByRole("button", { name: /DORANTE/ }));
+    expect(props.onSelectCue).toHaveBeenCalledWith("cue-1");
+  });
+
+  it("cue rows show their range in seconds with centiseconds, not ms (#249)", () => {
+    renderPanel();
+    // cue-1 is 0..2000ms at playhead 1500
+    expect(screen.getByText("0.00–2.00 s")).toBeTruthy();
+    expect(screen.queryByText(/ms/)).toBeNull();
+  });
+
+  it("shows the selected cue's editable type/from/to properties in seconds with centiseconds, like the Playback panel (#249)", () => {
+    const props = renderPanel({ selectedCueId: "cue-1" });
+    // properties of the selected cue
+    expect(screen.getByText("Movements")).toBeTruthy(); // type
+    const from = screen.getByLabelText("From (s)") as HTMLInputElement;
+    const to = screen.getByLabelText("To (s)") as HTMLInputElement;
+    // cue-1: 0..2000ms -> "0.00" / "2.00" (same digits + unit as the playback panel)
+    expect(from.value).toBe("0.00");
+    expect(to.value).toBe("2.00");
+    expect(from.step).toBe("0.5"); // grid 500ms expressed in s
+    fireEvent.change(to, { target: { value: "5.00" } });
+    expect(props.onCueRangeChange).toHaveBeenCalledWith("cue-1", { endMs: 5000 });
+    fireEvent.change(from, { target: { value: "1.00" } });
+    expect(props.onCueRangeChange).toHaveBeenCalledWith("cue-1", { startMs: 1000 });
+  });
+
+  it("deletes a cue via the Delete button at the far right of its list row (#249)", () => {
+    const props = renderPanel({ selectedCueId: "cue-2" });
+    const row = screen.getByRole("button", { name: /Table/ }).closest("li")!;
+    fireEvent.click(within(row).getByRole("button", { name: "Delete" }));
+    expect(props.onDeleteCue).toHaveBeenCalledWith("cue-2");
+  });
+});

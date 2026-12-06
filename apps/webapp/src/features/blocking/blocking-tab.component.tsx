@@ -1,5 +1,4 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { useTranslation } from "react-i18next";
 import { useScriptContext } from "../script/script.context";
 import { getLineContentForDisplayWithInfo } from "../script/script.utils";
 import { usePlayContext } from "../play-admin/play.context";
@@ -10,27 +9,46 @@ import BlockingStageViewer from "./blocking-stage-viewer.component";
 import BlockingPlaybackPanel from "./blocking-playback-panel.component";
 import BlockingStageDirectionsPanel from "./blocking-stage-directions-panel.component";
 import BlockingViewerPanel from "./blocking-viewer-panel.component";
+import BlockingCuesPanel from "./blocking-cues-panel.component";
 import { useBlockingTabToolbar } from "./blocking-tab-toolbar.context";
 import {
   addCharacter,
   addConfiguration,
   createConfiguration,
   createProp,
+  findElement,
   moveElementOrder,
+  poseOf,
   removeConfiguration,
+  removeCue,
   removeElement,
   setActiveConfiguration,
   setOnStage,
   updateConfiguration,
+  updateElement,
+  updateTrack,
   type ScriptCharacter,
 } from "./stage-state.lib";
 import type { ElementConfiguration } from "./stage-plan.models";
 import type { ConfigurationDialogValues } from "./blocking-configuration-dialog.component";
 import { useStagePlan } from "./use-stage-plan";
-import { buildInitialTracks, timelineDurationMs } from "./blocking-timeline.lib";
-import { CUE_KIND_ORDER, type CueKind } from "./blocking.models";
+import {
+  addMovementCue,
+  buildLineTracks,
+  buildMovementTracks,
+  gridMsForZoom,
+  moveCueEndpoint,
+  movementPoseAtTime,
+  movementTrackId,
+  resizeCueLeft,
+  resizeCueRight,
+  setCueRange,
+  timelineDurationMs,
+} from "./blocking-timeline.lib";
+import { CUE_KIND_COLORS, type MovementCueData, type Track } from "./blocking.models";
 import type { StagePlanState } from "./stage-plan.models";
-import { PRELOAD_MS, TIMELINE_PX_PER_MS } from "./blocking.config";
+import { PRELOAD_MS, TIMELINE_PX_PER_MS, TIMELINE_ZOOM_LEVELS } from "./blocking.config";
+import { logger } from "../../lib/logger";
 import styles from "./blocking-tab.module.css";
 
 /**
@@ -38,15 +56,42 @@ import styles from "./blocking-tab.module.css";
  * (speaker name above, single full-width line, inline play/stop/jump),
  * multi-track canvas timeline, stage viewer canvas.
  */
+const RESOLUTION_STORAGE_KEY = "marivo:blocking-resolution";
+
+/** Load the saved timeline resolution (px/ms); only known zoom levels are accepted. */
+function loadPxPerMs(): number {
+  try {
+    const raw = localStorage.getItem(RESOLUTION_STORAGE_KEY);
+    if (!raw) return TIMELINE_PX_PER_MS;
+    const v = Number(raw);
+    return (TIMELINE_ZOOM_LEVELS as readonly number[]).includes(v) ? v : TIMELINE_PX_PER_MS;
+  } catch (error) {
+    logger.warn("failed to load blocking resolution from localStorage", { error });
+    return TIMELINE_PX_PER_MS;
+  }
+}
+
 function BlockingTab() {
-  const { t } = useTranslation("blocking");
   const scriptContext = useScriptContext();
   const playContext = usePlayContext();
   const playUri = playContext?.dataOr(undefined)?.details.uri ?? "";
   const canWriteStage = Boolean(playContext?.dataOr(undefined)?.permissions?.blockingWrite);
   const [playheadMs, setPlayheadMs] = useState(0);
   const [playing, setPlaying] = useState(false);
-  const [viewWindow, setViewWindow] = useState({ startMs: 0, endMs: PRELOAD_MS * 2 });
+  // viewport width of the timeline scroller, to derive the centered window
+  const [tracksViewportPx, setTracksViewportPx] = useState(800);
+  // timeline resolution (zoom) in px per ms, persisted to localStorage; the
+  // snap grid adapts to it, so zooming in reaches the 10ms (1/100s) precision
+  const [pxPerMs, setPxPerMsState] = useState(loadPxPerMs);
+  const setPxPerMs = (v: number) => {
+    setPxPerMsState(v);
+    try {
+      localStorage.setItem(RESOLUTION_STORAGE_KEY, String(v));
+    } catch (error) {
+      logger.warn("failed to save blocking resolution to localStorage", { error });
+    }
+  };
+  const gridMs = useMemo(() => gridMsForZoom(pxPerMs), [pxPerMs]);
   const lineScrollRef = useRef<HTMLDivElement>(null);
   const tracksScrollRef = useRef<HTMLDivElement>(null);
 
@@ -56,14 +101,12 @@ function BlockingTab() {
     }
   };
 
-  const trackLabels = useMemo(
-    () =>
-      CUE_KIND_ORDER.reduce(
-        (acc, kind) => ({ ...acc, [kind]: t(`tracks.${kind}`) }),
-        {} as Record<CueKind, string>,
-      ),
-    [t],
+  const scriptCharacters = useMemo(
+    () => Object.entries(scriptContext.characters).map(([id, label]) => ({ id, label })),
+    [scriptContext.characters],
   );
+
+  const stage = useStagePlan(playUri, scriptCharacters, canWriteStage);
 
   const lines = useMemo(
     () =>
@@ -93,7 +136,26 @@ function BlockingTab() {
     ],
   );
 
-  const [tracks, setTracks] = useState(() => buildInitialTracks(lines, trackLabels));
+  // tracks (#249): line tracks are derived from the script (one per speaking
+  // character); movement tracks are persisted in the stage plan state (one
+  // per on-stage element)
+  const lineTracks = useMemo(
+    () => buildLineTracks(lines, scriptCharacters),
+    [lines, scriptCharacters],
+  );
+  const movementTracks = useMemo(
+    () =>
+      buildMovementTracks(
+        (stage.state?.elements ?? [])
+          .filter((el) => el.onStage !== false)
+          .map((el) => ({ id: el.id, label: el.label })),
+        stage.state?.tracks as Track[] | undefined,
+      ),
+    [stage.state?.elements, stage.state?.tracks],
+  );
+  const tracks = useMemo(() => [...lineTracks, ...movementTracks], [lineTracks, movementTracks]);
+  // the cue currently selected on the timeline (shown in the Cues panel)
+  const [selectedCueId, setSelectedCueId] = useState<string | null>(null);
   // live (uncommitted) position/orientation of the element being dragged or
   // transformed on the 2D view — shown in the stage directions Details panel
   const [livePatch, setLivePatch] = useState<{
@@ -109,32 +171,47 @@ function BlockingTab() {
   const totalMs = timelineDurationMs(tracks);
 
   // the drawn window is exactly centered on the playhead (red line stays in
-  // the middle); scrollers follow it programmatically (scrollbars hidden)
-  useEffect(() => {
-    const scroller = tracksScrollRef.current;
-    const clientWidth = scroller?.clientWidth ?? 800;
-    const visibleMs = clientWidth / TIMELINE_PX_PER_MS;
+  // the middle). Derived synchronously (useMemo, not an effect) so the canvas
+  // never paints an off-center playhead for one frame — that intermediate
+  // paint was the "red line jumps a few pixels" on every tick/drag move.
+  const viewWindow = useMemo(() => {
+    const visibleMs = tracksViewportPx / pxPerMs;
     const half = visibleMs / 2;
     // never clamped: the playhead is always drawn at the exact center,
     // leaving empty canvas on the left at the start / right at the end
-    setViewWindow({
-      startMs: playheadMs - half,
-      endMs: playheadMs + half,
-    });
-    // the strip has a 50% left padding, so scrollLeft = playheadX centers it
-    // (the tracks canvas is viewport-sized and never scrolls)
-    const targetLeft = playheadMs * TIMELINE_PX_PER_MS;
+    return { startMs: playheadMs - half, endMs: playheadMs + half };
+  }, [playheadMs, tracksViewportPx, pxPerMs]);
+
+  // track the timeline scroller's width
+  useEffect(() => {
+    const el = tracksScrollRef.current;
+    if (!el) return;
+    const measure = () => setTracksViewportPx(el.clientWidth || 800);
+    measure();
+    if (typeof ResizeObserver === "undefined") {
+      window.addEventListener("resize", measure);
+      return () => window.removeEventListener("resize", measure);
+    }
+    const observer = new ResizeObserver(measure);
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
+
+  // the strip has a 50% left padding, so scrollLeft = playheadX centers it
+  // (the tracks canvas is viewport-sized and never scrolls; scrollbars hidden)
+  useEffect(() => {
+    const targetLeft = playheadMs * pxPerMs;
     for (const el of [tracksScrollRef.current, lineScrollRef.current]) {
       if (el) el.scrollLeft = targetLeft;
     }
-  }, [playheadMs, totalMs, tracks.length]);
+  }, [playheadMs, totalMs, tracks.length, pxPerMs]);
 
-  // per-line start/duration on the audio track, for the one-line strip
+  // per-line start/duration on the line-audio tracks, for the one-line strip
   const stripLines = useMemo(() => {
-    const audioTrack = tracks.find((track) => track.kind === "lineAudio");
-    const cueByLine = new Map(
-      (audioTrack?.cues ?? []).map((cue) => [cue.data?.lineId as string, cue]),
-    );
+    const audioCues = tracks
+      .filter((track) => track.kind === "lineAudio")
+      .flatMap((track) => track.cues);
+    const cueByLine = new Map(audioCues.map((cue) => [cue.data?.lineId as string, cue]));
     return lines
       .filter((line) => cueByLine.has(line.id))
       .map((line) => {
@@ -152,28 +229,47 @@ function BlockingTab() {
 
   // current line = the lineAudio cue containing the playhead
   const currentCue = useMemo(() => {
-    const audioTrack = tracks.find((track) => track.kind === "lineAudio");
-    return audioTrack?.cues.find(
+    const audioCues = tracks
+      .filter((track) => track.kind === "lineAudio")
+      .flatMap((track) => track.cues);
+    return audioCues.find(
       (cue) => playheadMs >= cue.startMs && playheadMs < cue.startMs + cue.durationMs,
     );
   }, [tracks, playheadMs]);
   const currentLineId = currentCue?.data?.lineId as string | undefined;
+  // stage characters whose script character is speaking on the current line
+  // (yellow border in the 2D view, #249)
+  const speakingElementIds = useMemo(() => {
+    const line = lines.find((l) => l.id === currentLineId);
+    const speakerIds = new Set(line?.characters ?? []);
+    return new Set(
+      (stage.state?.elements ?? [])
+        .filter((el) => el.refId !== undefined && speakerIds.has(el.refId))
+        .map((el) => el.id),
+    );
+  }, [lines, currentLineId, stage.state?.elements]);
   const lineLabels = useMemo(
     () => new Map(stripLines.map((line) => [line.id, { text: line.text, speaker: line.speaker }])),
     [stripLines],
   );
 
-  // playback clock: advance the playhead in real time while playing
+  // playback clock: advance the playhead in real time while playing.
+  // requestAnimationFrame (not setInterval): at 60fps the timeline content
+  // scrolls smoothly under the fixed red line instead of jumping ~2.5px
+  // every 50ms tick
   useEffect(() => {
     if (!playing) return;
-    let last = Date.now();
-    const interval = setInterval(() => {
-      const now = Date.now();
-      const dt = now - last;
+    let raf = 0;
+    // use the rAF timestamp (frame clock), so fake timers can drive it in tests
+    let last: number | null = null;
+    const tick = (now: number) => {
+      const dt = last === null ? 0 : now - last;
       last = now;
       setPlayheadMs((prev) => Math.min(prev + dt, totalMs));
-    }, 50);
-    return () => clearInterval(interval);
+      raf = requestAnimationFrame(tick);
+    };
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
   }, [playing, totalMs]);
 
   // stop at the end of the timeline
@@ -188,24 +284,140 @@ function BlockingTab() {
   const handleStop = () => {
     setPlaying(false);
     setPlayheadMs(0);
+    // leave movement-cue edit mode: drop ghosts/trajectory, refresh the 2D
+    setSelectedCueId(null);
   };
   const handleJumpToLine = () => {
     if (currentCue) setPlayheadMs(currentCue.startMs);
+    setSelectedCueId(null);
   };
-  const handleToggleTrack = (trackId: string) => {
-    setTracks((prev) =>
-      prev.map((track) =>
-        track.id === trackId ? { ...track, collapsed: !track.collapsed } : track,
-      ),
-    );
+  // click on the timeline (anywhere in the time area, cue included): move the
+  // playhead there and leave movement-cue edit mode, like STOP/JUMP do.
+  // Rounded: cue timestamps must stay integers (API safeint schema)
+  const handleSeek = (ms: number) => {
+    setPlayheadMs(Math.round(ms));
+    setSelectedCueId(null);
+  };
+  // --- cue editing (#249) ---
+  const findCueTrack = (cueId: string): Track | undefined =>
+    tracks.find((track) => track.cues.some((c) => c.id === cueId));
+
+  // edge-drag on the timeline: resize the cue (pushing overlapping cues right)
+  const handleCueResize = (cueId: string, edge: "left" | "right", ms: number, bypass: boolean) => {
+    if (!stage.state) return;
+    const track = findCueTrack(cueId);
+    if (!track || track.kind !== "movement") return;
+    const next =
+      edge === "right"
+        ? resizeCueRight(track, cueId, ms, gridMs, bypass)
+        : resizeCueLeft(track, cueId, ms, gridMs, bypass);
+    // no-op resize (handle clicked without moving): same reference, don't
+    // commit — keeps the undo stack clean
+    if (next === track) return;
+    stage.commit(updateTrack(stage.state, next));
   };
 
-  const scriptCharacters = useMemo(
-    () => Object.entries(scriptContext.characters).map(([id, label]) => ({ id, label })),
-    [scriptContext.characters],
-  );
+  // Add button in the Cues panel: new movement cue at the playhead for the
+  // selected stage element. The "from" pose is the element's pose AT the
+  // playhead (interpolated when inside another movement), and the cue ends at
+  // the character's current audio-line end when there is one, otherwise at
+  // min(next movement of this element, playhead + 10s).
+  const handleAddMovement = (elementId: string) => {
+    if (!stage.state) return;
+    const el = findElement(stage.state, elementId);
+    if (!el) return;
+    const from = poseByElement.get(elementId) ?? poseOf(el);
+    // audio-line end for characters (the line cue of this character at the playhead)
+    const untilMs = (() => {
+      if (!el.refId) return undefined;
+      const lineTrack = lineTracks.find((tr) => tr.subjectId === el.refId);
+      const lineCue = lineTrack?.cues.find(
+        (c) => playheadMs >= c.startMs && playheadMs < c.startMs + c.durationMs,
+      );
+      return lineCue ? lineCue.startMs + lineCue.durationMs : undefined;
+    })();
+    const existing = movementTracks.find((tr) => tr.subjectId === elementId);
+    const track: Track = existing ?? {
+      id: movementTrackId(elementId),
+      kind: "movement",
+      subjectId: elementId,
+      label: el.label,
+      color: CUE_KIND_COLORS.movement,
+      cues: [],
+    };
+    // playhead can be fractional mid-playback; addMovementCue rounds to int.
+    // characters face their trajectory by default (arrow forward is +y at
+    // rotation 0, accounted for in the lib)
+    const { track: next, cue } = addMovementCue(track, Math.round(playheadMs), from, {
+      untilMs,
+      faceTrajectory: el.kind === "character",
+    });
+    stage.commit(updateTrack(stage.state, next));
+    setSelectedCueId(cue.id);
+  };
 
-  const stage = useStagePlan(playUri, scriptCharacters, canWriteStage);
+  // from/to edits in the Cues panel inspector
+  const handleCueRangeChange = (cueId: string, range: { startMs?: number; endMs?: number }) => {
+    if (!stage.state) return;
+    const track = findCueTrack(cueId);
+    if (!track || track.kind !== "movement") return;
+    stage.commit(updateTrack(stage.state, setCueRange(track, cueId, range)));
+  };
+
+  // delete the selected cue (#249)
+  const handleDeleteCue = (cueId: string) => {
+    if (!stage.state) return;
+    stage.commit(removeCue(stage.state, cueId));
+    setSelectedCueId(null);
+  };
+
+  // dragging a from/to ghost in movement-cue edit mode updates the cue (#249)
+  const handleGhostMove = (which: "from" | "to", pose: MovementCueData["from"]) => {
+    if (!stage.state || !selectedCueId) return;
+    const track = findCueTrack(selectedCueId);
+    if (!track || track.kind !== "movement") return;
+    let next = updateTrack(stage.state, moveCueEndpoint(track, selectedCueId, which, pose));
+    // chained with the NON-MOVING section before the first cue (#249): that
+    // section renders the element's base pose, so editing the first cue's
+    // "from" also moves the element's base position
+    const first = [...track.cues].sort((a, b) => a.startMs - b.startMs)[0];
+    if (first && first.id === selectedCueId && which === "from" && focusMovementCue) {
+      next = updateElement(next, focusMovementCue.elementId, pose);
+    }
+    stage.commit(next);
+  };
+
+  // Escape exits movement-cue edit mode (#249)
+  useEffect(() => {
+    if (!selectedCueId) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setSelectedCueId(null);
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [selectedCueId]);
+
+  // the selected movement cue drives the stage ghosts/dimming/trajectory (#249)
+  const selectedCue = tracks.flatMap((tr) => tr.cues).find((c) => c.id === selectedCueId);
+  const focusMovementCue =
+    selectedCue?.kind === "movement" && selectedCue.data
+      ? (selectedCue.data as unknown as MovementCueData)
+      : null;
+
+  // resolved pose per on-stage element at the playhead (#249): interpolated
+  // inside a movement cue, KEPT at the cue's end pose after it ends, until
+  // the element's next movement cue or the end of the timeline
+  const poseByElement = useMemo(() => {
+    const map = new Map<string, MovementCueData["from"]>();
+    for (const el of stage.state?.elements ?? []) {
+      if (el.onStage === false) continue;
+      const pose = movementPoseAtTime(movementTracks, el.id, playheadMs, {
+        faceTrajectory: el.kind === "character",
+      });
+      if (pose) map.set(el.id, pose);
+    }
+    return map;
+  }, [movementTracks, playheadMs, stage.state?.elements]);
 
   // global undo/redo for the stage plan, exposed to the page toolbar
   const {
@@ -216,6 +428,8 @@ function BlockingTab() {
     setShowStageDirectionsPanel,
     showViewerPanel,
     setShowViewerPanel,
+    showCuesPanel,
+    setShowCuesPanel,
   } = useBlockingTabToolbar();
   useEffect(() => {
     setUndoRedo({
@@ -286,10 +500,14 @@ function BlockingTab() {
           <BlockingTimeline
             tracks={tracks}
             playheadMs={playheadMs}
+            selectedCueId={selectedCueId}
+            onSelectCue={setSelectedCueId}
+            onCueResize={handleCueResize}
+            onSeek={handleSeek}
+            gridMs={gridMs}
             windowStartMs={viewWindow.startMs}
             lineLabels={lineLabels}
             windowEndMs={viewWindow.endMs}
-            onToggleTrack={handleToggleTrack}
             scrollRef={tracksScrollRef}
             onScroll={() => syncScroll(tracksScrollRef.current, lineScrollRef.current)}
           />
@@ -307,6 +525,10 @@ function BlockingTab() {
                 gridMm={stage.gridMm}
                 saving={stage.saving}
                 saveError={stage.saveError}
+                focusMovementCue={focusMovementCue}
+                poseByElement={poseByElement}
+                speakingElementIds={speakingElementIds}
+                onGhostMove={handleGhostMove}
               />
             ) : (
               <BlockingStageViewer state={stage.state} />
@@ -322,11 +544,17 @@ function BlockingTab() {
             onPlayPause={handlePlayPause}
             onStop={handleStop}
             onJumpToLine={handleJumpToLine}
+            onSeek={handleSeek}
+            pxPerMs={pxPerMs}
+            zoomLevels={TIMELINE_ZOOM_LEVELS}
+            onZoomChange={setPxPerMs}
+            disabled={focusMovementCue !== null}
             onClose={() => setShowPlaybackPanel(false)}
           />
         ) : null}
         {showStageDirectionsPanel && stage.state ? (
           <BlockingStageDirectionsPanel
+            disabled={focusMovementCue !== null}
             state={stage.state}
             characters={scriptCharacters}
             selectedId={stage.selectedId}
@@ -349,6 +577,20 @@ function BlockingTab() {
             snapEnabled={stage.snapEnabled}
             onToggleSnap={stage.toggleSnap}
             onClose={() => setShowViewerPanel(false)}
+          />
+        ) : null}
+        {showCuesPanel ? (
+          <BlockingCuesPanel
+            movementTracks={movementTracks}
+            playheadMs={playheadMs}
+            gridMs={gridMs}
+            selectedElementId={stage.selectedId}
+            selectedCueId={selectedCueId}
+            onSelectCue={setSelectedCueId}
+            onAddMovement={handleAddMovement}
+            onCueRangeChange={handleCueRangeChange}
+            onDeleteCue={handleDeleteCue}
+            onClose={() => setShowCuesPanel(false)}
           />
         ) : null}
       </div>

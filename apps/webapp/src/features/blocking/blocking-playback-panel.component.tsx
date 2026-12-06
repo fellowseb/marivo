@@ -1,6 +1,8 @@
+import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import Button from "../../components/button.component";
 import Panel from "../../components/panel.component";
+import { formatMsAsSeconds } from "./blocking-timeline.lib";
 import styles from "./blocking-playback-panel.module.css";
 
 interface BlockingPlaybackPanelProps {
@@ -10,17 +12,42 @@ interface BlockingPlaybackPanelProps {
   onPlayPause: () => void;
   onStop: () => void;
   onJumpToLine: () => void;
+  /** seek to an exact timestamp (ms) — used by the editable timestamp field */
+  onSeek?: (ms: number) => void;
+  /** current timeline resolution, in px per ms */
+  pxPerMs: number;
+  /** selectable resolutions (px per ms), zoomed out -> zoomed in */
+  zoomLevels: readonly number[];
+  onZoomChange: (pxPerMs: number) => void;
+  /** disabled in movement-cue edit mode (#249) */
+  disabled?: boolean;
   onClose?: () => void;
 }
 
-/** Playback panel: one row of icon-only controls (tooltipped), play/pause shows a pushed state. */
+/**
+ * Playback panel: one row of icon-only controls (tooltipped), play/pause shows
+ * a pushed state; below, the timestamp at centisecond precision, editable to
+ * seek super precisely; and the timeline resolution (zoom) selector (#249).
+ */
 export function BlockingPlaybackPanel(props: BlockingPlaybackPanelProps) {
   const { t } = useTranslation("blocking");
   const playLabel = props.playing ? t("controls.pause") : t("controls.play");
   const stopLabel = t("controls.stop");
   const jumpLabel = t("controls.jumpToLine");
-  // second precision is enough for the timestamp
-  const seconds = Math.round(props.playheadMs / 1000);
+  // timestamp at centisecond (1/100th of a second) precision; while editing,
+  // the raw typed text is shown and committed (as ms) on blur / Enter
+  const [editing, setEditing] = useState<string | null>(null);
+  const secondsDisplay = formatMsAsSeconds(props.playheadMs);
+  const commitSeek = (raw: string) => {
+    const v = parseFloat(raw);
+    if (!Number.isNaN(v) && props.onSeek) {
+      props.onSeek(Math.max(0, Math.round(v * 1000)));
+    }
+  };
+  const msPerPx = (px: number) => {
+    const ms = 1 / px;
+    return Number.isInteger(ms) ? String(ms) : ms.toFixed(2);
+  };
   return (
     <Panel
       title={t("panels.playback")}
@@ -34,17 +61,72 @@ export function BlockingPlaybackPanel(props: BlockingPlaybackPanelProps) {
           ariaLabel={playLabel}
           title={playLabel}
           active={props.playing}
+          disabled={props.disabled}
           onClick={props.onPlayPause}
         />
-        <Button icon="stop" ariaLabel={stopLabel} title={stopLabel} onClick={props.onStop} />
+        <Button
+          icon="stop"
+          ariaLabel={stopLabel}
+          title={stopLabel}
+          disabled={props.disabled}
+          onClick={props.onStop}
+        />
         <Button
           icon="skipBack"
           ariaLabel={jumpLabel}
           title={jumpLabel}
+          disabled={props.disabled}
           onClick={props.onJumpToLine}
         />
       </div>
-      <div className={styles.timestamp}>{t("controls.timestamp", { seconds })}</div>
+      <div className={styles.timestamp}>
+        <label className={styles.timestampLabel} htmlFor="playback-timestamp">
+          {t("controls.timestamp")}
+        </label>
+        <input
+          id="playback-timestamp"
+          className={styles.timestampInput}
+          type="number"
+          step="0.01"
+          min={0}
+          disabled={props.disabled}
+          aria-label={t("controls.timestampInput")}
+          value={editing ?? secondsDisplay}
+          onFocus={() => setEditing(secondsDisplay)}
+          onChange={(e) => setEditing(e.target.value)}
+          onBlur={() => {
+            if (editing !== null) commitSeek(editing);
+            setEditing(null);
+          }}
+          onKeyDown={(e) => {
+            if (e.key === "Enter") {
+              commitSeek(editing ?? secondsDisplay);
+              setEditing(null);
+              (e.target as HTMLInputElement).blur();
+            }
+          }}
+        />
+        <span className={styles.timestampUnit}>s</span>
+      </div>
+      <div className={styles.zoom}>
+        <label className={styles.zoomLabel} htmlFor="playback-resolution">
+          {t("controls.resolution")}
+        </label>
+        <select
+          id="playback-resolution"
+          className={styles.zoomSelect}
+          disabled={props.disabled}
+          aria-label={t("controls.resolution")}
+          value={props.pxPerMs}
+          onChange={(e) => props.onZoomChange(Number(e.target.value))}
+        >
+          {props.zoomLevels.map((px) => (
+            <option key={px} value={px}>
+              {t("controls.msPerPx", { ms: msPerPx(px) })}
+            </option>
+          ))}
+        </select>
+      </div>
     </Panel>
   );
 }

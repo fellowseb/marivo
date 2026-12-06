@@ -4,7 +4,10 @@
     "pause": "Pause",
     "stop": "Stop",
     "jumpToLine": "Aller à la réplique",
-    "timestamp": "t = {{seconds}} s"
+    "timestamp": "t =",
+    "timestampInput": "Horodatage courant en secondes",
+    "resolution": "Résolution",
+    "msPerPx": "{{ms}} ms/px"
   },
   "tracks": {
     "lineAudio": "Audio des répliques",
@@ -17,13 +20,14 @@
   },
   "timeline": {
     "label": "Timeline",
-    "collapseGroup": "Replier {{label}}",
-    "expandGroup": "Déplier {{label}}"
+    "groupLines": "Répliques",
+    "groupMovements": "Mouvements"
   },
   "stage": {
     "label": "Scène",
     "title": "Visualiseur de scène",
     "editorTitle": "Éditeur de scène",
+    "escMovementMode": "Échap pour quitter le mode édition de mouvement",
     "addToStage": "Ajouter à la scène",
     "removeFromStage": "Retirer de la scène",
     "moveUp": "Monter (au-dessus)",
@@ -122,17 +126,28 @@
     "paramWidth": "Largeur (mm)",
     "paramHeight": "Hauteur (mm)"
   },
+  "cues": {
+    "add": "Ajouter",
+    "type": "Type",
+    "from": "Début (s)",
+    "to": "Fin (s)",
+    "empty": "Aucun cue à ce moment",
+    "delete": "Supprimer",
+    "range": "{{from}}–{{to}} s"
+  },
   "toolbar": {
     "undo": "Annuler",
     "redo": "Rétablir",
     "playback": "Lecture",
     "stageDirections": "Mises en scène",
-    "viewer": "Affichage"
+    "viewer": "Viewer",
+    "cues": "Cues"
   },
   "panels": {
     "playback": "Lecture",
     "stageDirections": "Mises en scène",
-    "viewer": "Affichage",
+    "viewer": "Viewer",
+    "cues": "Cues",
     "snapToGrid": "Aimanter à la grille",
     "charactersTab": "Personnages",
     "propsTab": "Accessoires",

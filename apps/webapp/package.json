@@ -8,7 +8,7 @@
     "dev": "vite --host 0.0.0.0 --port 5173 --clearScreen false",
     "check-types": "tsc --noEmit",
     "lint": "oxlint src/ e2e/ playwright.config.ts --deny-warnings",
-    "preview": "vite preview",
+    "preview": "vite preview --host 0.0.0.0 --port 4173 --strictPort --clearScreen false",
     "test": "vitest run",
     "test:e2e": "playwright test",
     "test:watch": "vitest"

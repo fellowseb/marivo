@@ -4,7 +4,10 @@
     "pause": "Pause",
     "stop": "Stop",
     "jumpToLine": "Jump to line",
-    "timestamp": "t = {{seconds}}s"
+    "timestamp": "t =",
+    "timestampInput": "Current timestamp in seconds",
+    "resolution": "Resolution",
+    "msPerPx": "{{ms}} ms/px"
   },
   "tracks": {
     "lineAudio": "Line audio",
@@ -17,13 +20,14 @@
   },
   "timeline": {
     "label": "Timeline",
-    "collapseGroup": "Collapse {{label}}",
-    "expandGroup": "Expand {{label}}"
+    "groupLines": "Lines",
+    "groupMovements": "Movements"
   },
   "stage": {
     "label": "Stage",
     "title": "Stage viewer",
     "editorTitle": "Stage editor",
+    "escMovementMode": "Hit ESC to exit movement cue mode",
     "addToStage": "Add to stage",
     "removeFromStage": "Remove from stage",
     "moveUp": "Move up (on top)",
@@ -122,17 +126,28 @@
     "paramWidth": "Width (mm)",
     "paramHeight": "Height (mm)"
   },
+  "cues": {
+    "add": "Add",
+    "type": "Type",
+    "from": "From (s)",
+    "to": "To (s)",
+    "empty": "No cue at this timestamp",
+    "delete": "Delete",
+    "range": "{{from}}–{{to}} s"
+  },
   "toolbar": {
     "undo": "Undo",
     "redo": "Redo",
     "playback": "Playback",
     "stageDirections": "Stage directions",
-    "viewer": "Viewer"
+    "viewer": "Viewer",
+    "cues": "Cues"
   },
   "panels": {
     "playback": "Playback",
     "stageDirections": "Stage directions",
     "viewer": "Viewer",
+    "cues": "Cues",
     "snapToGrid": "Snap to grid",
     "charactersTab": "Characters",
     "propsTab": "Props",

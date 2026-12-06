@@ -2,14 +2,17 @@
  * Blocking domain models. Time unit on the timeline is the **millisecond**.
  */
 
-export type CueKind =
-  | "movement" // Déplacements (character/prop movement)
-  | "entranceExit" // Entrées/Sorties
-  | "prop" // Props
-  | "gesture" // Gestes/Regards
-  | "lineAudio" // generated line audio (read-only)
-  | "lights" // light transitions
-  | "envSound"; // environment sounds
+/** The two track groups of the timeline (#249): lines and movements. */
+export type TrackKind = "lineAudio" | "movement";
+
+export type CueKind = TrackKind;
+
+/** A 2D pose of a stage element (position + orientation). */
+export interface Pose {
+  xMm: number;
+  yMm: number;
+  rotationDeg: number;
+}
 
 export interface Cue {
   id: string;
@@ -24,35 +27,26 @@ export interface Cue {
   editable: boolean;
 }
 
+export interface MovementCueData {
+  elementId: string;
+  from: Pose;
+  to: Pose;
+}
+
 export interface Track {
   id: string;
-  kind: CueKind;
+  kind: TrackKind;
+  /** the subject this track belongs to: script character id (lineAudio) or stage element id (movement) */
+  subjectId: string;
   label: string;
   color: string;
-  collapsed: boolean;
   cues: Cue[];
 }
 
-/** One cue type + colour per track (wireframe v3). */
 export const CUE_KIND_COLORS: Record<CueKind, string> = {
-  movement: "#3b82f6", // blue
-  entranceExit: "#22c55e", // green
-  prop: "#f97316", // orange
-  gesture: "#a855f7", // purple
   lineAudio: "#9ca3af", // gray
-  lights: "#eab308", // yellow
-  envSound: "#14b8a6", // teal
+  movement: "#3b82f6", // blue
 };
-
-export const CUE_KIND_ORDER: CueKind[] = [
-  "lineAudio",
-  "movement",
-  "entranceExit",
-  "prop",
-  "gesture",
-  "lights",
-  "envSound",
-];
 
 /**
  * Keyframe (#209): a timing marker derived from a script line. One keyframe

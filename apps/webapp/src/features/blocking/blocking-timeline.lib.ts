@@ -1,6 +1,6 @@
-import type { Cue, CueKind, Keyframe, Timeline, Track } from "./blocking.models";
-import { CUE_KIND_COLORS, CUE_KIND_ORDER } from "./blocking.models";
-import { DEFAULT_WPM, TIMELINE_PX_PER_MS } from "./blocking.config";
+import type { Cue, Keyframe, MovementCueData, Pose, Timeline, Track } from "./blocking.models";
+import { CUE_KIND_COLORS } from "./blocking.models";
+import { DEFAULT_WPM, TIMELINE_GRID_MS, TIMELINE_PX_PER_MS } from "./blocking.config";
 
 interface LineLike {
   id: string;
@@ -110,29 +110,33 @@ export function estimateLineDurationMs(text: string, wpm: number = DEFAULT_WPM):
   return Math.round((words / wpm) * 60 * 1000);
 }
 
-let cueSeq = 0;
+/** Default duration cap for a newly added movement cue (10 s). */
+export const MOVEMENT_CUE_DEFAULT_MS = 10_000;
+/** Default translation of a newly added movement cue: 2 m in x. */
+export const MOVEMENT_CUE_DEFAULT_DX_MM = 2_000;
+/** Minimum cue duration in ms. */
+export const MIN_CUE_MS = TIMELINE_GRID_MS;
+
 function nextCueId(): string {
-  cueSeq += 1;
-  return `cue-${cueSeq}`;
+  return `cue-${crypto.randomUUID()}`;
+}
+
+export function lineTrackId(characterId: string): string {
+  return `track-line-${characterId}`;
+}
+export function movementTrackId(elementId: string): string {
+  return `track-movement-${elementId}`;
 }
 
 /**
- * Build the initial track list for a script: one track per cue kind (in
- * wireframe order), with read-only `lineAudio` cues generated from the
- * spoken (chartext) lines, laid out sequentially in ms.
+ * Build the derived line-audio tracks (#249): one track per character that
+ * has spoken (chartext) lines, each line's read-only cue assigned to its
+ * first speaker. Timings come from the keyframe pipeline (#209).
  */
-export function buildInitialTracks(lines: LineLike[], labels: Record<CueKind, string>): Track[] {
-  const tracks: Track[] = CUE_KIND_ORDER.map((kind) => ({
-    id: `track-${kind}`,
-    kind,
-    label: labels[kind],
-    color: CUE_KIND_COLORS[kind],
-    collapsed: false,
-    cues: [],
-  }));
-  const audioTrack = tracks.find((t) => t.kind === "lineAudio");
-  if (!audioTrack) return tracks;
-  // one read-only lineAudio cue per chartext line, timed via keyframes (#209)
+export function buildLineTracks(
+  lines: LineLike[],
+  characters: { id: string; label: string }[],
+): Track[] {
   const timeline = buildTimeline(lines);
   const byLine = new Map<string, { startMs: number; durationMs: number }>();
   for (const kf of timeline.keyframes) {
@@ -141,13 +145,29 @@ export function buildInitialTracks(lines: LineLike[], labels: Record<CueKind, st
     if (kf.kind === "lineStart") acc.startMs = kf.startMs;
     byLine.set(kf.lineId, acc);
   }
+  const tracks = new Map<string, Track>();
   for (const line of lines) {
     if (line.type !== "chartext") continue;
+    const speakerId = line.characters?.[0];
+    if (!speakerId) continue;
     const timing = byLine.get(line.id);
     if (!timing || timing.durationMs <= 0) continue;
-    audioTrack.cues.push({
-      id: nextCueId(),
-      trackId: audioTrack.id,
+    let track = tracks.get(speakerId);
+    if (!track) {
+      const character = characters.find((c) => c.id === speakerId);
+      track = {
+        id: lineTrackId(speakerId),
+        kind: "lineAudio",
+        subjectId: speakerId,
+        label: character?.label ?? speakerId,
+        color: CUE_KIND_COLORS.lineAudio,
+        cues: [],
+      };
+      tracks.set(speakerId, track);
+    }
+    track.cues.push({
+      id: `cue-line-${line.id}`,
+      trackId: track.id,
       startMs: timing.startMs,
       durationMs: timing.durationMs,
       kind: "lineAudio",
@@ -155,7 +175,422 @@ export function buildInitialTracks(lines: LineLike[], labels: Record<CueKind, st
       editable: false,
     });
   }
-  return tracks;
+  return [...tracks.values()].map((track) => ({
+    ...track,
+    cues: [...track.cues].sort((a, b) => a.startMs - b.startMs),
+  }));
+}
+
+/**
+ * Build the movement tracks (#249): one track per on-stage element, carrying
+ * the cues persisted in the stage plan state (matched by subjectId). Elements
+ * without persisted cues get an empty track so the timeline shows them.
+ */
+export function buildMovementTracks(
+  elements: { id: string; label: string }[],
+  persisted: Track[] | undefined,
+): Track[] {
+  // empty tracks are hidden by default (#249): only elements with persisted
+  // cues get a track (a track is created on demand when adding a cue)
+  return elements.flatMap((el) => {
+    const existing = persisted?.find((t) => t.kind === "movement" && t.subjectId === el.id);
+    if (!existing || existing.cues.length === 0) return [];
+    return [
+      {
+        id: movementTrackId(el.id),
+        kind: "movement" as const,
+        subjectId: el.id,
+        label: el.label,
+        color: CUE_KIND_COLORS.movement,
+        cues: [...existing.cues].sort((a, b) => a.startMs - b.startMs),
+      },
+    ];
+  });
+}
+
+/** px width of the resize handle drawn at each end of an editable cue (#249) */
+export const CUE_HANDLE_PX = 8;
+
+/**
+ * Which resize handle is at canvas x, given the cue's pixel span [x0, x1]:
+ * a CUE_HANDLE_PX-wide zone around each end, including the half sticking out
+ * of the cue, so a handle is grabbable from slightly outside the cue too.
+ * Read-only cues (lineAudio) have no handles.
+ */
+export function cueEdgeAt(
+  x: number,
+  x0: number,
+  x1: number,
+  editable: boolean,
+): "left" | "right" | null {
+  if (!editable) return null;
+  if (x >= x0 - CUE_HANDLE_PX / 2 && x - x0 <= CUE_HANDLE_PX) return "left";
+  if (x <= x1 + CUE_HANDLE_PX / 2 && x1 - x <= CUE_HANDLE_PX) return "right";
+  return null;
+}
+
+/**
+ * Map a canvas x (px) to a timestamp for the visible window. The time area
+ * starts after the label gutter, so the mapping divides by
+ * (canvasWidthPx - gutterPx) — NOT the full width (that mismatch made the
+ * dragged handle drift away from the cursor). Inverse of the paint's toX.
+ */
+export function msAtCanvasX(
+  x: number,
+  canvasWidthPx: number,
+  gutterPx: number,
+  startMs: number,
+  endMs: number,
+): number {
+  return startMs + ((x - gutterPx) / Math.max(1, canvasWidthPx - gutterPx)) * (endMs - startMs);
+}
+
+/** Cues (of the given tracks) active at a timestamp, optionally filtered by subject. */
+export function cuesAtTime(tracks: Track[], ms: number, subjectId?: string): Cue[] {
+  return tracks
+    .filter((t) => !subjectId || t.subjectId === subjectId)
+    .flatMap((t) => t.cues)
+    .filter((cue) => ms >= cue.startMs && ms < cue.startMs + cue.durationMs)
+    .sort((a, b) => a.startMs - b.startMs);
+}
+
+/** Interpolate an angle (deg) taking the shortest arc. */
+export function lerpAngleDeg(a: number, b: number, t: number): number {
+  const d = ((((b - a) % 360) + 540) % 360) - 180;
+  return a + d * t;
+}
+
+/** Interpolate a pose along a movement (linear; rotation takes the shortest arc). */
+export function lerpPose(from: Pose, to: Pose, progress: number): Pose {
+  return {
+    xMm: from.xMm + (to.xMm - from.xMm) * progress,
+    yMm: from.yMm + (to.yMm - from.yMm) * progress,
+    rotationDeg: lerpAngleDeg(from.rotationDeg, to.rotationDeg, progress),
+  };
+}
+
+/** how long a moving character takes to turn and face its trajectory (#249) */
+export const MOVEMENT_FACE_ALIGN_MS = 200;
+
+/**
+ * Direction the character marker's orientation arrow points at node
+ * rotation 0: the arrow tip is at local (0, +r), i.e. +y = 90deg in the
+ * atan2(dy, dx) convention. So a marker with rotation R faces R + 90deg.
+ */
+export const CHARACTER_ARROW_FORWARD_DEG = 90;
+
+/**
+ * Heading (deg, 0 = +x axis) of the trajectory from -> to, or null when the
+ * move has zero length (no direction to face).
+ */
+export function trajectoryHeadingDeg(from: Pose, to: Pose): number | null {
+  const dx = to.xMm - from.xMm;
+  const dy = to.yMm - from.yMm;
+  if (dx === 0 && dy === 0) return null;
+  return (Math.atan2(dy, dx) * 180) / Math.PI;
+}
+
+/**
+ * Cubic ease-in-out applied to movement progress (#249): movements start and
+ * end slowly, so characters accelerate into and decelerate out of a move.
+ * Endpoints are exact: easeInOut(0) = 0, easeInOut(1) = 1, easeInOut(0.5) = 0.5.
+ */
+export function easeInOut(t: number): number {
+  const x = Math.min(1, Math.max(0, t));
+  return x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2;
+}
+
+/**
+ * Add a movement cue to a track at `atMs` (#249). Length rule: the end is the
+ * character's current audio-line end when `untilMs` is given, otherwise
+ * min(next movement cue start on the track, atMs + 10s). The cue defaults to a
+ * simple translation of 2 m in x from the given pose (which should be the
+ * element's pose AT atMs). Returns the new track and the created cue.
+ */
+export function addMovementCue(
+  track: Track,
+  atMs: number,
+  from: Pose,
+  opts: {
+    defaultDurationMs?: number;
+    dxMm?: number;
+    untilMs?: number;
+    /** characters: the default end rotation faces the trajectory arrow along the move */
+    faceTrajectory?: boolean;
+  } = {},
+): { track: Track; cue: Cue } {
+  // the API schema requires integer ms (safeint): round everything, the
+  // playhead can be fractional (seek/playback clock)
+  const start = Math.round(atMs);
+  const sorted = [...track.cues].sort((a, b) => a.startMs - b.startMs);
+  const nextStart = sorted.find((c) => c.startMs >= start)?.startMs;
+  const limit = Math.round(
+    opts.untilMs ?? start + (opts.defaultDurationMs ?? MOVEMENT_CUE_DEFAULT_MS),
+  );
+  const endMs = Math.max(start + MIN_CUE_MS, Math.min(nextStart ?? Infinity, limit));
+  const data: MovementCueData = {
+    elementId: track.subjectId,
+    from,
+    to: { ...from, xMm: from.xMm + (opts.dxMm ?? MOVEMENT_CUE_DEFAULT_DX_MM) },
+  };
+  // for characters, the default end rotation faces the trajectory (arrow
+  // forward is +y at rotation 0), so the marker does not snap when the cue
+  // ends (it keeps facing the move direction)
+  if (opts.faceTrajectory) {
+    const heading = trajectoryHeadingDeg(from, data.to);
+    if (heading !== null) data.to.rotationDeg = heading - CHARACTER_ARROW_FORWARD_DEG;
+  }
+  const cue: Cue = {
+    id: nextCueId(),
+    trackId: track.id,
+    startMs: start,
+    durationMs: endMs - start,
+    kind: "movement",
+    data: data as unknown as Record<string, unknown>,
+    editable: true,
+  };
+  // chained endpoints: the cue after the new one starts where the new one
+  // ends — its "from" becomes the new cue's "to"
+  const after = sorted.find((c) => c.startMs >= start);
+  const cues = track.cues.map((c) => {
+    if (after && c.id === after.id && c.kind === "movement" && c.data) {
+      const nd = c.data as unknown as MovementCueData;
+      return { ...c, data: { ...nd, from: data.to } as unknown as Record<string, unknown> };
+    }
+    return c;
+  });
+  return { track: { ...track, cues: [...cues, cue] }, cue };
+}
+
+/**
+ * Resize a cue's right edge (#249): the new end snaps to the grid (unless
+ * bypassed) and cues on the track that would overlap are pushed to the right,
+ * cascading. Cues never overlap on a track.
+ */
+export function resizeCueRight(
+  track: Track,
+  cueId: string,
+  newEndMs: number,
+  gridMs: number = TIMELINE_GRID_MS,
+  bypass = false,
+): Track {
+  const cue = track.cues.find((c) => c.id === cueId);
+  if (!cue || !cue.editable) return track;
+  const end = Math.max(cue.startMs + MIN_CUE_MS, snapMs(newEndMs, gridMs, bypass));
+  const others = track.cues.filter((c) => c.id !== cueId).sort((a, b) => a.startMs - b.startMs);
+  const moved = new Map<string, number>(); // cueId -> new startMs
+  // wall = end of the resized cue; every later cue that starts before the
+  // wall is pushed right, cascading
+  let cursor = end;
+  for (const other of others) {
+    if (other.startMs < cue.startMs) continue; // cue before: untouched
+    const newStart = Math.max(other.startMs, cursor);
+    if (newStart !== other.startMs) moved.set(other.id, newStart);
+    cursor = newStart + other.durationMs;
+  }
+  // no-op (handle clicked without dragging, or snapped back to the same grid
+  // cell): return the SAME reference so callers can skip committing
+  if (end === cue.startMs + cue.durationMs && moved.size === 0) return track;
+  return {
+    ...track,
+    cues: track.cues.map((c) => {
+      if (c.id === cueId) return { ...c, durationMs: end - c.startMs };
+      const newStart = moved.get(c.id);
+      return newStart === undefined ? c : { ...c, startMs: newStart };
+    }),
+  };
+}
+
+/**
+ * Resize a cue's left edge (#249): the new start snaps to the grid (unless
+ * bypassed) and is clamped after the previous cue's end so cues never overlap.
+ */
+export function resizeCueLeft(
+  track: Track,
+  cueId: string,
+  newStartMs: number,
+  gridMs: number = TIMELINE_GRID_MS,
+  bypass = false,
+): Track {
+  const cue = track.cues.find((c) => c.id === cueId);
+  if (!cue || !cue.editable) return track;
+  const prevEnd = Math.max(
+    0,
+    ...track.cues
+      .filter((c) => c.id !== cueId && c.startMs < cue.startMs)
+      .map((c) => c.startMs + c.durationMs),
+  );
+  const start = Math.min(
+    Math.max(prevEnd, snapMs(newStartMs, gridMs, bypass)),
+    cue.startMs + cue.durationMs - MIN_CUE_MS,
+  );
+  // no-op: same reference so callers can skip committing
+  if (start === cue.startMs) return track;
+  return {
+    ...track,
+    cues: track.cues.map((c) =>
+      c.id === cueId ? { ...c, startMs: start, durationMs: c.startMs + c.durationMs - start } : c,
+    ),
+  };
+}
+
+/**
+ * Move a cue's start keeping its duration (the inspector "from" field),
+ * clamped between the previous cue's end and the next cue's start so cues
+ * never overlap.
+ */
+export function moveCueStart(
+  track: Track,
+  cueId: string,
+  newStartMs: number,
+  gridMs: number = TIMELINE_GRID_MS,
+  bypass = false,
+): Track {
+  const cue = track.cues.find((c) => c.id === cueId);
+  if (!cue || !cue.editable) return track;
+  const prevEnd = Math.max(
+    0,
+    ...track.cues
+      .filter((c) => c.id !== cueId && c.startMs < cue.startMs)
+      .map((c) => c.startMs + c.durationMs),
+  );
+  const nextStart = Math.min(
+    Infinity,
+    ...track.cues.filter((c) => c.id !== cueId && c.startMs > cue.startMs).map((c) => c.startMs),
+  );
+  const start = Math.min(
+    Math.max(prevEnd, snapMs(newStartMs, gridMs, bypass)),
+    Math.max(prevEnd, nextStart - cue.durationMs),
+  );
+  return {
+    ...track,
+    cues: track.cues.map((c) => (c.id === cueId ? { ...c, startMs: start } : c)),
+  };
+}
+
+/**
+ * Resolved pose of an element at a timestamp (#249): while the playhead is
+ * inside one of its movement cues, the interpolated pose (eased in/out) with
+ * the marker FACING the trajectory (turning during the first
+ * MOVEMENT_FACE_ALIGN_MS); after a cue ends,
+ * its "to" pose is KEPT until the next movement (or the end of the timeline).
+ * Returns undefined when the element has no movement cue at or before `ms`.
+ */
+export function movementPoseAtTime(
+  tracks: Track[],
+  elementId: string,
+  ms: number,
+  opts: { faceTrajectory?: boolean } = {},
+): Pose | undefined {
+  const track = tracks.find((t) => t.kind === "movement" && t.subjectId === elementId);
+  if (!track) return undefined;
+  const sorted = [...track.cues].sort((a, b) => a.startMs - b.startMs);
+  let lastTo: Pose | undefined;
+  for (const cue of sorted) {
+    if (cue.kind !== "movement" || !cue.data) continue;
+    const data = cue.data as unknown as MovementCueData;
+    if (ms >= cue.startMs && ms < cue.startMs + cue.durationMs) {
+      const t = ms - cue.startMs;
+      const D = cue.durationMs;
+      // characters face the trajectory (#249): the marker arrow points +y at
+      // rotation 0, so the rotation that faces heading H is H - 90.
+      const heading = opts.faceTrajectory ? trajectoryHeadingDeg(data.from, data.to) : null;
+      let progress = easeInOut(t / D);
+      let rotOverride: number | null = null;
+      if (heading !== null) {
+        const facing = heading - CHARACTER_ARROW_FORWARD_DEG;
+        if (D > 2 * MOVEMENT_FACE_ALIGN_MS) {
+          // the entering/leaving rotations happen strictly BEFORE and AFTER
+          // the translation — NEVER while moving: turn in place during the
+          // first MOVEMENT_FACE_ALIGN_MS (progress pinned to 0), translate in
+          // between (rotation constant = facing), then turn in place to the
+          // cue's (editable) end rotation during the last
+          // MOVEMENT_FACE_ALIGN_MS (progress pinned to 1)
+          if (t <= MOVEMENT_FACE_ALIGN_MS) {
+            progress = 0;
+            rotOverride = lerpAngleDeg(
+              data.from.rotationDeg,
+              facing,
+              easeInOut(t / MOVEMENT_FACE_ALIGN_MS),
+            );
+          } else if (t >= D - MOVEMENT_FACE_ALIGN_MS) {
+            progress = 1;
+            // leave window runs 0 -> 1 (facing at D-ALIGN, end rotation at
+            // D) via the shortest arc — no snap at the boundary, no flicker
+            rotOverride = lerpAngleDeg(
+              facing,
+              data.to.rotationDeg,
+              easeInOut((t - (D - MOVEMENT_FACE_ALIGN_MS)) / MOVEMENT_FACE_ALIGN_MS),
+            );
+          } else {
+            progress = easeInOut((t - MOVEMENT_FACE_ALIGN_MS) / (D - 2 * MOVEMENT_FACE_ALIGN_MS));
+            rotOverride = facing;
+          }
+        } else {
+          // cue too short for separate phases: rotate across the whole cue,
+          // split at the midpoint (continuous there: both halves = facing)
+          rotOverride =
+            t <= D / 2
+              ? lerpAngleDeg(data.from.rotationDeg, facing, easeInOut(t / (D / 2)))
+              : lerpAngleDeg(facing, data.to.rotationDeg, easeInOut((t - D / 2) / (D / 2)));
+        }
+      }
+      const pose = lerpPose(data.from, data.to, progress);
+      if (rotOverride !== null) pose.rotationDeg = rotOverride;
+      return pose;
+    }
+    if (cue.startMs + cue.durationMs <= ms) lastTo = data.to;
+  }
+  return lastTo;
+}
+
+/** Update a movement cue's endpoint pose ("from" or "to") by dragging its ghost (#249). */
+export function moveCueEndpoint(
+  track: Track,
+  cueId: string,
+  which: "from" | "to",
+  pose: Pose,
+): Track {
+  const cue = track.cues.find((c) => c.id === cueId);
+  if (!cue || cue.kind !== "movement" || !cue.data) return track;
+  const data = cue.data as unknown as MovementCueData;
+  // chained endpoints (#249): a cue's "to" IS the next cue's "from" and
+  // vice versa — updating one updates the adjacent cue's opposite endpoint
+  const sorted = [...track.cues].sort((a, b) => a.startMs - b.startMs);
+  const idx = sorted.findIndex((c) => c.id === cueId);
+  const neighbor = which === "to" ? sorted[idx + 1] : sorted[idx - 1];
+  const neighborWhich = which === "to" ? ("from" as const) : ("to" as const);
+  return {
+    ...track,
+    cues: track.cues.map((c) => {
+      if (c.id === cueId) {
+        return { ...c, data: { ...data, [which]: pose } as unknown as Record<string, unknown> };
+      }
+      if (neighbor && c.id === neighbor.id && c.kind === "movement" && c.data) {
+        const nd = c.data as unknown as MovementCueData;
+        return {
+          ...c,
+          data: { ...nd, [neighborWhich]: pose } as unknown as Record<string, unknown>,
+        };
+      }
+      return c;
+    }),
+  };
+}
+
+/** Set a cue's range from the inspector panel (from/to in ms): "from" moves the cue (duration kept), "to" resizes the right edge (pushing later cues). */
+export function setCueRange(
+  track: Track,
+  cueId: string,
+  range: { startMs?: number; endMs?: number },
+  gridMs: number = TIMELINE_GRID_MS,
+): Track {
+  const cue = track.cues.find((c) => c.id === cueId);
+  if (!cue || !cue.editable) return track;
+  let next = track;
+  if (range.startMs !== undefined) next = moveCueStart(next, cueId, range.startMs, gridMs, true);
+  if (range.endMs !== undefined) next = resizeCueRight(next, cueId, range.endMs, gridMs, true);
+  return next;
 }
 
 /** Total timeline duration in ms (end of the last cue). */
@@ -170,6 +605,25 @@ export function timelineDurationMs(tracks: Track[]): number {
 export function snapMs(valueMs: number, gridMs: number, bypass: boolean): number {
   if (bypass || gridMs <= 0) return Math.round(valueMs);
   return Math.round(valueMs / gridMs) * gridMs;
+}
+
+/**
+ * Format a ms timestamp as seconds with centisecond (1/100s) precision,
+ * e.g. 12345 -> "12.35". Shared by the Playback panel timestamp and the Cues
+ * panel from/to fields so both show the same digits and unit (#249).
+ */
+export function formatMsAsSeconds(ms: number): string {
+  return (ms / 1000).toFixed(2);
+}
+
+/**
+ * Snap/grid step (ms) for a given zoom (px per ms), so grid marks stay
+ * ~25px+ apart on the ruler. At the default 0.05 px/ms this is 500ms; zoomed
+ * all the way in (4 px/ms) it goes down to 10ms = 1/100th of a second.
+ */
+export function gridMsForZoom(pxPerMs: number): number {
+  const steps = [10, 25, 50, 100, 250, 500, 1000, 2500, 5000, 10000, 30000, 60000];
+  return steps.find((s) => s * pxPerMs >= 25) ?? 60000;
 }
 
 /**
