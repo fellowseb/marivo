@@ -12,6 +12,7 @@ import {
   estimateLineDurationMs,
   generateKeyframes,
   lerpPose,
+  msAtCanvasX,
   moveCueEndpoint,
   movementPoseAtTime,
   movementTrackId,
@@ -389,6 +390,21 @@ describe("moveCueEndpoint (#249)", () => {
     // range unchanged
     expect(moved.cues[0].startMs).toBe(0);
     expect(moved.cues[0].durationMs).toBe(2000);
+  });
+});
+
+describe("msAtCanvasX — cursor mapping (#249)", () => {
+  it("maps canvas x over the time area only (after the gutter) and inverts the paint toX", () => {
+    // canvas 1000px wide, 110px gutter, window 0..20000ms
+    expect(msAtCanvasX(110, 1000, 110, 0, 20000)).toBe(0); // gutter edge = start
+    expect(msAtCanvasX(1000, 1000, 110, 0, 20000)).toBe(20000); // right edge = end
+    expect(msAtCanvasX(555, 1000, 110, 0, 20000)).toBe(10000); // time-area midpoint
+    // inverse of the paint mapping toX = gutter + (ms - start) * (w - gutter) / (end - start)
+    const toX = (ms: number) => 110 + (ms / 20000) * 890;
+    expect(msAtCanvasX(toX(7300), 1000, 110, 0, 20000)).toBeCloseTo(7300);
+    // dividing by the full width instead would drift: right edge would map
+    // to 0.89 * window instead of the window end
+    expect(msAtCanvasX(1000, 1000, 110, 0, 20000)).not.toBeCloseTo(0.89 * 20000);
   });
 });
 

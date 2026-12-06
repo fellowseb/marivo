@@ -229,6 +229,22 @@ export function cueEdgeAt(
   return null;
 }
 
+/**
+ * Map a canvas x (px) to a timestamp for the visible window. The time area
+ * starts after the label gutter, so the mapping divides by
+ * (canvasWidthPx - gutterPx) — NOT the full width (that mismatch made the
+ * dragged handle drift away from the cursor). Inverse of the paint's toX.
+ */
+export function msAtCanvasX(
+  x: number,
+  canvasWidthPx: number,
+  gutterPx: number,
+  startMs: number,
+  endMs: number,
+): number {
+  return startMs + ((x - gutterPx) / Math.max(1, canvasWidthPx - gutterPx)) * (endMs - startMs);
+}
+
 /** Cues (of the given tracks) active at a timestamp, optionally filtered by subject. */
 export function cuesAtTime(tracks: Track[], ms: number, subjectId?: string): Cue[] {
   return tracks

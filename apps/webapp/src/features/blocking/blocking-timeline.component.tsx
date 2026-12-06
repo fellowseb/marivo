@@ -6,6 +6,7 @@ import {
   CUE_HANDLE_PX,
   cueEdgeAt,
   cuesInWindow,
+  msAtCanvasX,
   resizeCueLeft,
   resizeCueRight,
 } from "./blocking-timeline.lib";
@@ -127,10 +128,15 @@ export function BlockingTimeline(props: BlockingTimelineProps) {
     const canvas = canvasRef.current;
     if (!canvas) return 0;
     const rect = canvas.getBoundingClientRect();
-    const x = clientX - rect.left;
-    const startMs = props.windowStartMs;
-    const endMs = Math.max(props.windowEndMs, startMs + 1);
-    return startMs + ((x - LABEL_GUTTER_PX) / rect.width) * (endMs - startMs);
+    // same mapping as the paint pass (time area starts after the gutter),
+    // so the dragged handle stays exactly under the cursor
+    return msAtCanvasX(
+      clientX - rect.left,
+      rect.width,
+      LABEL_GUTTER_PX,
+      props.windowStartMs,
+      Math.max(props.windowEndMs, props.windowStartMs + 1),
+    );
   };
 
   const handlePointerDown = (e: React.PointerEvent<HTMLCanvasElement>) => {
@@ -314,14 +320,16 @@ export function BlockingTimeline(props: BlockingTimelineProps) {
           ctx.fillStyle = track.color;
           ctx.fillRect(x0, y + 4, w, TRACK_HEIGHT_PX - 10);
           // drag preview: the cue resized to the drag position; the handles
-          // follow the previewed ends
+          // follow the previewed ends. The preview is NOT grid-snapped
+          // (bypass=true) so the dragged edge stays exactly under the cursor;
+          // the snap is applied on release (pointer-up commit), unless Shift
           let effX0 = x0;
           let effW = w;
           if (drag && drag.cueId === cue.id) {
             const previewTrack =
               drag.edge === "right"
-                ? resizeCueRight(track, cue.id, drag.ms, TIMELINE_GRID_MS, drag.bypass)
-                : resizeCueLeft(track, cue.id, drag.ms, TIMELINE_GRID_MS, drag.bypass);
+                ? resizeCueRight(track, cue.id, drag.ms, TIMELINE_GRID_MS, true)
+                : resizeCueLeft(track, cue.id, drag.ms, TIMELINE_GRID_MS, true);
             const previewCue = previewTrack.cues.find((c) => c.id === cue.id);
             if (previewCue) {
               ctx.fillStyle = "rgba(239, 68, 68, 0.45)";
