@@ -20,6 +20,10 @@ interface ScriptProps {
   onLineDraftTextEdit?: (id: string, text: string) => void;
   onLineDraftInit?: (content: LineContent, text?: string, deleted?: boolean) => void;
   onLineEdit?: (id: string, content: LineEditableContent) => void;
+  /** Blocking page: id of the line whose audio cue contains the playhead. */
+  currentLineId?: string | null;
+  /** Blocking page: click on a line seeks the playhead to it. */
+  onLineSeek?: (id: string) => void;
 }
 
 function Script(props: ScriptProps) {
@@ -100,6 +104,8 @@ function Script(props: ScriptProps) {
                 ) : null}
                 <ScriptLine
                   selected={selected}
+                  current={props.currentLineId != null && line.id === props.currentLineId}
+                  onSeek={props.onLineSeek}
                   excluded={props.excludedLineIds?.has(line.id)}
                   onShowMenu={props.onLineMenuClicked}
                   onSelect={handleSelectLine}

@@ -245,6 +245,42 @@ export function msAtCanvasX(
   return startMs + ((x - gutterPx) / Math.max(1, canvasWidthPx - gutterPx)) * (endMs - startMs);
 }
 
+/** Map lineId -> startMs of its lineAudio cue (only speaking lines have one). */
+export function lineStartMsByLineId(tracks: Track[]): Map<string, number> {
+  const map = new Map<string, number>();
+  for (const track of tracks) {
+    for (const cue of track.cues) {
+      const lineId = cue.data?.lineId as string | undefined;
+      if (cue.kind === "lineAudio" && lineId && !map.has(lineId)) map.set(lineId, cue.startMs);
+    }
+  }
+  return map;
+}
+
+/**
+ * Timestamp of a script line (#251): the line's own audio-cue start when it
+ * is a speaking line; a non-speaking line (heading, didascalie) maps to the
+ * NEXT speaking line's cue start (the moment its section begins); if there
+ * is none after, fall back to the previous speaking line's start.
+ */
+export function timestampForLine(
+  lineId: string,
+  linesOrder: string[],
+  cueStartByLineId: Map<string, number>,
+): number | undefined {
+  const idx = linesOrder.indexOf(lineId);
+  if (idx === -1) return undefined;
+  for (let i = idx; i < linesOrder.length; i++) {
+    const t = cueStartByLineId.get(linesOrder[i]);
+    if (t !== undefined) return t;
+  }
+  for (let i = idx - 1; i >= 0; i--) {
+    const t = cueStartByLineId.get(linesOrder[i]);
+    if (t !== undefined) return t;
+  }
+  return undefined;
+}
+
 /** Cues (of the given tracks) active at a timestamp, optionally filtered by subject. */
 export function cuesAtTime(tracks: Track[], ms: number, subjectId?: string): Cue[] {
   return tracks

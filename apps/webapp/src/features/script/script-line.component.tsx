@@ -38,6 +38,10 @@ interface ScriptLineProps {
   selected?: boolean;
   /** Preview selection: when set, the line is dimmed (excluded from the import). */
   excluded?: boolean;
+  /** Blocking page: line whose audio cue contains the playhead (highlighted). */
+  current?: boolean;
+  /** Blocking page: click on the line seeks the playhead to it. */
+  onSeek?: (id: string) => void;
   characters: { [id: string]: string };
 }
 
@@ -213,6 +217,13 @@ function ScriptLine(props: ScriptLineProps) {
     lineEditableContentRef.current?.focus();
   };
   const handleHandleClick: MouseEventHandler = (event) => {
+    // when a seek handler is provided (Blocking page), the handle seeks
+    // instead of toggling the import selection
+    if (props.onSeek) {
+      props.onSeek(props.line.id);
+      event.stopPropagation();
+      return;
+    }
     // line selection works in read-only mode too (import preview); never let
     // the click bubble to the script container, which would clear the selection
     props.onSelect?.(props.line.id, event.ctrlKey);
@@ -233,7 +244,9 @@ function ScriptLine(props: ScriptLineProps) {
           [styles.editableReplique]: isEditable,
           [styles.selected]: Boolean(props.selected),
           [styles.excluded]: Boolean(props.excluded),
+          [styles.current]: Boolean(props.current),
         })}
+        onClick={props.onSeek ? () => props.onSeek?.(props.line.id) : undefined}
       >
         <div
           className={classNames({

@@ -10,6 +10,8 @@ import BlockingPlaybackPanel from "./blocking-playback-panel.component";
 import BlockingStageDirectionsPanel from "./blocking-stage-directions-panel.component";
 import BlockingViewerPanel from "./blocking-viewer-panel.component";
 import BlockingCuesPanel from "./blocking-cues-panel.component";
+import Script from "../script/script.component";
+import BlockingNavigatePanel from "./blocking-navigate-panel.component";
 import { useBlockingTabToolbar } from "./blocking-tab-toolbar.context";
 import {
   addCharacter,
@@ -37,12 +39,14 @@ import {
   buildLineTracks,
   buildMovementTracks,
   gridMsForZoom,
+  lineStartMsByLineId,
   moveCueEndpoint,
   movementPoseAtTime,
   movementTrackId,
   resizeCueLeft,
   resizeCueRight,
   setCueRange,
+  timestampForLine,
   timelineDurationMs,
 } from "./blocking-timeline.lib";
 import { CUE_KIND_COLORS, type MovementCueData, type Track } from "./blocking.models";
@@ -253,6 +257,78 @@ function BlockingTab() {
     [stripLines],
   );
 
+  // left script view + Navigate panel (#251): outline entries carry the
+  // heading's lineId at runtime (ScriptState), even though the context type
+  // omits it
+  const outline = scriptContext.outline as {
+    lineId: string;
+    heading: string;
+    headingLevel: number;
+  }[];
+  // start timestamp of each speaking line's audio cue, for line->time mapping
+  const cueStartByLineId = useMemo(() => lineStartMsByLineId(lineTracks), [lineTracks]);
+  // seek the playhead to a script line: its own cue start when speaking, the
+  // next speaking line's start otherwise (#251)
+  const handleSeekLine = (lineId: string) => {
+    const ts = timestampForLine(lineId, scriptContext.linesOrder, cueStartByLineId);
+    if (ts !== undefined) handleSeek(ts);
+  };
+  // shared Script column (#251 spike): scroll <-> timestamp sync. The
+  // read-line marker sits at 1/3 of the column height.
+  const scriptColumnRef = useRef<HTMLDivElement>(null);
+  const suppressScriptScrollRef = useRef(false);
+  const scriptScrollSeekLineRef = useRef<string | null>(null);
+  const scriptScrollRafRef = useRef<number | null>(null);
+  const READ_LINE_FRACTION = 1 / 3;
+  // programmatic scroll (playhead -> script): put the line on the read line
+  const scrollScriptToLine = (lineId: string) => {
+    const scroller = scriptColumnRef.current;
+    const el = scroller?.querySelector<HTMLElement>(`#script-line-${CSS.escape(lineId)}`);
+    if (!scroller || !el) return;
+    suppressScriptScrollRef.current = true;
+    const scrollerRect = scroller.getBoundingClientRect();
+    const elRect = el.getBoundingClientRect();
+    scroller.scrollTop +=
+      elRect.top - scrollerRect.top - scroller.clientHeight * READ_LINE_FRACTION;
+    // cleared next frame in case no scroll event fires
+    requestAnimationFrame(() => {
+      suppressScriptScrollRef.current = false;
+    });
+  };
+  // playhead moved (playback, drag, timeline, navigate, click): scroll the
+  // script so the current line sits on the read line
+  useEffect(() => {
+    if (!currentLineId) return;
+    const skip = scriptScrollSeekLineRef.current === currentLineId;
+    scriptScrollSeekLineRef.current = null;
+    if (!skip) scrollScriptToLine(currentLineId);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [currentLineId]);
+  // user scroll: the line closest to the read line seeks the playhead
+  const handleScriptColumnScroll = () => {
+    if (scriptScrollRafRef.current !== null) return;
+    scriptScrollRafRef.current = requestAnimationFrame(() => {
+      scriptScrollRafRef.current = null;
+      const scroller = scriptColumnRef.current;
+      if (!scroller || suppressScriptScrollRef.current) return;
+      const readY =
+        scroller.getBoundingClientRect().top + scroller.clientHeight * READ_LINE_FRACTION;
+      let best: string | null = null;
+      let bestDist = Infinity;
+      for (const el of Array.from(scroller.querySelectorAll<HTMLElement>('[id^="script-line-"]'))) {
+        const dist = Math.abs(el.getBoundingClientRect().top - readY);
+        if (dist < bestDist) {
+          bestDist = dist;
+          best = el.id.slice("script-line-".length);
+        }
+      }
+      if (best && best !== scriptScrollSeekLineRef.current) {
+        scriptScrollSeekLineRef.current = best;
+        handleSeekLine(best);
+      }
+    });
+  };
+
   // playback clock: advance the playhead in real time while playing.
   // requestAnimationFrame (not setInterval): at 60fps the timeline content
   // scrolls smoothly under the fixed red line instead of jumping ~2.5px
@@ -279,6 +355,12 @@ function BlockingTab() {
 
   const handlePlayPause = () => {
     if (!playing && playheadMs >= totalMs) setPlayheadMs(0);
+    // starting playback: make sure the script view shows the current line
+    // (the user may have scrolled it away, e.g. all the way up on the first line)
+    if (!playing && currentLineId) {
+      scriptScrollSeekLineRef.current = null;
+      scrollScriptToLine(currentLineId);
+    }
     setPlaying((prev) => !prev);
   };
   const handleStop = () => {
@@ -430,6 +512,8 @@ function BlockingTab() {
     setShowViewerPanel,
     showCuesPanel,
     setShowCuesPanel,
+    showNavigatePanel,
+    setShowNavigatePanel,
   } = useBlockingTabToolbar();
   useEffect(() => {
     setUndoRedo({
@@ -513,27 +597,46 @@ function BlockingTab() {
           />
         </div>
         <div className={styles.stageSection}>
-          {stage.state ? (
-            canWriteStage ? (
-              <BlockingStageEditor
-                state={stage.state}
-                selectedId={stage.selectedId}
-                onSelect={stage.setSelectedId}
-                onCommit={handleCommit}
-                onLiveChange={(id, patch) => setLivePatch({ id, ...patch })}
-                snapEnabled={stage.snapEnabled}
-                gridMm={stage.gridMm}
-                saving={stage.saving}
-                saveError={stage.saveError}
-                focusMovementCue={focusMovementCue}
-                poseByElement={poseByElement}
-                speakingElementIds={speakingElementIds}
-                onGhostMove={handleGhostMove}
-              />
-            ) : (
-              <BlockingStageViewer state={stage.state} />
-            )
-          ) : null}
+          <div className={styles.stageRow}>
+            <div className={styles.scriptColumnWrap}>
+              <div
+                className={styles.scriptPageColumn}
+                ref={scriptColumnRef}
+                onScroll={handleScriptColumnScroll}
+              >
+                <Script
+                  scriptContext={scriptContext}
+                  isEditable={false}
+                  currentLineId={currentLineId ?? null}
+                  onLineSeek={handleSeekLine}
+                />
+              </div>
+              <div className={styles.scriptReadLine} aria-hidden />
+            </div>
+            <div className={styles.stageCanvas}>
+              {stage.state ? (
+                canWriteStage ? (
+                  <BlockingStageEditor
+                    state={stage.state}
+                    selectedId={stage.selectedId}
+                    onSelect={stage.setSelectedId}
+                    onCommit={handleCommit}
+                    onLiveChange={(id, patch) => setLivePatch({ id, ...patch })}
+                    snapEnabled={stage.snapEnabled}
+                    gridMm={stage.gridMm}
+                    saving={stage.saving}
+                    saveError={stage.saveError}
+                    focusMovementCue={focusMovementCue}
+                    poseByElement={poseByElement}
+                    speakingElementIds={speakingElementIds}
+                    onGhostMove={handleGhostMove}
+                  />
+                ) : (
+                  <BlockingStageViewer state={stage.state} />
+                )
+              ) : null}
+            </div>
+          </div>
         </div>
       </div>
       <div className={styles.panels}>
@@ -550,6 +653,13 @@ function BlockingTab() {
             onZoomChange={setPxPerMs}
             disabled={focusMovementCue !== null}
             onClose={() => setShowPlaybackPanel(false)}
+          />
+        ) : null}
+        {showNavigatePanel ? (
+          <BlockingNavigatePanel
+            outline={outline}
+            onSelect={handleSeekLine}
+            onClose={() => setShowNavigatePanel(false)}
           />
         ) : null}
         {showStageDirectionsPanel && stage.state ? (

@@ -179,6 +179,12 @@
   background-color: var(--color-bookmark-a27);
 }
 
+/* Blocking page: line whose audio cue contains the playhead */
+.current {
+  background-color: var(--color-accent-a13);
+  outline: 1px solid var(--color-accent);
+}
+
 .excluded {
   color: var(--color-danger);
 }

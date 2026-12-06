@@ -141,7 +141,8 @@
     "playback": "Playback",
     "stageDirections": "Stage directions",
     "viewer": "Viewer",
-    "cues": "Cues"
+    "cues": "Cues",
+    "navigate": "Navigate"
   },
   "panels": {
     "playback": "Playback",
@@ -156,6 +157,13 @@
     "configuration": "Configuration",
     "position": "Position: {{x}} mm, {{y}} mm",
     "orientation": "Orientation: {{deg}}°",
-    "closePanel": "Close panel"
+    "closePanel": "Close panel",
+    "navigate": "Navigate"
+  },
+  "navigate": {
+    "outline": "Outline"
+  },
+  "scriptView": {
+    "label": "Script"
   }
 }
