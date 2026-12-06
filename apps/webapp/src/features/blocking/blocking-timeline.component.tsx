@@ -288,9 +288,7 @@ export function BlockingTimeline(props: BlockingTimelineProps) {
     const textColor =
       getComputedStyle(document.documentElement).getPropertyValue("--color-text").trim() || "#000";
 
-    // label gutter background
-    ctx.fillStyle = "rgba(128,128,128,0.08)";
-    ctx.fillRect(0, 0, LABEL_GUTTER_PX, height);
+    // gutter separator line only — no background fill
     ctx.strokeStyle = "#888";
     ctx.beginPath();
     ctx.moveTo(LABEL_GUTTER_PX + 0.5, 0);
@@ -325,14 +323,6 @@ export function BlockingTimeline(props: BlockingTimelineProps) {
         // track row background
         ctx.fillStyle = "#DEDEDE";
         ctx.fillRect(LABEL_GUTTER_PX, y, width - LABEL_GUTTER_PX, TRACK_HEIGHT_PX - 2);
-        // track label in the gutter, truncated
-        ctx.fillStyle = textColor;
-        let label = track.label;
-        while (label.length > 1 && ctx.measureText(label + "…").width > LABEL_GUTTER_PX - 12) {
-          label = label.slice(0, -1);
-        }
-        if (label !== track.label) label += "…";
-        ctx.fillText(label, 4, y + 13);
         // cues
         for (const cue of track.cues) {
           if (cue.startMs >= endMs || cue.startMs + cue.durationMs <= startMs) continue;
@@ -422,6 +412,20 @@ export function BlockingTimeline(props: BlockingTimelineProps) {
     ctx.moveTo(playheadX, 0);
     ctx.lineTo(playheadX, height);
     ctx.stroke();
+
+    // track names LAST, on top of everything (cues, playhead), truncated
+    ctx.font = "11px sans-serif";
+    ctx.fillStyle = textColor;
+    for (const group of groups) {
+      for (const track of group.tracks) {
+        let label = track.label;
+        while (label.length > 1 && ctx.measureText(label + "…").width > LABEL_GUTTER_PX - 12) {
+          label = label.slice(0, -1);
+        }
+        if (label !== track.label) label += "…";
+        ctx.fillText(label, 4, trackRowY(track.id) + 13);
+      }
+    }
   }, [
     props.tracks,
     props.playheadMs,
