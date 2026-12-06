@@ -134,6 +134,9 @@ export function BlockingStageCanvas(props: StageCanvasProps) {
   // once the container size is known, so the plan never renders mis-scaled
   const [size, setSize] = useState<{ width: number; height: number } | null>(null);
   const [hoveredId, setHoveredId] = useState<string | null>(null);
+  // live pose of a from/to ghost while dragging: the trajectory follows in
+  // real time (#249); committed on drag end
+  const [liveGhost, setLiveGhost] = useState<{ which: "from" | "to"; pose: Pose } | null>(null);
 
   // measure the container; Konva needs explicit pixel sizes
   useEffect(() => {
@@ -516,12 +519,25 @@ export function BlockingStageCanvas(props: StageCanvasProps) {
         opacity={0.45}
         draggable={editMode}
         dragBoundFunc={editMode && props.snapEnabled ? makeSnapDragBound(props.gridMm) : undefined}
+        onDragMove={(e: Konva.KonvaEventObject<DragEvent>) => {
+          // live update so the trajectory follows the ghost in real time
+          setLiveGhost({
+            which: suffix,
+            pose: {
+              xMm: Math.round(e.target.x()),
+              yMm: Math.round(e.target.y()),
+              rotationDeg: Math.round(e.target.rotation()),
+            },
+          });
+        }}
         onDragEnd={(e: Konva.KonvaEventObject<DragEvent>) => {
-          props.onGhostMove?.(suffix, {
+          const pose = {
             xMm: Math.round(e.target.x()),
             yMm: Math.round(e.target.y()),
             rotationDeg: Math.round(e.target.rotation()),
-          });
+          };
+          setLiveGhost(null);
+          props.onGhostMove?.(suffix, pose);
         }}
         onMouseEnter={(e) => {
           if (editMode) e.target.getStage()!.container().style.cursor = "move";
@@ -608,11 +624,23 @@ export function BlockingStageCanvas(props: StageCanvasProps) {
                   an arrowhead shows the from -> to path */}
               {props.focusMovementCue && focusEl ? (
                 <>
-                  {renderGhost(focusEl, props.focusMovementCue.from, "from")}
-                  {renderGhost(focusEl, props.focusMovementCue.to, "to")}
+                  {/* liveGhost makes both the dragged ghost and the trajectory
+                      follow the pointer in real time */}
+                  {renderGhost(
+                    focusEl,
+                    liveGhost?.which === "from" ? liveGhost.pose : props.focusMovementCue.from,
+                    "from",
+                  )}
+                  {renderGhost(
+                    focusEl,
+                    liveGhost?.which === "to" ? liveGhost.pose : props.focusMovementCue.to,
+                    "to",
+                  )}
                   <MovementTrajectory
-                    from={props.focusMovementCue.from}
-                    to={props.focusMovementCue.to}
+                    from={
+                      liveGhost?.which === "from" ? liveGhost.pose : props.focusMovementCue.from
+                    }
+                    to={liveGhost?.which === "to" ? liveGhost.pose : props.focusMovementCue.to}
                   />
                 </>
               ) : null}
