@@ -141,6 +141,18 @@ describe("cue math (#249)", () => {
     expect((back.cue.data as { to: Pose }).to.rotationDeg).toBeCloseTo(180);
   });
 
+  it("addMovementCue rounds fractional timestamps to integers (API safeint schema)", () => {
+    // the playhead can be fractional (seek click, playback clock)
+    const { cue } = addMovementCue(movementTrack("el-1"), 1000.7, pose);
+    expect(Number.isInteger(cue.startMs)).toBe(true);
+    expect(Number.isInteger(cue.durationMs)).toBe(true);
+    expect(cue.startMs).toBe(1001);
+    // fractional untilMs is rounded too
+    const withLine = addMovementCue(movementTrack("el-1"), 1000, pose, { untilMs: 6000.4 });
+    expect(Number.isInteger(withLine.cue.durationMs)).toBe(true);
+    expect(withLine.cue.durationMs).toBe(5000);
+  });
+
   it("addMovementCue ends at the audio-line end (untilMs) when given, still capped by the next movement", () => {
     const tid = movementTrackId("el-1");
     // line end at 6000, next movement at 8000 => cue ends at 6000

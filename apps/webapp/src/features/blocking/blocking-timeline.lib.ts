@@ -306,10 +306,15 @@ export function addMovementCue(
   from: Pose,
   opts: { defaultDurationMs?: number; dxMm?: number; untilMs?: number } = {},
 ): { track: Track; cue: Cue } {
+  // the API schema requires integer ms (safeint): round everything, the
+  // playhead can be fractional (seek/playback clock)
+  const start = Math.round(atMs);
   const sorted = [...track.cues].sort((a, b) => a.startMs - b.startMs);
-  const nextStart = sorted.find((c) => c.startMs >= atMs)?.startMs;
-  const limit = opts.untilMs ?? atMs + (opts.defaultDurationMs ?? MOVEMENT_CUE_DEFAULT_MS);
-  const endMs = Math.max(atMs + MIN_CUE_MS, Math.min(nextStart ?? Infinity, limit));
+  const nextStart = sorted.find((c) => c.startMs >= start)?.startMs;
+  const limit = Math.round(
+    opts.untilMs ?? start + (opts.defaultDurationMs ?? MOVEMENT_CUE_DEFAULT_MS),
+  );
+  const endMs = Math.max(start + MIN_CUE_MS, Math.min(nextStart ?? Infinity, limit));
   const data: MovementCueData = {
     elementId: track.subjectId,
     from,
@@ -322,8 +327,8 @@ export function addMovementCue(
   const cue: Cue = {
     id: nextCueId(),
     trackId: track.id,
-    startMs: atMs,
-    durationMs: endMs - atMs,
+    startMs: start,
+    durationMs: endMs - start,
     kind: "movement",
     data: data as unknown as Record<string, unknown>,
     editable: true,
@@ -459,15 +464,27 @@ export function movementPoseAtTime(
     const data = cue.data as unknown as MovementCueData;
     if (ms >= cue.startMs && ms < cue.startMs + cue.durationMs) {
       // ease in/out: the raw progress is eased before interpolating (#249)
-      const progress = easeInOut((ms - cue.startMs) / cue.durationMs);
+      const t = ms - cue.startMs;
+      const progress = easeInOut(t / cue.durationMs);
       const pose = lerpPose(data.from, data.to, progress);
-      // face the trajectory: during the first MOVEMENT_FACE_ALIGN_MS the
-      // marker turns from its start orientation to the move heading, then
-      // keeps facing it for the rest of the cue (#249)
+      // face the trajectory (#249): during the first MOVEMENT_FACE_ALIGN_MS
+      // the marker turns from its start orientation to the move heading, and
+      // during the LAST MOVEMENT_FACE_ALIGN_MS it turns from the heading to
+      // the cue's (editable) end rotation
       const heading = trajectoryHeadingDeg(data.from, data.to);
       if (heading !== null) {
-        const align = easeInOut(Math.min(1, (ms - cue.startMs) / MOVEMENT_FACE_ALIGN_MS));
-        pose.rotationDeg = lerpAngleDeg(data.from.rotationDeg, heading, align);
+        pose.rotationDeg =
+          t <= cue.durationMs / 2
+            ? lerpAngleDeg(
+                data.from.rotationDeg,
+                heading,
+                easeInOut(Math.min(1, t / MOVEMENT_FACE_ALIGN_MS)),
+              )
+            : lerpAngleDeg(
+                heading,
+                data.to.rotationDeg,
+                easeInOut(Math.min(1, (cue.durationMs - t) / MOVEMENT_FACE_ALIGN_MS)),
+              );
       }
       return pose;
     }

@@ -229,9 +229,10 @@ function BlockingTab() {
     setSelectedCueId(null);
   };
   // click on the timeline (anywhere in the time area, cue included): move the
-  // playhead there and leave movement-cue edit mode, like STOP/JUMP do
+  // playhead there and leave movement-cue edit mode, like STOP/JUMP do.
+  // Rounded: cue timestamps must stay integers (API safeint schema)
   const handleSeek = (ms: number) => {
-    setPlayheadMs(ms);
+    setPlayheadMs(Math.round(ms));
     setSelectedCueId(null);
   };
   // --- cue editing (#249) ---
@@ -281,7 +282,8 @@ function BlockingTab() {
       color: CUE_KIND_COLORS.movement,
       cues: [],
     };
-    const { track: next, cue } = addMovementCue(track, playheadMs, from, { untilMs });
+    // playhead can be fractional mid-playback; addMovementCue rounds to int
+    const { track: next, cue } = addMovementCue(track, Math.round(playheadMs), from, { untilMs });
     stage.commit(updateTrack(stage.state, next));
     setSelectedCueId(cue.id);
   };
