@@ -226,10 +226,11 @@ function BlockingTab() {
     if (!scroller || !currentLineId || typeof document.createRange !== "function") return null;
     const el = scroller.querySelector<HTMLElement>(`#script-line-${CSS.escape(currentLineId)}`);
     if (!el) return null;
-    // while playing, the marker follows the current word's row; by default
-    // (paused / stop / jump) it sits on the first row of the cue line
+    // the marker follows the current word's row whenever a read position is
+    // known — playing OR paused (#269); only when no progress exists (stop,
+    // before the first line) does it sit on the first row of the cue line
     const wordIndex =
-      playing && readProgress != null ? currentReadWordIndex(currentLineText, readProgress) : null;
+      readProgress != null ? currentReadWordIndex(currentLineText, readProgress) : null;
     const span = wordIndex != null ? el.querySelector('span[class*="wordRead"]') : null;
     const range = document.createRange();
     if (span) {
