@@ -18,9 +18,16 @@ DEFAULT_PROMPT_PATH = os.path.join(
     os.path.dirname(os.path.abspath(__file__)), "IMPORT-SCRIPT-PROMPT.md"
 )
 
-# HTTP statuses (and transport errors) worth retrying
-TRANSIENT_STATUS_CODES = {429, 500, 502, 503, 504}
+# HTTP statuses (and transport errors) worth retrying. 520/529 are
+# Cloudflare "unknown origin error"/"overloaded" responses from api.mistral.ai:
+# transient by nature and carry a retry_after hint in the body (#264).
+TRANSIENT_STATUS_CODES = {429, 500, 502, 503, 504, 520, 529}
 MAX_COMPLETION_ATTEMPTS = 3
+# cap the per-attempt sleep so a huge retry_after cannot wedge a chunk forever
+MAX_RETRY_SLEEP_SECONDS = 180.0
+# chunk size in approx. tokens (chars/4); smaller chunks = shorter per-request
+# latency and lower failure probability under API overload (#264)
+DEFAULT_MAX_CHUNK_TOKENS = int(os.getenv("IMPORT_MAX_CHUNK_TOKENS", "1000"))
 
 # Hard per-request timeout for LLM calls: without it a hung API would block
 # the worker thread forever and the import would be stuck in
@@ -47,6 +54,57 @@ def is_transient_error(exc: BaseException) -> bool:
     if isinstance(exc, errors.MistralError):
         return getattr(exc, "status_code", None) in TRANSIENT_STATUS_CODES
     return False
+
+
+def _retry_after_seconds(exc: BaseException) -> float:
+    """Best-effort extraction of the server's retry hint (seconds) from a
+    Mistral error: Retry-After header, or retry_after in the JSON body
+    (520/429 responses from api.mistral.ai carry it). 0 when absent (#264)."""
+    raw = getattr(exc, "raw_response", None)
+    if raw is None:
+        return 0.0
+    header = raw.headers.get("retry-after")
+    if header:
+        try:
+            return max(0.0, float(header))
+        except ValueError:
+            pass
+    body = getattr(exc, "body", None) or raw.text or ""
+    try:
+        data = json.loads(body)
+        return max(0.0, float(data.get("retry_after") or 0))
+    except (ValueError, AttributeError, TypeError):
+        return 0.0
+
+
+def ratelimit_summary(exc_or_response) -> str:
+    """Compact summary of Mistral's x-ratelimit-* headers (remaining/reset for
+    requests and tokens). Empty string when not present. There is no public
+    capacity endpoint; these headers + 429 bodies are the rate-limit signal
+    (#264)."""
+    raw = getattr(exc_or_response, "raw_response", None) or exc_or_response
+    headers = getattr(raw, "headers", None)
+    if not headers:
+        return ""
+    parts = []
+    for label, prefix in (
+        ("req", "x-ratelimit-remaining-requests"),
+        ("tok", "x-ratelimit-remaining-tokens"),
+    ):
+        remaining = headers.get(prefix)
+        reset = headers.get(prefix.replace("remaining", "reset"))
+        if remaining is not None:
+            parts.append(f"{label} remaining={remaining}" + (f" reset={reset}" if reset else ""))
+    return "; ".join(parts)
+
+
+def describe_error(exc: BaseException) -> str:
+    """Error message for reporting: includes the rate-limit summary when the
+    failure came from the Mistral API, so the UI error shows capacity info."""
+    base = str(exc)
+    rl = ratelimit_summary(exc)
+    suffix = f" (rate limit: {rl})" if rl else ""
+    return f"{base}{suffix}"
 
 
 class CircuitBreaker:
@@ -158,7 +216,22 @@ class MistralParser:
                 )
                 if not transient or attempt == MAX_COMPLETION_ATTEMPTS:
                     raise
-                time.sleep(RETRY_BACKOFF_SECONDS * attempt)
+                retry_after = _retry_after_seconds(e) if transient else 0.0
+                sleep_s = min(
+                    max(RETRY_BACKOFF_SECONDS * attempt, retry_after),
+                    MAX_RETRY_SLEEP_SECONDS,
+                )
+                logger.info(
+                    "retrying chat completion after backoff",
+                    extra={
+                        "chunk_num": chunk_num,
+                        "attempt": attempt,
+                        "sleep_s": sleep_s,
+                        "retry_after_s": retry_after,
+                        "ratelimit": ratelimit_summary(e),
+                    },
+                )
+                time.sleep(sleep_s)
             else:
                 self.breaker.on_success()
                 return response
@@ -251,6 +324,7 @@ class MistralParser:
         progress_cb=None,
         completed_chunks=None,
         on_chunk_done=None,
+        max_chunk_tokens=None,
     ):
         """Parse the script; progress_cb(fraction 0..1) is called after each
         chunk so the caller can report a live progress percent.
@@ -264,7 +338,11 @@ class MistralParser:
             raise ParseError("script text is empty")
         try:
             prompt = self._load_prompt()
-            chunks = list(split_script_strategically(script_text))
+            chunks = list(
+                split_script_strategically(
+                    script_text, max_chunk_tokens=max_chunk_tokens or DEFAULT_MAX_CHUNK_TOKENS
+                )
+            )
             total = len(chunks)
             completed_chunks = completed_chunks or {}
             # rebuild parser state from completed chunks (metadata of chunk N

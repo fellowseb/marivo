@@ -354,7 +354,10 @@ export class ScriptImportsRepository extends UserRepositoryBase {
           result_metadata_genre = ${params.metadata.genre ?? null},
           result_metadata_period = ${params.metadata.period ?? null},
           result_metadata_suggestions = ${params.metadata.suggestions ? this.sql.json(params.metadata.suggestions) : null}
-        WHERE id = ${params.importId};
+        WHERE id = ${params.importId}
+          -- orphaned jobs (e.g. a thread that outlived the job timeout) must not
+          -- resurrect an import that already left processing_files (#264)
+          AND status = 'processing_files'::script_import_status_enum;
     `;
   }
 
@@ -362,7 +365,8 @@ export class ScriptImportsRepository extends UserRepositoryBase {
     await this.sql`
       UPDATE script_imports
         SET status = 'error'::script_import_status_enum, error = ${params.error}
-        WHERE id = ${params.importId};
+        WHERE id = ${params.importId}
+          AND status = 'processing_files'::script_import_status_enum;
       `;
   }
 
@@ -375,6 +379,7 @@ export class ScriptImportsRepository extends UserRepositoryBase {
       UPDATE script_imports
         SET progress = ${params.progress}
         WHERE id = ${params.importId}
+          AND status = 'processing_files'::script_import_status_enum
         RETURNING id;
       `;
     if (records.length === 0) {

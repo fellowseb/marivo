@@ -59,11 +59,21 @@ describe("script imports failure & progress (integration with real Postgres)", (
   it("setScriptImportProgress persists and is returned by reads", async () => {
     const ctx = userContext(userId);
     const repo = new ScriptImportsRepository(sql, ctx);
+    // dedicated row: test 1 leaves the shared row in error state
+    const progressId = "10000000-0000-4000-8000-0000000000dd";
+    await sql`
+      INSERT INTO script_imports (id, status, files, user_id)
+      VALUES (${progressId}, 'processing_files', '{}'::jsonb, ${userId})
+      ON CONFLICT (id) DO NOTHING
+    `;
 
-    const progressResult = await repo.setScriptImportProgress({ importId, progress: 42 });
+    const progressResult = await repo.setScriptImportProgress({
+      importId: progressId,
+      progress: 42,
+    });
     expect(progressResult.isOk()).toBe(true);
 
-    const status = await repo.getScriptImportStatus(importId);
+    const status = await repo.getScriptImportStatus(progressId);
     expect(status.isOk()).toBe(true);
     const imp = status.dataOrThrow();
     if (imp.status !== "reviewing") {
@@ -71,7 +81,7 @@ describe("script imports failure & progress (integration with real Postgres)", (
     }
 
     const all = await repo.getScriptImports();
-    const found = all.find((i) => i.id === importId);
+    const found = all.find((i) => i.id === progressId);
     expect(found).toBeTruthy();
     if (found && found.status !== "reviewing") {
       expect(found.progress).toBe(42);
@@ -82,7 +92,7 @@ describe("script imports failure & progress (integration with real Postgres)", (
     const ctx = userContext(userId);
     const repo = new ScriptImportsRepository(sql, ctx);
     // dedicated row: other tests in this file mutate the shared one
-    const retryableId = "10000000-0000-4000-8000-0000000000dd";
+    const retryableId = "10000000-0000-4000-8000-0000000000d0";
     await sql`
       INSERT INTO script_imports (id, status, files, user_id)
       VALUES (${retryableId}, 'processing_files', '{}'::jsonb, ${userId})
@@ -115,6 +125,56 @@ describe("script imports failure & progress (integration with real Postgres)", (
       importId: "10000000-0000-4000-8000-0000000000ff",
     });
     expect(missing.isFailure()).toBe(true);
+  });
+
+  it("orphaned reports are no-ops once the import left processing_files (#264)", async () => {
+    const ctx = userContext(userId);
+    const repo = new ScriptImportsRepository(sql, ctx);
+    const orphanId = "10000000-0000-4000-8000-0000000000ee";
+    await sql`
+      INSERT INTO script_imports (id, status, files, user_id)
+      VALUES (${orphanId}, 'processing_files', '{}'::jsonb, ${userId})
+    `;
+    // fail it (as the final-attempt reporter would)
+    await repo.setScriptImportFailure({ importId: orphanId, error: "first failure" });
+
+    // late progress from an orphaned thread: rejected (row no longer processing)
+    const lateProgress = await repo.setScriptImportProgress({ importId: orphanId, progress: 99 });
+    expect(lateProgress.isFailure()).toBe(true);
+
+    // late failure report does not overwrite the first error
+    await repo.setScriptImportFailure({ importId: orphanId, error: "second failure" });
+    let status = (await repo.getScriptImportStatus(orphanId)).dataOrThrow();
+    if (status.status !== "reviewing") {
+      expect(status.error).toBe("first failure");
+    }
+
+    // late success (orphaned thread finishing after a timeout) must not
+    // resurrect the import to reviewing
+    const [script] = await sql<{ id: number }[]>`
+      INSERT INTO scripts (checksum, characters) VALUES ('00000000000000000000000000000000', '{}'::jsonb) RETURNING id
+    `;
+    await repo.setScriptImportSuccess({
+      importId: orphanId,
+      scriptId: script.id,
+      metadata: {
+        title: "Orphan",
+        author: "Ghost",
+        language: undefined,
+        numberOfRoles: 0,
+        numberOfMaleRoles: 0,
+        numberOfFemaleRoles: 0,
+        genre: undefined,
+        period: undefined,
+        suggestions: {},
+        characters: [],
+      },
+    });
+    status = (await repo.getScriptImportStatus(orphanId)).dataOrThrow();
+    expect(status.status).toBe("error");
+    if (status.status !== "reviewing") {
+      expect(status.error).toBe("first failure");
+    }
   });
 
   it("setScriptImportProgress fails for an unknown import", async () => {

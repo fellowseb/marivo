@@ -6,7 +6,7 @@ import tempfile
 from bullmq import Job
 from dotenv import load_dotenv
 
-from mistral_parser import MistralParser, split_script_strategically
+from mistral_parser import MistralParser, describe_error, split_script_strategically
 from storage_client import StorageClient
 from trpc_client import TRPCClient
 
@@ -160,5 +160,6 @@ def process_script_text_files(job: Job) -> None:
             # Only mark the import as failed once all retries are exhausted,
             # otherwise transient failures would flap the status.
             if import_id is not None and _is_final_attempt(job):
-                _report_failure(client, import_id, str(e))
+                # describe_error appends Mistral rate-limit headers when present
+                _report_failure(client, import_id, describe_error(e))
             raise
