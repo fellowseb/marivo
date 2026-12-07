@@ -54,4 +54,41 @@ describe("Script current-line / seek props (blocking page)", () => {
     expect(container.querySelector("#script-line-l1")?.className).not.toContain("current");
     expect(screen.getByText("Bonjour.")).toBeTruthy();
   });
+
+  it("readProgress highlights the words read on the current line only (#269)", () => {
+    const { container } = render(
+      <Script
+        scriptContext={mockContext()}
+        isEditable={false}
+        currentLineId="l1"
+        readProgress={1}
+      />,
+    );
+    const current = container.querySelector("#script-line-l1")!;
+    const other = container.querySelector("#script-line-l2")!;
+    // "Bonjour." is a single word: fully read at progress 1 -> wrapped in a span
+    const spans = current.querySelectorAll('span[class*="wordRead"]');
+    expect(spans).toHaveLength(1);
+    expect(spans[0].textContent).toBe("Bonjour.");
+    // the non-current line gets no word highlight
+    expect(other.querySelectorAll('span[class*="wordRead"]')).toHaveLength(0);
+  });
+
+  it("readProgress 0 highlights no word; no readProgress -> plain text (#269)", () => {
+    const { container, rerender } = render(
+      <Script
+        scriptContext={mockContext()}
+        isEditable={false}
+        currentLineId="l1"
+        readProgress={0}
+      />,
+    );
+    expect(
+      container.querySelector("#script-line-l1")!.querySelectorAll('span[class*="wordRead"]'),
+    ).toHaveLength(0);
+    rerender(<Script scriptContext={mockContext()} isEditable={false} currentLineId="l1" />);
+    expect(
+      container.querySelector("#script-line-l1")!.querySelectorAll('span[class*="wordRead"]'),
+    ).toHaveLength(0);
+  });
 });

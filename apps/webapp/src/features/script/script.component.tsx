@@ -22,6 +22,8 @@ interface ScriptProps {
   onLineEdit?: (id: string, content: LineEditableContent) => void;
   /** Blocking page: id of the line whose audio cue contains the playhead. */
   currentLineId?: string | null;
+  /** Blocking page (#269): reading progress 0..1 of the current line while playing. */
+  readProgress?: number | null;
   /** Blocking page: click on a line seeks the playhead to it. */
   onLineSeek?: (id: string) => void;
 }
@@ -105,6 +107,11 @@ function Script(props: ScriptProps) {
                 <ScriptLine
                   selected={selected}
                   current={props.currentLineId != null && line.id === props.currentLineId}
+                  readProgress={
+                    props.currentLineId != null && line.id === props.currentLineId
+                      ? (props.readProgress ?? null)
+                      : null
+                  }
                   onSeek={props.onLineSeek}
                   excluded={props.excludedLineIds?.has(line.id)}
                   onShowMenu={props.onLineMenuClicked}

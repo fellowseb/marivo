@@ -1,6 +1,6 @@
 import type { Cue, Keyframe, MovementCueData, Pose, Timeline, Track } from "./blocking.models";
 import { CUE_KIND_COLORS } from "./blocking.models";
-import { DEFAULT_WPM, TIMELINE_GRID_MS, TIMELINE_PX_PER_MS } from "./blocking.config";
+import { DEFAULT_WPM, LINE_GAP_MS, TIMELINE_GRID_MS, TIMELINE_PX_PER_MS } from "./blocking.config";
 
 interface LineLike {
   id: string;
@@ -77,18 +77,24 @@ export interface TimingOverride {
 /**
  * Resolve keyframe timings (#209): each segment lasts segmentWords / wpm,
  * laid out sequentially; manual overrides pin a keyframe's startMs and/or
- * durationMs. Returns the timeline with resolved startMs/durationMs.
+ * durationMs. A pause of `gapMs` (default LINE_GAP_MS, #269) is inserted
+ * before each new spoken line — not between a line's intra-line segments.
+ * Returns the timeline with resolved startMs/durationMs.
  */
 export function computeTimings(
   keyframes: Keyframe[],
-  opts: { wpm?: number; overrides?: Record<string, TimingOverride> } = {},
+  opts: { wpm?: number; overrides?: Record<string, TimingOverride>; gapMs?: number } = {},
 ): Timeline {
   const wpm = opts.wpm ?? DEFAULT_WPM;
+  const gapMs = opts.gapMs ?? LINE_GAP_MS;
   let cursor = 0;
-  const resolved = keyframes.map((kf) => {
+  const resolved = keyframes.map((kf, i) => {
     const override = opts.overrides?.[kf.id];
     const durationMs = override?.durationMs ?? Math.round((kf.segmentWords / wpm) * 60 * 1000);
-    const startMs = override?.startMs ?? cursor;
+    let startMs = override?.startMs ?? cursor;
+    if (override?.startMs === undefined && kf.kind === "lineStart" && i > 0) {
+      startMs = cursor + gapMs;
+    }
     cursor = startMs + durationMs;
     return { ...kf, startMs, durationMs };
   });
@@ -98,9 +104,22 @@ export function computeTimings(
 /** Build a timeline from script lines: generate keyframes + resolve timings. */
 export function buildTimeline(
   lines: LineLike[],
-  opts: { wpm?: number; overrides?: Record<string, TimingOverride> } = {},
+  opts: { wpm?: number; overrides?: Record<string, TimingOverride>; gapMs?: number } = {},
 ): Timeline {
   return computeTimings(generateKeyframes(lines), opts);
+}
+
+/**
+ * Reading progress (0..1) of a cue at the playhead (#269), or null when the
+ * playhead is outside the cue (gap between lines, before/after the timeline).
+ */
+export function lineReadProgress(
+  playheadMs: number,
+  cue: { startMs: number; durationMs: number } | null | undefined,
+): number | null {
+  if (!cue || cue.durationMs <= 0) return null;
+  if (playheadMs < cue.startMs || playheadMs >= cue.startMs + cue.durationMs) return null;
+  return (playheadMs - cue.startMs) / cue.durationMs;
 }
 
 /** Duration estimate of a line from its word count (WPM-based). */
