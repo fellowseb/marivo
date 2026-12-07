@@ -2,7 +2,6 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useScriptContext } from "../script/script.context";
 import { currentReadWordIndex, getLineContentForDisplayWithInfo } from "../script/script.utils";
 import { usePlayContext } from "../play-admin/play.context";
-import BlockingScriptStrip from "./blocking-script-strip.component";
 import BlockingTimeline from "./blocking-timeline.component";
 import BlockingStageEditor from "./blocking-stage-editor.component";
 import BlockingStageViewer from "./blocking-stage-viewer.component";
@@ -39,12 +38,15 @@ import {
   addMovementCue,
   buildLineTracks,
   buildMovementTracks,
+  currentLineAudioCue,
   gridMsForZoom,
-  lineReadProgress,
+  lineCueStarts,
   lineStartMsByLineId,
   moveCueEndpoint,
   movementPoseAtTime,
   movementTrackId,
+  nextLineStartMs,
+  previousLineStartMs,
   resizeCueLeft,
   resizeCueRight,
   setCueRange,
@@ -53,7 +55,7 @@ import {
 } from "./blocking-timeline.lib";
 import { CUE_KIND_COLORS, type MovementCueData, type Track } from "./blocking.models";
 import type { StagePlanState } from "./stage-plan.models";
-import { PRELOAD_MS, TIMELINE_PX_PER_MS, TIMELINE_ZOOM_LEVELS } from "./blocking.config";
+import { TIMELINE_PX_PER_MS, TIMELINE_ZOOM_LEVELS } from "./blocking.config";
 import { logger } from "../../lib/logger";
 import styles from "./blocking-tab.module.css";
 
@@ -98,14 +100,7 @@ function BlockingTab() {
     }
   };
   const gridMs = useMemo(() => gridMsForZoom(pxPerMs), [pxPerMs]);
-  const lineScrollRef = useRef<HTMLDivElement>(null);
   const tracksScrollRef = useRef<HTMLDivElement>(null);
-
-  const syncScroll = (source: HTMLDivElement | null, target: HTMLDivElement | null) => {
-    if (source && target && source.scrollLeft !== target.scrollLeft) {
-      target.scrollLeft = source.scrollLeft;
-    }
-  };
 
   const scriptCharacters = useMemo(
     () => Object.entries(scriptContext.characters).map(([id, label]) => ({ id, label })),
@@ -207,51 +202,60 @@ function BlockingTab() {
   // (the tracks canvas is viewport-sized and never scrolls; scrollbars hidden)
   useEffect(() => {
     const targetLeft = playheadMs * pxPerMs;
-    for (const el of [tracksScrollRef.current, lineScrollRef.current]) {
-      if (el) el.scrollLeft = targetLeft;
-    }
+    if (tracksScrollRef.current) tracksScrollRef.current.scrollLeft = targetLeft;
   }, [playheadMs, totalMs, tracks.length, pxPerMs]);
 
-  // per-line start/duration on the line-audio tracks, for the one-line strip
-  const stripLines = useMemo(() => {
-    const audioCues = tracks
-      .filter((track) => track.kind === "lineAudio")
-      .flatMap((track) => track.cues);
-    const cueByLine = new Map(audioCues.map((cue) => [cue.data?.lineId as string, cue]));
-    return lines
-      .filter((line) => cueByLine.has(line.id))
-      .map((line) => {
-        const cue = cueByLine.get(line.id)!;
-        const speakerId = line.characters?.[0];
-        return {
-          id: line.id,
-          text: line.text,
-          speaker: speakerId ? (scriptContext.characters[speakerId] ?? null) : null,
-          startMs: cue.startMs,
-          durationMs: cue.durationMs,
-        };
-      });
-  }, [tracks, lines, scriptContext.characters]);
-
   // current line = the lineAudio cue containing the playhead
-  const currentCue = useMemo(() => {
-    const audioCues = tracks
-      .filter((track) => track.kind === "lineAudio")
-      .flatMap((track) => track.cues);
-    return audioCues.find(
-      (cue) => playheadMs >= cue.startMs && playheadMs < cue.startMs + cue.durationMs,
-    );
-  }, [tracks, playheadMs]);
+  // current lineAudio cue: containing the playhead, or carried over the
+  // inter-line gap (#269) so the current line doesn't flicker off mid-playback
+  const current = useMemo(() => currentLineAudioCue(tracks, playheadMs), [tracks, playheadMs]);
+  const currentCue = current?.cue;
   const currentLineId = currentCue?.data?.lineId as string | undefined;
-  // reading progress of the current line, only while playing (#269)
-  const readProgress = useMemo(
-    () => (playing ? lineReadProgress(playheadMs, currentCue) : null),
-    [playing, playheadMs, currentCue],
-  );
+  // reading progress of the current line (#269), shown playing or paused;
+  // 1 during the inter-line gap (the line is fully read by then)
+  const readProgress = current?.progress ?? null;
   const currentLineText = useMemo(
     () => lines.find((l) => l.id === currentLineId)?.text ?? "",
     [lines, currentLineId],
   );
+  // vertical center (content-space) of the current row: the current word's
+  // row while a word is being read, else the first text row of the cue line
+  const [markerTop, setMarkerTop] = useState<number | null>(null);
+  const measureCurrentRowCenter = (): number | null => {
+    const scroller = scriptColumnRef.current;
+    if (!scroller || !currentLineId || typeof document.createRange !== "function") return null;
+    const el = scroller.querySelector<HTMLElement>(`#script-line-${CSS.escape(currentLineId)}`);
+    if (!el) return null;
+    // while playing, the marker follows the current word's row; by default
+    // (paused / stop / jump) it sits on the first row of the cue line
+    const wordIndex =
+      playing && readProgress != null ? currentReadWordIndex(currentLineText, readProgress) : null;
+    const span = wordIndex != null ? el.querySelector('span[class*="wordRead"]') : null;
+    const range = document.createRange();
+    if (span) {
+      range.selectNodeContents(span);
+    } else {
+      // first TEXT node of the cue line's text = first visual row, even when
+      // the first word is wrapped in the highlight span
+      const textEl = el.querySelector<HTMLElement>('[class*="repliqueText"]') ?? el;
+      const walker = document.createTreeWalker(textEl, NodeFilter.SHOW_TEXT);
+      const firstText = walker.nextNode();
+      if (firstText) {
+        range.setStart(firstText, 0);
+        range.setEnd(firstText, 1);
+      } else {
+        range.selectNodeContents(textEl);
+      }
+    }
+    if (typeof range.getBoundingClientRect !== "function") return null;
+    const r = range.getBoundingClientRect();
+    if (r.height <= 0) return null;
+    return r.top - scroller.getBoundingClientRect().top + scroller.scrollTop + r.height / 2;
+  };
+  useEffect(() => {
+    setMarkerTop(measureCurrentRowCenter());
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [currentLineId, readProgress, lines, playing]);
   // stage characters whose script character is speaking on the current line
   // (yellow border in the 2D view, #249)
   const speakingElementIds = useMemo(() => {
@@ -283,9 +287,14 @@ function BlockingTab() {
   // shared Script column (#251 spike): scroll <-> timestamp sync. The
   // read-line marker sits at 1/3 of the column height.
   const scriptColumnRef = useRef<HTMLDivElement>(null);
-  const suppressScriptScrollRef = useRef(false);
+  // scrollTop of the last programmatic scroll: the scroll event it triggers
+  // must NOT feed back into a seek (that would restart the line on resume)
+  const lastProgrammaticScrollRef = useRef<number | null>(null);
   const scriptScrollSeekLineRef = useRef<string | null>(null);
   const scriptScrollRafRef = useRef<number | null>(null);
+  // content-space top of the visual row last followed (#269): the scroll
+  // follows the current word's literal line (a replique wraps over many rows)
+  const lastFollowedRowRef = useRef<number | null>(null);
   const READ_LINE_FRACTION = 1 / 3;
   // programmatic scroll (playhead -> script): put the line's top edge on the
   // read line; when a word index is given (playback, #269), align the top of
@@ -297,24 +306,37 @@ function BlockingTab() {
     const scrollerRect = scroller.getBoundingClientRect();
     let targetTop: number | null = null;
     if (wordIndex != null) {
-      // the word spans are display:contents (no box), so measure them with a
-      // Range over their contents
-      const words = el.querySelectorAll('span[class*="wordRead"]');
-      const span = words[wordIndex];
+      // only the current word is wrapped in a span, and it is
+      // display:contents (no box), so measure it with a Range over its
+      // contents
+      const span = el.querySelector('span[class*="wordRead"]');
       if (span) {
         const range = document.createRange();
         range.selectNodeContents(span);
-        const rect = range.getBoundingClientRect();
-        if (rect.height > 0) targetTop = rect.top;
+        // jsdom Range has no layout: getBoundingClientRect may be missing
+        const rect =
+          typeof range.getBoundingClientRect === "function" ? range.getBoundingClientRect() : null;
+        // align the marker with the vertical CENTER of the current word's row
+        if (rect && rect.height > 0) targetTop = rect.top + rect.height / 2;
       }
     }
-    if (targetTop === null) targetTop = el.getBoundingClientRect().top;
-    suppressScriptScrollRef.current = true;
+    if (targetTop === null) {
+      // align on the first row of the cue line's TEXT (not the character row),
+      // vertically centered on that row
+      const textEl = el.querySelector<HTMLElement>('[class*="repliqueText"]') ?? el;
+      const range = document.createRange();
+      range.selectNodeContents(textEl);
+      range.setEnd(range.startContainer, range.startOffset + 1); // first char = first row
+      const rowRect =
+        typeof range.getBoundingClientRect === "function" ? range.getBoundingClientRect() : null;
+      if (rowRect && rowRect.height > 0) {
+        targetTop = rowRect.top + rowRect.height / 2;
+      } else {
+        targetTop = textEl.getBoundingClientRect().top;
+      }
+    }
     scroller.scrollTop += targetTop - scrollerRect.top - scroller.clientHeight * READ_LINE_FRACTION;
-    // cleared next frame in case no scroll event fires
-    requestAnimationFrame(() => {
-      suppressScriptScrollRef.current = false;
-    });
+    lastProgrammaticScrollRef.current = scroller.scrollTop;
   };
   // playhead moved (playback, drag, timeline, navigate, click): scroll the
   // script so the current line's top sits on the read line
@@ -322,23 +344,55 @@ function BlockingTab() {
     if (!currentLineId) return;
     const skip = scriptScrollSeekLineRef.current === currentLineId;
     scriptScrollSeekLineRef.current = null;
-    if (!skip) scrollScriptToLine(currentLineId);
+    if (!skip) {
+      lastFollowedRowRef.current = null; // new replique: always follow
+      scrollScriptToLine(currentLineId);
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [currentLineId]);
-  // while playing (#269): keep the word currently being read on the read line
+  // follow the literal visual line (row) the current word is on (#269): pin
+  // the word's row to the read line, but only when the word moved to another
+  // row — no per-frame yanking within the same row
   useEffect(() => {
-    if (!playing || !currentLineId || readProgress == null) return;
+    if (!currentLineId || readProgress == null) return;
     const wordIndex = currentReadWordIndex(currentLineText, readProgress);
+    let rowTop: number | null = null;
+    if (wordIndex != null) {
+      const scroller = scriptColumnRef.current;
+      const el = scroller?.querySelector<HTMLElement>(`#script-line-${CSS.escape(currentLineId)}`);
+      const span = el?.querySelector('span[class*="wordRead"]');
+      if (span && scroller && typeof document.createRange === "function") {
+        const range = document.createRange();
+        range.selectNodeContents(span);
+        if (typeof range.getBoundingClientRect === "function") {
+          const r = range.getBoundingClientRect();
+          if (r.height > 0) {
+            rowTop = r.top - scroller.getBoundingClientRect().top + scroller.scrollTop; // content-space top
+          }
+        }
+      }
+    }
+    if (rowTop === null) {
+      lastFollowedRowRef.current = null;
+    } else if (
+      lastFollowedRowRef.current !== null &&
+      Math.abs(rowTop - lastFollowedRowRef.current) < 8 // same visual row
+    ) {
+      return;
+    }
     scrollScriptToLine(currentLineId, wordIndex);
+    if (rowTop !== null) lastFollowedRowRef.current = rowTop;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [playing, currentLineId, readProgress]);
+  }, [currentLineId, readProgress]);
   // user scroll: the line closest to the read line seeks the playhead
   const handleScriptColumnScroll = () => {
     if (scriptScrollRafRef.current !== null) return;
     scriptScrollRafRef.current = requestAnimationFrame(() => {
       scriptScrollRafRef.current = null;
       const scroller = scriptColumnRef.current;
-      if (!scroller || suppressScriptScrollRef.current) return;
+      if (!scroller) return;
+      // ignore the scroll event caused by our own programmatic scroll
+      if (scroller.scrollTop === lastProgrammaticScrollRef.current) return;
       const readY =
         scroller.getBoundingClientRect().top + scroller.clientHeight * READ_LINE_FRACTION;
       let best: string | null = null;
@@ -383,11 +437,14 @@ function BlockingTab() {
 
   const handlePlayPause = () => {
     if (!playing && playheadMs >= totalMs) setPlayheadMs(0);
-    // starting playback: make sure the script view shows the current line
-    // (the user may have scrolled it away, e.g. all the way up on the first line)
+    // starting playback: make sure the script view shows the current word
+    // (not the start of the line — the user may have seeked mid-line)
     if (!playing && currentLineId) {
       scriptScrollSeekLineRef.current = null;
-      scrollScriptToLine(currentLineId);
+      scrollScriptToLine(
+        currentLineId,
+        readProgress != null ? currentReadWordIndex(currentLineText, readProgress) : null,
+      );
     }
     setPlaying((prev) => !prev);
   };
@@ -397,8 +454,17 @@ function BlockingTab() {
     // leave movement-cue edit mode: drop ghosts/trajectory, refresh the 2D
     setSelectedCueId(null);
   };
-  const handleJumpToLine = () => {
-    if (currentCue) setPlayheadMs(currentCue.startMs);
+  // Previous/Next line (#269): prev = current line's start, unless already at
+  // a line start -> the one before; next = first line start after the playhead
+  const lineStarts = useMemo(() => lineCueStarts(tracks), [tracks]);
+  const handlePreviousLine = () => {
+    const target = previousLineStartMs(lineStarts, playheadMs);
+    if (target !== undefined) setPlayheadMs(target);
+    setSelectedCueId(null);
+  };
+  const handleNextLine = () => {
+    const target = nextLineStartMs(lineStarts, playheadMs);
+    if (target !== undefined) setPlayheadMs(target);
     setSelectedCueId(null);
   };
   // click on the timeline (anywhere in the time area, cue included): move the
@@ -603,16 +669,6 @@ function BlockingTab() {
         .join(" ")}
     >
       <div className={styles.main}>
-        <div className={styles.stripSection}>
-          <BlockingScriptStrip
-            ref={lineScrollRef}
-            lines={stripLines}
-            currentLineId={currentLineId ?? null}
-            windowStartMs={Math.max(0, viewWindow.startMs - PRELOAD_MS)}
-            windowEndMs={Math.min(totalMs, viewWindow.endMs + PRELOAD_MS)}
-            onLineScroll={() => syncScroll(lineScrollRef.current, tracksScrollRef.current)}
-          />
-        </div>
         <div className={styles.timelineSection}>
           <BlockingTimeline
             tracks={tracks}
@@ -625,7 +681,6 @@ function BlockingTab() {
             windowStartMs={viewWindow.startMs}
             windowEndMs={viewWindow.endMs}
             scrollRef={tracksScrollRef}
-            onScroll={() => syncScroll(tracksScrollRef.current, lineScrollRef.current)}
           />
         </div>
         <div className={styles.stageSection}>
@@ -643,8 +698,10 @@ function BlockingTab() {
                   readProgress={readProgress}
                   onLineSeek={handleSeekLine}
                 />
+                {markerTop != null && (
+                  <div className={styles.scriptReadLine} style={{ top: markerTop }} aria-hidden />
+                )}
               </div>
-              <div className={styles.scriptReadLine} aria-hidden />
             </div>
             <div className={styles.stageCanvas}>
               {stage.state ? (
@@ -685,7 +742,8 @@ function BlockingTab() {
                 playheadMs={playheadMs}
                 onPlayPause={handlePlayPause}
                 onStop={handleStop}
-                onJumpToLine={handleJumpToLine}
+                onPreviousLine={handlePreviousLine}
+                onNextLine={handleNextLine}
                 onSeek={handleSeek}
                 pxPerMs={pxPerMs}
                 zoomLevels={TIMELINE_ZOOM_LEVELS}

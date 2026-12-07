@@ -122,6 +122,31 @@ export function lineReadProgress(
   return (playheadMs - cue.startMs) / cue.durationMs;
 }
 
+/**
+ * The lineAudio cue "current" at the playhead (#269): the one containing it,
+ * or — during the inter-line gap — the last one that ended, so the current
+ * line/highlight carries over until the next line starts instead of
+ * flickering off. Returns the cue and its reading progress (1 when carried
+ * over a gap). Null before the first cue.
+ */
+export function currentLineAudioCue(
+  tracks: Pick<Track, "kind" | "cues">[],
+  playheadMs: number,
+): { cue: Track["cues"][number]; progress: number } | null {
+  const audioCues = tracks.filter((t) => t.kind === "lineAudio").flatMap((t) => t.cues);
+  const containing = audioCues.find(
+    (c) => playheadMs >= c.startMs && playheadMs < c.startMs + c.durationMs,
+  );
+  if (containing) {
+    return { cue: containing, progress: lineReadProgress(playheadMs, containing) ?? 0 };
+  }
+  let last: Track["cues"][number] | undefined;
+  for (const c of audioCues) {
+    if (c.startMs + c.durationMs <= playheadMs && (!last || c.startMs > last.startMs)) last = c;
+  }
+  return last ? { cue: last, progress: 1 } : null;
+}
+
 /** Duration estimate of a line from its word count (WPM-based). */
 export function estimateLineDurationMs(text: string, wpm: number = DEFAULT_WPM): number {
   const words = text.split(/\s+/).filter(Boolean).length;
@@ -298,6 +323,37 @@ export function timestampForLine(
     if (t !== undefined) return t;
   }
   return undefined;
+}
+
+/** Sorted, de-duplicated start times of all lineAudio cues (#269). */
+export function lineCueStarts(tracks: Pick<Track, "kind" | "cues">[]): number[] {
+  const starts = new Set<number>();
+  for (const t of tracks) {
+    if (t.kind !== "lineAudio") continue;
+    for (const c of t.cues) starts.add(c.startMs);
+  }
+  return [...starts].sort((a, b) => a - b);
+}
+
+/**
+ * "Previous line" target (#269): the current line's start — unless the
+ * playhead is already at (or before) a line start, in which case the
+ * previous line's start.
+ */
+export function previousLineStartMs(starts: number[], playheadMs: number): number | undefined {
+  if (starts.length === 0) return undefined;
+  const atOrBefore = starts.filter((s) => s <= playheadMs).pop();
+  if (atOrBefore === undefined) return starts[0];
+  if (atOrBefore === playheadMs) {
+    const idx = starts.indexOf(atOrBefore);
+    return starts[Math.max(0, idx - 1)];
+  }
+  return atOrBefore;
+}
+
+/** "Next line" target (#269): the first line start strictly after the playhead. */
+export function nextLineStartMs(starts: number[], playheadMs: number): number | undefined {
+  return starts.find((s) => s > playheadMs);
 }
 
 /** Cues (of the given tracks) active at a timestamp, optionally filtered by subject. */

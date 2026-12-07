@@ -19,7 +19,7 @@
   left: 0;
   right: 0;
   height: 0;
-  border-top: 1px dashed var(--color-accent);
+  border-top: 4px dashed var(--color-accent);
   pointer-events: none;
   z-index: 5;
 }

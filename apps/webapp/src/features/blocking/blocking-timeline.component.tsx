@@ -7,6 +7,7 @@ import {
   CUE_HANDLE_PX,
   cueEdgeAt,
   cuesInWindow,
+  currentLineAudioCue,
   msAtCanvasX,
   resizeCueLeft,
   resizeCueRight,
@@ -276,6 +277,8 @@ export function BlockingTimeline(props: BlockingTimelineProps) {
     let y = RULER_HEIGHT_PX;
     ctx.font = "11px sans-serif";
     const current = currentLineColors();
+    // current lineAudio cue (carried over inter-line gaps, #269)
+    const currentCue = currentLineAudioCue(props.tracks, props.playheadMs);
     for (const group of groups) {
       for (const track of group.tracks) {
         // track row background, outlined with an ultra-thin light line
@@ -294,13 +297,11 @@ export function BlockingTimeline(props: BlockingTimelineProps) {
           if (cue.startMs >= endMs || cue.startMs + cue.durationMs <= startMs) continue;
           const x0 = toX(cue.startMs);
           const w = Math.max(2, cue.durationMs * pxPerMs);
-          // the lineAudio cue containing the playhead ("current" cue) uses the
-          // same colors as the current line in the Script viewer: accent fill
-          // at 13% + 1px accent border (resolved from the live CSS tokens)
-          const isCurrent =
-            cue.kind === "lineAudio" &&
-            cue.startMs <= props.playheadMs &&
-            props.playheadMs < cue.startMs + cue.durationMs;
+          // the "current" lineAudio cue uses the same colors as the current
+          // line in the Script viewer: accent fill at 13% + 1px accent border
+          // (resolved from the live CSS tokens). During the inter-line gap the
+          // last ended cue stays highlighted so playback reads seamlessly (#269)
+          const isCurrent = cue.kind === "lineAudio" && cue.id === currentCue?.cue.id;
           ctx.fillStyle = isCurrent ? current.fill : track.color;
           ctx.fillRect(x0, y + 4, w, TRACK_HEIGHT_PX - 10);
           if (isCurrent) {

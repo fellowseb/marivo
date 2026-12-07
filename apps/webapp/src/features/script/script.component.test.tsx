@@ -12,7 +12,15 @@ function mockContext(): ScriptContext {
       ["l2", { id: "l2", type: "chartext", lastModifiedDate: new Date(0) }],
     ]),
     lineContents: new Map([
-      ["l1", { lineType: "chartext", text: "Bonjour.", characters: ["c1"], type: "saved_version" }],
+      [
+        "l1",
+        {
+          lineType: "chartext",
+          text: "Bonjour monsieur.",
+          characters: ["c1"],
+          type: "saved_version",
+        },
+      ],
       [
         "l2",
         { lineType: "chartext", text: "Au revoir.", characters: ["c2"], type: "saved_version" },
@@ -52,24 +60,24 @@ describe("Script current-line / seek props (blocking page)", () => {
   it("without the props, lines are neither highlighted nor seekable", () => {
     const { container } = render(<Script scriptContext={mockContext()} isEditable={false} />);
     expect(container.querySelector("#script-line-l1")?.className).not.toContain("current");
-    expect(screen.getByText("Bonjour.")).toBeTruthy();
+    expect(screen.getByText("Bonjour monsieur.")).toBeTruthy();
   });
 
-  it("readProgress highlights the words read on the current line only (#269)", () => {
+  it("readProgress highlights ONLY the current word of the current line (#269)", () => {
     const { container } = render(
       <Script
         scriptContext={mockContext()}
         isEditable={false}
         currentLineId="l1"
-        readProgress={1}
+        readProgress={0.75}
       />,
     );
     const current = container.querySelector("#script-line-l1")!;
     const other = container.querySelector("#script-line-l2")!;
-    // "Bonjour." is a single word: fully read at progress 1 -> wrapped in a span
+    // "Bonjour monsieur." at progress 0.75 -> word index 1 -> only "monsieur." wrapped
     const spans = current.querySelectorAll('span[class*="wordRead"]');
     expect(spans).toHaveLength(1);
-    expect(spans[0].textContent).toBe("Bonjour.");
+    expect(spans[0].textContent).toBe("monsieur.");
     // the non-current line gets no word highlight
     expect(other.querySelectorAll('span[class*="wordRead"]')).toHaveLength(0);
   });

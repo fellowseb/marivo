@@ -22,7 +22,7 @@ import {
 } from "./script.models";
 import {
   handleDirections,
-  highlightReadWords,
+  highlightCurrentWord,
   replaceBreaklines,
   printCharacterName,
 } from "./script.utils";
@@ -196,9 +196,9 @@ function ScriptLine(props: ScriptLineProps) {
   const textWithBRs = isEditable
     ? textWithoutPrefix
     : replaceBreaklines(
-        // read-only + playback (#269): wrap the words already read in a span
+        // read-only (#269): wrap the word currently being read in a span
         props.readProgress != null && lineContent.lineType === "chartext"
-          ? highlightReadWords(textWithoutPrefix, props.readProgress, styles.wordRead)
+          ? highlightCurrentWord(textWithoutPrefix, props.readProgress, styles.wordRead)
           : textWithoutPrefix,
       );
   const dangerouslySetInnerHTML = useMemo(() => ({ __html: textWithBRs }), [textWithBRs]);

@@ -89,10 +89,11 @@ describe("BlockingTab layout (issue #215)", () => {
     expect(screen.getAllByText("DORANTE").length).toBeGreaterThan(0); // speaker strip + characters list
     // single-line script strip + left script view show the current réplique
     expect(screen.getAllByText("Bonjour, monsieur.").length).toBeGreaterThan(0);
-    // inline play/stop/jump controls, no time slider
+    // inline play/stop/previous/next-line controls, no time slider
     expect(screen.getByRole("button", { name: "Play" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Stop" })).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Jump to line" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Previous line" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Next line" })).toBeTruthy();
     // current timestamp on its own line in the playback panel, at
     // centisecond precision, editable (#249)
     const ts = screen.getByLabelText("Current timestamp in seconds") as HTMLInputElement;

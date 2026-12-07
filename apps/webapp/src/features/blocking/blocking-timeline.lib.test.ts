@@ -8,6 +8,7 @@ import {
   cueEdgeAt,
   cuesAtTime,
   cuesInWindow,
+  currentLineAudioCue,
   easeInOut,
   estimateLineDurationMs,
   formatMsAsSeconds,
@@ -15,8 +16,11 @@ import {
   gridMsForZoom,
   lerpAngleDeg,
   lerpPose,
+  lineCueStarts,
   lineReadProgress,
   lineStartMsByLineId,
+  nextLineStartMs,
+  previousLineStartMs,
   msAtCanvasX,
   moveCueEndpoint,
   MOVEMENT_FACE_ALIGN_MS,
@@ -411,6 +415,60 @@ describe("keyframe generation & timing (#209)", () => {
     expect(lineReadProgress(3000, cue)).toBeNull();
     expect(lineReadProgress(1500, null)).toBeNull();
     expect(lineReadProgress(1500, { startMs: 0, durationMs: 0 })).toBeNull();
+  });
+
+  it("lineCueStarts / previousLineStartMs / nextLineStartMs (#269)", () => {
+    const tracks = [
+      {
+        kind: "lineAudio" as const,
+        cues: [
+          { id: "c1", startMs: 0, durationMs: 1000 },
+          { id: "c2", startMs: 1500, durationMs: 1000 },
+        ],
+      },
+      {
+        kind: "lineAudio" as const,
+        cues: [{ id: "c3", startMs: 3000, durationMs: 500 }],
+      },
+      { kind: "movement" as const, cues: [{ id: "m1", startMs: 500, durationMs: 100 }] },
+    ];
+    const starts = lineCueStarts(tracks);
+    expect(starts).toEqual([0, 1500, 3000]); // sorted, de-duplicated, movement excluded
+    // previous: mid-line -> current line's start
+    expect(previousLineStartMs(starts, 1000)).toBe(0);
+    expect(previousLineStartMs(starts, 2000)).toBe(1500);
+    // previous: exactly at a line start -> the one before
+    expect(previousLineStartMs(starts, 1500)).toBe(0);
+    expect(previousLineStartMs(starts, 0)).toBe(0); // first line: stays
+    // next: first start strictly after the playhead
+    expect(nextLineStartMs(starts, 0)).toBe(1500);
+    expect(nextLineStartMs(starts, 1000)).toBe(1500);
+    expect(nextLineStartMs(starts, 3000)).toBeUndefined();
+    expect(previousLineStartMs([], 100)).toBeUndefined();
+    expect(nextLineStartMs([], 100)).toBeUndefined();
+  });
+
+  it("currentLineAudioCue: containing cue, carry-over during the gap, null before the first (#269)", () => {
+    const tracks = [
+      {
+        kind: "lineAudio" as const,
+        cues: [
+          { id: "c1", startMs: 0, durationMs: 1000 },
+          { id: "c2", startMs: 1500, durationMs: 1000 }, // 500ms gap after c1
+        ],
+      },
+      { kind: "movement" as const, cues: [{ id: "m1", startMs: 0, durationMs: 9999 }] },
+    ];
+    expect(currentLineAudioCue(tracks, -1)).toBeNull();
+    expect(currentLineAudioCue(tracks, 0)).toEqual({ cue: tracks[0].cues[0], progress: 0 });
+    expect(currentLineAudioCue(tracks, 500)).toEqual({ cue: tracks[0].cues[0], progress: 0.5 });
+    // in the inter-line gap, the last ended cue carries over with progress 1
+    expect(currentLineAudioCue(tracks, 1200)).toEqual({ cue: tracks[0].cues[0], progress: 1 });
+    expect(currentLineAudioCue(tracks, 1500)).toEqual({ cue: tracks[0].cues[1], progress: 0 });
+    expect(currentLineAudioCue(tracks, 2000)).toEqual({ cue: tracks[0].cues[1], progress: 0.5 });
+    expect(currentLineAudioCue(tracks, 2500)).toEqual({ cue: tracks[0].cues[1], progress: 1 });
+    // movement cues are ignored
+    expect(currentLineAudioCue(tracks, 500)?.cue.id).toBe("c1");
   });
 
   it("computeTimings: manual overrides pin duration and shift subsequent keyframes", () => {
