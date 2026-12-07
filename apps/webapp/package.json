@@ -14,8 +14,8 @@
     "test:watch": "vitest"
   },
   "dependencies": {
-    "@clerk/react": "6.19.7",
-    "@clerk/react-router": "3.7.11",
+    "@clerk/react": "6.20.1",
+    "@clerk/react-router": "3.7.15",
     "@marivo/api": "workspace:*",
     "@marivo/utils": "workspace:*",
     "@tanstack/react-query": "^5.105.1",
