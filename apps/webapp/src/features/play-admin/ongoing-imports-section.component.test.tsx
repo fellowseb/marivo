@@ -12,6 +12,12 @@ let capturedQueryOpts: Record<string, unknown> | null = null;
 let prefetchCalls: { uri: string; from: string }[] = [];
 let prefetchGate: Promise<void> | null = null;
 const deleteMock = vi.fn().mockResolvedValue({});
+const retryMock = vi.fn().mockResolvedValue({});
+const mockMetadata: { role?: unknown } = {};
+
+vi.mock("@clerk/react", () => ({
+  useUser: () => ({ user: { publicMetadata: mockMetadata } }),
+}));
 let invalidateCalls: unknown[] = [];
 let listValue: unknown[] = [
   {
@@ -50,6 +56,16 @@ vi.mock("../../trpc", () => ({
           mutationKey: ["deleteScriptImport"],
           mutationFn: async (input: { importId: string }) => {
             deleteMock(input);
+            opts?.onSuccess?.();
+            return {};
+          },
+        }),
+      },
+      retryScriptImport: {
+        mutationOptions: (opts?: { onSuccess?: () => void }) => ({
+          mutationKey: ["retryScriptImport"],
+          mutationFn: async (input: { importId: string }) => {
+            retryMock(input);
             opts?.onSuccess?.();
             return {};
           },
@@ -100,6 +116,8 @@ describe("OngoingImportsSection", () => {
     invalidateCalls = [];
     capturedQueryOpts = null;
     deleteMock.mockClear();
+    retryMock.mockClear();
+    mockMetadata.role = undefined;
     listValue = [
       {
         id: PROCESSING_ID,
@@ -160,6 +178,46 @@ describe("OngoingImportsSection", () => {
     fireEvent.click(await screen.findByRole("button", { name: /Ongoing imports \(1\)/ }));
     expect(await screen.findByText("Error")).toBeTruthy();
     expect(screen.getByText("Processing timed out after 600s")).toBeTruthy();
+  });
+
+  it("shows a Retry button for admins on failed imports and calls the mutation", async () => {
+    mockMetadata.role = "admin";
+    listValue = [
+      {
+        id: ERROR_ID,
+        createdAt: new Date("2026-11-06T12:00:00Z"),
+        status: "error",
+        error: "Processing timed out after 600s",
+        progress: 100,
+        title: null,
+      },
+    ];
+    renderSection();
+    fireEvent.click(await screen.findByRole("button", { name: /Ongoing imports \(1\)/ }));
+    const retryBtn = await screen.findByRole("button", { name: "Retry" });
+    fireEvent.click(retryBtn);
+    await waitFor(() => expect(retryMock).toHaveBeenCalledWith({ importId: ERROR_ID }));
+    await waitFor(() => expect(invalidateCalls.length).toBeGreaterThan(0));
+  });
+
+  it("hides the Retry button for non-admins on failed imports", async () => {
+    mockMetadata.role = undefined; // regular user
+    listValue = [
+      {
+        id: ERROR_ID,
+        createdAt: new Date("2026-11-06T12:00:00Z"),
+        status: "error",
+        error: "boom",
+        progress: 100,
+        title: null,
+      },
+    ];
+    renderSection();
+    fireEvent.click(await screen.findByRole("button", { name: /Ongoing imports \(1\)/ }));
+    await screen.findByText("boom");
+    expect(screen.queryByRole("button", { name: "Retry" })).toBeNull();
+    // delete is still available
+    expect(screen.getByRole("button", { name: "Delete" })).toBeTruthy();
   });
 
   it("renders nothing when there are no ongoing imports", async () => {

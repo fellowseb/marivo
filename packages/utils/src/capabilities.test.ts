@@ -39,6 +39,10 @@ describe("hasCapability", () => {
     expect(hasCapability("collection-maintainer", "create_stage_plan")).toBe(true);
     expect(hasCapability("collection-maintainer", "edit_stage_plan")).toBe(true);
     expect(hasCapability("collection-maintainer", "delete_stage_plan")).toBe(true);
+    // retry_script_import is admin-only (admin bypasses via CAPABILITIES)
+    expect(hasCapability("admin", "retry_script_import")).toBe(true);
+    expect(hasCapability("collection-maintainer", "retry_script_import")).toBe(false);
+    expect(hasCapability(undefined, "retry_script_import")).toBe(false);
   });
 
   it("denies everything when there is no role", () => {

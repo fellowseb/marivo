@@ -57,6 +57,18 @@ class StorageClient:
             f.write(res.content)
         return local_path
 
+    def download_json_if_exists(self, s3_key):
+        """GET an object and parse it as JSON; returns None when the object
+        does not exist (404). Used to probe resumable partial results (#262)."""
+        url = self._presigned_url(s3_key, "download")
+        try:
+            res = self._request("GET", url)
+        except requests.HTTPError as err:
+            if err.response is not None and err.response.status_code == 404:
+                return None
+            raise
+        return res.json()
+
     def upload_result(self, bucket_name, local_path, s3_key):
         if bucket_name != IMPORTS_BUCKET:
             raise ValueError(f"unexpected bucket {bucket_name!r}")
