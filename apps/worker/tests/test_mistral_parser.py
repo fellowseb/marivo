@@ -350,3 +350,94 @@ def test_parse_script_resumes_from_completed_chunks(monkeypatch, tmp_path):
     assert progress_calls == [2 / 3, 1.0]
     # csv accumulates reused + new chunks
     assert result_csv == "csv-1csv-newcsv-new" or "csv-1" in result_csv
+
+
+def _sdk_error(status, body="", headers=None):
+    import httpx
+    from mistralai.client import errors as mistral_errors
+
+    req = httpx.Request("POST", "http://api.test/v1/chat/completions")
+    resp = httpx.Response(status, headers=headers or {}, text=body, request=req)
+    return mistral_errors.SDKError("API error occurred", resp)
+
+
+def test_520_and_529_are_transient():
+    for status in (520, 529, 429, 503):
+        assert mistral_parser.is_transient_error(_sdk_error(status)) is True
+    assert mistral_parser.is_transient_error(_sdk_error(400)) is False
+
+
+def test_retry_after_from_body_and_header():
+    import json
+
+    body = json.dumps({"retry_after": 60, "error_name": "unknown_origin_error"})
+    exc = _sdk_error(520, body=body)
+    assert mistral_parser._retry_after_seconds(exc) == 60.0
+    exc_hdr = _sdk_error(429, headers={"retry-after": "30"})
+    assert mistral_parser._retry_after_seconds(exc_hdr) == 30.0
+    assert mistral_parser._retry_after_seconds(_sdk_error(500)) == 0.0
+
+
+def test_ratelimit_headers_in_describe_error():
+    exc = _sdk_error(
+        429,
+        body='{"retry_after": 12}',
+        headers={
+            "x-ratelimit-remaining-requests": "0",
+            "x-ratelimit-reset-requests": "12s",
+            "x-ratelimit-remaining-tokens": "0",
+            "x-ratelimit-reset-tokens": "12s",
+        },
+    )
+    msg = mistral_parser.describe_error(exc)
+    assert "rate limit" in msg
+    assert "req remaining=0" in msg and "tok remaining=0" in msg
+    # non-API errors pass through unchanged
+    assert mistral_parser.describe_error(ValueError("boom")) == "boom"
+
+
+def test_complete_chunk_retries_520_with_retry_after_backoff(monkeypatch, tmp_path):
+    parser, _, client = build_parser(monkeypatch)
+    exc = _sdk_error(520, body='{"retry_after": 60}')
+    ok = MagicMock()
+    ok.choices = [MagicMock()]
+    ok.choices[0].message.content = "```metadata\\n{}\\n```\\n```csv\\nline\\n```"
+
+    sleeps = []
+    monkeypatch.setattr(mistral_parser.time, "sleep", lambda s: sleeps.append(s))
+    with (
+        patch.object(client.chat, "complete", side_effect=[exc, ok]) as complete,
+        patch.object(parser, "_extract_blocks", return_value=({}, "csv")),
+        patch.object(parser, "_validate_metadata"),
+        patch.object(parser, "_validate_csv"),
+    ):
+        parser._complete_chunk("prompt", 1, 1)
+    assert complete.call_count == 2
+    assert sleeps == [60.0]  # retry_after honored (capped at MAX_RETRY_SLEEP_SECONDS)
+
+
+def test_parse_script_passes_max_chunk_tokens(monkeypatch, tmp_path):
+    prompt = tmp_path / "prompt.md"
+    prompt.write_text("{script_text}|{chunk_num}|{chunk_num_total}|{metadata}|{theatrical_genres}|{theatrical_periods}")
+    parser, _, client = build_parser(monkeypatch)
+    parser.prompt_path = str(prompt)
+
+    response = MagicMock()
+    response.choices = [MagicMock()]
+    response.choices[0].message.content = "```metadata\\n{...}\\n```\\n```csv\\nline\\n```"
+
+    captured = {}
+
+    def fake_split(text, max_chunk_tokens=1000):
+        captured["max_chunk_tokens"] = max_chunk_tokens
+        return [text]
+
+    with (
+        patch.object(client.chat, "complete", return_value=response),
+        patch.object(parser, "_extract_blocks", return_value=({"characters": []}, "csv")),
+        patch.object(parser, "_validate_metadata"),
+        patch.object(parser, "_validate_csv"),
+        patch.object(mistral_parser, "split_script_strategically", side_effect=fake_split),
+    ):
+        parser.parse_script("text", "g", "p", max_chunk_tokens=250)
+    assert captured["max_chunk_tokens"] == 250
