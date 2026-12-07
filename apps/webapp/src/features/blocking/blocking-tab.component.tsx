@@ -322,11 +322,20 @@ function BlockingTab() {
     }
     if (targetTop === null) {
       // align on the first row of the cue line's TEXT (not the character row),
-      // vertically centered on that row
+      // vertically centered on that row. Measure the first TEXT node's first
+      // character via a TreeWalker: selectNodeContents + setEnd(el, 1) would
+      // select the first child NODE (a whole multi-row text node on long
+      // lines), whose rect center lands in the middle of the cue line.
       const textEl = el.querySelector<HTMLElement>('[class*="repliqueText"]') ?? el;
       const range = document.createRange();
-      range.selectNodeContents(textEl);
-      range.setEnd(range.startContainer, range.startOffset + 1); // first char = first row
+      const walker = document.createTreeWalker(textEl, NodeFilter.SHOW_TEXT);
+      const firstText = walker.nextNode();
+      if (firstText) {
+        range.setStart(firstText, 0);
+        range.setEnd(firstText, Math.min(1, firstText.textContent?.length ?? 1));
+      } else {
+        range.selectNodeContents(textEl);
+      }
       const rowRect =
         typeof range.getBoundingClientRect === "function" ? range.getBoundingClientRect() : null;
       if (rowRect && rowRect.height > 0) {
