@@ -245,3 +245,15 @@
 .skipForward {
   mask-image: url("/src/assets/icons/skip-forward.svg");
 }
+
+.palette {
+  mask-image: url("/src/assets/icons/palette.svg");
+}
+
+.translate {
+  mask-image: url("/src/assets/icons/translate-01.svg");
+}
+
+.keyboard {
+  mask-image: url("/src/assets/icons/keyboard-02.svg");
+}

@@ -42,21 +42,21 @@ export function UserAccountPage() {
         <UserProfile.Page
           label={t("themePage")}
           url="theme"
-          labelIcon={<Icon value="settings" size="small" mode="primary" />}
+          labelIcon={<Icon value="palette" size="small" mode="primary" />}
         >
           <ThemeSwitcher />
         </UserProfile.Page>
         <UserProfile.Page
           label={t("languagePage")}
           url="language"
-          labelIcon={<Icon value="settings" size="small" mode="primary" />}
+          labelIcon={<Icon value="translate" size="small" mode="primary" />}
         >
           <LanguageSwitcher />
         </UserProfile.Page>
         <UserProfile.Page
           label={t("shortcutsPage")}
           url="shortcuts"
-          labelIcon={<Icon value="settings" size="small" mode="primary" />}
+          labelIcon={<Icon value="keyboard" size="small" mode="primary" />}
         >
           <ShortcutsSettings />
         </UserProfile.Page>
