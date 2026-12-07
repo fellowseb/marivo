@@ -63,6 +63,10 @@ function ScriptLine(props: ScriptLineProps) {
   const [isEditing, setIsEditing] = useState(false);
   const [offset, setOffset] = useState<number | undefined>();
 
+  // restore the caret to `offset` after a keyup while editing, and reset
+  // `offset` when editing stops. Deps are required: without them the effect
+  // re-ran after every render and its setOffset could nest updates until
+  // React aborted with "Maximum update depth exceeded" (#272)
   useLayoutEffect(() => {
     if (!isEditing) {
       setOffset(undefined);
@@ -81,7 +85,7 @@ function ScriptLine(props: ScriptLineProps) {
         }
       }
     }
-  });
+  }, [isEditing, offset]);
 
   const handleLineFocus = () => {
     if (isEditable) {
