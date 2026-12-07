@@ -18,6 +18,7 @@ export const CAPABILITIES = [
   "create_stage_plan",
   "edit_stage_plan",
   "delete_stage_plan",
+  "retry_script_import",
 ] as const;
 export type Capability = (typeof CAPABILITIES)[number];
 

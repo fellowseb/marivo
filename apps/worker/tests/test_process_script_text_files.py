@@ -32,6 +32,7 @@ def mocks():
             {"periods": ["ancient_greek"]},
         ]
         storage = storage_cls.return_value
+        storage.download_json_if_exists.return_value = None  # no partials by default
 
         def fake_download(bucket, key, dest):
             with open(dest, "w", encoding="utf-8") as f:
@@ -157,3 +158,50 @@ def test_temp_dir_is_cleaned_up_on_failure(mocks):
 
     assert created, "expected a temp dir to have been created"
     assert not os.path.exists(created[0])
+
+
+def test_parse_saves_partial_result_per_chunk(mocks):
+    trpc, storage, parser = mocks
+
+    def fake_parse(script_text, genres, periods, progress_cb=None, completed_chunks=None, on_chunk_done=None):
+        assert completed_chunks == {}
+        on_chunk_done(1, {"title": "A play", "characters": []}, "csv-1")
+        progress_cb(0.5)
+        on_chunk_done(2, {"title": "A play", "characters": []}, "csv-2")
+        progress_cb(1.0)
+        return {"title": "A play"}, "csv-1\ncsv-2"
+
+    parser.parse_script.side_effect = fake_parse
+    pstf.process_script_text_files(make_job())
+
+    partial_uploads = [
+        c.args[2] for c in storage.upload_result.call_args_list if "partial" in c.args[2]
+    ]
+    assert partial_uploads == [
+        os.path.join("imp-1", "partial", "chunk-0001.json"),
+        os.path.join("imp-1", "partial", "chunk-0002.json"),
+    ]
+
+
+def test_resume_loads_partials_and_skips_completed_chunks(mocks):
+    trpc, storage, parser = mocks
+    # pretend the script splits into 2 chunks so both partials are probed
+    with patch.object(pstf, "split_script_strategically", return_value=["c1", "c2"]):
+        storage.download_json_if_exists.side_effect = [
+            {"chunk": 1, "metadata": {"title": "A play", "characters": []}, "csv_data": "csv-1"},
+            None,  # chunk 2 missing (404)
+        ]
+
+        seen = {}
+
+        def fake_parse(script_text, genres, periods, progress_cb=None, completed_chunks=None, on_chunk_done=None):
+            seen["completed"] = completed_chunks
+            progress_cb(1.0)  # only chunk 2 remains -> global fraction 1.0 at the end
+            return {"title": "A play"}, "csv-1\ncsv-2"
+
+        parser.parse_script.side_effect = fake_parse
+        pstf.process_script_text_files(make_job())
+
+    # both partials were probed; the completed one was passed to the parser
+    assert storage.download_json_if_exists.call_count == 2
+    assert seen["completed"] == {1: ({"title": "A play", "characters": []}, "csv-1")}

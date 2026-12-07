@@ -35,6 +35,10 @@ import {
 import { GetAllScriptImportsUseCaseOutputSchema } from "./get-all-script-imports.use-case.ts";
 import { DeleteScriptImportUseCaseInputSchema } from "./delete-script-import.use-case.ts";
 import {
+  RetryScriptImportUseCaseInputSchema,
+  RetryScriptImportUseCaseOutputSchema,
+} from "./retry-script-import.use-case.ts";
+import {
   SetParticipantRoleUseCaseInputSchema,
   SetParticipantRoleUseCaseOutputSchema,
 } from "./set-participant-role.use-case.ts";
@@ -130,4 +134,8 @@ export default router({
   deleteScriptImport: publicProcedure
     .input(DeleteScriptImportUseCaseInputSchema)
     .mutation(handleUseCase(providers.DeleteScriptImportUseCase)),
+  retryScriptImport: publicProcedure
+    .input(RetryScriptImportUseCaseInputSchema)
+    .output(RetryScriptImportUseCaseOutputSchema)
+    .mutation(handleUseCase(providers.RetryScriptImportUseCase)),
 });

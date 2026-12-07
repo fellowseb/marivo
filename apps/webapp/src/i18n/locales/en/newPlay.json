@@ -48,7 +48,8 @@
       "done": "Done",
       "error": "Error"
     },
-    "statusWithProgress": "{{status}} · {{progress}}%"
+    "statusWithProgress": "{{status}} · {{progress}}%",
+    "retry": "Retry"
   },
   "nameStep": {
     "defaultSource": "Create from an external source",

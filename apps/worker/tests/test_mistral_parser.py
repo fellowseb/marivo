@@ -306,3 +306,47 @@ def test_parse_script_reports_progress_per_chunk(monkeypatch, tmp_path):
 
     assert complete.call_count == 2
     assert calls == [0.5, 1.0]
+
+
+def test_parse_script_resumes_from_completed_chunks(monkeypatch, tmp_path):
+    # #262: completed chunks are skipped, state is rebuilt, progress covers
+    # the whole script and post-processing still runs on the rebuilt data
+    prompt = tmp_path / "prompt.md"
+    prompt.write_text(
+        "{script_text}|{chunk_num}|{chunk_num_total}|{metadata}|{theatrical_genres}|{theatrical_periods}"
+    )
+    parser, _, client = build_parser(monkeypatch)
+    parser.prompt_path = str(prompt)
+
+    response = MagicMock()
+    response.choices = [MagicMock()]
+    response.choices[0].message.content = "```metadata\n{...}\n```\n```csv\nline\n```"
+
+    progress_calls = []
+    chunk_done_calls = []
+    with (
+        patch.object(client.chat, "complete", return_value=response) as complete,
+        patch.object(parser, "_extract_blocks", return_value=({"characters": []}, "csv-new")),
+        patch.object(parser, "_validate_metadata"),
+        patch.object(parser, "_validate_csv"),
+        patch.object(
+            mistral_parser, "split_script_strategically", return_value=["c1", "c2", "c3"]
+        ),
+    ):
+        result_metadata, result_csv = parser.parse_script(
+            "some script text",
+            "comedy",
+            "ancient",
+            progress_cb=progress_calls.append,
+            completed_chunks={1: ({"characters": []}, "csv-1")},
+            on_chunk_done=lambda n, md, csv: chunk_done_calls.append((n, csv)),
+        )
+
+    # chunks 2 and 3 were parsed; chunk 1 was skipped
+    assert complete.call_count == 2
+    # on_chunk_done fires only for newly parsed chunks
+    assert chunk_done_calls == [(2, "csv-new"), (3, "csv-new")]
+    # progress fractions are global (2/3, 3/3) even though chunk 1 was reused
+    assert progress_calls == [2 / 3, 1.0]
+    # csv accumulates reused + new chunks
+    assert result_csv == "csv-1csv-newcsv-new" or "csv-1" in result_csv

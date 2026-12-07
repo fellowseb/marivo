@@ -249,17 +249,35 @@ class MistralParser:
         theatrical_genres,
         theatrical_periods,
         progress_cb=None,
+        completed_chunks=None,
+        on_chunk_done=None,
     ):
         """Parse the script; progress_cb(fraction 0..1) is called after each
-        chunk so the caller can report a live progress percent."""
+        chunk so the caller can report a live progress percent.
+
+        Resumable (#262): `completed_chunks` maps chunk number (1-based) to a
+        previously saved (metadata, csv_data) tuple; those chunks are skipped
+        and the parser state is rebuilt from them. `on_chunk_done(chunk_num,
+        metadata, csv_data)` is called after each newly parsed chunk so the
+        caller can persist a partial result."""
         if not script_text or not script_text.strip():
             raise ParseError("script text is empty")
         try:
             prompt = self._load_prompt()
             chunks = list(split_script_strategically(script_text))
+            total = len(chunks)
+            completed_chunks = completed_chunks or {}
+            # rebuild parser state from completed chunks (metadata of chunk N
+            # feeds the prompt of chunk N+1)
             all_csv_data = ""
             all_metadata: dict = {}
-            for chunk_count, chunk in enumerate(chunks, start=1):
+            for n in sorted(completed_chunks):
+                md, csv = completed_chunks[n]
+                all_csv_data += csv
+                all_metadata = md
+            start = (max(completed_chunks) + 1) if completed_chunks else 1
+            for chunk_count in range(start, total + 1):
+                chunk = chunks[chunk_count - 1]
                 response = self._complete_chunk(
                     prompt.format(
                         script_text=chunk,
@@ -298,8 +316,10 @@ class MistralParser:
 
                 all_csv_data += csv_data
                 all_metadata = metadata
+                if on_chunk_done is not None:
+                    on_chunk_done(chunk_count, metadata, csv_data)
                 if progress_cb is not None:
-                    progress_cb(chunk_count / len(chunks))
+                    progress_cb(chunk_count / total)
 
             all_csv_data = all_csv_data.replace('|""|', "||")
             all_csv_data = all_csv_data.replace('""', '"')

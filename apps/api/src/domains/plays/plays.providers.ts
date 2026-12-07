@@ -23,6 +23,7 @@ import CreatePlayFromImportUseCase from "./create-play-from-import.use-case.ts";
 import CreatePlayFromCollectionUseCase from "./create-play-from-collection.use-case.ts";
 import { GetAllScriptImportsUseCase } from "./get-all-script-imports.use-case.ts";
 import { DeleteScriptImportUseCase } from "./delete-script-import.use-case.ts";
+import { RetryScriptImportUseCase } from "./retry-script-import.use-case.ts";
 import { SetParticipantRoleUseCase } from "./set-participant-role.use-case.ts";
 import {
   AddPlayRoleUseCase,
@@ -259,4 +260,15 @@ export const providers = {
       return new DeleteScriptImportUseCase(userContextService, scriptImportsRepository);
     },
   } as Provider<DeleteScriptImportUseCase>,
+  RetryScriptImportUseCase: {
+    instantiate({ req, sql }) {
+      const userContextService = new UserContextService(req);
+      const scriptImportsRepository = new ScriptImportsRepository(sql, userContextService);
+      return new RetryScriptImportUseCase(
+        userContextService,
+        scriptImportsRepository,
+        getMessageBroker(),
+      );
+    },
+  } as Provider<RetryScriptImportUseCase>,
 };

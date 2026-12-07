@@ -6,7 +6,7 @@ import tempfile
 from bullmq import Job
 from dotenv import load_dotenv
 
-from mistral_parser import MistralParser
+from mistral_parser import MistralParser, split_script_strategically
 from storage_client import StorageClient
 from trpc_client import TRPCClient
 
@@ -37,6 +37,21 @@ def _report_failure(client: TRPCClient, import_id: str, error: str) -> None:
         logger.exception(
             "could not report import failure to the API", extra={"import_id": import_id}
         )
+
+
+def _partial_key(import_id: str, chunk_num: int) -> str:
+    return os.path.join(import_id, "partial", f"chunk-{chunk_num:04d}.json")
+
+
+def _load_completed_chunks(storage: StorageClient, import_id: str, total: int) -> dict:
+    """Probe saved partial chunk results (404 = chunk not done); returns
+    {chunk_num: (metadata, csv_data)} for resuming the parse (#262)."""
+    completed = {}
+    for n in range(1, total + 1):
+        data = storage.download_json_if_exists(_partial_key(import_id, n))
+        if data is not None:
+            completed[n] = (data["metadata"], data["csv_data"])
+    return completed
 
 
 def _report_progress(client: TRPCClient, import_id: str, progress: int) -> None:
@@ -96,9 +111,32 @@ def process_script_text_files(job: Job) -> None:
             theatrical_periods = ", ".join(theatrical_periods_response["periods"])
             _report_progress(client, import_id, 45)
 
-            # LLM parsing is the long pole: 45% -> 85%
+            # LLM parsing is the long pole: 45% -> 85%. Resumable: partial
+            # chunk results saved under <importId>/partial/ are reused (#262).
+            total_chunks = len(list(split_script_strategically(script_text)))
+            completed = _load_completed_chunks(storage, import_id, total_chunks)
+            if completed:
+                log.info(
+                    "resuming parse from partial chunk results",
+                    extra={"completed_chunks": sorted(completed)},
+                )
+
+            def on_chunk_done(chunk_num, chunk_metadata, chunk_csv):
+                payload = json.dumps(
+                    {"chunk": chunk_num, "metadata": chunk_metadata, "csv_data": chunk_csv}
+                )
+                local = os.path.join(temp_dir, f"partial-{chunk_num:04d}.json")
+                with open(local, "w", encoding="utf-8") as f:
+                    f.write(payload)
+                storage.upload_result("marivo-imports", local, _partial_key(import_id, chunk_num))
+
             metadata, csv_data = parser.parse_script(
-                script_text, theatrical_genres, theatrical_periods, progress_cb=lambda p: _report_progress(client, import_id, 45 + round(40 * p))
+                script_text,
+                theatrical_genres,
+                theatrical_periods,
+                progress_cb=lambda p: _report_progress(client, import_id, 45 + round(40 * p)),
+                completed_chunks=completed,
+                on_chunk_done=on_chunk_done,
             )
             _report_progress(client, import_id, 85)
             result_lines_csv_local = os.path.join(temp_dir, "result-lines.csv")

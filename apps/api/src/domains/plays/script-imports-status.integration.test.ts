@@ -37,10 +37,11 @@ describe("script imports failure & progress (integration with real Postgres)", (
     await teardownTestDatabase();
   });
 
-  it("setScriptImportFailure stores the error message (not a boolean) and progress 100", async () => {
+  it("setScriptImportFailure stores the error message (not a boolean) and keeps progress", async () => {
     const ctx = userContext(userId);
     const repo = new ScriptImportsRepository(sql, ctx);
 
+    await repo.setScriptImportProgress({ importId, progress: 37 });
     await repo.setScriptImportFailure({ importId, error: "LLM request failed badly" });
 
     const status = await repo.getScriptImportStatus(importId);
@@ -50,7 +51,8 @@ describe("script imports failure & progress (integration with real Postgres)", (
     if (imp.status === "error") {
       // regression: this used to store the string "true" (boolean coerced by PG)
       expect(imp.error).toBe("LLM request failed badly");
-      expect(imp.progress).toBe(100);
+      // progress is kept as "where it stopped" so a retry can resume (#262)
+      expect(imp.progress).toBe(37);
     }
   });
 
@@ -74,6 +76,45 @@ describe("script imports failure & progress (integration with real Postgres)", (
     if (found && found.status !== "reviewing") {
       expect(found.progress).toBe(42);
     }
+  });
+
+  it("resetImportForRetry only transitions error rows, keeps progress, clears the error", async () => {
+    const ctx = userContext(userId);
+    const repo = new ScriptImportsRepository(sql, ctx);
+    // dedicated row: other tests in this file mutate the shared one
+    const retryableId = "10000000-0000-4000-8000-0000000000dd";
+    await sql`
+      INSERT INTO script_imports (id, status, files, user_id)
+      VALUES (${retryableId}, 'processing_files', '{}'::jsonb, ${userId})
+    `;
+
+    // not retryable while processing
+    const notRetryable = await repo.resetImportForRetry({ importId: retryableId });
+    expect(notRetryable.isFailure()).toBe(true);
+
+    // fail it first, with a progress value
+    await repo.setScriptImportProgress({ importId: retryableId, progress: 63 });
+    await repo.setScriptImportFailure({
+      importId: retryableId,
+      error: "Processing timed out after 600s",
+    });
+
+    const reset = await repo.resetImportForRetry({ importId: retryableId });
+    expect(reset.isOk()).toBe(true);
+
+    const status = await repo.getScriptImportStatus(retryableId);
+    const imp = status.dataOrThrow();
+    expect(imp.status).toBe("processing_files");
+    if (imp.status !== "reviewing") {
+      expect(imp.error).toBeNull();
+      expect(imp.progress).toBe(63); // kept: the worker resumes from here
+    }
+
+    // unknown import -> not found
+    const missing = await repo.resetImportForRetry({
+      importId: "10000000-0000-4000-8000-0000000000ff",
+    });
+    expect(missing.isFailure()).toBe(true);
   });
 
   it("setScriptImportProgress fails for an unknown import", async () => {

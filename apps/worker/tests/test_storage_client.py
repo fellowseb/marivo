@@ -93,3 +93,23 @@ def requests_connection_error():
     import requests
 
     return requests.ConnectionError("boom")
+
+
+def test_download_json_if_exists_returns_none_on_404():
+    from storage_client import StorageClient
+    import requests as rq
+
+    trpc = MagicMock()
+    trpc.query.return_value = {"url": "http://storage/signed"}
+    client = StorageClient(trpc)
+
+    err = rq.HTTPError("404")
+    err.response = MagicMock(status_code=404)
+    with patch("storage_client.requests.request", side_effect=err):
+        assert client.download_json_if_exists("imp-1/partial/chunk-0001.json") is None
+
+    ok = MagicMock(status_code=200)
+    ok.json.return_value = {"chunk": 1}
+    ok.raise_for_status = lambda: None
+    with patch("storage_client.requests.request", return_value=ok):
+        assert client.download_json_if_exists("imp-1/partial/chunk-0001.json") == {"chunk": 1}

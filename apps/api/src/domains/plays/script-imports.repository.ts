@@ -17,6 +17,12 @@ export class ScriptImportNotFound extends AppError {
   }
 }
 
+export class ScriptImportNotRetryable extends AppError {
+  constructor() {
+    super("Only failed (error) imports can be retried", "BAD_REQUEST");
+  }
+}
+
 interface GetScriptImportsRecordValues {
   id: string;
   created_at: Date;
@@ -355,7 +361,7 @@ export class ScriptImportsRepository extends UserRepositoryBase {
   async setScriptImportFailure(params: { importId: string; error: string }): Promise<void> {
     await this.sql`
       UPDATE script_imports
-        SET status = 'error'::script_import_status_enum, error = ${params.error}, progress = 100
+        SET status = 'error'::script_import_status_enum, error = ${params.error}
         WHERE id = ${params.importId};
       `;
   }
@@ -373,6 +379,34 @@ export class ScriptImportsRepository extends UserRepositoryBase {
       `;
     if (records.length === 0) {
       return Result.failure(new ScriptImportNotFound());
+    }
+    return Result.ok(undefined);
+  }
+
+  /**
+   * Reset a failed import to processing_files so its job can be re-enqueued.
+   * Only error rows are retryable; the progress column is kept so the worker
+   * resumes where it left off (#262).
+   */
+  async resetImportForRetry(params: {
+    importId: string;
+  }): Promise<Result<undefined, ScriptImportNotFound | ScriptImportNotRetryable>> {
+    const records = await this.sql<{ id: string }[]>`
+      UPDATE script_imports
+        SET status = 'processing_files'::script_import_status_enum,
+            error = NULL
+        WHERE id = ${params.importId}
+          AND status = 'error'::script_import_status_enum
+        RETURNING id;
+      `;
+    if (records.length === 0) {
+      const [existing] = await this.sql<{ id: string }[]>`
+        SELECT id FROM script_imports WHERE id = ${params.importId};
+      `;
+      if (!existing) {
+        return Result.failure(new ScriptImportNotFound());
+      }
+      return Result.failure(new ScriptImportNotRetryable());
     }
     return Result.ok(undefined);
   }

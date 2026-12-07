@@ -2,6 +2,8 @@ import { useState } from "react";
 import { useNavigate } from "react-router";
 import { useTranslation } from "react-i18next";
 import type { TFunction } from "i18next";
+import { useUser } from "@clerk/react";
+import { hasCapability, parseRole } from "@marivo/utils";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTRPC } from "../../trpc";
 import Button from "../../components/button.component";
@@ -57,20 +59,30 @@ function OngoingImportItem({ imp }: { imp: ScriptImport }) {
   const queryClient = useQueryClient();
   const navigate = useNavigate();
   const { t, i18n } = useTranslation("newPlay");
+  const { user } = useUser();
+  const canRetryImport = hasCapability(
+    parseRole((user?.publicMetadata as { role?: unknown } | undefined)?.role),
+    "retry_script_import",
+  );
   const [resuming, setResuming] = useState(false);
   const isReviewing = imp.status === "reviewing";
+  const isError = imp.status === "error";
   const statusVariant = getStatusVariant(imp.status);
   const statusLabel = getStatusLabel(t, imp.status);
   const showProgress = imp.status === "uploading_files" || imp.status === "processing_files";
 
+  const invalidateImports = () => {
+    queryClient.invalidateQueries({
+      queryKey: trpc.plays.allScriptImports.queryKey(),
+    });
+  };
   const deleteMutation = useMutation(
-    trpc.plays.deleteScriptImport.mutationOptions({
-      onSuccess: () => {
-        queryClient.invalidateQueries({
-          queryKey: trpc.plays.allScriptImports.queryKey(),
-        });
-      },
-    }),
+    trpc.plays.deleteScriptImport.mutationOptions({ onSuccess: invalidateImports }),
+  );
+  // admin-only: re-enqueue the failed import's job; the worker resumes from
+  // the partial chunk results (#262)
+  const retryMutation = useMutation(
+    trpc.plays.retryScriptImport.mutationOptions({ onSuccess: invalidateImports }),
   );
 
   // On Resume: disable the button with a waiting icon, prefetch the script
@@ -132,6 +144,15 @@ function OngoingImportItem({ imp }: { imp: ScriptImport }) {
         >
           {t("ongoingImports.resume")}
         </Button>
+        {isError && canRetryImport ? (
+          <Button
+            icon={retryMutation.isPending ? "animatedWaiting" : "redo"}
+            disabled={retryMutation.isPending}
+            onClick={() => retryMutation.mutate({ importId: imp.id })}
+          >
+            {t("ongoingImports.retry")}
+          </Button>
+        ) : null}
         <Button
           icon={deleteMutation.isPending ? "animatedWaiting" : "delete"}
           disabled={deleteMutation.isPending}
