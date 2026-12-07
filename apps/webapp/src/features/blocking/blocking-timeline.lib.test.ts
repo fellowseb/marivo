@@ -996,25 +996,40 @@ describe("timestampForLine (#251)", () => {
 });
 
 describe("wordBoundaryMs (#69)", () => {
-  // 4 words, 4s cue starting at 1000ms: word i spans [1000 + i*1000, ...)
-  const cue = { startMs: 1000, durationMs: 4000 };
-  const text = "un deux trois quatre"; // 4 words
+  // line A: 4 words, [1000, 5000); gap; line B: 2 words, [6000, 10000)
+  const cues = [
+    { startMs: 1000, durationMs: 4000, text: "un deux trois quatre" },
+    { startMs: 6000, durationMs: 4000, text: "cinq six" },
+  ];
 
-  it("next word steps to the following word start", () => {
-    expect(wordBoundaryMs(cue, text, 1000, "next")).toBe(2000); // at word 0 start -> word 1
-    expect(wordBoundaryMs(cue, text, 2500, "next")).toBe(3000); // mid word 1 -> word 2
-    expect(wordBoundaryMs(cue, text, 4999, "next")).toBe(5000); // last word -> cue end
+  it("next steps through word starts, mid-word included", () => {
+    expect(wordBoundaryMs(cues, 1000, "next")).toBe(2000); // at word 0 start -> word 1
+    expect(wordBoundaryMs(cues, 2500, "next")).toBe(3000); // mid word 1 -> word 2
+    expect(wordBoundaryMs(cues, 4999, "next")).toBe(6000); // last word of A -> first word of B
   });
 
-  it("previous word goes to the current word start when mid-word, else the previous one", () => {
-    expect(wordBoundaryMs(cue, text, 2500, "previous")).toBe(2000); // mid word 1 -> word 1 start
-    expect(wordBoundaryMs(cue, text, 2000, "previous")).toBe(1000); // at word 1 start -> word 0
-    expect(wordBoundaryMs(cue, text, 1000, "previous")).toBe(1000); // first word -> stays
+  it("previous goes to the current word start when mid-word, else the previous word", () => {
+    expect(wordBoundaryMs(cues, 2500, "previous")).toBe(2000); // mid word 1 -> its start
+    expect(wordBoundaryMs(cues, 2000, "previous")).toBe(1000); // at word 1 start -> word 0
   });
 
-  it("returns null outside the cue or without words", () => {
-    expect(wordBoundaryMs(cue, text, 500, "next")).toBeNull();
-    expect(wordBoundaryMs(cue, "— … ,", 1500, "next")).toBeNull(); // no real words
-    expect(wordBoundaryMs({ startMs: 0, durationMs: 0 }, text, 0, "next")).toBeNull();
+  it("crosses line boundaries backwards and forwards", () => {
+    expect(wordBoundaryMs(cues, 6000, "previous")).toBe(4000); // first word of B -> last word of A
+    expect(wordBoundaryMs(cues, 9999, "next")).toBeNull(); // last word of the last line: nowhere
+    expect(wordBoundaryMs(cues, 500, "next")).toBe(1000); // before the first line -> first word
+    expect(wordBoundaryMs(cues, 500, "previous")).toBeNull(); // nowhere before
+  });
+
+  it("treats an inter-line gap as the end of the previous cue", () => {
+    expect(wordBoundaryMs(cues, 5500, "next")).toBe(6000); // gap -> first word of B
+    expect(wordBoundaryMs(cues, 5500, "previous")).toBe(4000); // gap -> last word of A
+  });
+
+  it("returns null when there are no readable cues", () => {
+    expect(wordBoundaryMs([], 1000, "next")).toBeNull();
+    expect(
+      wordBoundaryMs([{ startMs: 0, durationMs: 1000, text: "— … ," }], 500, "next"),
+    ).toBeNull();
+    expect(wordBoundaryMs([{ startMs: 0, durationMs: 0, text: "un deux" }], 0, "next")).toBeNull();
   });
 });

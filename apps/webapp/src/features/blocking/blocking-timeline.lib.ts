@@ -149,32 +149,56 @@ export function currentLineAudioCue(
 }
 
 /**
- * Word-boundary seeking within a line audio cue (#69): the timestamp of the
- * previous/next word start relative to the playhead, or null when there is no
- * readable line at the playhead. Word i of W spans progress [i/W, (i+1)/W);
- * "previous" goes to the current word's start when mid-word, else to the
- * previous word's start; "next" goes to the next word's start.
+ * Word-boundary seeking across the line audio cues (#69): the timestamp of
+ * the next/previous word start relative to the playhead, or null when there
+ * is nowhere to go. Word i of W words spans progress [i/W, (i+1)/W) of its
+ * cue, so its start is startMs + i/W * durationMs. Navigation crosses line
+ * boundaries: at the last word of a line, "next" goes to the first word of
+ * the next line; at the first word, "previous" goes to the last word of the
+ * previous line. In an inter-line gap the position counts as the end of the
+ * last cue before the playhead.
  */
+export interface WordNavCue {
+  startMs: number;
+  durationMs: number;
+  text: string;
+}
+
 export function wordBoundaryMs(
-  cue: { startMs: number; durationMs: number },
-  text: string,
+  cues: WordNavCue[],
   playheadMs: number,
   direction: "previous" | "next",
 ): number | null {
-  const words = readWordCount(text);
-  if (words === 0 || cue.durationMs <= 0) return null;
-  const progress = lineReadProgress(playheadMs, cue);
-  if (progress === null) return null;
-  const x = progress * words;
-  const current = Math.min(words - 1, Math.max(0, Math.ceil(x) - 1));
-  let target: number;
+  const sorted = cues
+    .filter((c) => c.durationMs > 0 && readWordCount(c.text) > 0)
+    .sort((a, b) => a.startMs - b.startMs);
+  if (sorted.length === 0) return null;
+  const wordStarts = (c: WordNavCue): number[] => {
+    const w = readWordCount(c.text);
+    return Array.from({ length: w }, (_, i) => c.startMs + (i / w) * c.durationMs);
+  };
+  const containing = sorted.findIndex(
+    (c) => playheadMs >= c.startMs && playheadMs < c.startMs + c.durationMs,
+  );
   if (direction === "next") {
-    target = Math.min(words, current + 1);
-  } else {
-    target = x - current > 1e-6 ? current : Math.max(0, current - 1);
+    for (let j = Math.max(0, containing); j < sorted.length; j++) {
+      const start = wordStarts(sorted[j]).find((ws) => ws > playheadMs + 1);
+      if (start !== undefined) return Math.round(start);
+    }
+    return null;
   }
-  const clamped = Math.min(1, Math.max(0, target / words));
-  return Math.round(cue.startMs + clamped * cue.durationMs);
+  // previous: walk cues backwards from the containing one (or the last cue
+  // that ended before the playhead when in a gap)
+  let from = containing;
+  if (from < 0) {
+    from = sorted.reduce((acc, c, i) => (c.startMs + c.durationMs <= playheadMs ? i : acc), -1);
+  }
+  for (let j = from; j >= 0; j--) {
+    const starts = wordStarts(sorted[j]);
+    const prev = [...starts].reverse().find((ws) => ws < playheadMs - 1);
+    if (prev !== undefined) return Math.round(prev);
+  }
+  return null;
 }
 
 /** Duration estimate of a line from its word count (WPM-based). */

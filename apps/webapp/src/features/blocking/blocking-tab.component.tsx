@@ -222,6 +222,19 @@ function BlockingTab() {
     () => lines.find((l) => l.id === currentLineId)?.text ?? "",
     [lines, currentLineId],
   );
+  // line audio cues with their text, for word-by-word keyboard seeking (#69)
+  const wordNavCues = useMemo(
+    () =>
+      tracks
+        .filter((t) => t.kind === "lineAudio")
+        .flatMap((t) => t.cues)
+        .map((c) => ({
+          startMs: c.startMs,
+          durationMs: c.durationMs,
+          text: lines.find((l) => l.id === c.data?.lineId)?.text ?? "",
+        })),
+    [tracks, lines],
+  );
   // vertical center (content-space) of the current row: the current word's
   // row while a word is being read, else the first text row of the cue line
   const [markerTop, setMarkerTop] = useState<number | null>(null);
@@ -502,8 +515,7 @@ function BlockingTab() {
   const shortcutDispatchRef = useRef<Record<ShortcutAction, () => void> | null>(null);
   useEffect(() => {
     const seekWord = (direction: "previous" | "next") => {
-      if (!currentCue) return;
-      const target = wordBoundaryMs(currentCue, currentLineText, playheadMs, direction);
+      const target = wordBoundaryMs(wordNavCues, playheadMs, direction);
       if (target === null) return;
       handleSeek(target);
     };
