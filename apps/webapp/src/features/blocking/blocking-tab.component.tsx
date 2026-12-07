@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useScriptContext } from "../script/script.context";
-import { getLineContentForDisplayWithInfo } from "../script/script.utils";
+import { currentReadWordIndex, getLineContentForDisplayWithInfo } from "../script/script.utils";
 import { usePlayContext } from "../play-admin/play.context";
 import BlockingScriptStrip from "./blocking-script-strip.component";
 import BlockingTimeline from "./blocking-timeline.component";
@@ -40,6 +40,7 @@ import {
   buildLineTracks,
   buildMovementTracks,
   gridMsForZoom,
+  lineReadProgress,
   lineStartMsByLineId,
   moveCueEndpoint,
   movementPoseAtTime,
@@ -242,6 +243,15 @@ function BlockingTab() {
     );
   }, [tracks, playheadMs]);
   const currentLineId = currentCue?.data?.lineId as string | undefined;
+  // reading progress of the current line, only while playing (#269)
+  const readProgress = useMemo(
+    () => (playing ? lineReadProgress(playheadMs, currentCue) : null),
+    [playing, playheadMs, currentCue],
+  );
+  const currentLineText = useMemo(
+    () => lines.find((l) => l.id === currentLineId)?.text ?? "",
+    [lines, currentLineId],
+  );
   // stage characters whose script character is speaking on the current line
   // (yellow border in the 2D view, #249)
   const speakingElementIds = useMemo(() => {
@@ -277,27 +287,37 @@ function BlockingTab() {
   const scriptScrollSeekLineRef = useRef<string | null>(null);
   const scriptScrollRafRef = useRef<number | null>(null);
   const READ_LINE_FRACTION = 1 / 3;
-  // programmatic scroll (playhead -> script): put the line on the read line
-  const scrollScriptToLine = (lineId: string) => {
+  // programmatic scroll (playhead -> script): put the line's top edge on the
+  // read line; when a word index is given (playback, #269), align the top of
+  // the word currently being read instead
+  const scrollScriptToLine = (lineId: string, wordIndex?: number | null) => {
     const scroller = scriptColumnRef.current;
     const el = scroller?.querySelector<HTMLElement>(`#script-line-${CSS.escape(lineId)}`);
     if (!scroller || !el) return;
-    suppressScriptScrollRef.current = true;
     const scrollerRect = scroller.getBoundingClientRect();
-    const elRect = el.getBoundingClientRect();
-    // align the line's vertical center (not its top edge) with the read line
-    scroller.scrollTop +=
-      elRect.top +
-      elRect.height / 2 -
-      scrollerRect.top -
-      scroller.clientHeight * READ_LINE_FRACTION;
+    let targetTop: number | null = null;
+    if (wordIndex != null) {
+      // the word spans are display:contents (no box), so measure them with a
+      // Range over their contents
+      const words = el.querySelectorAll('span[class*="wordRead"]');
+      const span = words[wordIndex];
+      if (span) {
+        const range = document.createRange();
+        range.selectNodeContents(span);
+        const rect = range.getBoundingClientRect();
+        if (rect.height > 0) targetTop = rect.top;
+      }
+    }
+    if (targetTop === null) targetTop = el.getBoundingClientRect().top;
+    suppressScriptScrollRef.current = true;
+    scroller.scrollTop += targetTop - scrollerRect.top - scroller.clientHeight * READ_LINE_FRACTION;
     // cleared next frame in case no scroll event fires
     requestAnimationFrame(() => {
       suppressScriptScrollRef.current = false;
     });
   };
   // playhead moved (playback, drag, timeline, navigate, click): scroll the
-  // script so the current line sits on the read line
+  // script so the current line's top sits on the read line
   useEffect(() => {
     if (!currentLineId) return;
     const skip = scriptScrollSeekLineRef.current === currentLineId;
@@ -305,6 +325,13 @@ function BlockingTab() {
     if (!skip) scrollScriptToLine(currentLineId);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [currentLineId]);
+  // while playing (#269): keep the word currently being read on the read line
+  useEffect(() => {
+    if (!playing || !currentLineId || readProgress == null) return;
+    const wordIndex = currentReadWordIndex(currentLineText, readProgress);
+    scrollScriptToLine(currentLineId, wordIndex);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [playing, currentLineId, readProgress]);
   // user scroll: the line closest to the read line seeks the playhead
   const handleScriptColumnScroll = () => {
     if (scriptScrollRafRef.current !== null) return;
@@ -317,8 +344,7 @@ function BlockingTab() {
       let best: string | null = null;
       let bestDist = Infinity;
       for (const el of Array.from(scroller.querySelectorAll<HTMLElement>('[id^="script-line-"]'))) {
-        const rect = el.getBoundingClientRect();
-        const dist = Math.abs(rect.top + rect.height / 2 - readY);
+        const dist = Math.abs(el.getBoundingClientRect().top - readY);
         if (dist < bestDist) {
           bestDist = dist;
           best = el.id.slice("script-line-".length);
@@ -614,6 +640,7 @@ function BlockingTab() {
                   scriptContext={scriptContext}
                   isEditable={false}
                   currentLineId={currentLineId ?? null}
+                  readProgress={readProgress}
                   onLineSeek={handleSeekLine}
                 />
               </div>

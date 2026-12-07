@@ -15,6 +15,7 @@ import {
   gridMsForZoom,
   lerpAngleDeg,
   lerpPose,
+  lineReadProgress,
   lineStartMsByLineId,
   msAtCanvasX,
   moveCueEndpoint,
@@ -30,6 +31,7 @@ import {
   timelineDurationMs,
   visibleWindowMs,
 } from "./blocking-timeline.lib";
+import { LINE_GAP_MS } from "./blocking.config";
 import type { Pose, Track } from "./blocking.models";
 
 function movementTrack(id: string, cues: Track["cues"] = []): Track {
@@ -361,19 +363,54 @@ describe("keyframe generation & timing (#209)", () => {
     expect(kfs[0].segmentWords).toBe(20);
   });
 
-  it("computeTimings: WPM math lays segments out sequentially", () => {
+  it("computeTimings: WPM math lays segments out sequentially with a 500ms inter-line gap (#269)", () => {
     const kfs = generateKeyframes([
       { id: "l1", type: "chartext", text: "one two three four five six seven" }, // 7 words
       { id: "l2", type: "chartext", text: "eight nine ten" }, // 3 words
     ]);
     const tl = computeTimings(kfs, { wpm: 140 });
-    // 7 words @140wpm = 3000ms, 3 words = 1286ms (rounded)
+    // 7 words @140wpm = 3000ms, 3 words = 1286ms (rounded); LINE_GAP_MS=500 between lines
     expect(tl.keyframes[0]).toMatchObject({ startMs: 0, durationMs: 3000 });
     expect(tl.keyframes[1]).toMatchObject({
-      startMs: 3000,
+      startMs: 3000 + LINE_GAP_MS,
       durationMs: Math.round((3 / 140) * 60000),
     });
-    expect(tl.totalDurationMs).toBe(3000 + Math.round((3 / 140) * 60000));
+    expect(tl.totalDurationMs).toBe(3000 + LINE_GAP_MS + Math.round((3 / 140) * 60000));
+  });
+
+  it("computeTimings: gapMs is configurable and 0 restores back-to-back layout (#269)", () => {
+    const kfs = generateKeyframes([
+      { id: "l1", type: "chartext", text: "one two three four five six seven" },
+      { id: "l2", type: "chartext", text: "eight nine ten" },
+    ]);
+    const noGap = computeTimings(kfs, { wpm: 140, gapMs: 0 });
+    expect(noGap.keyframes[1].startMs).toBe(3000);
+    const custom = computeTimings(kfs, { wpm: 140, gapMs: 2000 });
+    expect(custom.keyframes[1].startMs).toBe(5000);
+  });
+
+  it("computeTimings: the gap applies between lines, not between a line's intra-line segments (#269)", () => {
+    const text =
+      "un deux trois quatre cinq, six sept huit neuf dix; onze douze treize quatorze quinze. seize dix-sept dix-huit dix-neuf vingt";
+    const kfs = generateKeyframes([{ id: "l1", type: "chartext", text }]); // 4 segments
+    const tl = computeTimings(kfs, { wpm: 140, gapMs: 500 });
+    // segments of the SAME line are back-to-back; only a following lineStart gets the gap
+    expect(tl.keyframes[1].startMs).toBe(tl.keyframes[0].durationMs);
+    expect(tl.keyframes[2].startMs).toBe(tl.keyframes[0].durationMs + tl.keyframes[1].durationMs);
+    expect(tl.keyframes[3].startMs).toBe(
+      tl.keyframes[0].durationMs + tl.keyframes[1].durationMs + tl.keyframes[2].durationMs,
+    );
+  });
+
+  it("lineReadProgress: progress within the cue, null outside (#269)", () => {
+    const cue = { startMs: 1000, durationMs: 2000 };
+    expect(lineReadProgress(500, cue)).toBeNull();
+    expect(lineReadProgress(1000, cue)).toBe(0);
+    expect(lineReadProgress(2000, cue)).toBe(0.5);
+    expect(lineReadProgress(2999, cue)).toBeCloseTo(0.9995);
+    expect(lineReadProgress(3000, cue)).toBeNull();
+    expect(lineReadProgress(1500, null)).toBeNull();
+    expect(lineReadProgress(1500, { startMs: 0, durationMs: 0 })).toBeNull();
   });
 
   it("computeTimings: manual overrides pin duration and shift subsequent keyframes", () => {
@@ -386,7 +423,7 @@ describe("keyframe generation & timing (#209)", () => {
       overrides: { "kf-l1-0": { durationMs: 10_000 } },
     });
     expect(tl.keyframes[0].durationMs).toBe(10_000);
-    expect(tl.keyframes[1].startMs).toBe(10_000);
+    expect(tl.keyframes[1].startMs).toBe(10_000 + LINE_GAP_MS);
     // an explicit startMs override pins the keyframe
     const tl2 = computeTimings(kfs, {
       wpm: 140,
@@ -415,7 +452,7 @@ describe("keyframe generation & timing (#209)", () => {
     );
     const audio = tracks.find((t) => t.kind === "lineAudio")!;
     expect(audio.cues[0]).toMatchObject({ startMs: 0, durationMs: 3000, editable: false });
-    expect(audio.cues[1].startMs).toBe(3000);
+    expect(audio.cues[1].startMs).toBe(3000 + LINE_GAP_MS);
   });
 });
 

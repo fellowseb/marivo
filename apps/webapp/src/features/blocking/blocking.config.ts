@@ -30,6 +30,13 @@ export const MAX_CANVAS_WIDTH_PX = 4096;
 /** Default speech rate used to estimate line durations before audio exists (see #209). */
 export const DEFAULT_WPM = 140;
 
+/**
+ * Default pause between two consecutive spoken lines, in ms (#269). Applied
+ * when resolving keyframe timings; configurable per call via
+ * `computeTimings`/`buildTimeline` `opts.gapMs`.
+ */
+export const LINE_GAP_MS = 500;
+
 /** Max height of the vertical-scrollable track list, in px. */
 
 /** Stage editor colors (Konva needs concrete colors, not CSS vars). */

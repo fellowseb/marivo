@@ -94,7 +94,8 @@
 }
 
 /* read-line marker at 1/3 of the column height (calc(100%/3) matches the JS
-   READ_LINE_FRACTION exactly): it sits at the middle of the current line */
+   READ_LINE_FRACTION exactly): it sits at the top of the current line, or on
+   the word currently being read while playing (issue 269) */
 .scriptReadLine {
   position: absolute;
   left: 0;

@@ -20,7 +20,12 @@ import {
   type LineEditableContent,
   type LineInfo,
 } from "./script.models";
-import { handleDirections, replaceBreaklines, printCharacterName } from "./script.utils";
+import {
+  handleDirections,
+  highlightReadWords,
+  replaceBreaklines,
+  printCharacterName,
+} from "./script.utils";
 import styles from "./script-line.module.css";
 
 interface ScriptLineProps {
@@ -40,6 +45,11 @@ interface ScriptLineProps {
   excluded?: boolean;
   /** Blocking page: line whose audio cue contains the playhead (highlighted). */
   current?: boolean;
+  /**
+   * Blocking page (#269): reading progress 0..1 of this line while playing;
+   * the words already read are highlighted. Only set on the current line.
+   */
+  readProgress?: number | null;
   /** Blocking page: click on the line seeks the playhead to it. */
   onSeek?: (id: string) => void;
   characters: { [id: string]: string };
@@ -183,7 +193,14 @@ function ScriptLine(props: ScriptLineProps) {
     isEditing || props.line.type !== "chartext"
       ? ["", lineContent.text]
       : handleDirections(lineContent.text);
-  const textWithBRs = isEditable ? textWithoutPrefix : replaceBreaklines(textWithoutPrefix);
+  const textWithBRs = isEditable
+    ? textWithoutPrefix
+    : replaceBreaklines(
+        // read-only + playback (#269): wrap the words already read in a span
+        props.readProgress != null && lineContent.lineType === "chartext"
+          ? highlightReadWords(textWithoutPrefix, props.readProgress, styles.wordRead)
+          : textWithoutPrefix,
+      );
   const dangerouslySetInnerHTML = useMemo(() => ({ __html: textWithBRs }), [textWithBRs]);
   const isHeading = lineContent.lineType === "heading";
   const focusOnNewMount = useEffectEvent(() => {
