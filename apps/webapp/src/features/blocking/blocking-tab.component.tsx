@@ -455,18 +455,24 @@ function BlockingTab() {
     setSelectedCueId(null);
   };
   // Previous/Next line (#269): prev = current line's start, unless already at
-  // a line start -> the one before; next = first line start after the playhead
+  // a line start -> the one before; next = first line start after the playhead.
+  // The target line's first row (and so the marker) is scrolled into view.
   const lineStarts = useMemo(() => lineCueStarts(tracks), [tracks]);
-  const handlePreviousLine = () => {
-    const target = previousLineStartMs(lineStarts, playheadMs);
-    if (target !== undefined) setPlayheadMs(target);
+  const jumpToLineStart = (target: number | undefined) => {
+    if (target === undefined) return;
+    setPlayheadMs(target);
     setSelectedCueId(null);
+    const lineId = tracks
+      .filter((t) => t.kind === "lineAudio")
+      .flatMap((t) => t.cues)
+      .find((c) => c.startMs === target)?.data?.lineId as string | undefined;
+    if (lineId) {
+      lastFollowedRowRef.current = null;
+      scrollScriptToLine(lineId, null);
+    }
   };
-  const handleNextLine = () => {
-    const target = nextLineStartMs(lineStarts, playheadMs);
-    if (target !== undefined) setPlayheadMs(target);
-    setSelectedCueId(null);
-  };
+  const handlePreviousLine = () => jumpToLineStart(previousLineStartMs(lineStarts, playheadMs));
+  const handleNextLine = () => jumpToLineStart(nextLineStartMs(lineStarts, playheadMs));
   // click on the timeline (anywhere in the time area, cue included): move the
   // playhead there and leave movement-cue edit mode, like STOP/JUMP do.
   // Rounded: cue timestamps must stay integers (API safeint schema)
