@@ -25,13 +25,11 @@ describe("RetryScriptImportUseCase", () => {
   beforeEach(() => {
     scriptImportsRepository = {
       resetImportForRetry: vi.fn().mockResolvedValue(Result.ok(undefined)),
-      getScriptImportFilesForProcessing: vi
-        .fn()
-        .mockResolvedValue(
-          Result.ok({
-            files: { "f-1": { type: "file", name: "a.txt", size: 10, status: "ready" } },
-          }),
-        ),
+      getScriptImportFilesForProcessing: vi.fn().mockResolvedValue(
+        Result.ok({
+          files: { "f-1": { type: "file", name: "a.txt", size: 10, status: "ready" } },
+        }),
+      ),
     } as unknown as vi.Mocked<ScriptImportsRepository>;
     broker = {
       publish: vi.fn().mockResolvedValue(undefined),
