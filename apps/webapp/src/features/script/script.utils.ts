@@ -66,36 +66,47 @@ export function replaceBreaklines(lineText: string) {
 }
 
 /**
- * Wrap the first words of a line in a highlight span, for the word-level
- * reading indicator (#269). The first `ceil(progress * wordCount)` words are
- * wrapped (0 at progress 0, all at progress 1); whitespace tokens are kept
- * as-is so layout is unchanged. The input is injected as HTML downstream
- * (same trust level as the raw line text).
+ * Token indexes (in the `text.split(/(\s+)/)` array) of the actual words of
+ * a line: tokens containing at least one letter or digit. Solitary
+ * punctuation ("—", "…", standalone ","...) is NOT a word and is excluded
+ * from the reading process (#269).
  */
-export function highlightReadWords(text: string, progress: number, className: string): string {
+function wordTokenIndexes(text: string): number[] {
   const tokens = text.split(/(\s+)/);
-  const wordCount = tokens.filter((t) => t.trim() !== "").length;
-  if (wordCount === 0) return text;
-  const readWords = Math.min(wordCount, Math.max(0, Math.ceil(progress * wordCount)));
-  let seen = 0;
-  return tokens
-    .map((token) => {
-      if (token.trim() === "") return token;
-      seen += 1;
-      return seen <= readWords ? `<span class="${className}">${token}</span>` : token;
-    })
-    .join("");
+  const indexes: number[] = [];
+  tokens.forEach((token, i) => {
+    if (/[\p{L}\p{N}]/u.test(token)) indexes.push(i);
+  });
+  return indexes;
 }
 
 /**
- * Index of the word currently being read (0-based) for a line at the given
- * reading progress, or null when no word has been read yet (#269).
+ * Index of the word currently being read (0-based, among actual words —
+ * solitary punctuation excluded) for a line at the given reading progress,
+ * or null when no word has been read yet (#269).
  */
 export function currentReadWordIndex(text: string, progress: number): number | null {
-  const wordCount = text.split(/(\s+)/).filter((t) => t.trim() !== "").length;
-  if (wordCount === 0) return null;
-  const readWords = Math.min(wordCount, Math.max(0, Math.ceil(progress * wordCount)));
+  const words = wordTokenIndexes(text);
+  if (words.length === 0) return null;
+  const readWords = Math.min(words.length, Math.max(0, Math.ceil(progress * words.length)));
   return readWords > 0 ? readWords - 1 : null;
+}
+
+/**
+ * Wrap ONLY the word currently being read in a highlight span, for the
+ * word-level reading indicator (#269) — previous words stay plain, solitary
+ * punctuation is never wrapped on its own. Whitespace tokens are kept as-is
+ * so layout is unchanged. The input is injected as HTML downstream (same
+ * trust level as the raw line text).
+ */
+export function highlightCurrentWord(text: string, progress: number, className: string): string {
+  const wordIndex = currentReadWordIndex(text, progress);
+  if (wordIndex === null) return text;
+  const tokens = text.split(/(\s+)/);
+  const tokenIndex = wordTokenIndexes(text)[wordIndex];
+  return tokens
+    .map((token, i) => (i === tokenIndex ? `<span class="${className}">${token}</span>` : token))
+    .join("");
 }
 
 export function getLineContentForDisplayWithInfo(

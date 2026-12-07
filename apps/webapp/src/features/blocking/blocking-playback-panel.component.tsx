@@ -11,7 +11,8 @@ interface BlockingPlaybackPanelProps {
   playheadMs: number;
   onPlayPause: () => void;
   onStop: () => void;
-  onJumpToLine: () => void;
+  onPreviousLine: () => void;
+  onNextLine: () => void;
   /** seek to an exact timestamp (ms) — used by the editable timestamp field */
   onSeek?: (ms: number) => void;
   /** current timeline resolution, in px per ms */
@@ -38,7 +39,8 @@ export function BlockingPlaybackPanel(props: BlockingPlaybackPanelProps) {
   const { t } = useTranslation("blocking");
   const playLabel = props.playing ? t("controls.pause") : t("controls.play");
   const stopLabel = t("controls.stop");
-  const jumpLabel = t("controls.jumpToLine");
+  const previousLineLabel = t("controls.previousLine");
+  const nextLineLabel = t("controls.nextLine");
   // timestamp at centisecond (1/100th of a second) precision; while editing,
   // the raw typed text is shown and committed (as ms) on blur / Enter
   const [editing, setEditing] = useState<string | null>(null);
@@ -83,10 +85,17 @@ export function BlockingPlaybackPanel(props: BlockingPlaybackPanelProps) {
         />
         <Button
           icon="skipBack"
-          ariaLabel={jumpLabel}
-          title={jumpLabel}
+          ariaLabel={previousLineLabel}
+          title={previousLineLabel}
           disabled={props.disabled}
-          onClick={props.onJumpToLine}
+          onClick={props.onPreviousLine}
+        />
+        <Button
+          icon="skipForward"
+          ariaLabel={nextLineLabel}
+          title={nextLineLabel}
+          disabled={props.disabled}
+          onClick={props.onNextLine}
         />
       </div>
       <div className={styles.timestamp}>

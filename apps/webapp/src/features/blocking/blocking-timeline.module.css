@@ -8,16 +8,23 @@
 
 /* internal scrollbars live here only — the page itself never scrolls.
    No padding: the canvas is sized to clientWidth exactly, so the section
-   fits its container without a useless sliver of scrollable overflow */
+   fits its container without a useless sliver of scrollable overflow.
+   Flex column so the canvas can be vertically centered (see .canvas) */
 .tracksScroll {
   flex: 1;
   min-height: 0;
   overflow: auto;
   padding: 0;
+  display: flex;
+  flex-direction: column;
 }
 
+/* vertically centered in the scroller when the content (ruler + tracks) is
+   shorter than the section; auto margins collapse to 0 when the canvas is
+   taller, so scrolling is never clipped */
 .canvas {
   display: block;
+  margin: auto 0;
 }
 
 /* the playhead is kept centered programmatically — no visible scrollbar */

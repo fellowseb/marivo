@@ -182,7 +182,7 @@
 /* Blocking page: line whose audio cue contains the playhead */
 .current {
   background-color: var(--color-accent-a13);
-  outline: 1px solid var(--color-accent);
+  outline: 2px solid var(--color-accent);
 }
 
 /* Blocking page (issue 269): word currently being read during playback.
@@ -191,8 +191,8 @@
    word flows inline (inherited color/weight still apply) */
 .wordRead {
   display: contents;
-  color: var(--color-accent);
-  font-weight: 600;
+  color: var(--color-info);
+  font-weight: 800;
 }
 
 .excluded {

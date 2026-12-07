@@ -8,10 +8,6 @@
   overflow: hidden;
 }
 
-.stripSection {
-  flex: 0 0 auto;
-}
-
 .timelineSection {
   flex: 1 1;
   min-height: 0;
@@ -75,6 +71,7 @@
 }
 
 .scriptPageColumn {
+  position: relative;
   flex: 0 0 auto;
   width: fit-content;
   max-width: 100%;
@@ -93,15 +90,15 @@
   margin: 0 16px 0 0;
 }
 
-/* read-line marker at 1/3 of the column height (calc(100%/3) matches the JS
-   READ_LINE_FRACTION exactly): it sits at the top of the current line, or on
-   the word currently being read while playing (issue 269) */
+/* read-line marker: lives INSIDE the scrolling column, its top is set from JS
+   to the vertical center of the current cue line's row (or the current word's
+   row while playing), so it moves with scroll and jumps row to row on seek
+   (issue 269) */
 .scriptReadLine {
   position: absolute;
   left: 0;
   /* stop at the page's right edge, before the scrollbar gutter */
   right: 16px;
-  top: calc(100% / 3);
   height: 0;
   pointer-events: none;
   z-index: 5;
