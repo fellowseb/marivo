@@ -26,7 +26,6 @@
   "stage": {
     "label": "Scène",
     "title": "Visualiseur de scène",
-    "editorTitle": "Éditeur de scène",
     "escMovementMode": "Échap pour quitter le mode édition de mouvement",
     "addToStage": "Ajouter à la scène",
     "removeFromStage": "Retirer de la scène",

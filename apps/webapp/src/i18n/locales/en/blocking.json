@@ -26,7 +26,6 @@
   "stage": {
     "label": "Stage",
     "title": "Stage viewer",
-    "editorTitle": "Stage editor",
     "escMovementMode": "Hit ESC to exit movement cue mode",
     "addToStage": "Add to stage",
     "removeFromStage": "Remove from stage",

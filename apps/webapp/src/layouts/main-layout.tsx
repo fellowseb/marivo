@@ -19,7 +19,7 @@ export function MainLayoutBase(props: PropsWithChildren<MainLayoutBaseProps>) {
       <main
         className={styles.main}
         style={{
-          marginTop: props.Menu ? "7.4rem" : "4rem",
+          marginTop: props.Menu ? "calc(5rem + 1px)" : "4rem",
         }}
       >
         {props.children}

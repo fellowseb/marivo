@@ -135,7 +135,6 @@ export function BlockingStageEditor(props: BlockingStageEditorProps) {
   return (
     <div className={styles.container}>
       <div className={styles.header}>
-        <div className={styles.title}>{t("stage.editorTitle")}</div>
         <div className={styles.status} aria-live="polite">
           {props.saving
             ? t("stage.saving")
