@@ -224,7 +224,7 @@ describe("movement cue focus on the stage (#249)", () => {
     }
   });
 
-  it("the currently speaking character gets a yellow border; others don't (#249)", () => {
+  it("the currently speaking character gets an accent border (same as Script .current); others don't (#249)", () => {
     renderEditor({ state: twoChars(), speakingElementIds: new Set(["char-c1"]) });
     // the stroke is passed to the marker's inner shapes (pill rect, head
     // circle), so slice the node list between the two character groups
@@ -235,9 +235,9 @@ describe("movement cue focus on the stage (#249)", () => {
     const c1Nodes = konvaNodes.slice(i1, i2);
     const c2Nodes = konvaNodes.slice(i2);
     expect(
-      c1Nodes.some((n) => n.props.stroke === STAGE_COLORS.speaking && n.props.strokeWidth === 60),
+      c1Nodes.some((n) => n.props.stroke === STAGE_COLORS.current && n.props.strokeWidth === 60),
     ).toBe(true);
-    expect(c2Nodes.some((n) => n.props.stroke === STAGE_COLORS.speaking)).toBe(false);
+    expect(c2Nodes.some((n) => n.props.stroke === STAGE_COLORS.current)).toBe(false);
   });
 
   it("no ghosts/trajectory when no movement cue is focused", () => {

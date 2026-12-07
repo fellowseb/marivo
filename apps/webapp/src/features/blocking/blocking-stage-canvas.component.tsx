@@ -3,6 +3,7 @@ import { Group as KonvaGroup, Layer, Line, Rect, Stage, Text, Transformer } from
 import Konva from "konva";
 import DotsLoader from "../../components/dots-loader.component";
 import { STAGE_COLORS, STAGE_VIEW_MARGIN_PX } from "./blocking.config";
+import { currentLineColors } from "./blocking-colors.lib";
 import { activeConfiguration, fitScalePxPerMm, snapMmToGrid } from "./stage-state.lib";
 import { findVisual } from "./blocking-visuals.lib";
 import { CharacterMarkerNodes, PropShapeNodes } from "./blocking-visual-render";
@@ -119,7 +120,7 @@ export interface StageCanvasProps {
    * timestamp, however far, resolves the correct position
    */
   poseByElement?: Map<string, Pose>;
-  /** ids of the stage elements currently speaking (yellow border) (#249) */
+  /** ids of the stage elements currently speaking (accent border) (#249) */
   speakingElementIds?: ReadonlySet<string>;
   /** drag of a from/to ghost in movement-cue edit mode (#249) */
   onGhostMove?: (which: "from" | "to", pose: Pose) => void;
@@ -346,11 +347,12 @@ export function BlockingStageCanvas(props: StageCanvasProps) {
     // movement cue the element is interpolated; after the cue it stays at the
     // cue's end pose until the next movement (#249)
     const pose = props.poseByElement?.get(el.id) ?? null;
-    // the currently speaking character(s) get a yellow border (#249),
-    // taking precedence over selection/hover
+    // the currently speaking character(s) get an accent border (#249), same
+    // color as the current line in the Script viewer, taking precedence over
+    // selection/hover
     const isSpeaking = props.speakingElementIds?.has(el.id) ?? false;
     const stroke = isSpeaking
-      ? STAGE_COLORS.speaking
+      ? currentLineColors().stroke
       : isSelected
         ? STAGE_COLORS.selected
         : isHovered

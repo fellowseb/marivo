@@ -1,6 +1,13 @@
 /** Timeline editing grid in ms — cues snap to it unless the user holds the bypass key. */
 export const TIMELINE_GRID_MS = 500;
 
+/**
+ * Shared hairline color for everything structural on the timeline canvas:
+ * ruler grid marks (ticks), the "Ns" second labels, the gutter separator
+ * and the outline of each track row — all the same color by design.
+ */
+export const TIMELINE_HAIRLINE_COLOR = "#6d4c2f";
+
 /** Horizontal scale of the timeline canvas: pixels per millisecond (50 px/s). */
 export const TIMELINE_PX_PER_MS = 0.05;
 
@@ -40,7 +47,11 @@ export const STAGE_COLORS = {
   prop: "#f97316",
   selected: "#666666",
   hover: "#666666",
-  speaking: "#eab308", // yellow border around the currently speaking character(s)
+  // "current" highlight (speaking character in 2D, current lineAudio cue on
+  // the timeline): same colors as the Script viewer's .current line —
+  // accent border + accent at 13% fill (--color-accent / --color-accent-a13)
+  current: "#1f313c",
+  currentFill: "rgba(31, 49, 60, 0.13)",
   label: "#111827",
 } as const;
 
