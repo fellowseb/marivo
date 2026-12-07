@@ -6,7 +6,10 @@ import { GetUserThemeUseCase } from "./get-user-theme.use-case.ts";
 import { SetUserThemeUseCase } from "./set-user-theme.use-case.ts";
 import { GetUserLanguageUseCase } from "./get-user-language.use-case.ts";
 import { SetUserLanguageUseCase } from "./set-user-language.use-case.ts";
+import { GetUserShortcutsUseCase } from "./get-user-shortcuts.use-case.ts";
+import { SetUserShortcutsUseCase } from "./set-user-shortcuts.use-case.ts";
 import type { UserContextService } from "../../shared/use-case.ts";
+import { DEFAULT_SHORTCUTS } from "@marivo/utils";
 
 /**
  * Integration tests (real Postgres via testcontainers) for the per-user
@@ -136,5 +139,43 @@ describe("userPreferences theme (integration with real Postgres)", () => {
     });
     expect(setResult.isFailure()).toBe(true);
     expect(setResult.errorOrThrow().code).toBe("NOT_FOUND");
+  });
+
+  function shortcutsUseCases() {
+    const ctx = { get: () => ({ userId }) } as unknown as UserContextService;
+    const repository = new PostgresUserPreferencesRepository(sql, ctx);
+    return {
+      get: new GetUserShortcutsUseCase(repository, ctx),
+      set: new SetUserShortcutsUseCase(repository, ctx),
+    };
+  }
+
+  it("returns the default shortcuts for a new user", async () => {
+    const result = await shortcutsUseCases().get.execute();
+    expect(result.isOk()).toBe(true);
+    expect(result.dataOrThrow().shortcuts).toEqual(DEFAULT_SHORTCUTS);
+  });
+
+  it("stores a partial update merged over defaults and reads it back", async () => {
+    const { get, set } = shortcutsUseCases();
+    const setResult = await set.execute({
+      shortcuts: { playPause: { key: " ", ctrl: false, alt: false, shift: false, meta: false } },
+    });
+    expect(setResult.isOk()).toBe(true);
+    expect(setResult.dataOrThrow().shortcuts.playPause.key).toBe(" ");
+    expect(setResult.dataOrThrow().shortcuts.stop).toEqual(DEFAULT_SHORTCUTS.stop);
+
+    const getResult = await get.execute();
+    expect(getResult.isOk()).toBe(true);
+    expect(getResult.dataOrThrow().shortcuts.playPause.key).toBe(" ");
+    expect(getResult.dataOrThrow().shortcuts.nextWord).toEqual(DEFAULT_SHORTCUTS.nextWord);
+  });
+
+  it("fails for an unknown user", async () => {
+    const ctx = { get: () => ({ userId: 999999 }) } as unknown as UserContextService;
+    const repository = new PostgresUserPreferencesRepository(sql, ctx);
+    const result = await new GetUserShortcutsUseCase(repository, ctx).execute();
+    expect(result.isFailure()).toBe(true);
+    expect(result.errorOrThrow().code).toBe("NOT_FOUND");
   });
 });

@@ -85,6 +85,11 @@ function wordTokenIndexes(text: string): number[] {
  * solitary punctuation excluded) for a line at the given reading progress,
  * or null when no word has been read yet (#269).
  */
+/** Number of actual words of a line (solitary punctuation excluded, #269). */
+export function readWordCount(text: string): number {
+  return wordTokenIndexes(text).length;
+}
+
 export function currentReadWordIndex(text: string, progress: number): number | null {
   const words = wordTokenIndexes(text);
   if (words.length === 0) return null;

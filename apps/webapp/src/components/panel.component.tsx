@@ -46,6 +46,17 @@ function Panel(props: PropsWithChildren<PanelProps>) {
         })}
         ref={props.headerRef}
         onClick={collapsible ? props.onToggleCollapsed : undefined}
+        onKeyDown={
+          collapsible
+            ? (event) => {
+                if (event.key === "Enter" || event.key === " ") {
+                  event.preventDefault();
+                  props.onToggleCollapsed?.();
+                }
+              }
+            : undefined
+        }
+        tabIndex={collapsible ? 0 : undefined}
         role={collapsible ? "button" : undefined}
         aria-expanded={collapsible ? !props.collapsed : undefined}
         aria-label={collapsible ? (props.collapsed ? expandLabel : collapseLabel) : undefined}

@@ -11,6 +11,11 @@ import {
   SetUserLanguageUseCaseInputSchema,
   SetUserLanguageUseCaseOutputSchema,
 } from "./set-user-language.use-case.ts";
+import { GetUserShortcutsUseCaseOutputSchema } from "./get-user-shortcuts.use-case.ts";
+import {
+  SetUserShortcutsUseCaseInputSchema,
+  SetUserShortcutsUseCaseOutputSchema,
+} from "./set-user-shortcuts.use-case.ts";
 
 export default router({
   getTheme: publicProcedure
@@ -27,4 +32,11 @@ export default router({
     .input(SetUserLanguageUseCaseInputSchema)
     .output(SetUserLanguageUseCaseOutputSchema)
     .mutation(handleUseCase(providers.SetUserLanguage)),
+  getShortcuts: publicProcedure
+    .output(GetUserShortcutsUseCaseOutputSchema)
+    .query(handleUseCase(providers.GetUserShortcuts)),
+  setShortcuts: publicProcedure
+    .input(SetUserShortcutsUseCaseInputSchema)
+    .output(SetUserShortcutsUseCaseOutputSchema)
+    .mutation(handleUseCase(providers.SetUserShortcuts)),
 });

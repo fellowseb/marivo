@@ -1,5 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { SHORTCUT_ACTIONS, eventMatchesBinding, type ShortcutAction } from "@marivo/utils";
 import { useScriptContext } from "../script/script.context";
+import { useShortcuts } from "../shortcuts/shortcuts.context";
+import { isShortcutSuppressedTarget } from "../shortcuts/shortcut-event.utils";
 import { currentReadWordIndex, getLineContentForDisplayWithInfo } from "../script/script.utils";
 import { usePlayContext } from "../play-admin/play.context";
 import BlockingTimeline from "./blocking-timeline.component";
@@ -51,6 +54,7 @@ import {
   resizeCueRight,
   setCueRange,
   timestampForLine,
+  wordBoundaryMs,
   timelineDurationMs,
 } from "./blocking-timeline.lib";
 import { CUE_KIND_COLORS, type MovementCueData, type Track } from "./blocking.models";
@@ -490,6 +494,39 @@ function BlockingTab() {
     setPlayheadMs(Math.round(ms));
     setSelectedCueId(null);
   };
+  // keyboard shortcuts (#69): play/pause, stop, previous/next line and
+  // word-by-word seeking. Bindings are editable per user in personal settings.
+  const { shortcuts } = useShortcuts();
+  // latest dispatch closures, so the window listener only re-binds when the
+  // bindings themselves change
+  const shortcutDispatchRef = useRef<Record<ShortcutAction, () => void> | null>(null);
+  useEffect(() => {
+    const seekWord = (direction: "previous" | "next") => {
+      if (!currentCue) return;
+      const target = wordBoundaryMs(currentCue, currentLineText, playheadMs, direction);
+      if (target === null) return;
+      handleSeek(target);
+    };
+    shortcutDispatchRef.current = {
+      playPause: handlePlayPause,
+      stop: handleStop,
+      previousLine: handlePreviousLine,
+      nextLine: handleNextLine,
+      previousWord: () => seekWord("previous"),
+      nextWord: () => seekWord("next"),
+    };
+  });
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (isShortcutSuppressedTarget(event.target)) return;
+      const action = SHORTCUT_ACTIONS.find((a) => eventMatchesBinding(event, shortcuts[a]));
+      if (!action) return;
+      event.preventDefault();
+      shortcutDispatchRef.current?.[action]();
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [shortcuts]);
   // --- cue editing (#249) ---
   const findCueTrack = (cueId: string): Track | undefined =>
     tracks.find((track) => track.cues.some((c) => c.id === cueId));

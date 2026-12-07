@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, afterEach } from "vitest";
+import { DEFAULT_SHORTCUTS } from "@marivo/utils";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import BlockingTab from "./blocking-tab.component";
 import { BlockingTabToolbarContextProvider } from "./blocking-tab-toolbar.context";
@@ -11,6 +12,14 @@ const lineContents = new Map([
   ["h1", { lineType: "heading", text: "SCENE 2", headingLevel: 1, type: "saved_version" }],
   ["l2", { lineType: "chartext", text: "Bonjour.", characters: ["c2"], type: "saved_version" }],
 ]);
+
+vi.mock("../shortcuts/shortcuts.context", () => ({
+  useShortcuts: () => ({
+    shortcuts: DEFAULT_SHORTCUTS,
+    setShortcut: vi.fn(),
+    resetShortcuts: vi.fn(),
+  }),
+}));
 
 vi.mock("../play-admin/play.context", () => ({
   usePlayContext: () => ({

@@ -34,6 +34,7 @@ import {
   timestampForLine,
   timelineDurationMs,
   visibleWindowMs,
+  wordBoundaryMs,
 } from "./blocking-timeline.lib";
 import { LINE_GAP_MS } from "./blocking.config";
 import type { Pose, Track } from "./blocking.models";
@@ -991,5 +992,29 @@ describe("timestampForLine (#251)", () => {
   it("returns undefined for an unknown line id or empty order", () => {
     expect(timestampForLine("nope", linesOrder, cueStart)).toBeUndefined();
     expect(timestampForLine("l1", [], cueStart)).toBeUndefined();
+  });
+});
+
+describe("wordBoundaryMs (#69)", () => {
+  // 4 words, 4s cue starting at 1000ms: word i spans [1000 + i*1000, ...)
+  const cue = { startMs: 1000, durationMs: 4000 };
+  const text = "un deux trois quatre"; // 4 words
+
+  it("next word steps to the following word start", () => {
+    expect(wordBoundaryMs(cue, text, 1000, "next")).toBe(2000); // at word 0 start -> word 1
+    expect(wordBoundaryMs(cue, text, 2500, "next")).toBe(3000); // mid word 1 -> word 2
+    expect(wordBoundaryMs(cue, text, 4999, "next")).toBe(5000); // last word -> cue end
+  });
+
+  it("previous word goes to the current word start when mid-word, else the previous one", () => {
+    expect(wordBoundaryMs(cue, text, 2500, "previous")).toBe(2000); // mid word 1 -> word 1 start
+    expect(wordBoundaryMs(cue, text, 2000, "previous")).toBe(1000); // at word 1 start -> word 0
+    expect(wordBoundaryMs(cue, text, 1000, "previous")).toBe(1000); // first word -> stays
+  });
+
+  it("returns null outside the cue or without words", () => {
+    expect(wordBoundaryMs(cue, text, 500, "next")).toBeNull();
+    expect(wordBoundaryMs(cue, "— … ,", 1500, "next")).toBeNull(); // no real words
+    expect(wordBoundaryMs({ startMs: 0, durationMs: 0 }, text, 0, "next")).toBeNull();
   });
 });

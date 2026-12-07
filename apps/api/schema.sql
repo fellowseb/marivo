@@ -31,7 +31,9 @@ CREATE TABLE users (
     theme                   varchar(20)     NOT NULL
                                             DEFAULT 'sable-light',
     language                varchar(10)     NOT NULL
-                                            DEFAULT 'auto'
+                                            DEFAULT 'auto',
+    shortcuts               jsonb           NOT NULL
+                                            DEFAULT '{}'::jsonb
 );
 
 CREATE TYPE line_type AS ENUM ('heading', 'freetext', 'chartext');

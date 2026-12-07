@@ -1,3 +1,4 @@
+import { readWordCount } from "../script/script.utils";
 import type { Cue, Keyframe, MovementCueData, Pose, Timeline, Track } from "./blocking.models";
 import { CUE_KIND_COLORS } from "./blocking.models";
 import { DEFAULT_WPM, LINE_GAP_MS, TIMELINE_GRID_MS, TIMELINE_PX_PER_MS } from "./blocking.config";
@@ -145,6 +146,35 @@ export function currentLineAudioCue(
     if (c.startMs + c.durationMs <= playheadMs && (!last || c.startMs > last.startMs)) last = c;
   }
   return last ? { cue: last, progress: 1 } : null;
+}
+
+/**
+ * Word-boundary seeking within a line audio cue (#69): the timestamp of the
+ * previous/next word start relative to the playhead, or null when there is no
+ * readable line at the playhead. Word i of W spans progress [i/W, (i+1)/W);
+ * "previous" goes to the current word's start when mid-word, else to the
+ * previous word's start; "next" goes to the next word's start.
+ */
+export function wordBoundaryMs(
+  cue: { startMs: number; durationMs: number },
+  text: string,
+  playheadMs: number,
+  direction: "previous" | "next",
+): number | null {
+  const words = readWordCount(text);
+  if (words === 0 || cue.durationMs <= 0) return null;
+  const progress = lineReadProgress(playheadMs, cue);
+  if (progress === null) return null;
+  const x = progress * words;
+  const current = Math.min(words - 1, Math.max(0, Math.ceil(x) - 1));
+  let target: number;
+  if (direction === "next") {
+    target = Math.min(words, current + 1);
+  } else {
+    target = x - current > 1e-6 ? current : Math.max(0, current - 1);
+  }
+  const clamped = Math.min(1, Math.max(0, target / words));
+  return Math.round(cue.startMs + clamped * cue.durationMs);
 }
 
 /** Duration estimate of a line from its word count (WPM-based). */
