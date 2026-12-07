@@ -19,7 +19,8 @@ export function MainLayoutBase(props: PropsWithChildren<MainLayoutBaseProps>) {
       <main
         className={styles.main}
         style={{
-          marginTop: props.Menu ? "7.4rem" : "4rem",
+          // header is 40px + 40px + 1px border; leave a 10px gap below the toolbar
+          marginTop: props.Menu ? "calc(5rem + 1px + 10px)" : "4rem",
         }}
       >
         {props.children}

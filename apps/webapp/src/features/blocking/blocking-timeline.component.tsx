@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { Cue, Track } from "./blocking.models";
-import { MAX_CANVAS_WIDTH_PX, TIMELINE_GRID_MS } from "./blocking.config";
+import { MAX_CANVAS_WIDTH_PX, TIMELINE_GRID_MS, TIMELINE_HAIRLINE_COLOR } from "./blocking.config";
+import { currentLineColors } from "./blocking-colors.lib";
 import {
   CUE_HANDLE_PX,
   cueEdgeAt,
@@ -17,10 +18,6 @@ const TRACK_HEIGHT_PX = 20;
 const RULER_HEIGHT_PX = 20;
 /** left gutter with track labels, in px */
 const LABEL_GUTTER_PX = 110;
-/** below this cue width (px), the label is hidden */
-const MIN_LABEL_PX = 48;
-/** max label width (px), even for wide cues */
-const MAX_LABEL_PX = 220;
 /** half-width of the grab zone around the red playhead line, in px */
 const PLAYHEAD_HIT_PX = 8;
 
@@ -38,8 +35,6 @@ interface BlockingTimelineProps {
   /** visible time window — only cues intersecting it are drawn (perf) */
   windowStartMs: number;
   windowEndMs: number;
-  /** line labels keyed by line id, drawn ON the lineAudio tracks at their cue position */
-  lineLabels?: Map<string, { text: string; speaker: string | null }>;
   /** ref to the horizontal scroller, synced with the script strip */
   scrollRef?: React.RefObject<HTMLDivElement | null>;
   onScroll?: (scrollLeft: number, clientWidth: number) => void;
@@ -70,7 +65,6 @@ export function BlockingTimeline(props: BlockingTimelineProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
   const scrollRef = props.scrollRef;
-  const [tooltip, setTooltip] = useState<{ x: number; y: number; text: string } | null>(null);
   const [drag, setDrag] = useState<DragState | null>(null);
   const dragRef = useRef<DragState | null>(null);
 
@@ -228,43 +222,6 @@ export function BlockingTimeline(props: BlockingTimelineProps) {
     if (d && e.clientX !== d.startClientX) props.onCueResize(d.cueId, d.edge, d.ms, d.bypass);
   };
 
-  // hover tooltip: hit-test the lineAudio cues under the cursor (on their
-  // track rows, below the ruler)
-  const handleMouseMove = (e: React.MouseEvent<HTMLDivElement>) => {
-    const container = containerRef.current;
-    const canvas = canvasRef.current;
-    if (!canvas || !container || !props.lineLabels) {
-      setTooltip(null);
-      return;
-    }
-    const canvasRect = canvas.getBoundingClientRect();
-    const containerRect = container.getBoundingClientRect();
-    const x = e.clientX - canvasRect.left;
-    const y = e.clientY - canvasRect.top;
-    if (
-      y < RULER_HEIGHT_PX ||
-      y > canvasRect.height ||
-      x < LABEL_GUTTER_PX ||
-      x > canvasRect.width
-    ) {
-      setTooltip(null);
-      return;
-    }
-    const ms = canvasMs(e.clientX);
-    const lineTrack = props.tracks.find((track) => track.kind === "lineAudio");
-    const cue = lineTrack?.cues.find((c) => ms >= c.startMs && ms < c.startMs + c.durationMs);
-    const label = cue ? props.lineLabels.get(cue.data?.lineId as string) : undefined;
-    if (label) {
-      setTooltip({
-        x: e.clientX - containerRect.left + 12,
-        y: e.clientY - containerRect.top + 12,
-        text: label.speaker ? `${label.speaker} — ${label.text}` : label.text,
-      });
-    } else {
-      setTooltip(null);
-    }
-  };
-
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
@@ -294,14 +251,17 @@ export function BlockingTimeline(props: BlockingTimelineProps) {
 
     // ruler with grid marks at the TOP (time area only); the grid step
     // follows the zoom so marks stay readable, but text labels are always
-    // whole seconds, whatever the resolution
-    ctx.strokeStyle = "#888";
-    ctx.fillStyle = "#888";
+    // whole seconds, whatever the resolution. Segments, second labels and
+    // the gutter border all share the same color; marks are snapped to
+    // half-pixels so they render as crisp 1px lines like the border
+    ctx.strokeStyle = TIMELINE_HAIRLINE_COLOR;
+    ctx.fillStyle = TIMELINE_HAIRLINE_COLOR;
+    ctx.lineWidth = 1;
     ctx.font = "10px sans-serif";
     const gridStep = props.gridMs ?? TIMELINE_GRID_MS;
     const firstGrid = Math.ceil(startMs / gridStep) * gridStep;
     for (let ms = firstGrid; ms <= endMs; ms += gridStep) {
-      const x = toX(ms);
+      const x = Math.round(toX(ms)) + 0.5;
       ctx.beginPath();
       ctx.moveTo(x, RULER_HEIGHT_PX - 6);
       ctx.lineTo(x, RULER_HEIGHT_PX);
@@ -315,38 +275,38 @@ export function BlockingTimeline(props: BlockingTimelineProps) {
     // only cues inside the window are painted
     let y = RULER_HEIGHT_PX;
     ctx.font = "11px sans-serif";
+    const current = currentLineColors();
     for (const group of groups) {
       for (const track of group.tracks) {
-        // track row background
-        ctx.fillStyle = "#DEDEDE";
+        // track row background, outlined with an ultra-thin light line
+        ctx.fillStyle = "#FFF";
         ctx.fillRect(LABEL_GUTTER_PX, y, width - LABEL_GUTTER_PX, TRACK_HEIGHT_PX - 2);
+        ctx.strokeStyle = TIMELINE_HAIRLINE_COLOR;
+        ctx.lineWidth = 1;
+        ctx.strokeRect(
+          LABEL_GUTTER_PX + 0.5,
+          y + 0.5,
+          width - LABEL_GUTTER_PX - 1,
+          TRACK_HEIGHT_PX - 3,
+        );
         // cues
         for (const cue of track.cues) {
           if (cue.startMs >= endMs || cue.startMs + cue.durationMs <= startMs) continue;
           const x0 = toX(cue.startMs);
           const w = Math.max(2, cue.durationMs * pxPerMs);
-          ctx.fillStyle = track.color;
+          // the lineAudio cue containing the playhead ("current" cue) uses the
+          // same colors as the current line in the Script viewer: accent fill
+          // at 13% + 1px accent border (resolved from the live CSS tokens)
+          const isCurrent =
+            cue.kind === "lineAudio" &&
+            cue.startMs <= props.playheadMs &&
+            props.playheadMs < cue.startMs + cue.durationMs;
+          ctx.fillStyle = isCurrent ? current.fill : track.color;
           ctx.fillRect(x0, y + 4, w, TRACK_HEIGHT_PX - 10);
-          // line text ON the lineAudio cue itself: ellipsis-truncated to the
-          // cue width, hidden when too narrow, capped at MAX_LABEL_PX
-          if (cue.kind === "lineAudio" && props.lineLabels) {
-            const label = props.lineLabels.get(cue.data?.lineId as string);
-            if (label) {
-              const labelW = Math.min(w - 4, MAX_LABEL_PX);
-              if (labelW >= MIN_LABEL_PX - 4) {
-                ctx.font = "10px sans-serif";
-                ctx.fillStyle = "#ffffff";
-                let text = label.text;
-                while (text.length > 1 && ctx.measureText(text + "…").width > labelW) {
-                  text = text.slice(0, -1);
-                }
-                if (text !== label.text) text += "…";
-                ctx.textBaseline = "middle";
-                ctx.fillText(text, x0 + 2, y + 4 + (TRACK_HEIGHT_PX - 10) / 2);
-                ctx.textBaseline = "alphabetic";
-                ctx.font = "11px sans-serif";
-              }
-            }
+          if (isCurrent) {
+            ctx.strokeStyle = current.stroke;
+            ctx.lineWidth = 1;
+            ctx.strokeRect(x0 + 0.5, y + 4.5, w - 1, TRACK_HEIGHT_PX - 11);
           }
           // drag preview: the cue resized to the drag position; the handles
           // follow the previewed ends. The preview is NOT grid-snapped
@@ -412,8 +372,10 @@ export function BlockingTimeline(props: BlockingTimelineProps) {
 
     ctx.restore();
 
-    // gutter separator line only — no background fill
-    ctx.strokeStyle = "#888";
+    // gutter separator line only — no background fill; same color and
+    // width as the ruler segments, second labels and track outlines
+    ctx.strokeStyle = TIMELINE_HAIRLINE_COLOR;
+    ctx.lineWidth = 1;
     ctx.beginPath();
     ctx.moveTo(LABEL_GUTTER_PX + 0.5, 0);
     ctx.lineTo(LABEL_GUTTER_PX + 0.5, height);
@@ -439,7 +401,6 @@ export function BlockingTimeline(props: BlockingTimelineProps) {
     props.windowStartMs,
     props.windowEndMs,
     props.gridMs,
-    props.lineLabels,
     props.selectedCueId,
     drag,
     scrollRef,
@@ -462,13 +423,7 @@ export function BlockingTimeline(props: BlockingTimelineProps) {
   };
 
   return (
-    <div
-      ref={containerRef}
-      className={styles.container}
-      aria-label={t("timeline.label")}
-      onMouseMove={handleMouseMove}
-      onMouseLeave={() => setTooltip(null)}
-    >
+    <div ref={containerRef} className={styles.container} aria-label={t("timeline.label")}>
       <div
         ref={props.scrollRef}
         className={styles.tracksScroll}
@@ -483,11 +438,6 @@ export function BlockingTimeline(props: BlockingTimelineProps) {
           onMouseMove={handleHoverCursor}
         />
       </div>
-      {tooltip && (
-        <div className={styles.tooltip} style={{ left: tooltip.x, top: tooltip.y }}>
-          {tooltip.text}
-        </div>
-      )}
     </div>
   );
 }

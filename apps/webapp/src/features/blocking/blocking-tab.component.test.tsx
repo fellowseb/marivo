@@ -56,7 +56,7 @@ vi.mock("./blocking-visual-preview.component", () => ({
   default: () => <div data-testid="visual-preview" />,
 }));
 vi.mock("./blocking-stage-editor.component", () => ({
-  default: () => <div>Stage editor</div>,
+  default: () => <div data-testid="stage-editor" />,
 }));
 
 vi.mock("./blocking-stage-viewer.component", () => ({
@@ -104,7 +104,7 @@ describe("BlockingTab layout (issue #215)", () => {
     expect((screen.getByRole("button", { name: "Add" }) as HTMLButtonElement).disabled).toBe(true);
     expect(screen.getByText("No cue at this timestamp")).toBeTruthy();
     // stage editor below (mocked play context grants blockingWrite)
-    expect(screen.getByText("Stage editor")).toBeTruthy();
+    expect(screen.getByTestId("stage-editor")).toBeTruthy();
   });
 
   it("play toggles to pause and stop resets", () => {

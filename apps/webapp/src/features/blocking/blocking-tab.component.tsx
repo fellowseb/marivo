@@ -253,10 +253,6 @@ function BlockingTab() {
         .map((el) => el.id),
     );
   }, [lines, currentLineId, stage.state?.elements]);
-  const lineLabels = useMemo(
-    () => new Map(stripLines.map((line) => [line.id, { text: line.text, speaker: line.speaker }])),
-    [stripLines],
-  );
 
   // left script view + Navigate panel (#251): outline entries carry the
   // heading's lineId at runtime (ScriptState), even though the context type
@@ -289,8 +285,12 @@ function BlockingTab() {
     suppressScriptScrollRef.current = true;
     const scrollerRect = scroller.getBoundingClientRect();
     const elRect = el.getBoundingClientRect();
+    // align the line's vertical center (not its top edge) with the read line
     scroller.scrollTop +=
-      elRect.top - scrollerRect.top - scroller.clientHeight * READ_LINE_FRACTION;
+      elRect.top +
+      elRect.height / 2 -
+      scrollerRect.top -
+      scroller.clientHeight * READ_LINE_FRACTION;
     // cleared next frame in case no scroll event fires
     requestAnimationFrame(() => {
       suppressScriptScrollRef.current = false;
@@ -317,7 +317,8 @@ function BlockingTab() {
       let best: string | null = null;
       let bestDist = Infinity;
       for (const el of Array.from(scroller.querySelectorAll<HTMLElement>('[id^="script-line-"]'))) {
-        const dist = Math.abs(el.getBoundingClientRect().top - readY);
+        const rect = el.getBoundingClientRect();
+        const dist = Math.abs(rect.top + rect.height / 2 - readY);
         if (dist < bestDist) {
           bestDist = dist;
           best = el.id.slice("script-line-".length);
@@ -596,7 +597,6 @@ function BlockingTab() {
             onSeek={handleSeek}
             gridMs={gridMs}
             windowStartMs={viewWindow.startMs}
-            lineLabels={lineLabels}
             windowEndMs={viewWindow.endMs}
             scrollRef={tracksScrollRef}
             onScroll={() => syncScroll(tracksScrollRef.current, lineScrollRef.current)}
