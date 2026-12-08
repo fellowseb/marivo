@@ -3,7 +3,11 @@ import { SHORTCUT_ACTIONS, eventMatchesBinding, type ShortcutAction } from "@mar
 import { useScriptContext } from "../script/script.context";
 import { useShortcuts } from "../shortcuts/shortcuts.context";
 import { isShortcutSuppressedTarget } from "../shortcuts/shortcut-event.utils";
-import { currentReadWordIndex, getLineContentForDisplayWithInfo } from "../script/script.utils";
+import {
+  currentReadWordIndex,
+  getLineContentForDisplayWithInfo,
+  handleDirections,
+} from "../script/script.utils";
 import { usePlayContext } from "../play-admin/play.context";
 import BlockingTimeline from "./blocking-timeline.component";
 import BlockingStageEditor from "./blocking-stage-editor.component";
@@ -222,17 +226,22 @@ function BlockingTab() {
     () => lines.find((l) => l.id === currentLineId)?.text ?? "",
     [lines, currentLineId],
   );
+
   // line audio cues with their text, for word-by-word keyboard seeking (#69)
   const wordNavCues = useMemo(
     () =>
       tracks
         .filter((t) => t.kind === "lineAudio")
         .flatMap((t) => t.cues)
-        .map((c) => ({
-          startMs: c.startMs,
-          durationMs: c.durationMs,
-          text: lines.find((l) => l.id === c.data?.lineId)?.text ?? "",
-        })),
+        .map((c) => {
+          const line = lines.find((l) => l.id === c.data?.lineId);
+          // same text the read-only ScriptLine highlights: handleDirections
+          // strips the leading ((...)) prefix for cue lines (#69) — using
+          // the raw text here made word counts differ from the highlight
+          const text =
+            line && line.type === "chartext" ? handleDirections(line.text)[1] : (line?.text ?? "");
+          return { startMs: c.startMs, durationMs: c.durationMs, text };
+        }),
     [tracks, lines],
   );
   // vertical center (content-space) of the current row: the current word's

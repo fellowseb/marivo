@@ -150,13 +150,16 @@ export function currentLineAudioCue(
 
 /**
  * Word-boundary seeking across the line audio cues (#69): the timestamp of
- * the next/previous word start relative to the playhead, or null when there
- * is nowhere to go. Word i of W words starts at startMs + round(i/W *
- * durationMs) — integer timestamps, so seeks land exactly on word starts
- * and consecutive presses never skip a word (a fractional start rounded
- * onto the playhead would be mistaken for already-passed). Navigation
- * crosses line boundaries: at a line's last word, "next" continues into the
- * next line's first word; at the first word, "previous" goes to the
+ * the next/previous word relative to the playhead, or null when there is
+ * nowhere to go. Targets are INTEGER timestamps so seeks land exactly on
+ * them and consecutive presses never skip. The target for word i of W is
+ * startMs + floor(i/W * durationMs) + 1: the highlight (currentReadWordIndex)
+ * shows word i for progress p with ceil(p*W)-1 == i, i.e. p*W in (i, i+1],
+ * and floor(i*dur/W)+1 always lands strictly inside that interval — a plain
+ * round(i*dur/W) alternates above/below the exact boundary and the ceil()
+ * then flips between word i-1 and i, making every other word appear skipped.
+ * Navigation crosses line boundaries: at a line's last word, "next" continues
+ * into the next line's first word; at the first word, "previous" goes to the
  * previous line's last word. Inter-line gaps need no special case: all word
  * starts before the playhead are simply skipped by the strict comparison.
  */
@@ -176,7 +179,7 @@ export function wordBoundaryMs(
     .sort((a, b) => a.startMs - b.startMs);
   const wordStarts = (c: WordNavCue): number[] => {
     const w = readWordCount(c.text);
-    return Array.from({ length: w }, (_, i) => c.startMs + Math.round((i * c.durationMs) / w));
+    return Array.from({ length: w }, (_, i) => c.startMs + Math.floor((i * c.durationMs) / w) + 1);
   };
   if (direction === "next") {
     for (const c of sorted) {
