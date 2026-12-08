@@ -10,10 +10,12 @@
 # (same meaning as in backup.sh).
 #
 # Full restore drops + recreates POSTGRES_DB. Stop dependent services first
-# if they hold DB connections:
-#   docker compose stop api worker
+# if they hold DB connections or open files in the garage data dir (garage
+# keeps a sqlite WAL in meta/ — restoring under a running garage corrupts
+# it):
+#   docker compose stop api worker garage
 # and restart them afterwards:
-#   docker compose start api worker
+#   docker compose start api worker garage
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"

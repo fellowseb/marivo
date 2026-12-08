@@ -33,7 +33,9 @@ Major upgrades (18 -> 19): the data directory is NOT compatible — the containe
 2. `docker compose rm -sf postgres` and remove the old data volume: `docker volume rm marivo_postgres_data`
 3. Bump `image:` in `compose.yaml` to the new major (e.g. `postgres:19`)
 4. `docker compose up -d postgres` — a fresh volume is initialized (schema.sql runs via docker-entrypoint-initdb.d)
-5. `scripts/restore.sh backups/<pre-upgrade>`
+5. `scripts/restore.sh backups/<pre-upgrade>` (stop api, worker AND garage
+   first — garage holds a sqlite WAL in its meta dir; restoring under a
+   running garage corrupts it)
 6. `docker compose up -d` (api, worker, …), then smoke-test: login, open a play, run an import.
 
 For larger datasets prefer `pg_upgrade --link` (both versions installed) over dump/restore; at prealpha scale dump/restore is simpler and is verified by the backup above. Garage upgrades are independent — back up its dirs and follow its release notes.
