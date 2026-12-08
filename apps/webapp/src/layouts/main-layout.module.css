@@ -7,14 +7,14 @@
   margin-right: 10px;
 }
 
-/* when a status bar is shown (play pages, #290): pin the container to the
+/* when a status bar is shown (play pages, status bar issue): pin the container to the
    viewport (same calc as #root in app.css) and reserve the bar's fixed
-   height (22px, see status-bar.module.css) as padding, so the fixed bar
-   never augments the document height — play pages must not scroll the body;
-   anything taller scrolls inside .main instead */
+   height (--status-bar-height) as padding, so the fixed bar never augments
+   the document height — play pages must not scroll the body; anything taller
+   scrolls inside .main instead */
 .withStatusBar {
   height: calc(100vh - 8px);
-  padding-bottom: 22px;
+  padding-bottom: var(--status-bar-height);
 }
 
 .withStatusBar .main {

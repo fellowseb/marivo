@@ -1,5 +1,11 @@
+/* shared height token: the layout reserves this space (main-layout.module.css)
+   and page containers subtract it from their viewport-height calcs */
+:global(:root) {
+  --status-bar-height: 22px;
+}
+
 /* fixed at the viewport bottom so it never augments the document height
-   (play pages must not scroll, #290); the layout reserves the space with
+   (play pages must not scroll); the layout reserves the space with
    padding-bottom on the main container (see main-layout.module.css) */
 .bar {
   position: fixed;
@@ -11,7 +17,7 @@
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  height: 22px;
+  height: var(--status-bar-height);
   padding: 0 10px;
   border-top: 1px solid var(--color-border);
   background: var(--color-surface-alt);
