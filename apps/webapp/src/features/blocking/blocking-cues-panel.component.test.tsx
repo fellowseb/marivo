@@ -51,7 +51,11 @@ function renderPanel(overrides: Partial<Parameters<typeof BlockingCuesPanel>[0]>
     lineTracks: [],
     playheadMs: 1500,
     gridMs: 500,
-    selectedElementId: null,
+    stageElements: [
+      { id: "el-1", label: "DORANTE" },
+      { id: "el-2", label: "Table" },
+      { id: "el-3", label: "Chair" },
+    ],
     selectedCueId: null,
     onSelectCue: vi.fn(),
     onAddMovement: vi.fn(),
@@ -70,29 +74,39 @@ function renderPanel(overrides: Partial<Parameters<typeof BlockingCuesPanel>[0]>
 describe("BlockingCuesPanel (#249)", () => {
   afterEach(() => cleanup());
 
-  it("lists all movement cues active at the playhead when nothing is selected", () => {
+  it("lists all cues active at the playhead, from every track (not tied to a selection)", () => {
     renderPanel();
     expect(screen.getByRole("button", { name: /DORANTE/ })).toBeTruthy();
     expect(screen.getByRole("button", { name: /Table/ })).toBeTruthy();
-    // Add is disabled: no stage item selected
-    expect((screen.getByRole("button", { name: "Add" }) as HTMLButtonElement).disabled).toBe(true);
   });
 
-  it("filters the list to the selected item and enables Add when it has no cue at the playhead", () => {
-    const props = renderPanel({ selectedElementId: "el-2", playheadMs: 5000 });
-    // el-2's cue ended at 4000, so nothing is listed at 5000 and Add is enabled
-    expect(screen.getByText("No cue at this timestamp")).toBeTruthy();
+  it("Add defaults to the first element without a cue at the playhead (combobox, #211)", () => {
+    const props = renderPanel();
+    // el-1 and el-2 have active cues at 1500ms, so only Chair is addable
     const add = screen.getByRole("button", { name: "Add" }) as HTMLButtonElement;
     expect(add.disabled).toBe(false);
     fireEvent.click(add);
+    expect(props.onAddMovement).toHaveBeenCalledWith("el-3");
+  });
+
+  it("the combobox lists the elements addable at the playhead and Add uses the chosen one", () => {
+    const props = renderPanel({ playheadMs: 5000 });
+    // no cue is active at 5000: nothing listed, all three elements addable
+    expect(screen.getByText("No cue at this timestamp")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Cue to add for…" }));
+    fireEvent.click(screen.getByRole("option", { name: /Table/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Add" }));
     expect(props.onAddMovement).toHaveBeenCalledWith("el-2");
   });
 
-  it("disables Add when the selected item already has a cue at the playhead", () => {
-    renderPanel({ selectedElementId: "el-1", playheadMs: 1000 });
-    // only el-1's cue is listed
-    expect(screen.getByRole("button", { name: /DORANTE/ })).toBeTruthy();
-    expect(screen.queryByRole("button", { name: /Table/ })).toBeNull();
+  it("disables Add when every element already has a cue at the playhead", () => {
+    renderPanel({
+      stageElements: [
+        { id: "el-1", label: "DORANTE" },
+        { id: "el-2", label: "Table" },
+      ],
+    });
+    expect(screen.getByText("All elements have a cue here")).toBeTruthy();
     expect((screen.getByRole("button", { name: "Add" }) as HTMLButtonElement).disabled).toBe(true);
   });
 
@@ -155,13 +169,12 @@ describe("BlockingCuesPanel lineAudio cues (#211)", () => {
     ],
   };
 
-  it("line cues are always editable from/to (first edit flips them to manual) and cannot be deleted", () => {
+  it("line cues are always editable from/to (first edit flips them to manual) and have no delete control in their row", () => {
     renderPanel({ lineTracks: [lineTrack], playheadMs: 6000, selectedCueId: "cue-line-l1" });
     expect((screen.getByLabelText("From (s)") as HTMLInputElement).disabled).toBe(false);
     expect((screen.getByLabelText("To (s)") as HTMLInputElement).disabled).toBe(false);
-    expect((screen.getByRole("button", { name: /delete/i }) as HTMLButtonElement).disabled).toBe(
-      true,
-    );
+    const row = screen.getByRole("button", { name: /DORANTE/ }).closest("li")!;
+    expect(within(row).queryByRole("button", { name: "Delete" })).toBeNull();
   });
 
   it("shows the Timing row and an icon-only Restore auto button only for a manual line cue", () => {

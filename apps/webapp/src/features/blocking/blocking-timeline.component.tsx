@@ -14,6 +14,7 @@ import {
   resizeCueRight,
   timelineDurationMs,
   MIN_CUE_MS,
+  paintCueKindIcon,
   snapMs,
 } from "./blocking-timeline.lib";
 import styles from "./blocking-timeline.module.css";
@@ -558,17 +559,20 @@ export function BlockingTimeline(props: BlockingTimelineProps) {
     ctx.stroke();
 
     // track names LAST, on top of everything (cues, playhead), in black,
-    // truncated with an ellipsis to the gutter width
+    // with the cue-kind glyph in front of each name (#211), truncated with
+    // an ellipsis to the remaining gutter width
     ctx.font = "11px sans-serif";
     ctx.fillStyle = "#000000";
     for (const group of groups) {
       for (const track of group.tracks) {
+        const rowY = trackRowY(track.id);
+        paintCueKindIcon(ctx, track.kind, 4, rowY + TRACK_HEIGHT_PX / 2);
         let label = track.label;
-        while (label.length > 1 && ctx.measureText(label + "…").width > LABEL_GUTTER_PX - 12) {
+        while (label.length > 1 && ctx.measureText(label + "…").width > LABEL_GUTTER_PX - 22) {
           label = label.slice(0, -1);
         }
         if (label !== track.label) label += "…";
-        ctx.fillText(label, 4, trackRowY(track.id) + 13);
+        ctx.fillText(label, 18, rowY + 13);
       }
     }
   }, [

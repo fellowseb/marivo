@@ -168,7 +168,7 @@ describe("BlockingTimeline two-click movement-cue creation (#211)", () => {
 describe("BlockingTimeline gutter names (#249)", () => {
   afterEach(() => cleanup());
 
-  it("paints track names in the gutter at x=4, in a final pass after the playhead", () => {
+  it("paints track names in the gutter at x=18 after a cue-kind glyph, in a final pass after the playhead (#211)", () => {
     // record all 2D context calls (jsdom has no canvas impl)
     const calls: { method: string; args: unknown[] }[] = [];
     const fakeCtx = new Proxy(
@@ -191,10 +191,16 @@ describe("BlockingTimeline gutter names (#249)", () => {
       .mockReturnValue(fakeCtx as unknown as CanvasRenderingContext2D);
     try {
       renderTimeline();
-      const nameCalls = calls.filter((c) => c.method === "fillText" && c.args[1] === 4);
+      const nameCalls = calls.filter((c) => c.method === "fillText" && c.args[1] === 18);
       expect(nameCalls.some((c) => c.args[0] === "DORANTE")).toBe(true);
-      // names are painted black, after the playhead was stroked (on top)
-      const nameIdx = calls.findIndex((c) => c.method === "fillText" && c.args[1] === 4);
+      // the movement cue-kind glyph (start dot = filled arc) is painted in
+      // front of the name, at gutter x=4
+      const nameIdx = calls.findIndex((c) => c.method === "fillText" && c.args[1] === 18);
+      const iconIdx = calls.findIndex(
+        (c) => c.method === "arc" && c.args[0] === 4 + 1.6 && c.args[2] === 1.4,
+      );
+      expect(iconIdx).toBeGreaterThan(-1);
+      expect(iconIdx).toBeLessThan(nameIdx);
       const blackSet = calls.findIndex(
         (c) => c.method === "set:fillStyle" && c.args[0] === "#000000",
       );

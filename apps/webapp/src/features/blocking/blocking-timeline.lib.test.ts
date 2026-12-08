@@ -23,6 +23,7 @@ import {
   previousLineStartMs,
   msAtCanvasX,
   moveCueEndpoint,
+  paintCueKindIcon,
   MOVEMENT_FACE_ALIGN_MS,
   trajectoryHeadingDeg,
   movementPoseAtTime,
@@ -1192,5 +1193,47 @@ describe("gap preservation on non-pin edits (#211)", () => {
     });
     const cues = tracks[0].cues;
     expect(cues[2].startMs).toBe(9000); // pinned, gap grew
+  });
+});
+
+describe("paintCueKindIcon (#211)", () => {
+  function mockCtx() {
+    const calls: { method: string; args: unknown[] }[] = [];
+    const ctx = new Proxy(
+      {},
+      {
+        get:
+          (_t, prop) =>
+          (...args: unknown[]) => {
+            calls.push({ method: String(prop), args });
+          },
+        set: (_t, prop, v) => {
+          calls.push({ method: `set:${String(prop)}`, args: [v] });
+          return true;
+        },
+      },
+    );
+    return { ctx: ctx as never, calls };
+  }
+
+  it("lineAudio draws a speech bubble (rect + tail + text lines)", () => {
+    const { ctx, calls } = mockCtx();
+    paintCueKindIcon(ctx, "lineAudio", 4, 30);
+    expect(calls.some((c) => c.method === "rect" && c.args[0] === 4.5)).toBe(true);
+    // two text lines inside the bubble
+    const lineTos = calls.filter((c) => c.method === "lineTo").length;
+    expect(lineTos).toBeGreaterThanOrEqual(4); // tail (2) + text lines (2)
+    expect(calls.some((c) => c.method === "stroke")).toBe(true);
+  });
+
+  it("movement draws a start dot (filled arc) and an arrow (shaft + head)", () => {
+    const { ctx, calls } = mockCtx();
+    paintCueKindIcon(ctx, "movement", 4, 30);
+    expect(calls.some((c) => c.method === "arc" && c.args[0] === 5.6 && c.args[2] === 1.4)).toBe(
+      true,
+    );
+    expect(calls.some((c) => c.method === "fill")).toBe(true);
+    // shaft + arrow head = 3 lineTo segments
+    expect(calls.filter((c) => c.method === "lineTo").length).toBe(3);
   });
 });

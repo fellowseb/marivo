@@ -132,6 +132,8 @@
   },
   "cues": {
     "add": "Ajouter",
+    "addFor": "Cue à ajouter pour…",
+    "noAddable": "Tous les éléments ont une cue ici",
     "type": "Type",
     "from": "Début (s)",
     "to": "Fin (s)",

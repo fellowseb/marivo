@@ -38,6 +38,14 @@
   mask-image: url("/src/assets/icons/check.svg");
 }
 
+.cueLine {
+  mask-image: url("/src/assets/icons/cue-line.svg");
+}
+
+.cueMovement {
+  mask-image: url("/src/assets/icons/cue-movement.svg");
+}
+
 .addToStage {
   mask-image: url("/src/assets/icons/layer-arrow-in.svg");
 }

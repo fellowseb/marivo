@@ -132,6 +132,8 @@
   },
   "cues": {
     "add": "Add",
+    "addFor": "Cue to add for…",
+    "noAddable": "All elements have a cue here",
     "type": "Type",
     "from": "From (s)",
     "to": "To (s)",

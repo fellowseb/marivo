@@ -216,15 +216,18 @@ function BlockingTab() {
       }),
     [lines, scriptCharacters, wpm, stage.state?.lineTimings],
   );
-  const movementTracks = useMemo(
+  // stage elements currently on stage (characters + props): one movement
+  // track each, and the addable targets of the Cues panel combobox
+  const onStageElements = useMemo(
     () =>
-      buildMovementTracks(
-        (stage.state?.elements ?? [])
-          .filter((el) => el.onStage !== false)
-          .map((el) => ({ id: el.id, label: el.label })),
-        stage.state?.tracks as Track[] | undefined,
-      ),
-    [stage.state?.elements, stage.state?.tracks],
+      (stage.state?.elements ?? [])
+        .filter((el) => el.onStage !== false)
+        .map((el) => ({ id: el.id, label: el.label })),
+    [stage.state?.elements],
+  );
+  const movementTracks = useMemo(
+    () => buildMovementTracks(onStageElements, stage.state?.tracks as Track[] | undefined),
+    [onStageElements, stage.state?.tracks],
   );
   const tracks = useMemo(() => [...lineTracks, ...movementTracks], [lineTracks, movementTracks]);
   // the cue currently selected on the timeline (shown in the Cues panel)
@@ -1116,7 +1119,7 @@ function BlockingTab() {
                 lineTracks={lineTracks}
                 playheadMs={playheadMs}
                 gridMs={gridMs}
-                selectedElementId={stage.selectedId}
+                stageElements={onStageElements}
                 selectedCueId={selectedCueId}
                 onSelectCue={setSelectedCueId}
                 onAddMovement={handleAddMovement}

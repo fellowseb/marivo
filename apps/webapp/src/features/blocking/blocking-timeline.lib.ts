@@ -368,6 +368,69 @@ export function cueEdgeAt(
   return null;
 }
 
+/** Minimal 2D context surface used by paintCueKindIcon (testable with a mock). */
+export interface CueKindIconCtx {
+  strokeStyle: string | CanvasGradient | CanvasPattern;
+  fillStyle: string | CanvasGradient | CanvasPattern;
+  lineWidth: number;
+  beginPath(): void;
+  rect(x: number, y: number, w: number, h: number): void;
+  arc(x: number, y: number, r: number, startAngle: number, endAngle: number): void;
+  moveTo(x: number, y: number): void;
+  lineTo(x: number, y: number): void;
+  stroke(): void;
+  fill(): void;
+  save(): void;
+  restore(): void;
+}
+
+/**
+ * Draw the cue-kind glyph in front of a track name in the timeline gutter
+ * (#211): a speech bubble with text lines for lineAudio tracks, a
+ * dot-to-arrow for movement tracks. Matches the cueLine/cueMovement icons.
+ * The glyph fits in a 10x10 box whose top-left is (x, cy - 5).
+ */
+export function paintCueKindIcon(ctx: CueKindIconCtx, kind: string, x: number, cy: number): void {
+  ctx.save();
+  ctx.strokeStyle = "#000000";
+  ctx.fillStyle = "#000000";
+  ctx.lineWidth = 1.4;
+  if (kind === "lineAudio") {
+    // speech bubble
+    ctx.beginPath();
+    ctx.rect(x + 0.5, cy - 4.5, 9, 7);
+    ctx.stroke();
+    // bubble tail
+    ctx.beginPath();
+    ctx.moveTo(x + 2.5, cy + 2.5);
+    ctx.lineTo(x + 2.5, cy + 5.5);
+    ctx.lineTo(x + 5.5, cy + 2.5);
+    ctx.stroke();
+    // text lines inside the bubble
+    ctx.beginPath();
+    ctx.moveTo(x + 2.5, cy - 1.5);
+    ctx.lineTo(x + 7.5, cy - 1.5);
+    ctx.moveTo(x + 2.5, cy + 1);
+    ctx.lineTo(x + 6, cy + 1);
+    ctx.stroke();
+  } else {
+    // movement: start dot, shaft, arrow head
+    ctx.beginPath();
+    ctx.arc(x + 1.6, cy, 1.4, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.beginPath();
+    ctx.moveTo(x + 4, cy);
+    ctx.lineTo(x + 9.5, cy);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(x + 6.5, cy - 2.5);
+    ctx.lineTo(x + 9.5, cy);
+    ctx.lineTo(x + 6.5, cy + 2.5);
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
 /**
  * Map a canvas x (px) to a timestamp for the visible window. The time area
  * starts after the label gutter, so the mapping divides by

@@ -13,6 +13,8 @@ const ICON_CLASSES = {
   characterLine: iconsStyles.characterLine,
   chevronLeftDouble: iconsStyles.chevronLeftDouble,
   chevronRightDouble: iconsStyles.chevronRightDouble,
+  cueLine: iconsStyles.cueLine,
+  cueMovement: iconsStyles.cueMovement,
   clear: iconsStyles.clear,
   close: iconsStyles.close,
   decline: iconsStyles.decline,
