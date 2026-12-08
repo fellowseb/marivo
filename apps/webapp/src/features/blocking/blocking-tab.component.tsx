@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { SHORTCUT_ACTIONS, eventMatchesBinding, type ShortcutAction } from "@marivo/utils";
 import { useScriptContext } from "../script/script.context";
 import { useShortcuts } from "../shortcuts/shortcuts.context";
@@ -571,6 +571,15 @@ function BlockingTab() {
     setPlayheadMs(Math.round(ms));
     setSelectedCueId(null);
   };
+  // wheel scroll on the timeline canvas scrubs the playhead (#211); like a
+  // click-seek, it stops playback
+  const handleScrub = useCallback(
+    (deltaMs: number) => {
+      setPlaying(false);
+      handleSeek(Math.min(Math.max(playheadMs + deltaMs, 0), totalMs));
+    },
+    [playheadMs, totalMs],
+  );
   // keyboard shortcuts (#69): play/pause, stop, previous/next line and
   // word-by-word seeking. Bindings are editable per user in personal settings.
   const { shortcuts } = useShortcuts();
@@ -873,6 +882,7 @@ function BlockingTab() {
             onSelectCue={setSelectedCueId}
             onCueResize={handleCueResize}
             onSeek={handleSeek}
+            onScrub={handleScrub}
             gridMs={gridMs}
             windowStartMs={viewWindow.startMs}
             windowEndMs={viewWindow.endMs}

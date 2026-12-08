@@ -199,3 +199,35 @@ describe("BlockingTimeline playhead drag (#249)", () => {
     expect(props.onCueResize.mock.calls[0][1]).toBe("left");
   });
 });
+
+describe("BlockingTimeline wheel scrub (#211)", () => {
+  afterEach(() => cleanup());
+  it("horizontal wheel scrubs the playhead by deltaPx / pxPerMs", () => {
+    const onScrub = vi.fn();
+    const { canvas } = renderTimeline({ onScrub, windowStartMs: 0, windowEndMs: 12000 });
+    // canvas 1000px wide, gutter 110 -> (1000-110)/12000 px per ms
+    fireEvent.wheel(canvas, { deltaX: 89, deltaY: 0 });
+    expect(onScrub).toHaveBeenCalledWith(89 / (890 / 12000));
+  });
+
+  it("vertical wheel also scrubs (dominant axis wins) and is preventDefaulted", () => {
+    const onScrub = vi.fn();
+    const { canvas } = renderTimeline({ onScrub, windowStartMs: 0, windowEndMs: 12000 });
+    const ev = new WheelEvent("wheel", {
+      deltaX: 10,
+      deltaY: 120,
+      bubbles: true,
+      cancelable: true,
+    });
+    canvas.dispatchEvent(ev);
+    expect(onScrub).toHaveBeenCalledWith(120 / (890 / 12000));
+    expect(ev.defaultPrevented).toBe(true);
+  });
+
+  it("line deltaMode is converted to px", () => {
+    const onScrub = vi.fn();
+    const { canvas } = renderTimeline({ onScrub, windowStartMs: 0, windowEndMs: 12000 });
+    fireEvent.wheel(canvas, { deltaX: 0, deltaY: 3, deltaMode: 1 });
+    expect(onScrub).toHaveBeenCalledWith((3 * 16) / (890 / 12000));
+  });
+});

@@ -31,6 +31,8 @@ interface BlockingTimelineProps {
   onCueResize: (cueId: string, edge: "left" | "right", ms: number, bypass: boolean) => void;
   /** pointer-down anywhere in the time area: seek the playhead to that timestamp */
   onSeek?: (ms: number) => void;
+  /** wheel scroll on the canvas (horizontal or vertical) scrubs the playhead by this many ms */
+  onScrub?: (deltaMs: number) => void;
   /** snap/ruler grid step in ms, adapted to the current zoom (resolution) */
   gridMs?: number;
   /** visible time window — only cues intersecting it are drawn (perf) */
@@ -222,6 +224,34 @@ export function BlockingTimeline(props: BlockingTimelineProps) {
     // otherwise shrink the cue
     if (d && e.clientX !== d.startClientX) props.onCueResize(d.cueId, d.edge, d.ms, d.bypass);
   };
+
+  // wheel scroll on the canvas scrubs the playhead (#211): horizontal
+  // (deltaX, e.g. trackpad two-finger swipe) and vertical (deltaY) both move
+  // it in time; the dominant axis wins. Native non-passive listener so
+  // preventDefault actually blocks the scroller's own scroll.
+  const scrubRef = useRef(props.onScrub);
+  scrubRef.current = props.onScrub;
+  const windowRef = useRef({ startMs: props.windowStartMs, endMs: props.windowEndMs });
+  windowRef.current = { startMs: props.windowStartMs, endMs: props.windowEndMs };
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const onWheel = (e: WheelEvent) => {
+      e.preventDefault();
+      const onScrub = scrubRef.current;
+      if (!onScrub) return;
+      const d = Math.abs(e.deltaX) >= Math.abs(e.deltaY) ? e.deltaX : e.deltaY;
+      if (d === 0) return;
+      // deltaMode: 0 = px, 1 = lines, 2 = pages
+      const px = e.deltaMode === 1 ? d * 16 : e.deltaMode === 2 ? d * canvas.clientHeight : d;
+      const { startMs, endMs } = windowRef.current;
+      const pxPerMs =
+        (canvas.getBoundingClientRect().width - LABEL_GUTTER_PX) / Math.max(1, endMs - startMs);
+      onScrub(px / pxPerMs);
+    };
+    canvas.addEventListener("wheel", onWheel, { passive: false });
+    return () => canvas.removeEventListener("wheel", onWheel);
+  }, []);
 
   useEffect(() => {
     const canvas = canvasRef.current;
