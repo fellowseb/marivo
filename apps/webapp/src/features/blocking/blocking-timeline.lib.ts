@@ -1,3 +1,4 @@
+import { readWordCount } from "../script/script.utils";
 import type { Cue, Keyframe, MovementCueData, Pose, Timeline, Track } from "./blocking.models";
 import { CUE_KIND_COLORS } from "./blocking.models";
 import { DEFAULT_WPM, LINE_GAP_MS, TIMELINE_GRID_MS, TIMELINE_PX_PER_MS } from "./blocking.config";
@@ -145,6 +146,53 @@ export function currentLineAudioCue(
     if (c.startMs + c.durationMs <= playheadMs && (!last || c.startMs > last.startMs)) last = c;
   }
   return last ? { cue: last, progress: 1 } : null;
+}
+
+/**
+ * Word-boundary seeking across the line audio cues (#69): the timestamp of
+ * the next/previous word relative to the playhead, or null when there is
+ * nowhere to go. Targets are INTEGER timestamps so seeks land exactly on
+ * them and consecutive presses never skip. The target for word i of W is
+ * startMs + floor(i/W * durationMs) + 1: the highlight (currentReadWordIndex)
+ * shows word i for progress p with ceil(p*W)-1 == i, i.e. p*W in (i, i+1],
+ * and floor(i*dur/W)+1 always lands strictly inside that interval — a plain
+ * round(i*dur/W) alternates above/below the exact boundary and the ceil()
+ * then flips between word i-1 and i, making every other word appear skipped.
+ * Navigation crosses line boundaries: at a line's last word, "next" continues
+ * into the next line's first word; at the first word, "previous" goes to the
+ * previous line's last word. Inter-line gaps need no special case: all word
+ * starts before the playhead are simply skipped by the strict comparison.
+ */
+export interface WordNavCue {
+  startMs: number;
+  durationMs: number;
+  text: string;
+}
+
+export function wordBoundaryMs(
+  cues: WordNavCue[],
+  playheadMs: number,
+  direction: "previous" | "next",
+): number | null {
+  const sorted = cues
+    .filter((c) => c.durationMs > 0 && readWordCount(c.text) > 0)
+    .sort((a, b) => a.startMs - b.startMs);
+  const wordStarts = (c: WordNavCue): number[] => {
+    const w = readWordCount(c.text);
+    return Array.from({ length: w }, (_, i) => c.startMs + Math.floor((i * c.durationMs) / w) + 1);
+  };
+  if (direction === "next") {
+    for (const c of sorted) {
+      const start = wordStarts(c).find((ws) => ws > playheadMs);
+      if (start !== undefined) return start;
+    }
+    return null;
+  }
+  for (let j = sorted.length - 1; j >= 0; j--) {
+    const prev = [...wordStarts(sorted[j])].reverse().find((ws) => ws < playheadMs);
+    if (prev !== undefined) return prev;
+  }
+  return null;
 }
 
 /** Duration estimate of a line from its word count (WPM-based). */

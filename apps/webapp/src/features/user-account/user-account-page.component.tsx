@@ -5,6 +5,7 @@ import { HeaderBreadcrumbs } from "../../layouts/header.component";
 import { UserProfile } from "@clerk/react-router";
 import ThemeSwitcher from "../theme/theme-switcher.component";
 import LanguageSwitcher from "../language/language-switcher.component";
+import ShortcutsSettings from "../shortcuts/shortcuts-settings.component";
 import Icon from "../../components/icon.component";
 
 export function UserAccountPageBreadcrumbs() {
@@ -41,16 +42,23 @@ export function UserAccountPage() {
         <UserProfile.Page
           label={t("themePage")}
           url="theme"
-          labelIcon={<Icon value="settings" size="small" mode="primary" />}
+          labelIcon={<Icon value="palette" size="small" mode="primary" />}
         >
           <ThemeSwitcher />
         </UserProfile.Page>
         <UserProfile.Page
           label={t("languagePage")}
           url="language"
-          labelIcon={<Icon value="settings" size="small" mode="primary" />}
+          labelIcon={<Icon value="translate" size="small" mode="primary" />}
         >
           <LanguageSwitcher />
+        </UserProfile.Page>
+        <UserProfile.Page
+          label={t("shortcutsPage")}
+          url="shortcuts"
+          labelIcon={<Icon value="keyboard" size="small" mode="primary" />}
+        >
+          <ShortcutsSettings />
         </UserProfile.Page>
       </UserProfile>
     </div>

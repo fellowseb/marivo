@@ -34,6 +34,7 @@ import {
   timestampForLine,
   timelineDurationMs,
   visibleWindowMs,
+  wordBoundaryMs,
 } from "./blocking-timeline.lib";
 import { LINE_GAP_MS } from "./blocking.config";
 import type { Pose, Track } from "./blocking.models";
@@ -991,5 +992,78 @@ describe("timestampForLine (#251)", () => {
   it("returns undefined for an unknown line id or empty order", () => {
     expect(timestampForLine("nope", linesOrder, cueStart)).toBeUndefined();
     expect(timestampForLine("l1", [], cueStart)).toBeUndefined();
+  });
+});
+
+describe("wordBoundaryMs (#69)", () => {
+  // line A: 4 words, [1000, 5000); gap; line B: 2 words, [6000, 10000)
+  // word i target = startMs + floor(i/W*durationMs) + 1 (lands strictly inside
+  // the highlight's word-i interval, see lib doc)
+  const cues = [
+    { startMs: 1000, durationMs: 4000, text: "un deux trois quatre" },
+    { startMs: 6000, durationMs: 4000, text: "cinq six" },
+  ];
+  // A word targets: 1000+floor(i*1000)+1 = 1001, 2001, 3001, 4001
+  // B word targets: 6001, 8001
+
+  it("next steps through every word in order, mid-word included", () => {
+    expect(wordBoundaryMs(cues, 1000, "next")).toBe(1001); // cue start -> word 0
+    expect(wordBoundaryMs(cues, 1001, "next")).toBe(2001); // word 0 -> word 1
+    expect(wordBoundaryMs(cues, 2500, "next")).toBe(3001); // mid word 1 -> word 2
+    expect(wordBoundaryMs(cues, 4001, "next")).toBe(6001); // last word of A -> first word of B
+  });
+
+  it("previous goes to the previous word target", () => {
+    expect(wordBoundaryMs(cues, 2500, "previous")).toBe(2001); // mid word 1 -> word 1 target
+    expect(wordBoundaryMs(cues, 2001, "previous")).toBe(1001); // word 1 -> word 0
+    expect(wordBoundaryMs(cues, 1001, "previous")).toBeNull(); // nowhere before word 0 of A
+  });
+
+  it("crosses line boundaries backwards and forwards", () => {
+    expect(wordBoundaryMs(cues, 6001, "previous")).toBe(4001); // first word of B -> last word of A
+    expect(wordBoundaryMs(cues, 8001, "next")).toBeNull(); // last word of the last line: nowhere
+    expect(wordBoundaryMs(cues, 500, "next")).toBe(1001); // before the first line -> first word
+    expect(wordBoundaryMs(cues, 500, "previous")).toBeNull();
+  });
+
+  it("treats an inter-line gap as past the previous cue's words", () => {
+    expect(wordBoundaryMs(cues, 5500, "next")).toBe(6001); // gap -> first word of B
+    expect(wordBoundaryMs(cues, 5500, "previous")).toBe(4001); // gap -> last word of A
+  });
+
+  it("never skips a word: consecutive presses hit every word target in order", () => {
+    // 6 words over 1s -> targets 1, 167, 334, 501, 667, 834
+    const c = [{ startMs: 0, durationMs: 1000, text: "a b c d e f" }];
+    const forward = [1, 167, 334, 501, 667, 834];
+    let at = 0;
+    for (const expected of forward) {
+      expect(wordBoundaryMs(c, at, "next")).toBe(expected);
+      at = expected;
+    }
+    expect(wordBoundaryMs(c, at, "next")).toBeNull();
+    for (const expected of [...forward].reverse().slice(1)) {
+      expect(wordBoundaryMs(c, at, "previous")).toBe(expected);
+      at = expected;
+    }
+    expect(wordBoundaryMs(c, at, "previous")).toBeNull();
+  });
+
+  it("targets always land strictly inside the highlight's word interval", () => {
+    // currentReadWordIndex shows word i when ceil(progress*W)-1 == i
+    const c = [{ startMs: 0, durationMs: 1000, text: "a b c d e f" }];
+    let at = 0;
+    for (let i = 0; i < 6; i++) {
+      at = wordBoundaryMs(c, at, "next")!;
+      const progress = at / 1000;
+      expect(Math.ceil(progress * 6) - 1).toBe(i);
+    }
+  });
+
+  it("returns null when there are no readable cues", () => {
+    expect(wordBoundaryMs([], 1000, "next")).toBeNull();
+    expect(
+      wordBoundaryMs([{ startMs: 0, durationMs: 1000, text: "— … ," }], 500, "next"),
+    ).toBeNull();
+    expect(wordBoundaryMs([{ startMs: 0, durationMs: 0, text: "un deux" }], 0, "next")).toBeNull();
   });
 });

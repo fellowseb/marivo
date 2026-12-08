@@ -1,6 +1,13 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { SHORTCUT_ACTIONS, eventMatchesBinding, type ShortcutAction } from "@marivo/utils";
 import { useScriptContext } from "../script/script.context";
-import { currentReadWordIndex, getLineContentForDisplayWithInfo } from "../script/script.utils";
+import { useShortcuts } from "../shortcuts/shortcuts.context";
+import { isShortcutSuppressedTarget } from "../shortcuts/shortcut-event.utils";
+import {
+  currentReadWordIndex,
+  getLineContentForDisplayWithInfo,
+  handleDirections,
+} from "../script/script.utils";
 import { usePlayContext } from "../play-admin/play.context";
 import BlockingTimeline from "./blocking-timeline.component";
 import BlockingStageEditor from "./blocking-stage-editor.component";
@@ -51,6 +58,7 @@ import {
   resizeCueRight,
   setCueRange,
   timestampForLine,
+  wordBoundaryMs,
   timelineDurationMs,
 } from "./blocking-timeline.lib";
 import { CUE_KIND_COLORS, type MovementCueData, type Track } from "./blocking.models";
@@ -217,6 +225,24 @@ function BlockingTab() {
   const currentLineText = useMemo(
     () => lines.find((l) => l.id === currentLineId)?.text ?? "",
     [lines, currentLineId],
+  );
+
+  // line audio cues with their text, for word-by-word keyboard seeking (#69)
+  const wordNavCues = useMemo(
+    () =>
+      tracks
+        .filter((t) => t.kind === "lineAudio")
+        .flatMap((t) => t.cues)
+        .map((c) => {
+          const line = lines.find((l) => l.id === c.data?.lineId);
+          // same text the read-only ScriptLine highlights: handleDirections
+          // strips the leading ((...)) prefix for cue lines (#69) — using
+          // the raw text here made word counts differ from the highlight
+          const text =
+            line && line.type === "chartext" ? handleDirections(line.text)[1] : (line?.text ?? "");
+          return { startMs: c.startMs, durationMs: c.durationMs, text };
+        }),
+    [tracks, lines],
   );
   // vertical center (content-space) of the current row: the current word's
   // row while a word is being read, else the first text row of the cue line
@@ -490,6 +516,53 @@ function BlockingTab() {
     setPlayheadMs(Math.round(ms));
     setSelectedCueId(null);
   };
+  // keyboard shortcuts (#69): play/pause, stop, previous/next line and
+  // word-by-word seeking. Bindings are editable per user in personal settings.
+  const { shortcuts } = useShortcuts();
+  // latest dispatch closures, so the window listener only re-binds when the
+  // bindings themselves change
+  const shortcutDispatchRef = useRef<Record<ShortcutAction, () => void> | null>(null);
+  // when a stage element is selected, the arrow keys belong to the 2D editor
+  // (move the element) — word/line navigation must not also fire (#69)
+  const stageSelectedRef = useRef(stage.selectedId);
+  useEffect(() => {
+    stageSelectedRef.current = stage.selectedId;
+  });
+  useEffect(() => {
+    const seekWord = (direction: "previous" | "next") => {
+      const target = wordBoundaryMs(wordNavCues, playheadMs, direction);
+      if (target === null) return;
+      handleSeek(target);
+    };
+    shortcutDispatchRef.current = {
+      playPause: handlePlayPause,
+      stop: handleStop,
+      previousLine: handlePreviousLine,
+      nextLine: handleNextLine,
+      previousWord: () => seekWord("previous"),
+      nextWord: () => seekWord("next"),
+    };
+  });
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (isShortcutSuppressedTarget(event.target)) return;
+      const action = SHORTCUT_ACTIONS.find((a) => eventMatchesBinding(event, shortcuts[a]));
+      if (!action) return;
+      if (
+        stageSelectedRef.current &&
+        (action === "previousWord" ||
+          action === "nextWord" ||
+          action === "previousLine" ||
+          action === "nextLine")
+      ) {
+        return; // let the stage editor handle the arrows
+      }
+      event.preventDefault();
+      shortcutDispatchRef.current?.[action]();
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [shortcuts]);
   // --- cue editing (#249) ---
   const findCueTrack = (cueId: string): Track | undefined =>
     tracks.find((track) => track.cues.some((c) => c.id === cueId));

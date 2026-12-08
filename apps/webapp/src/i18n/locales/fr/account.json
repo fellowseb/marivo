@@ -10,5 +10,20 @@
       "en": "English",
       "fr": "Français"
     }
+  },
+  "shortcutsPage": "Raccourcis",
+  "shortcuts": {
+    "hint": "Cliquez sur Reconfigurer, puis appuyez sur la nouvelle combinaison de touches. Échap annule. Si la combinaison est déjà utilisée par une autre action, les deux sont échangées.",
+    "rebind": "Reconfigurer",
+    "rebinding": "Appuyez sur une touche...",
+    "reset": "Réinitialiser",
+    "actions": {
+      "playPause": "Lecture / pause",
+      "stop": "Stop",
+      "previousLine": "Réplique précédente",
+      "nextLine": "Réplique suivante",
+      "previousWord": "Mot précédent",
+      "nextWord": "Mot suivant"
+    }
   }
 }

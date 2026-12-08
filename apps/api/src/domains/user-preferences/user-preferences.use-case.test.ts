@@ -1,9 +1,17 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { Result, type LanguageValue, type ThemeValue } from "@marivo/utils";
+import {
+  DEFAULT_SHORTCUTS,
+  Result,
+  type LanguageValue,
+  type ShortcutsMap,
+  type ThemeValue,
+} from "@marivo/utils";
 import { GetUserThemeUseCase } from "./get-user-theme.use-case.ts";
 import { SetUserThemeUseCase } from "./set-user-theme.use-case.ts";
 import { GetUserLanguageUseCase } from "./get-user-language.use-case.ts";
 import { SetUserLanguageUseCase } from "./set-user-language.use-case.ts";
+import { GetUserShortcutsUseCase } from "./get-user-shortcuts.use-case.ts";
+import { SetUserShortcutsUseCase } from "./set-user-shortcuts.use-case.ts";
 import type { UserPreferencesRepository } from "./user-preferences.repository.ts";
 import { UserNotFound } from "./user-preferences.repository.ts";
 import type { UserContextService } from "../../shared/use-case.ts";
@@ -141,5 +149,69 @@ describe("SetUserLanguageUseCase", () => {
     expect(result.isFailure()).toBe(true);
     expect(result.errorOrThrow().code).toBe("NOT_FOUND");
     expect(repository.setLanguage).toHaveBeenCalledWith("auto");
+  });
+});
+
+describe("GetUserShortcutsUseCase", () => {
+  it("returns the stored shortcuts map", async () => {
+    const stored: ShortcutsMap = {
+      ...DEFAULT_SHORTCUTS,
+      playPause: { key: " ", ctrl: false, alt: false, shift: false, meta: false },
+    };
+    const repository = {
+      getShortcuts: vi.fn().mockResolvedValue(Result.ok(stored)),
+    } as unknown as vi.Mocked<UserPreferencesRepository>;
+    const useCase = new GetUserShortcutsUseCase(repository, makeUserContext());
+
+    const result = await useCase.execute();
+
+    expect(result.isOk()).toBe(true);
+    expect(result.dataOrThrow().shortcuts.playPause.key).toBe(" ");
+  });
+
+  it("fails when the user does not exist", async () => {
+    const repository = {
+      getShortcuts: vi.fn().mockResolvedValue(Result.failure(new UserNotFound())),
+    } as unknown as vi.Mocked<UserPreferencesRepository>;
+    const useCase = new GetUserShortcutsUseCase(repository, makeUserContext());
+
+    const result = await useCase.execute();
+
+    expect(result.isFailure()).toBe(true);
+    expect(result.errorOrThrow().code).toBe("NOT_FOUND");
+  });
+});
+
+describe("SetUserShortcutsUseCase", () => {
+  it("merges the partial input over the stored map and persists the full map", async () => {
+    const stored: ShortcutsMap = { ...DEFAULT_SHORTCUTS };
+    const repository = {
+      getShortcuts: vi.fn().mockResolvedValue(Result.ok(stored)),
+      setShortcuts: vi.fn().mockImplementation((map: ShortcutsMap) => Result.ok(map)),
+    } as unknown as vi.Mocked<UserPreferencesRepository>;
+    const useCase = new SetUserShortcutsUseCase(repository, makeUserContext());
+
+    const result = await useCase.execute({
+      shortcuts: { stop: { key: "x", ctrl: true, alt: false, shift: false, meta: false } },
+    });
+
+    expect(result.isOk()).toBe(true);
+    const saved = result.dataOrThrow().shortcuts;
+    expect(saved.stop).toEqual({ key: "x", ctrl: true, alt: false, shift: false, meta: false });
+    expect(saved.playPause).toEqual(DEFAULT_SHORTCUTS.playPause); // untouched -> kept
+    expect(repository.setShortcuts).toHaveBeenCalledWith(saved);
+  });
+
+  it("fails when the user does not exist", async () => {
+    const repository = {
+      getShortcuts: vi.fn().mockResolvedValue(Result.failure(new UserNotFound())),
+      setShortcuts: vi.fn(),
+    } as unknown as vi.Mocked<UserPreferencesRepository>;
+    const useCase = new SetUserShortcutsUseCase(repository, makeUserContext());
+
+    const result = await useCase.execute({ shortcuts: {} });
+
+    expect(result.isFailure()).toBe(true);
+    expect(repository.setShortcuts).not.toHaveBeenCalled();
   });
 });

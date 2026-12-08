@@ -10,5 +10,20 @@
       "en": "English",
       "fr": "Français"
     }
+  },
+  "shortcutsPage": "Shortcuts",
+  "shortcuts": {
+    "hint": "Click Rebind, then press the new key combination. Escape cancels. If the combination is already used by another action, the two are swapped.",
+    "rebind": "Rebind",
+    "rebinding": "Press a key...",
+    "reset": "Reset to defaults",
+    "actions": {
+      "playPause": "Play / pause",
+      "stop": "Stop",
+      "previousLine": "Previous line",
+      "nextLine": "Next line",
+      "previousWord": "Previous word",
+      "nextWord": "Next word"
+    }
   }
 }

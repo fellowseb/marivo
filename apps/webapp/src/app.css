@@ -179,6 +179,14 @@ a:focus-visible {
   outline: none;
 }
 
+/* keyboard-focus fallback (#69): any focusable element without a
+   component-level :focus-visible style still gets a visible outline.
+   Component rules (higher specificity) keep their own indicator. */
+:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 1px;
+}
+
 *::selection {
   background-color: lightblue;
 }

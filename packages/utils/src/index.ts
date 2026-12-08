@@ -51,3 +51,17 @@ export {
   type PlayPermissions,
   type AssignablePlayRole,
 } from "./play-roles.ts";
+export {
+  SHORTCUT_ACTIONS,
+  DEFAULT_SHORTCUTS,
+  normalizeKey,
+  isShortcutAction,
+  isShortcutBinding,
+  bindingFromEvent,
+  eventMatchesBinding,
+  parseShortcuts,
+  formatBinding,
+  type ShortcutAction,
+  type ShortcutBinding,
+  type ShortcutsMap,
+} from "./shortcuts.ts";
