@@ -27,3 +27,6 @@ test-results/
 # E2E run logs (CI tee output)
 e2e-run.log
 e2e-logs/
+
+# Database backups (issue #279)
+backups/
