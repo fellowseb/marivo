@@ -3,6 +3,7 @@ import { cleanup, fireEvent, render } from "@testing-library/react";
 import BlockingTimeline from "./blocking-timeline.component";
 import { movementTrackId } from "./blocking-timeline.lib";
 import type { Track } from "./blocking.models";
+import { TIMELINE_HAIRLINE_COLOR } from "./blocking.config";
 
 // canvas 2D is unavailable in jsdom (the paint effect bails on getContext),
 // so geometry is stubbed to make hit-testing and the seek mapping behave
@@ -164,6 +165,55 @@ describe("BlockingTimeline two-click movement-cue creation (#211)", () => {
     fireEvent.pointerDown(canvas, { clientX: 850, clientY: 30, pointerId: 1 }); // on cue-1
     fireEvent.pointerDown(canvas, { clientX: 600, clientY: 30, pointerId: 1 });
     expect(onAddMovementCue).not.toHaveBeenCalled();
+  });
+});
+
+describe("BlockingTimeline ruler hover (#211)", () => {
+  afterEach(() => cleanup());
+
+  it("hovering the ruler paints no background band and keeps the second labels in the hairline color", () => {
+    const calls: { method: string; args: unknown[] }[] = [];
+    const fakeCtx = new Proxy(
+      {},
+      {
+        get:
+          (_t, prop) =>
+          (...args: unknown[]) => {
+            calls.push({ method: String(prop), args });
+            return prop === "measureText" ? { width: 10 } : undefined;
+          },
+        set: (_t, prop, v) => {
+          calls.push({ method: `set:${String(prop)}`, args: [v] });
+          return true;
+        },
+      },
+    );
+    const spy = vi
+      .spyOn(HTMLCanvasElement.prototype, "getContext")
+      .mockReturnValue(fakeCtx as unknown as CanvasRenderingContext2D);
+    try {
+      const { canvas } = renderTimeline();
+      // move over the ruler (y=10 < RULER_HEIGHT_PX=20): repaint with hover
+      fireEvent.mouseMove(canvas, { clientX: 300, clientY: 10 });
+      // no translucent band over the ruler: no fillRect at y=0 with ruler height
+      expect(
+        calls.some((c) => c.method === "fillRect" && c.args[1] === 0 && c.args[3] === 20),
+      ).toBe(false);
+      // the second labels of the hover pass are painted with the full
+      // hairline color, not a translucent hover leftover
+      const labelIdx = calls.findLastIndex(
+        (c) => c.method === "fillText" && /\d+s$/.test(String(c.args[0])),
+      );
+      expect(labelIdx).toBeGreaterThan(-1);
+      const lastFill = calls
+        .slice(0, labelIdx)
+        .map((c, i) => ({ c, i }))
+        .filter(({ c }) => c.method === "set:fillStyle")
+        .pop();
+      expect(lastFill?.c.args[0]).toBe(TIMELINE_HAIRLINE_COLOR);
+    } finally {
+      spy.mockRestore();
+    }
   });
 });
 

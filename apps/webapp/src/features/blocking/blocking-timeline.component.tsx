@@ -403,10 +403,10 @@ export function BlockingTimeline(props: BlockingTimelineProps) {
     ctx.lineWidth = 1;
     ctx.font = "10px sans-serif";
     const gridStep = props.gridMs ?? TIMELINE_GRID_MS;
-    // ruler hover indicator: a light band + hairline at the hovered timestamp
+    // ruler hover indicator: a hairline at the hovered timestamp only — no
+    // background band, so the ruler keeps its background and the second
+    // labels stay fully visible while hovering (#211)
     if (hover && hover.y < RULER_HEIGHT_PX && hover.x >= LABEL_GUTTER_PX) {
-      ctx.fillStyle = "rgba(109, 76, 47, 0.08)";
-      ctx.fillRect(LABEL_GUTTER_PX, 0, width - LABEL_GUTTER_PX, RULER_HEIGHT_PX);
       const hx =
         Math.round(toX(msAtCanvasX(hover.x, width, LABEL_GUTTER_PX, startMs, endMs))) + 0.5;
       ctx.strokeStyle = TIMELINE_HAIRLINE_COLOR;
@@ -415,6 +415,9 @@ export function BlockingTimeline(props: BlockingTimelineProps) {
       ctx.lineTo(hx, RULER_HEIGHT_PX);
       ctx.stroke();
     }
+    // labels always use the hairline color (a hover band must never leak a
+    // translucent fillStyle into the second labels)
+    ctx.fillStyle = TIMELINE_HAIRLINE_COLOR;
     const firstGrid = Math.ceil(startMs / gridStep) * gridStep;
     for (let ms = firstGrid; ms <= endMs; ms += gridStep) {
       const x = Math.round(toX(ms)) + 0.5;
