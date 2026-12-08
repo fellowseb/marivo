@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, afterEach } from "vitest";
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import Combobox from "./combobox.component";
 
 const options = [
@@ -27,6 +27,23 @@ describe("Combobox", () => {
     fireEvent.click(screen.getByRole("option", { name: "Beta" }));
     expect(onChange).toHaveBeenCalledWith("b");
     expect(screen.queryByRole("listbox")).toBeNull();
+  });
+
+  it("renders an option's prefix on its left in the dropdown AND in the closed value (#211)", () => {
+    const withPrefix = [
+      { id: "a", label: "Alpha", prefix: <span data-testid="prefix-a">PA</span> },
+      { id: "b", label: "Beta" },
+    ];
+    render(<Combobox options={withPrefix} value="a" onChange={vi.fn()} ariaLabel="Pick" />);
+    // closed value shows the selected option's prefix on the left of the label
+    const btn = screen.getByRole("button", { name: "Pick" });
+    expect(within(btn).getByTestId("prefix-a")).toBeTruthy();
+    expect(btn.textContent).toContain("Alpha");
+    // dropdown option row shows it too, before the label
+    fireEvent.click(btn);
+    const opt = screen.getByRole("option", { name: /Alpha/ });
+    within(opt).getByTestId("prefix-a");
+    expect(opt.firstElementChild!.textContent).toBe("PA");
   });
 
   it("closes on Escape and on outside click", () => {

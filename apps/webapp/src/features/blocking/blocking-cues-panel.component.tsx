@@ -78,7 +78,7 @@ export function BlockingCuesPanel(props: BlockingCuesPanelProps) {
   const addOptions = addable.map((el) => ({
     id: el.id,
     label: el.label,
-    suffix: <Icon value="cueMovement" size="small" mode="primary" />,
+    prefix: <Icon value="cueMovement" size="small" mode="primary" />,
   }));
 
   const items: SelectItem[] = activeCues.map((cue) => {
