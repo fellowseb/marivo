@@ -384,16 +384,16 @@ export function BlockingTimeline(props: BlockingTimelineProps) {
             ctx.strokeRect(x0 + 0.5, y + 4.5, w - 1, TRACK_HEIGHT_PX - 11);
           }
           // drag preview: the cue resized to the drag position; the handles
-          // follow the previewed ends. The preview is NOT grid-snapped
-          // (bypass=true) so the dragged edge stays exactly under the cursor;
-          // the snap is applied on release (pointer-up commit), unless Shift
+          // follow the previewed ends. The preview snaps to the grid like the
+          // committed value (bypass only when the snap-bypass modifier is
+          // held), so the dragged edge visually lands on the grid
           let effX0 = x0;
           let effW = w;
           if (drag && drag.cueId === cue.id) {
             const previewTrack =
               drag.edge === "right"
-                ? resizeCueRight(track, cue.id, drag.ms, gridStep, true)
-                : resizeCueLeft(track, cue.id, drag.ms, gridStep, true);
+                ? resizeCueRight(track, cue.id, drag.ms, gridStep, drag.bypass)
+                : resizeCueLeft(track, cue.id, drag.ms, gridStep, drag.bypass);
             const previewCue = previewTrack.cues.find((c) => c.id === cue.id);
             if (previewCue) {
               ctx.fillStyle = "rgba(239, 68, 68, 0.45)";
