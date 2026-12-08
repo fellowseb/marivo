@@ -513,6 +513,12 @@ function BlockingTab() {
   // latest dispatch closures, so the window listener only re-binds when the
   // bindings themselves change
   const shortcutDispatchRef = useRef<Record<ShortcutAction, () => void> | null>(null);
+  // when a stage element is selected, the arrow keys belong to the 2D editor
+  // (move the element) — word/line navigation must not also fire (#69)
+  const stageSelectedRef = useRef(stage.selectedId);
+  useEffect(() => {
+    stageSelectedRef.current = stage.selectedId;
+  });
   useEffect(() => {
     const seekWord = (direction: "previous" | "next") => {
       const target = wordBoundaryMs(wordNavCues, playheadMs, direction);
@@ -533,6 +539,15 @@ function BlockingTab() {
       if (isShortcutSuppressedTarget(event.target)) return;
       const action = SHORTCUT_ACTIONS.find((a) => eventMatchesBinding(event, shortcuts[a]));
       if (!action) return;
+      if (
+        stageSelectedRef.current &&
+        (action === "previousWord" ||
+          action === "nextWord" ||
+          action === "previousLine" ||
+          action === "nextLine")
+      ) {
+        return; // let the stage editor handle the arrows
+      }
       event.preventDefault();
       shortcutDispatchRef.current?.[action]();
     };
