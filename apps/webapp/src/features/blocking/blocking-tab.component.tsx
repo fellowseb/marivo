@@ -46,6 +46,7 @@ import {
   addMovementCue,
   buildLineTracks,
   buildMovementTracks,
+  clampLineRangeToTrack,
   currentLineAudioCue,
   gridMsForZoom,
   lineCueStarts,
@@ -632,7 +633,8 @@ function BlockingTab() {
     tracks.find((track) => track.cues.some((c) => c.id === cueId));
 
   // lineAudio cues are derived, not stored in state.tracks: their edits write
-  // a lineTimings override (#211) keyed by the script line id
+  // a lineTimings override (#211) keyed by the script line id, clamped so two
+  // cues on the same track never collide
   const commitLineTiming = (
     cue: (typeof tracks)[number]["cues"][number],
     range: { startMs: number; durationMs: number },
@@ -640,11 +642,15 @@ function BlockingTab() {
     if (!stage.state) return;
     const lineId = cue.data?.lineId as string | undefined;
     if (!lineId) return;
+    const track = findCueTrack(cue.id);
+    const clamped = track
+      ? clampLineRangeToTrack(track, cue.id, range.startMs, range.durationMs)
+      : range;
     stage.commit(
       setLineTiming(stage.state, lineId, {
         timingSource: "manual",
-        startMs: Math.round(range.startMs),
-        durationMs: Math.round(range.durationMs),
+        startMs: clamped.startMs,
+        durationMs: clamped.durationMs,
       }),
     );
   };

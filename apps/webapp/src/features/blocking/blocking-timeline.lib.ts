@@ -116,7 +116,14 @@ export function computeTimings(keyframes: Keyframe[], opts: TimingOpts = {}): Ti
     const lineOverride = opts.lineOverrides?.[kf.lineId];
     const wpmDurationMs = Math.round((kf.segmentWords / wpm) * 60 * 1000);
     if (lineOverride?.timingSource === "manual" && kf.kind === "lineStart") {
-      const startMs = lineOverride.startMs ?? (i > 0 ? cursor + gapMs : cursor);
+      // manual start is pinned but never allowed to overlap the previous
+      // line's end: clamp to the cursor so cues on a track never collide
+      const startMs =
+        lineOverride.startMs !== undefined
+          ? Math.max(lineOverride.startMs, cursor)
+          : i > 0
+            ? cursor + gapMs
+            : cursor;
       const durationMs = lineOverride.durationMs ?? wpmDurationMs;
       manualLine = { lineId: kf.lineId, startMs };
       cursor = startMs + durationMs;
@@ -804,6 +811,38 @@ export function timelineDurationMs(tracks: Track[]): number {
 export function snapMs(valueMs: number, gridMs: number, bypass: boolean): number {
   if (bypass || gridMs <= 0) return Math.round(valueMs);
   return Math.round(valueMs / gridMs) * gridMs;
+}
+
+/**
+ * Clamp a line cue's edited range so it never collides with the other cues on
+ * its track (#211): the start stays after the previous cue's end, the end
+ * before the next cue's start. Returns integer ms.
+ */
+export function clampLineRangeToTrack(
+  track: Track,
+  cueId: string,
+  startMs: number,
+  durationMs: number,
+): { startMs: number; durationMs: number } {
+  const cue = track.cues.find((c) => c.id === cueId);
+  if (!cue)
+    return {
+      startMs: Math.round(startMs),
+      durationMs: Math.max(MIN_CUE_MS, Math.round(durationMs)),
+    };
+  const others = track.cues.filter((c) => c.id !== cueId);
+  const prevEnd = Math.max(
+    0,
+    ...others.filter((c) => c.startMs < cue.startMs).map((c) => c.startMs + c.durationMs),
+  );
+  const nextStart = Math.min(
+    Infinity,
+    ...others.filter((c) => c.startMs > cue.startMs).map((c) => c.startMs),
+  );
+  const maxStart = nextStart === Infinity ? Infinity : Math.max(prevEnd, nextStart - MIN_CUE_MS);
+  const start = Math.min(Math.max(prevEnd, Math.round(startMs)), maxStart);
+  const end = Math.min(nextStart, start + Math.max(MIN_CUE_MS, Math.round(durationMs)));
+  return { startMs: start, durationMs: Math.max(MIN_CUE_MS, end - start) };
 }
 
 /**

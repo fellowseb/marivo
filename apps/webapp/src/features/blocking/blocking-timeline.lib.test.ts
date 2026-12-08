@@ -35,6 +35,7 @@ import {
   timelineDurationMs,
   visibleWindowMs,
   wordBoundaryMs,
+  clampLineRangeToTrack,
 } from "./blocking-timeline.lib";
 import { LINE_GAP_MS } from "./blocking.config";
 import type { Pose, Track } from "./blocking.models";
@@ -1122,5 +1123,37 @@ describe("per-cue timingSource (#211 amendment)", () => {
     });
     expect(tracks[0].cues).toHaveLength(1);
     expect(tracks[0].cues[0].durationMs).toBe(9000);
+  });
+});
+
+describe("no collisions on a line track (#211)", () => {
+  const lines = [
+    { id: "l1", type: "chartext", text: "un deux trois quatre", characters: ["c1"] },
+    { id: "l2", type: "chartext", text: "cinq six sept huit", characters: ["c1"] },
+    { id: "l3", type: "chartext", text: "neuf dix", characters: ["c1"] },
+  ];
+  const characters = [{ id: "c1", label: "DORANTE" }];
+
+  it("a manual start earlier than the previous cue's end is clamped to the cursor", () => {
+    // l1: 4 words at 120wpm = 2000ms; l2 manual pinned at 500ms would overlap
+    const tracks = buildLineTracks(lines, characters, {
+      wpm: 120,
+      lineOverrides: { l2: { timingSource: "manual", startMs: 500, durationMs: 1000 } },
+    });
+    const cues = tracks[0].cues;
+    expect(cues[1].startMs).toBe(2000); // max(pinned 500, cursor 2000): no overlap with l1
+    expect(cues[1].startMs).toBeGreaterThanOrEqual(cues[0].startMs + cues[0].durationMs);
+    expect(cues[1].startMs + cues[1].durationMs).toBeLessThanOrEqual(cues[2].startMs);
+  });
+
+  it("clampLineRangeToTrack keeps the edited cue between its neighbors", () => {
+    const tracks = buildLineTracks(lines, characters, { wpm: 120 });
+    const track = tracks[0];
+    // l2 is at 2500..4500 (2000+gap, 2000 dur). Try to start it at 0 (overlapping l1)
+    const clamped = clampLineRangeToTrack(track, track.cues[1].id, 0, 2000);
+    expect(clamped.startMs).toBe(track.cues[0].startMs + track.cues[0].durationMs);
+    // try to extend l2's end past l3's start
+    const clamped2 = clampLineRangeToTrack(track, track.cues[1].id, track.cues[1].startMs, 99999);
+    expect(clamped2.startMs + clamped2.durationMs).toBeLessThanOrEqual(track.cues[2].startMs);
   });
 });
