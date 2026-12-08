@@ -24,6 +24,16 @@
       "nextLine": "Réplique suivante",
       "previousWord": "Mot précédent",
       "nextWord": "Mot suivant"
+    },
+    "modifiersTitle": "Modificateurs de la timeline",
+    "modifiersHint": "Modificateurs utilisés lors de l'édition des cues sur la timeline de Blocking.",
+    "snapBypass": "Ignorer l'aimantation à la grille",
+    "pinFollowers": "Figer les cues suivants (le gap absorbe)",
+    "modifier": {
+      "shift": "Maj",
+      "ctrl": "Ctrl",
+      "alt": "Alt",
+      "meta": "Cmd"
     }
   }
 }

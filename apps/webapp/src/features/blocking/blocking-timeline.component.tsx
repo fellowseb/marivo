@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { modifierActive, type Modifier } from "./blocking-modifiers.lib";
 import { useTranslation } from "react-i18next";
 import type { Cue, Track } from "./blocking.models";
 import { MAX_CANVAS_WIDTH_PX, TIMELINE_GRID_MS, TIMELINE_HAIRLINE_COLOR } from "./blocking.config";
@@ -12,6 +13,8 @@ import {
   resizeCueLeft,
   resizeCueRight,
   timelineDurationMs,
+  MIN_CUE_MS,
+  snapMs,
 } from "./blocking-timeline.lib";
 import styles from "./blocking-timeline.module.css";
 
@@ -27,8 +30,19 @@ interface BlockingTimelineProps {
   playheadMs: number;
   selectedCueId: string | null;
   onSelectCue: (cueId: string | null) => void;
-  /** committed on pointer-up after an edge drag: (cueId, edge, target ms, bypass snap) */
-  onCueResize: (cueId: string, edge: "left" | "right", ms: number, bypass: boolean) => void;
+  /** committed on pointer-up after an edge drag: (cueId, edge, target ms, bypass snap, pin followers) */
+  onCueResize: (
+    cueId: string,
+    edge: "left" | "right",
+    ms: number,
+    bypass: boolean,
+    pin: boolean,
+  ) => void;
+  /** live range of the cue being dragged, for the Cues panel to mirror while dragging */
+  onDragPreview?: (cueId: string, range: { startMs: number; durationMs: number } | null) => void;
+  /** configurable modifiers (Settings > Shortcuts) */
+  snapBypassModifier?: Modifier;
+  pinModifier?: Modifier;
   /** pointer-down anywhere in the time area: seek the playhead to that timestamp */
   onSeek?: (ms: number) => void;
   /** wheel scroll on the canvas (horizontal or vertical) scrubs the playhead by this many ms */
@@ -48,6 +62,7 @@ interface DragState {
   edge: "left" | "right";
   ms: number;
   bypass: boolean;
+  pin: boolean;
   /** clientX at pointer-down: a click without movement must not resize */
   startClientX: number;
 }
@@ -158,6 +173,25 @@ export function BlockingTimeline(props: BlockingTimelineProps) {
   // true while dragging the red playhead line: moving seeks smoothly
   const playheadDragRef = useRef(false);
 
+  // live range shown in the Cues panel while an edge is dragged (snapped like
+  // the committed value, so the panel mirrors what pointer-up will commit)
+  const emitDragPreview = (d: DragState) => {
+    const cue = props.tracks.flatMap((t) => t.cues).find((c) => c.id === d.cueId);
+    if (!cue || !props.onDragPreview) return;
+    const snapped = snapMs(d.ms, props.gridMs ?? TIMELINE_GRID_MS, d.bypass);
+    const range =
+      d.edge === "right"
+        ? { startMs: cue.startMs, durationMs: Math.max(MIN_CUE_MS, snapped - cue.startMs) }
+        : {
+            startMs: Math.min(snapped, cue.startMs + cue.durationMs - MIN_CUE_MS),
+            durationMs:
+              cue.startMs +
+              cue.durationMs -
+              Math.min(snapped, cue.startMs + cue.durationMs - MIN_CUE_MS),
+          };
+    props.onDragPreview(cue.id, range);
+  };
+
   const handlePointerDown = (e: React.PointerEvent<HTMLCanvasElement>) => {
     const canvas = canvasRef.current;
     if (!canvas) return;
@@ -190,7 +224,8 @@ export function BlockingTimeline(props: BlockingTimelineProps) {
         cueId: hit.cue.id,
         edge: hit.edge,
         ms: canvasMs(e.clientX),
-        bypass: e.shiftKey,
+        bypass: modifierActive(e, props.snapBypassModifier ?? "shift"),
+        pin: modifierActive(e, props.pinModifier ?? "ctrl"),
         startClientX: e.clientX,
       };
       // pending drag only: no visual preview until the pointer actually
@@ -205,9 +240,15 @@ export function BlockingTimeline(props: BlockingTimelineProps) {
     if (pending) {
       // promote to a real drag only once the pointer has moved
       if (e.clientX === pending.startClientX) return;
-      const d = { ...pending, ms: canvasMs(e.clientX), bypass: e.shiftKey };
+      const d = {
+        ...pending,
+        ms: canvasMs(e.clientX),
+        bypass: modifierActive(e, props.snapBypassModifier ?? "shift"),
+        pin: modifierActive(e, props.pinModifier ?? "ctrl"),
+      };
       dragRef.current = d;
       setDrag(d);
+      emitDragPreview(d);
       return;
     }
     // playhead drag: seek on every move, smoothly, until release
@@ -222,7 +263,10 @@ export function BlockingTimeline(props: BlockingTimelineProps) {
     // a click on a handle without any movement (0px drag) must NOT resize —
     // the pointer-down position sits inside the handle zone, which would
     // otherwise shrink the cue
-    if (d && e.clientX !== d.startClientX) props.onCueResize(d.cueId, d.edge, d.ms, d.bypass);
+    if (d && e.clientX !== d.startClientX) {
+      props.onCueResize(d.cueId, d.edge, d.ms, d.bypass, d.pin);
+    }
+    props.onDragPreview?.(d?.cueId ?? "", null);
   };
 
   // wheel scroll on the canvas scrubs the playhead (#211): horizontal

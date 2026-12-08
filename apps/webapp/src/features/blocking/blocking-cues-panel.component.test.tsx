@@ -58,6 +58,8 @@ function renderPanel(overrides: Partial<Parameters<typeof BlockingCuesPanel>[0]>
     onCueRangeChange: vi.fn(),
     onDeleteCue: vi.fn(),
     onRestoreTiming: vi.fn(),
+    pinFollowers: false,
+    onPinFollowersChange: vi.fn(),
     onClose: vi.fn(),
     ...overrides,
   };
@@ -118,9 +120,9 @@ describe("BlockingCuesPanel (#249)", () => {
     expect(to.value).toBe("2.00");
     expect(from.step).toBe("0.5"); // grid 500ms expressed in s
     fireEvent.change(to, { target: { value: "5.00" } });
-    expect(props.onCueRangeChange).toHaveBeenCalledWith("cue-1", { endMs: 5000 });
+    expect(props.onCueRangeChange).toHaveBeenCalledWith("cue-1", { endMs: 5000 }, false);
     fireEvent.change(from, { target: { value: "1.00" } });
-    expect(props.onCueRangeChange).toHaveBeenCalledWith("cue-1", { startMs: 1000 });
+    expect(props.onCueRangeChange).toHaveBeenCalledWith("cue-1", { startMs: 1000 }, false);
   });
 
   it("deletes a cue via the Delete button at the far right of its list row (#249)", () => {
@@ -155,8 +157,8 @@ describe("BlockingCuesPanel lineAudio cues (#211)", () => {
 
   it("line cues are always editable from/to (first edit flips them to manual) and cannot be deleted", () => {
     renderPanel({ lineTracks: [lineTrack], playheadMs: 6000, selectedCueId: "cue-line-l1" });
-    expect((screen.getByLabelText(/from/i) as HTMLInputElement).disabled).toBe(false);
-    expect((screen.getByLabelText(/to/i) as HTMLInputElement).disabled).toBe(false);
+    expect((screen.getByLabelText("From (s)") as HTMLInputElement).disabled).toBe(false);
+    expect((screen.getByLabelText("To (s)") as HTMLInputElement).disabled).toBe(false);
     expect((screen.getByRole("button", { name: /delete/i }) as HTMLButtonElement).disabled).toBe(
       true,
     );
@@ -189,7 +191,53 @@ describe("BlockingCuesPanel lineAudio cues (#211)", () => {
       playheadMs: 6000,
       selectedCueId: "cue-line-l1",
     });
-    fireEvent.change(screen.getByLabelText(/from/i), { target: { value: "6.5" } });
-    expect(props.onCueRangeChange).toHaveBeenCalledWith("cue-line-l1", { startMs: 6500 });
+    fireEvent.change(screen.getByLabelText("From (s)"), { target: { value: "6.5" } });
+    expect(props.onCueRangeChange).toHaveBeenCalledWith("cue-line-l1", { startMs: 6500 }, false);
+  });
+});
+
+describe("BlockingCuesPanel duration row, drag preview, pin checkbox (#211)", () => {
+  afterEach(() => cleanup());
+  const lineTrack: Track = {
+    id: "track-line-c1",
+    kind: "lineAudio",
+    subjectId: "c1",
+    label: "DORANTE",
+    color: "#9ca3af",
+    cues: [
+      {
+        id: "cue-line-l1",
+        trackId: "track-line-c1",
+        startMs: 5000,
+        durationMs: 3000,
+        kind: "lineAudio",
+        data: { lineId: "l1", characters: ["c1"] },
+        editable: true,
+        timingSource: "manual",
+      },
+    ],
+  };
+
+  it("shows the computed duration and mirrors the drag preview live", () => {
+    renderPanel({
+      lineTracks: [lineTrack],
+      playheadMs: 6000,
+      selectedCueId: "cue-line-l1",
+      dragPreview: { cueId: "cue-line-l1", startMs: 5000, durationMs: 4500 },
+    });
+    expect(screen.getByText("4.50 s")).toBeTruthy();
+    expect((screen.getByLabelText("To (s)") as HTMLInputElement).value).toBe("9.50");
+  });
+
+  it("shows the pin-followers checkbox for line cues and reports changes", () => {
+    const props = renderPanel({
+      lineTracks: [lineTrack],
+      playheadMs: 6000,
+      selectedCueId: "cue-line-l1",
+      pinFollowers: false,
+    });
+    const cb = screen.getByLabelText(/pin following cues/i) as HTMLInputElement;
+    fireEvent.click(cb);
+    expect(props.onPinFollowersChange).toHaveBeenCalledWith(true);
   });
 });

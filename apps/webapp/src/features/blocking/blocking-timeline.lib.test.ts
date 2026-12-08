@@ -1157,3 +1157,40 @@ describe("no collisions on a line track (#211)", () => {
     expect(clamped2.startMs + clamped2.durationMs).toBeLessThanOrEqual(track.cues[2].startMs);
   });
 });
+
+describe("gap preservation on non-pin edits (#211)", () => {
+  const lines = [
+    { id: "l1", type: "chartext", text: "un deux trois quatre", characters: ["c1"] },
+    { id: "l2", type: "chartext", text: "cinq six sept huit", characters: ["c1"] },
+    { id: "l3", type: "chartext", text: "neuf dix", characters: ["c1"] },
+  ];
+  const characters = [{ id: "c1", label: "DORANTE" }];
+
+  it("a later manual cue WITHOUT a pinned start follows the cursor, keeping the gap constant when an earlier cue shrinks", () => {
+    // l2 manual, short; l3 manual with duration only (its startMs was cleared
+    // by a non-pin edit of l2)
+    const tracks = buildLineTracks(lines, characters, {
+      wpm: 120,
+      lineOverrides: {
+        l2: { timingSource: "manual", startMs: 2000, durationMs: 1000 },
+        l3: { timingSource: "manual", durationMs: 500 },
+      },
+    });
+    const cues = tracks[0].cues;
+    // l1: 0..2000; l2: 2000..3000; l3 follows cursor + gap = 3500 (gap preserved)
+    expect(cues[2].startMs).toBe(3000 + LINE_GAP_MS);
+    expect(cues[2].durationMs).toBe(500);
+  });
+
+  it("a later manual cue WITH a pinned start stays put (pin mode: gap absorbs)", () => {
+    const tracks = buildLineTracks(lines, characters, {
+      wpm: 120,
+      lineOverrides: {
+        l2: { timingSource: "manual", startMs: 2000, durationMs: 1000 },
+        l3: { timingSource: "manual", startMs: 9000, durationMs: 500 },
+      },
+    });
+    const cues = tracks[0].cues;
+    expect(cues[2].startMs).toBe(9000); // pinned, gap grew
+  });
+});

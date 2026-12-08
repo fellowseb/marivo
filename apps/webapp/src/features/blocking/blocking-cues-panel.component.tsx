@@ -26,6 +26,11 @@ interface BlockingCuesPanelProps {
   onDeleteCue: (cueId: string) => void;
   /** restore a manual lineAudio cue to its computed (wpm) length (#211) */
   onRestoreTiming: (cueId: string) => void;
+  /** live range of the cue being dragged on the canvas (mirrored here) */
+  dragPreview?: { cueId: string; startMs: number; durationMs: number } | null;
+  /** pin following cues when editing from/to (gap absorbs instead of shifting) */
+  pinFollowers?: boolean;
+  onPinFollowersChange?: (pin: boolean) => void;
   onClose?: () => void;
   /** docked mode: collapsed state + toggle (cross collapses instead of closing) */
   collapsed?: boolean;
@@ -48,6 +53,13 @@ export function BlockingCuesPanel(props: BlockingCuesPanelProps) {
   const selectedCue = allTracks.flatMap((tr) => tr.cues).find((c) => c.id === props.selectedCueId);
   const selectedManualLine =
     selectedCue?.kind === "lineAudio" && selectedCue.timingSource === "manual";
+  // while the selected cue is being dragged on the canvas, mirror the live range
+  const preview =
+    props.dragPreview && selectedCue && props.dragPreview.cueId === selectedCue.id
+      ? props.dragPreview
+      : null;
+  const shownStartMs = preview?.startMs ?? selectedCue?.startMs ?? 0;
+  const shownDurationMs = preview?.durationMs ?? selectedCue?.durationMs ?? 0;
   // Add is possible when an item is selected on stage and has no cue at the
   // current timestamp
   const canAdd =
@@ -148,11 +160,13 @@ export function BlockingCuesPanel(props: BlockingCuesPanelProps) {
                 min={0}
                 step={props.gridMs / 1000}
                 aria-label={t("cues.from")}
-                value={formatMsAsSeconds(selectedCue.startMs)}
+                value={formatMsAsSeconds(shownStartMs)}
                 onChange={(e) =>
-                  props.onCueRangeChange(selectedCue.id, {
-                    startMs: Math.round((Number(e.target.value) || 0) * 1000),
-                  })
+                  props.onCueRangeChange(
+                    selectedCue.id,
+                    { startMs: Math.round((Number(e.target.value) || 0) * 1000) },
+                    props.pinFollowers,
+                  )
                 }
               />
               <span className={styles.propLabel}>{t("cues.to")}</span>
@@ -161,13 +175,28 @@ export function BlockingCuesPanel(props: BlockingCuesPanelProps) {
                 min={0}
                 step={props.gridMs / 1000}
                 aria-label={t("cues.to")}
-                value={formatMsAsSeconds(selectedCue.startMs + selectedCue.durationMs)}
+                value={formatMsAsSeconds(shownStartMs + shownDurationMs)}
                 onChange={(e) =>
-                  props.onCueRangeChange(selectedCue.id, {
-                    endMs: Math.round((Number(e.target.value) || 0) * 1000),
-                  })
+                  props.onCueRangeChange(
+                    selectedCue.id,
+                    { endMs: Math.round((Number(e.target.value) || 0) * 1000) },
+                    props.pinFollowers,
+                  )
                 }
               />
+              <span className={styles.propLabel}>{t("cues.duration")}</span>
+              <span className={styles.propValue}>{formatMsAsSeconds(shownDurationMs)} s</span>
+              {selectedCue.kind === "lineAudio" ? (
+                <>
+                  <span className={styles.propLabel}>{t("cues.pinFollowers")}</span>
+                  <input
+                    type="checkbox"
+                    aria-label={t("cues.pinFollowers")}
+                    checked={props.pinFollowers ?? false}
+                    onChange={(e) => props.onPinFollowersChange?.(e.target.checked)}
+                  />
+                </>
+              ) : null}
             </div>
           </div>
         ) : null}

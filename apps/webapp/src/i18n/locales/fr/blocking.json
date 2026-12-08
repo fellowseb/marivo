@@ -142,7 +142,9 @@
     "timingAutoWpm": "Auto (débit)",
     "timingAutoAudio": "Auto (audio)",
     "timingManual": "Manuel",
-    "restoreAuto": "Rétablir auto"
+    "restoreAuto": "Rétablir auto",
+    "duration": "Durée (s)",
+    "pinFollowers": "Figer les cues suivants"
   },
   "toolbar": {
     "undo": "Annuler",

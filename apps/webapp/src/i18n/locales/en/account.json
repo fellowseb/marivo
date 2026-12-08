@@ -24,6 +24,16 @@
       "nextLine": "Next line",
       "previousWord": "Previous word",
       "nextWord": "Next word"
+    },
+    "modifiersTitle": "Timeline modifiers",
+    "modifiersHint": "Modifiers used while editing cues on the Blocking timeline canvas.",
+    "snapBypass": "Bypass snap-to-grid",
+    "pinFollowers": "Pin following cues (gap absorbs)",
+    "modifier": {
+      "shift": "Shift",
+      "ctrl": "Ctrl",
+      "alt": "Alt",
+      "meta": "Cmd"
     }
   }
 }

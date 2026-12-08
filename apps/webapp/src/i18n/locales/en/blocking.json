@@ -142,7 +142,9 @@
     "timingAutoWpm": "Auto (WPM)",
     "timingAutoAudio": "Auto (audio)",
     "timingManual": "Manual",
-    "restoreAuto": "Restore auto"
+    "restoreAuto": "Restore auto",
+    "duration": "Duration (s)",
+    "pinFollowers": "Pin following cues"
   },
   "toolbar": {
     "undo": "Undo",

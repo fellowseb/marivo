@@ -42,6 +42,7 @@ import {
 import type { ElementConfiguration } from "./stage-plan.models";
 import type { ConfigurationDialogValues } from "./blocking-configuration-dialog.component";
 import { useStagePlan } from "./use-stage-plan";
+import { useBlockingModifiers } from "./use-blocking-modifiers";
 import {
   addMovementCue,
   buildLineTracks,
@@ -162,6 +163,14 @@ function BlockingTab() {
   );
 
   const stage = useStagePlan(playUri, scriptCharacters, canWriteStage);
+  const modifiers = useBlockingModifiers();
+  // live range of the cue currently dragged on the canvas (mirrored in the
+  // Cues panel while dragging)
+  const [dragPreview, setDragPreview] = useState<{
+    cueId: string;
+    startMs: number;
+    durationMs: number;
+  } | null>(null);
 
   const lines = useMemo(
     () =>
@@ -638,6 +647,7 @@ function BlockingTab() {
   const commitLineTiming = (
     cue: (typeof tracks)[number]["cues"][number],
     range: { startMs: number; durationMs: number },
+    pin: boolean,
   ) => {
     if (!stage.state) return;
     const lineId = cue.data?.lineId as string | undefined;
@@ -646,38 +656,65 @@ function BlockingTab() {
     const clamped = track
       ? clampLineRangeToTrack(track, cue.id, range.startMs, range.durationMs)
       : range;
-    stage.commit(
-      setLineTiming(stage.state, lineId, {
-        timingSource: "manual",
-        startMs: clamped.startMs,
-        durationMs: clamped.durationMs,
-      }),
-    );
+    let next = setLineTiming(stage.state, lineId, {
+      timingSource: "manual",
+      startMs: clamped.startMs,
+      durationMs: clamped.durationMs,
+    });
+    // gap preservation (#211): unless the user pinned (Ctrl / checkbox), later
+    // manual cues on the same track drop their stored startMs and follow the
+    // layout cursor again, so the inter-line gap stays constant instead of
+    // growing when this cue shrinks
+    if (!pin && track) {
+      const followers = track.cues.filter(
+        (c) => c.id !== cue.id && c.startMs > clamped.startMs && c.kind === "lineAudio",
+      );
+      for (const f of followers) {
+        const fid = f.data?.lineId as string | undefined;
+        const existing = next.lineTimings?.[fid ?? ""];
+        if (fid && existing?.timingSource === "manual" && existing.startMs !== undefined) {
+          next = setLineTiming(next, fid, {
+            timingSource: "manual",
+            durationMs: existing.durationMs,
+          });
+        }
+      }
+    }
+    stage.commit(next);
   };
 
   // edge-drag on the timeline: resize the cue (pushing overlapping cues right)
-  const handleCueResize = (cueId: string, edge: "left" | "right", ms: number, bypass: boolean) => {
+  const handleCueResize = (
+    cueId: string,
+    edge: "left" | "right",
+    ms: number,
+    bypass: boolean,
+    pin: boolean,
+  ) => {
     if (!stage.state) return;
     const track = findCueTrack(cueId);
     if (!track) return;
     const cue = track.cues.find((c) => c.id === cueId);
     if (!cue) return;
     if (track.kind === "lineAudio") {
-      // any edit flips the cue to manual timing (#211)
+      // any edit flips the cue to manual timing (#211); pin keeps followers in place
       const snapped = snapMs(ms, gridMs, bypass);
       if (edge === "right") {
-        commitLineTiming(cue, {
-          startMs: cue.startMs,
-          durationMs: Math.max(snapped - cue.startMs, MIN_CUE_MS),
-        });
+        commitLineTiming(
+          cue,
+          {
+            startMs: cue.startMs,
+            durationMs: Math.max(snapped - cue.startMs, MIN_CUE_MS),
+          },
+          pin,
+        );
       } else {
-        commitLineTiming(cue, {
-          startMs: Math.min(snapped, cue.startMs + cue.durationMs - MIN_CUE_MS),
-          durationMs:
-            cue.startMs +
-            cue.durationMs -
-            Math.min(snapped, cue.startMs + cue.durationMs - MIN_CUE_MS),
-        });
+        const start = Math.min(snapped, cue.startMs + cue.durationMs - MIN_CUE_MS);
+        commitLineTiming(
+          cue,
+          { startMs: start, durationMs: cue.startMs + cue.durationMs - start },
+          pin,
+        );
       }
       return;
     }
@@ -732,7 +769,12 @@ function BlockingTab() {
   };
 
   // from/to edits in the Cues panel inspector
-  const handleCueRangeChange = (cueId: string, range: { startMs?: number; endMs?: number }) => {
+  const [pinFollowers, setPinFollowers] = useState(false);
+  const handleCueRangeChange = (
+    cueId: string,
+    range: { startMs?: number; endMs?: number },
+    pin: boolean = pinFollowers,
+  ) => {
     if (!stage.state) return;
     const track = findCueTrack(cueId);
     if (!track) return;
@@ -741,10 +783,14 @@ function BlockingTab() {
     if (track.kind === "lineAudio") {
       const startMs = range.startMs !== undefined ? range.startMs : cue.startMs;
       const endMs = range.endMs !== undefined ? range.endMs : cue.startMs + cue.durationMs;
-      commitLineTiming(cue, {
-        startMs,
-        durationMs: Math.max(endMs - startMs, MIN_CUE_MS),
-      });
+      commitLineTiming(
+        cue,
+        {
+          startMs,
+          durationMs: Math.max(endMs - startMs, MIN_CUE_MS),
+        },
+        pin,
+      );
       return;
     }
     if (track.kind !== "movement") return;
@@ -901,6 +947,13 @@ function BlockingTab() {
             onCueResize={handleCueResize}
             onSeek={handleSeek}
             onScrub={handleScrub}
+            onDragPreview={(cueId, range) =>
+              setDragPreview(
+                range ? { cueId, startMs: range.startMs, durationMs: range.durationMs } : null,
+              )
+            }
+            snapBypassModifier={modifiers.snapBypass}
+            pinModifier={modifiers.pinFollowers}
             gridMs={gridMs}
             windowStartMs={viewWindow.startMs}
             windowEndMs={viewWindow.endMs}
@@ -1044,6 +1097,9 @@ function BlockingTab() {
                 onCueRangeChange={handleCueRangeChange}
                 onDeleteCue={handleDeleteCue}
                 onRestoreTiming={handleRestoreTiming}
+                dragPreview={dragPreview}
+                pinFollowers={pinFollowers}
+                onPinFollowersChange={setPinFollowers}
                 onClose={() => setShowCuesPanel(false)}
               />
             ),

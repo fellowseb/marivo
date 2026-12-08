@@ -231,3 +231,26 @@ describe("BlockingTimeline wheel scrub (#211)", () => {
     expect(onScrub).toHaveBeenCalledWith((3 * 16) / (890 / 12000));
   });
 });
+
+describe("BlockingTimeline drag preview + pin modifier (#211)", () => {
+  afterEach(() => cleanup());
+  it("emits the live snapped range while dragging and clears it on release; pin flag follows the configured modifier", () => {
+    const onDragPreview = vi.fn();
+    const onCueResize = vi.fn();
+    const { canvas } = renderTimeline({ onDragPreview, onCueResize, pinModifier: "alt" });
+    // cue-1 spans 9000..11000ms; canvas 1000px, gutter 110, window 0..12000 -> 890px/12000ms
+    const xRight = 110 + 11000 * (890 / 12000); // ~926: right handle zone
+    const xEnd = 110 + 12000 * (890 / 12000); // 1000: 12000ms
+    fireEvent.pointerDown(canvas, { clientX: xRight, clientY: 30, pointerId: 1, altKey: true });
+    fireEvent.pointerMove(canvas, { clientX: xEnd, pointerId: 1, altKey: true });
+    // preview emitted with the range that pointer-up will commit: end 12000 -> duration 3000
+    expect(onDragPreview).toHaveBeenCalledWith("cue-1", { startMs: 9000, durationMs: 3000 });
+    fireEvent.pointerUp(canvas, { clientX: xEnd, pointerId: 1, altKey: true });
+    expect(onCueResize.mock.calls[0][0]).toBe("cue-1");
+    expect(onCueResize.mock.calls[0][1]).toBe("right");
+    expect(onCueResize.mock.calls[0][2]).toBeCloseTo(12000, 5);
+    expect(onCueResize.mock.calls[0][3]).toBe(false);
+    expect(onCueResize.mock.calls[0][4]).toBe(true);
+    expect(onDragPreview).toHaveBeenLastCalledWith("cue-1", null);
+  });
+});
