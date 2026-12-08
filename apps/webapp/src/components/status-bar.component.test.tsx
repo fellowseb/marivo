@@ -57,10 +57,22 @@ describe("StatusBarView (#290)", () => {
     expect(screen.getByRole("status").textContent).toContain("boom");
   });
 
-  it("renders nothing on the left when nothing is known yet, and shows the mode label on the right", () => {
+  it("renders nothing on the left when nothing is known yet, and shows the mode label on the left", () => {
     render(<StatusBarView saveState={DEFAULT_SAVE_STATE} modeLabel="Default" />);
     const bar = screen.getByRole("status");
     expect(bar.textContent).toBe("Default");
+  });
+
+  it("shows the save state on the RIGHT side, after the mode label (#290)", () => {
+    render(
+      <StatusBarView
+        saveState={{ ...DEFAULT_SAVE_STATE, lastSavedAt: new Date(2026, 11, 6, 14, 32, 5) }}
+        modeLabel="Default"
+      />,
+    );
+    const bar = screen.getByRole("status");
+    expect(bar.firstElementChild!.textContent).toBe("Default");
+    expect(bar.lastElementChild!.textContent).toContain("Last saved at");
   });
 });
 

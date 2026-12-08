@@ -16,10 +16,10 @@ export interface StatusBarViewProps {
 }
 
 /**
- * Generic status bar (#290): save state on the left (with a status dot),
- * an optional label on the right. Always visible at the bottom of Play
- * pages. Presentational — the connected default export reads the
- * StatusBarContext.
+ * Generic status bar (#290): optional label on the left (e.g. the Blocking
+ * mode), save state on the right with a status dot. Always visible at the
+ * bottom of Play pages. Presentational — the connected default export reads
+ * the StatusBarContext.
  */
 export function StatusBarView(props: StatusBarViewProps) {
   const { t } = useTranslation("common");
@@ -41,11 +41,11 @@ export function StatusBarView(props: StatusBarViewProps) {
   }
   return (
     <div className={styles.bar} role="status">
+      {modeLabel ? <span className={styles.mode}>{modeLabel}</span> : null}
       <span className={styles.saveState}>
         {tone ? <span className={`${styles.dot} ${styles[tone]}`} aria-hidden /> : null}
         <span className={tone === "error" ? styles.errorText : undefined}>{text}</span>
       </span>
-      {modeLabel ? <span className={styles.mode}>{modeLabel}</span> : null}
     </div>
   );
 }
