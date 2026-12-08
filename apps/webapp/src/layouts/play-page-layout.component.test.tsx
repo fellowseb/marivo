@@ -45,6 +45,11 @@ function renderLayout(contextValue: PlayContextResult, child = <div>page content
 describe("PlayPageLayout", () => {
   afterEach(() => cleanup());
 
+  it("renders the status bar at the bottom (#290)", () => {
+    renderLayout(okContext);
+    expect(screen.getByRole("status")).toBeTruthy();
+  });
+
   it("keeps the header mounted while play details are loading", () => {
     renderLayout(null);
     expect(screen.getByRole("banner")).toBeTruthy();

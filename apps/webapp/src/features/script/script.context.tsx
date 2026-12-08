@@ -140,7 +140,11 @@ export function ScriptContextProvider(props: PropsWithChildren<ScriptContextProp
     () =>
       ({
         saving: pendingScriptMutations > 0,
-        lastSavedAt,
+        // seed from the server's lastModifiedDate on first load so the status
+        // bar shows a "last saved" right away (#290)
+        lastSavedAt:
+          lastSavedAt ??
+          (state.remoteLastModifiedDate.getTime() > 0 ? state.remoteLastModifiedDate : null),
         unsaved: state.lastModifiedDate > state.remoteLastModifiedDate,
         lines: state.lines,
         lineContents: state.lineContents,

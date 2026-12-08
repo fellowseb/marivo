@@ -1,11 +1,18 @@
+/* fixed at the viewport bottom so it never augments the document height
+   (play pages must not scroll, #290); the layout reserves the space with
+   padding-bottom on the main container (see main-layout.module.css) */
 .bar {
-  flex: 0 0 auto;
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 900;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  min-height: 22px;
-  padding: 2px 10px;
+  height: 22px;
+  padding: 0 10px;
   border-top: 1px solid var(--color-border);
   background: var(--color-surface-alt);
   color: var(--color-text-muted);

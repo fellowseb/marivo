@@ -16,7 +16,11 @@ interface MainLayoutBaseProps {
 export function MainLayoutBase(props: PropsWithChildren<MainLayoutBaseProps>) {
   useNetworkStatusNotifier();
   return (
-    <div className={styles.mainContainer}>
+    <div
+      className={
+        props.StatusBar ? `${styles.mainContainer} ${styles.withStatusBar}` : styles.mainContainer
+      }
+    >
       <Header pageBreadcrumbs={props.breadcrumbs} Menu={props.Menu} Toolbar={props.Toolbar} />
       <main
         className={styles.main}

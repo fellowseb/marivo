@@ -102,6 +102,8 @@ export function useStagePlan(
     if (serverPlan) {
       initializedRef.current = true;
       versionRef.current = serverPlan.version;
+      // the loaded plan IS the last persisted state: seed the status bar (#290)
+      setLastSavedAt(serverPlan.lastModifiedDate);
       // migrate pre-#238 elements: each gets a default configuration
       const migrated = ensureStateConfigurations(serverPlan.state);
       savedRef.current = migrated;
