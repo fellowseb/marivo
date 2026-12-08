@@ -100,6 +100,32 @@ describe("ScriptRepository (integration with real Postgres)", () => {
     expect(script.lines_order).not.toContain(lineId);
   });
 
+  it("deleteLine removes a line that HAS contents (FK constraint, #277)", async () => {
+    const lineId = uuidv4();
+    await repo.createLine({ scriptId, lineId, lineType: "freetext", position: 0 });
+    const contentId = uuidv4();
+    await repo.saveLineContent({
+      scriptId,
+      lineId,
+      contentId,
+      content: { lineType: "freetext", text: "Bonjour" },
+      contentType: "saved_version",
+      version: 1,
+    });
+
+    const result = await repo.deleteLine({ scriptId, lineId });
+    expect(result.isOk()).toBe(true);
+
+    const [line] = await sql`
+      SELECT id FROM lines WHERE id = ${lineId} AND script_id = ${scriptId}
+    `;
+    expect(line).toBeUndefined();
+    const contents = await sql`
+      SELECT id FROM lines_contents WHERE line_id = ${lineId} AND script_id = ${scriptId}
+    `;
+    expect(contents).toHaveLength(0);
+  });
+
   it("saveLineContent returns failure for non-existent script", async () => {
     const result = await repo.saveLineContent({
       scriptId: 999999,

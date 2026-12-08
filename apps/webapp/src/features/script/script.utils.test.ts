@@ -1,5 +1,10 @@
 import { describe, it, expect } from "vitest";
-import { buildScriptOutline, currentReadWordIndex, highlightCurrentWord } from "./script.utils";
+import {
+  buildScriptOutline,
+  currentReadWordIndex,
+  highlightCurrentWord,
+  isDeletionDraft,
+} from "./script.utils";
 
 describe("currentReadWordIndex (#269)", () => {
   it("returns the 0-based index of the word being read, null before the first word", () => {
@@ -115,5 +120,53 @@ describe("buildScriptOutline (#275)", () => {
     const lineContents = new Map([["h1", headingContent("h1", "Acte I", true)]]);
     const lineToContents = new Map([["h1", { versions: ["h1"], sharedDrafts: [] }]]);
     expect(buildScriptOutline(linesOrder, lines, lineContents, lineToContents)).toEqual([]);
+  });
+});
+
+describe("isDeletionDraft (#277)", () => {
+  const base = {
+    id: "c1",
+    lineId: "l1",
+    version: 0,
+    lastModifiedDate: new Date(0),
+    authorUsername: "u",
+  };
+  it("is true only for drafts marked deleted", () => {
+    expect(
+      isDeletionDraft({
+        ...base,
+        lineType: "chartext",
+        text: "x",
+        characters: [],
+        type: "draft",
+        deleted: true,
+      }),
+    ).toBe(true);
+    expect(
+      isDeletionDraft({
+        ...base,
+        lineType: "chartext",
+        text: "x",
+        characters: [],
+        type: "draft",
+        deleted: false,
+      }),
+    ).toBe(false);
+    expect(
+      isDeletionDraft({ ...base, lineType: "chartext", text: "x", characters: [], type: "draft" }),
+    ).toBe(false);
+    // a saved_version marked deleted is NOT a deletion draft (already persisted)
+    expect(
+      isDeletionDraft({
+        ...base,
+        lineType: "chartext",
+        text: "x",
+        characters: [],
+        type: "saved_version",
+        deleted: true,
+      }),
+    ).toBe(false);
+    expect(isDeletionDraft(undefined)).toBe(false);
+    expect(isDeletionDraft(null)).toBe(false);
   });
 });

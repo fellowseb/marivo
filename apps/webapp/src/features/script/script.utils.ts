@@ -138,6 +138,15 @@ export function findLineContentForDisplay(
   );
 }
 
+/**
+ * Whether saving this draft content means REMOVING the line: a draft marked
+ * deleted must be persisted via deleteLine, not saveLineContent (whose API
+ * schema has no `deleted` field) (#277).
+ */
+export function isDeletionDraft(content: LineContent | undefined | null): boolean {
+  return Boolean(content && content.type === "draft" && content.deleted);
+}
+
 export function getLineContentForDisplayWithInfo(
   line: Line,
   lineContents: Map<string, LineContent>,

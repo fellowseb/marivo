@@ -10,6 +10,7 @@ import {
 } from "react";
 import { useTRPC } from "../../trpc";
 import type { LineContent, LineEditableContent } from "./script.models";
+import { isDeletionDraft } from "./script.utils";
 import { useScriptUndoRedo } from "./script-undo-redo.context";
 import { type ScriptAction } from "./script-state";
 import { useScriptContext } from "./script.context";
@@ -405,7 +406,10 @@ export function ScriptEditionContextProvider(
       context.dispatch(action);
       // Persist to server via API
       const content = context.lineContents.get(id);
-      if (content && content.type === "draft") {
+      if (isDeletionDraft(content)) {
+        // the draft marks the line as deleted: persist the removal (#277)
+        deleteLineMutation.mutate({ uri: props.uri, from: props.from, lineId: id });
+      } else if (content && content.type === "draft") {
         // Overwrite the current latest version in place: send its id and
         // version so the server upserts the same row (no duplicate version).
         const latestVersionId = context.lineToContents
@@ -452,7 +456,10 @@ export function ScriptEditionContextProvider(
       context.dispatch(action);
       // Persist to server as new saved version, reusing the optimistic content
       // id so the server row and the local entry share the same id
-      if (content && content.type === "draft") {
+      if (isDeletionDraft(content)) {
+        // the draft marks the line as deleted: persist the removal (#277)
+        deleteLineMutation.mutate({ uri: props.uri, from: props.from, lineId: id });
+      } else if (content && content.type === "draft") {
         saveLineContentMutation.mutate({
           uri: props.uri,
           from: props.from,
@@ -483,7 +490,10 @@ export function ScriptEditionContextProvider(
       const content = context.lineContents.get(id);
       context.dispatch(action);
       // Persist to server as shared draft, reusing the optimistic content id
-      if (content && content.type === "draft") {
+      if (isDeletionDraft(content)) {
+        // the draft marks the line as deleted: persist the removal (#277)
+        deleteLineMutation.mutate({ uri: props.uri, from: props.from, lineId: id });
+      } else if (content && content.type === "draft") {
         saveLineContentMutation.mutate({
           uri: props.uri,
           from: props.from,
