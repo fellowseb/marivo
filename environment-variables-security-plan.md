@@ -809,3 +809,30 @@ apps/webapp/.env.local (replace contents with placeholders)
 **Reviewers**: pending  
 **Approval**: pending  
 **Last Updated**: 2026-10-02
+
+---
+
+## Prealpha deployment env set (issue #282)
+
+The prealpha stack (`deploy/prealpha/compose.prealpha.yaml`, secrets in
+`/etc/marivo-prealpha/env` on the Pi, `root:root 0600`, never committed)
+requires these variables; the api **fails fast at boot** when
+`STRICT_ENV_VALIDATION=true` is set and any of them is missing or empty:
+
+| Variable                                     | Purpose                                                                                                         |
+| -------------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
+| `POSTGRES_PASSWORD`                          | prealpha Postgres password                                                                                      |
+| `GARAGE_ACCESS_KEY` / `GARAGE_SECRET_KEY`    | S3 credentials (empty in dev only, where the api auto-provisions via the admin API)                             |
+| `GARAGE_ADMIN_TOKEN`                         | Garage admin API token                                                                                          |
+| `WORKER_API_KEY`                             | shared api<->worker auth                                                                                        |
+| `CLERK_PUBLISHABLE_KEY` / `CLERK_SECRET_KEY` | dedicated **prealpha** Clerk application keys                                                                   |
+| `CORS_ORIGINS`                               | comma-separated allowlist, e.g. `https://my-prealpha.marivo.app` — **required when STRICT_ENV_VALIDATION=true** |
+| `STRICT_ENV_VALIDATION`                      | set to `true` in deployment env files to enable the fail-fast check                                             |
+| `MISTRAL_API_KEY` (worker)                   | only if the worker needs it in prealpha                                                                         |
+
+Webapp/storefront builds take build-time vars only (never secret):
+`VITE_MARIVO_TRPC_API_URL`, `VITE_CLERK_PUBLISHABLE_KEY` (webapp),
+`VITE_APP_URL` (storefront "try-out" link). See
+`apps/webapp/.env.production.example` and `apps/storefront/.env.example`.
+
+CI runs gitleaks on every PR so a committed secret fails the build.

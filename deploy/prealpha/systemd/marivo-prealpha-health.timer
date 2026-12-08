@@ -1,0 +1,9 @@
+[Unit]
+Description=Run marivo-prealpha-health.service hourly
+
+[Timer]
+OnCalendar=hourly
+Persistent=true
+
+[Install]
+WantedBy=timers.target

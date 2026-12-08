@@ -1,0 +1,106 @@
+# Prealpha stack on the Raspberry Pi (issue #282). Docker project name:
+# marivo-prealpha. Secrets come from /etc/marivo-prealpha/env (root:root 0600,
+# NEVER committed) via env_file below.
+#
+#   docker compose -f deploy/prealpha/compose.prealpha.yaml up -d --build
+#
+# Webapp is NOT a container: its static dist/ is served by Caddy (systemd
+# unit, see deploy/prealpha/README.md). Debug UIs (pgadmin, redisinsight,
+# garage-webui) are not part of this stack at all; on the Pi they can be run
+# ad-hoc under the dev compose debug profile via SSH tunnels only.
+name: marivo-prealpha
+
+services:
+  api:
+    restart: unless-stopped
+    build:
+      context: ../..
+      dockerfile: Dockerfile.api
+      target: production
+    ports:
+      # localhost only: Caddy (host network) proxies /api + /trpc here
+      - 127.0.0.1:3001:3001
+    env_file: /etc/marivo-prealpha/env
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      garage:
+        condition: service_started
+    networks:
+      - prealpha
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "node",
+          "-e",
+          "fetch('http://localhost:3001/health/ready').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))",
+        ]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 15s
+
+  worker:
+    restart: unless-stopped
+    build:
+      context: ../../apps/worker
+      target: production
+    env_file: /etc/marivo-prealpha/env
+    depends_on:
+      redis:
+        condition: service_healthy
+    networks:
+      - prealpha
+
+  postgres:
+    restart: unless-stopped
+    image: postgres:19
+    env_file: /etc/marivo-prealpha/env
+    # internal only: no published ports
+    volumes:
+      # data on the HDD, not the SD card
+      - /mnt/thinkmachine_backup/marivo-prealpha/postgres:/var/lib/postgresql
+      - ../../apps/api/schema.sql:/docker-entrypoint-initdb.d/01-schema.sql:ro
+    networks:
+      - prealpha
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  redis:
+    restart: unless-stopped
+    image: redis:7-alpine
+    # internal only: no published ports
+    volumes:
+      - /mnt/thinkmachine_backup/marivo-prealpha/redis:/data
+    networks:
+      - prealpha
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  garage:
+    restart: unless-stopped
+    image: dxflrs/garage:v2.6.0
+    # S3 + admin API on localhost only (api reaches garage over the internal
+    # network; admin API stays reachable via SSH tunnel for provisioning)
+    ports:
+      - 127.0.0.1:3900:3900
+      - 127.0.0.1:3903:3903
+    command: /garage server --single-node
+    volumes:
+      - /etc/marivo-prealpha/garage.toml:/etc/garage.toml:ro
+      - /mnt/thinkmachine_backup/marivo-prealpha/garage/meta:/var/lib/garage/meta
+      - /mnt/thinkmachine_backup/marivo-prealpha/garage/data:/var/lib/garage/data
+    networks:
+      - prealpha
+
+networks:
+  prealpha:

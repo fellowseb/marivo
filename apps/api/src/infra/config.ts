@@ -5,6 +5,7 @@ import z from "zod";
 export const configSchema = z.object({
   server: z.object({
     port: z.number().int().positive(),
+    corsOrigins: z.array(z.string().min(1)),
   }),
   postgres: z.object({
     host: z.string(),
@@ -47,6 +48,7 @@ export type AppConfig = z.infer<typeof configSchema>;
  */
 export const ENV_VAR_MAP: Record<string, string> = {
   "server.port": "TRPC_PORT",
+  "server.corsOrigins": "CORS_ORIGINS",
   "postgres.host": "POSTGRES_HOST",
   "postgres.port": "POSTGRES_PORT",
   "postgres.database": "POSTGRES_DB",
@@ -112,6 +114,12 @@ function coerceLike(defaultValue: unknown, raw: string, path: string): unknown {
   if (typeof defaultValue === "boolean") {
     return raw === "true" || raw === "1";
   }
+  if (Array.isArray(defaultValue)) {
+    return raw
+      .split(",")
+      .map((part) => part.trim())
+      .filter(Boolean);
+  }
   return raw;
 }
 
@@ -144,7 +152,41 @@ export function loadConfig(options: LoadConfigOptions = {}): AppConfig {
   if (!parsed.success) {
     throw new Error(`Invalid configuration: ${parsed.error.message}`);
   }
+  assertRequiredEnv(parsed.data, env);
   return parsed.data;
+}
+
+/**
+ * Fail fast when secrets/config that must come from the environment are
+ * missing or empty (issue #282). Enabled by STRICT_ENV_VALIDATION=true in
+ * the deployment env file (prealpha/prod): the JSON defaults ship empty
+ * strings for local dev (where the api auto-provisions Garage via its admin
+ * API, which is why garage.adminToken is required but the access/secret keys
+ * may stay empty on first boot), so strictness is opt-in rather than tied to
+ * NODE_ENV. CORS_ORIGINS must also be set explicitly so no localhost origin
+ * leaks into a public deployment.
+ */
+const REQUIRED_PATHS = ["postgres.password", "garage.adminToken", "worker.apiKey"] as const;
+
+function assertRequiredEnv(config: AppConfig, env: Record<string, string | undefined>): void {
+  if (env["STRICT_ENV_VALIDATION"] !== "true") return;
+  const missing: string[] = [];
+  for (const path of REQUIRED_PATHS) {
+    const envVar = ENV_VAR_MAP[path as keyof typeof ENV_VAR_MAP];
+    const value = getPath(config, path);
+    if (typeof value !== "string" || value.length === 0) {
+      missing.push(envVar ?? path);
+    }
+  }
+  for (const clerkVar of ["CLERK_PUBLISHABLE_KEY", "CLERK_SECRET_KEY"]) {
+    if (!env[clerkVar]) missing.push(clerkVar);
+  }
+  if (!env["CORS_ORIGINS"]) missing.push("CORS_ORIGINS");
+  if (missing.length > 0) {
+    throw new Error(
+      `Missing required environment variables (STRICT_ENV_VALIDATION=true): ${missing.join(", ")}`,
+    );
+  }
 }
 
 let cached: AppConfig | undefined;

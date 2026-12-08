@@ -1,0 +1,44 @@
+# Caddy edge for the prealpha (issue #282). Runs as a systemd unit on the Pi
+# (single binary built with: xcaddy build --with github.com/caddy-dns/ovh),
+# listening on :8443 — the Freebox forwards WAN TCP 443 -> Pi:8443 (the Pi's
+# own 443 is owned by Pi-hole's lighttpd).
+#
+# Secrets: OVH_API_TOKEN comes from /etc/marivo-prealpha/caddy.env (0600).
+# The basic-auth user list is NOT committed: it is generated on the Pi from
+# the tester list and imported from /etc/marivo-prealpha/basicauth-users.conf.
+
+my-prealpha.marivo.app:8443 {
+	tls {
+		dns ovh {env.OVH_API_TOKEN}
+	}
+
+	# Layer 1 gate: per-tester basic-auth (bcrypt hashes generated on the Pi)
+	basicauth /* {
+		import /etc/marivo-prealpha/basicauth-users.conf
+	}
+
+	encode zstd gzip
+
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		X-Frame-Options "DENY"
+		X-Content-Type-Options "nosniff"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		Content-Security-Policy "default-src 'self'; img-src 'self' data: https://*.clerk.accounts.dev https://img.clerk.com; style-src 'self' 'unsafe-inline' https://*.clerk.accounts.dev; script-src 'self' https://*.clerk.accounts.dev https://challenges.cloudflare.com; connect-src 'self' https://*.clerk.accounts.dev https://api.clerk.com https://*.garage.localhost wss://*.clerk.accounts.dev; frame-src https://*.clerk.accounts.dev https://challenges.cloudflare.com; frame-ancestors 'none'"
+		Permissions-Policy "camera=(), microphone=(), geolocation=()"
+		-server
+	}
+
+	# API: /api/* (REST) and /trpc* go to the api container (localhost only)
+	@api path /api/* /trpc* /health*
+	handle @api {
+		reverse_proxy 127.0.0.1:3001
+	}
+
+	# Webapp: static dist/ with SPA fallback
+	handle {
+		root * /srv/marivo-prealpha/webapp
+		try_files {path} /index.html
+		file_server
+	}
+}
