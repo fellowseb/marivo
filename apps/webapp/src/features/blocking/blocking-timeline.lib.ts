@@ -151,12 +151,14 @@ export function currentLineAudioCue(
 /**
  * Word-boundary seeking across the line audio cues (#69): the timestamp of
  * the next/previous word start relative to the playhead, or null when there
- * is nowhere to go. Word i of W words spans progress [i/W, (i+1)/W) of its
- * cue, so its start is startMs + i/W * durationMs. Navigation crosses line
- * boundaries: at the last word of a line, "next" goes to the first word of
- * the next line; at the first word, "previous" goes to the last word of the
- * previous line. In an inter-line gap the position counts as the end of the
- * last cue before the playhead.
+ * is nowhere to go. Word i of W words starts at startMs + round(i/W *
+ * durationMs) — integer timestamps, so seeks land exactly on word starts
+ * and consecutive presses never skip a word (a fractional start rounded
+ * onto the playhead would be mistaken for already-passed). Navigation
+ * crosses line boundaries: at a line's last word, "next" continues into the
+ * next line's first word; at the first word, "previous" goes to the
+ * previous line's last word. Inter-line gaps need no special case: all word
+ * starts before the playhead are simply skipped by the strict comparison.
  */
 export interface WordNavCue {
   startMs: number;
@@ -172,31 +174,20 @@ export function wordBoundaryMs(
   const sorted = cues
     .filter((c) => c.durationMs > 0 && readWordCount(c.text) > 0)
     .sort((a, b) => a.startMs - b.startMs);
-  if (sorted.length === 0) return null;
   const wordStarts = (c: WordNavCue): number[] => {
     const w = readWordCount(c.text);
-    return Array.from({ length: w }, (_, i) => c.startMs + (i / w) * c.durationMs);
+    return Array.from({ length: w }, (_, i) => c.startMs + Math.round((i * c.durationMs) / w));
   };
-  const containing = sorted.findIndex(
-    (c) => playheadMs >= c.startMs && playheadMs < c.startMs + c.durationMs,
-  );
   if (direction === "next") {
-    for (let j = Math.max(0, containing); j < sorted.length; j++) {
-      const start = wordStarts(sorted[j]).find((ws) => ws > playheadMs + 1);
-      if (start !== undefined) return Math.round(start);
+    for (const c of sorted) {
+      const start = wordStarts(c).find((ws) => ws > playheadMs);
+      if (start !== undefined) return start;
     }
     return null;
   }
-  // previous: walk cues backwards from the containing one (or the last cue
-  // that ended before the playhead when in a gap)
-  let from = containing;
-  if (from < 0) {
-    from = sorted.reduce((acc, c, i) => (c.startMs + c.durationMs <= playheadMs ? i : acc), -1);
-  }
-  for (let j = from; j >= 0; j--) {
-    const starts = wordStarts(sorted[j]);
-    const prev = [...starts].reverse().find((ws) => ws < playheadMs - 1);
-    if (prev !== undefined) return Math.round(prev);
+  for (let j = sorted.length - 1; j >= 0; j--) {
+    const prev = [...wordStarts(sorted[j])].reverse().find((ws) => ws < playheadMs);
+    if (prev !== undefined) return prev;
   }
   return null;
 }

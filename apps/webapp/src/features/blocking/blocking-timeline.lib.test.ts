@@ -1025,6 +1025,19 @@ describe("wordBoundaryMs (#69)", () => {
     expect(wordBoundaryMs(cues, 5500, "previous")).toBe(4000); // gap -> last word of A
   });
 
+  it("never skips a word: consecutive presses hit every integer word start in order", () => {
+    // 6 words over 1s -> starts 0,167,333,500,667,833 (rounded, no epsilon)
+    const c = [{ startMs: 0, durationMs: 1000, text: "a b c d e f" }];
+    expect(wordBoundaryMs(c, 0, "next")).toBe(167);
+    expect(wordBoundaryMs(c, 167, "next")).toBe(333);
+    expect(wordBoundaryMs(c, 333, "next")).toBe(500);
+    expect(wordBoundaryMs(c, 833, "next")).toBeNull();
+    expect(wordBoundaryMs(c, 833, "previous")).toBe(667);
+    expect(wordBoundaryMs(c, 333, "previous")).toBe(167);
+    expect(wordBoundaryMs(c, 167, "previous")).toBe(0);
+    expect(wordBoundaryMs(c, 0, "previous")).toBeNull();
+  });
+
   it("returns null when there are no readable cues", () => {
     expect(wordBoundaryMs([], 1000, "next")).toBeNull();
     expect(
