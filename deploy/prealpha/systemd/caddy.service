@@ -1,0 +1,14 @@
+[Unit]
+Description=Caddy edge proxy for prealpha.marivo.app (built with xcaddy --with github.com/caddy-dns/ovh)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+EnvironmentFile=/etc/marivo-prealpha/caddy.env
+ExecStart=/usr/local/bin/caddy run --config ${REPO_DIR}/deploy/prealpha/Caddyfile --adapter caddyfile
+ExecReload=/usr/local/bin/caddy reload --config ${REPO_DIR}/deploy/prealpha/Caddyfile --adapter caddyfile
+Restart=on-failure
+
+[Install]
+WantedBy=multi-user.target

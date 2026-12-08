@@ -1,0 +1,16 @@
+title = "marivo gitleaks config (issue #282)"
+
+# Dev-only fixtures, generated files and test doubles contain placeholder
+# secrets by design (apps/api/dev/garage.toml tokens, e2e scripts, tests).
+# Real secrets live only in gitignored .env* files and in the deployment host's env file.
+[allowlist]
+description = "Dev fixtures, examples and tests — placeholder values only"
+paths = [
+  '''apps/api/dev/''',
+  '''\.env\.example$''',
+  '''\.test\.tsx?$''',
+  '''test-utils/''',
+  '''tests/''',
+  '''fixtures''',
+  '''scripts/e2e-env\.sh$''',
+]

@@ -1,0 +1,13 @@
+[Unit]
+Description=Marivo prealpha PostgreSQL+Garage backup (every 6h, keep 28)
+After=docker.service
+
+[Service]
+Type=oneshot
+EnvironmentFile=/etc/marivo-prealpha/env
+Environment=PG_CONTAINER=marivo-prealpha-postgres-1
+Environment=POSTGRES_DB=marivo_prealpha
+Environment=GARAGE_DIR=${MARIVO_PREALPHA_HDD}/marivo-prealpha/garage
+Environment=BACKUP_ROOT=${MARIVO_PREALPHA_HDD}/marivo-prealpha/backups/postgres
+Environment=KEEP=28
+ExecStart=${REPO_DIR}/scripts/backup.sh scheduled

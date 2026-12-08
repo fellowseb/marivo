@@ -84,4 +84,74 @@ describe("loadConfig", () => {
       expect(value, `missing config path ${path}`).not.toBeUndefined();
     }
   });
+
+  it("parses CORS_ORIGINS as a comma-separated list (#282)", () => {
+    const config = loadConfig({
+      env: { CORS_ORIGINS: "https://my-prealpha.marivo.app, https://marivo.app ," },
+      nodeEnv: "nonexistent-env",
+      configDir: realConfigDir,
+    });
+    expect(config.server.corsOrigins).toEqual([
+      "https://my-prealpha.marivo.app",
+      "https://marivo.app",
+    ]);
+  });
+
+  it("ships localhost-only CORS defaults for dev", () => {
+    const config = loadConfig({ env: {}, nodeEnv: "nonexistent-env", configDir: realConfigDir });
+    expect(config.server.corsOrigins).toEqual([
+      "http://localhost:5173",
+      "http://127.0.0.1:5173",
+      "http://localhost:8080",
+      "http://127.0.0.1:8080",
+    ]);
+  });
+
+  it("fails fast when STRICT_ENV_VALIDATION=true and required secrets are missing (#282)", () => {
+    expect(() =>
+      loadConfig({
+        env: { STRICT_ENV_VALIDATION: "true", CORS_ORIGINS: "https://my-prealpha.marivo.app" },
+        nodeEnv: "nonexistent-env",
+        configDir: realConfigDir,
+      }),
+    ).toThrow(/Missing required environment variables.*POSTGRES_PASSWORD/);
+  });
+
+  it("fails fast when STRICT_ENV_VALIDATION=true and CORS_ORIGINS is not set (#282)", () => {
+    expect(() =>
+      loadConfig({
+        env: {
+          STRICT_ENV_VALIDATION: "true",
+          POSTGRES_PASSWORD: "pw",
+          GARAGE_ACCESS_KEY: "ak",
+          GARAGE_SECRET_KEY: "sk",
+          GARAGE_ADMIN_TOKEN: "tok",
+          WORKER_API_KEY: "wk",
+          CLERK_PUBLISHABLE_KEY: "pk",
+          CLERK_SECRET_KEY: "sk",
+        },
+        nodeEnv: "nonexistent-env",
+        configDir: realConfigDir,
+      }),
+    ).toThrow(/CORS_ORIGINS/);
+  });
+
+  it("boots with STRICT_ENV_VALIDATION=true when all required env vars are present (#282)", () => {
+    const config = loadConfig({
+      env: {
+        STRICT_ENV_VALIDATION: "true",
+        POSTGRES_PASSWORD: "pw",
+        GARAGE_ACCESS_KEY: "ak",
+        GARAGE_SECRET_KEY: "sk",
+        GARAGE_ADMIN_TOKEN: "tok",
+        WORKER_API_KEY: "wk",
+        CLERK_PUBLISHABLE_KEY: "pk",
+        CLERK_SECRET_KEY: "sk",
+        CORS_ORIGINS: "https://my-prealpha.marivo.app",
+      },
+      nodeEnv: "nonexistent-env",
+      configDir: realConfigDir,
+    });
+    expect(config.server.corsOrigins).toEqual(["https://my-prealpha.marivo.app"]);
+  });
 });

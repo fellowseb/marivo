@@ -33,7 +33,25 @@ Major upgrades (18 -> 19): the data directory is NOT compatible — the containe
 2. `docker compose rm -sf postgres` and remove the old data volume: `docker volume rm marivo_postgres_data`
 3. Bump `image:` in `compose.yaml` to the new major (e.g. `postgres:19`)
 4. `docker compose up -d postgres` — a fresh volume is initialized (schema.sql runs via docker-entrypoint-initdb.d)
-5. `scripts/restore.sh backups/<pre-upgrade>`
+5. `scripts/restore.sh backups/<pre-upgrade>` (stop api, worker AND garage
+   first — garage holds a sqlite WAL in its meta dir; restoring under a
+   running garage corrupts it)
 6. `docker compose up -d` (api, worker, …), then smoke-test: login, open a play, run an import.
 
 For larger datasets prefer `pg_upgrade --link` (both versions installed) over dump/restore; at prealpha scale dump/restore is simpler and is verified by the backup above. Garage upgrades are independent — back up its dirs and follow its release notes.
+
+## Prealpha scheduled backups (issue #282)
+
+`scripts/backup.sh` / `scripts/restore.sh` accept env overrides used by the
+prealpha systemd timer on the Pi (see `deploy/prealpha/`):
+
+- `PG_CONTAINER`, `POSTGRES_DB` — prealpha container/DB names
+- `GARAGE_DIR` (absolute HDD path) or `GARAGE_VOLUME` (docker volume) — garage data source
+- `BACKUP_ROOT` — output root (default `backups/`; prealpha uses the HDD)
+- `KEEP` — prune to the newest N backup dirs after each run (28 scheduled, 10 pre-deploy)
+- runs are serialized with `flock` so cron + manual runs never overlap
+
+Restore drill without touching the live DB:
+`scripts/restore.sh <backup-dir> --into marivo_prealpha_restore_check --pg-only`
+then verify row counts and drop the scratch DB. Full restore (drops the live
+DB): `scripts/restore.sh <backup-dir>`.

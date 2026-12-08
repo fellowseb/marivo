@@ -1,9 +1,9 @@
 import * as trpcExpress from "@trpc/server/adapters/express";
 import express from "express";
-import cors from "cors";
 import { clerkMiddleware } from "@clerk/express";
 import { createContext, router } from "./trpc.ts";
 import { deliveryMiddleware } from "./infra/delivery.middleware.ts";
+import { appCors } from "./infra/cors.ts";
 import { workerAuthMiddleware } from "./infra/worker-auth.middleware.ts";
 import { getLogger } from "./infra/logger.ts";
 import { checkDatabase, createHealthRouter } from "./infra/health.ts";
@@ -54,8 +54,8 @@ export default function trpcServer(): express.Application {
     deliveryMiddleware(),
     // Authenticate worker using shared API key
     workerAuthMiddleware(),
-    // Enable CORS for all routes
-    cors({ credentials: true }),
+    // Enable CORS for allowlisted origins only
+    appCors(),
     // Application TRPC routes
     trpcExpress.createExpressMiddleware({
       router: workerRouter,
@@ -69,10 +69,8 @@ export default function trpcServer(): express.Application {
   app.use(
     // Read requestId from request header
     deliveryMiddleware(),
-    // Enable CORS for all routes
-    cors({
-      credentials: true,
-    }),
+    // Enable CORS for allowlisted origins only
+    appCors(),
     // Handle Clerk auth
     clerkMiddleware(),
     // Attach user-related properties to the request

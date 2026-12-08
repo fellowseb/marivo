@@ -90,27 +90,17 @@ class LogoSpotlightsEffect {
 
   private listenTryOutBtnClick() {
     const tryOutBtn = document.getElementById("try-out-btn");
-    if (!tryOutBtn) {
+    if (!tryOutBtn || !(tryOutBtn instanceof HTMLAnchorElement)) {
       return;
     }
-    // tryOutBtn.addEventListener('click', (event) => {
-    //   event.preventDefault();
-    //   this.hideBottomContent();
-    //   setTimeout(() => {
-    //     location.href = 'http://localhost:5173';
-    //   }, 200);
-    // });
+    // Link to the webapp; VITE_APP_URL is set at build time (issue #282):
+    // prod storefront -> https://my.marivo.app, prealpha link ->
+    // https://my-prealpha.marivo.app
+    const appUrl = import.meta.env.VITE_APP_URL;
+    if (appUrl) {
+      tryOutBtn.href = appUrl;
+    }
   }
-
-  // private hideBottomContent() {
-  //   const homeBottomContentElem = document.getElementById(
-  //     'home-bottom-content',
-  //   );
-  //   if (!homeBottomContentElem) {
-  //     return;
-  //   }
-  //   homeBottomContentElem.setAttribute('class', `home-bottom-content hidden`);
-  // }
 
   private intervalId?: ReturnType<typeof setInterval>;
   private initialTimeoutId?: ReturnType<typeof setTimeout>;
