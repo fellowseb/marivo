@@ -6,7 +6,7 @@ import styles from "./script.module.css";
 import type { ScriptContext } from "./script.context";
 import type { LineContent, LineEditableContent } from "./script.models";
 import type { ScriptEditionContext } from "./script-edition.context";
-import { getLineContentForDisplayWithInfo } from "./script.utils";
+import { findLineContentForDisplay, getLineContentForDisplayWithInfo } from "./script.utils";
 
 interface ScriptProps {
   scriptContext: ScriptContext | null;
@@ -81,6 +81,16 @@ function Script(props: ScriptProps) {
           {scriptContext.linesOrder.map((lineId, i) => {
             const line = scriptContext.lines.get(lineId);
             if (!line) {
+              return null;
+            }
+            // a line with no resolvable content (orphan after version
+            // deletion etc.) can't be displayed — skip it, don't crash (#275)
+            const displayContent = findLineContentForDisplay(
+              line,
+              scriptContext.lineContents,
+              scriptContext.lineToContents,
+            );
+            if (!displayContent) {
               return null;
             }
             const [content, lineInfo] = getLineContentForDisplayWithInfo(

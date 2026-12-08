@@ -114,6 +114,30 @@ export function highlightCurrentWord(text: string, progress: number, className: 
     .join("");
 }
 
+/**
+ * Nullable variant of the display-content lookup: returns the content that
+ * would be displayed for a line, or null when the line has no resolvable
+ * content (no draft, no non-deleted version) — e.g. after its only version
+ * was deleted. Never throws (#275).
+ */
+export function findLineContentForDisplay(
+  line: Line,
+  lineContents: Map<string, LineContent>,
+  lineToContents: Map<string, LineContents>,
+): LineContent | null {
+  const { id } = line;
+  const draftContent = lineContents.get(id);
+  if (draftContent) return draftContent;
+  const contents = lineToContents.get(id);
+  if (!contents) return null;
+  const presentVersions = contents.versions.filter(Boolean).reverse().slice();
+  return (
+    presentVersions
+      .map((contentId) => lineContents.get(contentId))
+      .find((versionContent) => versionContent && !versionContent.deleted) ?? null
+  );
+}
+
 export function getLineContentForDisplayWithInfo(
   line: Line,
   lineContents: Map<string, LineContent>,
@@ -201,8 +225,10 @@ export function buildScriptOutline(
       if (!line || line.type !== "heading") {
         return acc;
       }
-      const [lineContent] = getLineContentForDisplayWithInfo(line, lineContents, lineToContents);
-      if (lineContent.deleted) {
+      // a heading with no resolvable content (e.g. its only version was
+      // deleted) must not crash the reducer — just omit it (#275)
+      const lineContent = findLineContentForDisplay(line, lineContents, lineToContents);
+      if (!lineContent || lineContent.deleted) {
         return acc;
       }
       const headingContent = lineContent as HeadingLineContent;

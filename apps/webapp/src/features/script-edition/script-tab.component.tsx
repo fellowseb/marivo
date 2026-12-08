@@ -21,6 +21,7 @@ import styles from "./script-tab.module.css";
 import ScriptNavigatePanel from "./script-navigate-panel.component";
 import ScriptCharactersPanel from "./script-characters-panel.component.tsx";
 import {
+  findLineContentForDisplay,
   getLineContentForDisplayWithInfo,
   getLinePreviousVersions,
   getLineSharedDrafts,
@@ -49,12 +50,14 @@ function ScriptTab() {
   const scriptPanels = useScriptPanels();
   const menuLine = lineIdForMenu ? scriptContext?.lines.get(lineIdForMenu) : undefined;
   const [menuLineContent, menuLineInfo] =
-    menuLine && scriptContext
-      ? (getLineContentForDisplayWithInfo(
+    menuLine &&
+    scriptContext &&
+    findLineContentForDisplay(menuLine, scriptContext.lineContents, scriptContext.lineToContents)
+      ? getLineContentForDisplayWithInfo(
           menuLine,
           scriptContext.lineContents,
           scriptContext.lineToContents,
-        ) ?? [null, null])
+        )
       : [null, null];
   const handleShowLineMenu = (id: string) => {
     setLineIdForMenu((prev) => {
@@ -104,6 +107,11 @@ function ScriptTab() {
     if (lineIdForMenu && scriptContext) {
       const line = scriptContext.lines.get(lineIdForMenu);
       if (line) {
+        if (
+          !findLineContentForDisplay(line, scriptContext.lineContents, scriptContext.lineToContents)
+        ) {
+          return; // orphan line: nothing to delete-mark (#275)
+        }
         const contentWithInfo = getLineContentForDisplayWithInfo(
           line,
           scriptContext.lineContents,
