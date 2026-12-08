@@ -23,7 +23,7 @@ function ScriptCharactersPanel(props: ScriptCharactersPanelProps) {
         <ul className={styles.charactersContainer}>
           {Object.keys(props.characters).map((characterId) => {
             return (
-              <li>
+              <li key={characterId}>
                 <Button variant="discrete">{props.characters[characterId]}</Button>
               </li>
             );
