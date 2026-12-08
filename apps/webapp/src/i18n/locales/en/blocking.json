@@ -138,7 +138,11 @@
     "empty": "No cue at this timestamp",
     "delete": "Delete",
     "range": "{{from}}–{{to}} s",
-    "restoreComputed": "Restore WPM length"
+    "timing": "Timing",
+    "timingAutoWpm": "Auto (WPM)",
+    "timingAutoAudio": "Auto (audio)",
+    "timingManual": "Manual",
+    "restoreAuto": "Restore auto"
   },
   "toolbar": {
     "undo": "Undo",

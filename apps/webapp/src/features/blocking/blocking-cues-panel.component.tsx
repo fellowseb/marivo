@@ -119,17 +119,27 @@ export function BlockingCuesPanel(props: BlockingCuesPanelProps) {
             <div className={styles.propsTable}>
               <span className={styles.propLabel}>{t("cues.type")}</span>
               <span className={styles.propValue}>{t(`tracks.${selectedCue.kind}`)}</span>
-              {selectedManualLine ? (
+              {selectedCue.kind === "lineAudio" ? (
                 <>
-                  <span className={styles.propLabel}>{t("cues.restoreComputed")}</span>
-                  <Button
-                    size="small"
-                    ariaLabel={t("cues.restoreComputed")}
-                    title={t("cues.restoreComputed")}
-                    onClick={() => props.onRestoreTiming(selectedCue.id)}
-                  >
-                    {t("cues.restoreComputed")}
-                  </Button>
+                  <span className={styles.propLabel}>{t("cues.timing")}</span>
+                  <span className={styles.propValue}>
+                    {t(
+                      selectedCue.timingSource === "manual"
+                        ? "cues.timingManual"
+                        : selectedCue.timingSource === "audio"
+                          ? "cues.timingAutoAudio"
+                          : "cues.timingAutoWpm",
+                    )}
+                    {selectedManualLine ? (
+                      <Button
+                        size="small"
+                        icon="undo"
+                        ariaLabel={t("cues.restoreAuto")}
+                        title={t("cues.restoreAuto")}
+                        onClick={() => props.onRestoreTiming(selectedCue.id)}
+                      />
+                    ) : null}
+                  </span>
                 </>
               ) : null}
               <span className={styles.propLabel}>{t("cues.from")}</span>

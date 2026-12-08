@@ -138,7 +138,11 @@
     "empty": "Aucun cue à ce moment",
     "delete": "Supprimer",
     "range": "{{from}}–{{to}} s",
-    "restoreComputed": "Rétablir la durée selon le débit"
+    "timing": "Minutage",
+    "timingAutoWpm": "Auto (débit)",
+    "timingAutoAudio": "Auto (audio)",
+    "timingManual": "Manuel",
+    "restoreAuto": "Rétablir auto"
   },
   "toolbar": {
     "undo": "Annuler",

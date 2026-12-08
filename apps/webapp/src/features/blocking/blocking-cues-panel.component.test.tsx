@@ -162,7 +162,7 @@ describe("BlockingCuesPanel lineAudio cues (#211)", () => {
     );
   });
 
-  it("shows Restore WPM length only for a manual line cue and calls onRestoreTiming", () => {
+  it("shows the Timing row and an icon-only Restore auto button only for a manual line cue", () => {
     const manual: Track = {
       ...lineTrack,
       cues: [{ ...lineTrack.cues[0], editable: true, timingSource: "manual" }],
@@ -172,13 +172,15 @@ describe("BlockingCuesPanel lineAudio cues (#211)", () => {
       playheadMs: 6000,
       selectedCueId: "cue-line-l1",
     });
-    fireEvent.click(screen.getByRole("button", { name: /restore wpm length/i }));
+    expect(screen.getByText("Manual")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: /restore auto/i }));
     expect(props.onRestoreTiming).toHaveBeenCalledWith("cue-line-l1");
   });
 
-  it("hides Restore WPM length for a wpm line cue", () => {
+  it("shows Auto (WPM) for a wpm line cue, without the restore button", () => {
     renderPanel({ lineTracks: [lineTrack], playheadMs: 6000, selectedCueId: "cue-line-l1" });
-    expect(screen.queryByRole("button", { name: /restore wpm length/i })).toBeNull();
+    expect(screen.getByText("Auto (WPM)")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /restore auto/i })).toBeNull();
   });
 
   it("reports from/to edits for line cues", () => {
