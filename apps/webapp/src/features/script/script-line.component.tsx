@@ -109,7 +109,9 @@ function ScriptLine(props: ScriptLineProps) {
     //   return;
     // }
     // if (key.length === 1 || key === 'Delete' || key === 'Backspace') {
-    const range = document.getSelection()?.getRangeAt(0);
+    // getRangeAt(0) throws IndexSizeError when the selection has no ranges
+    const selection = document.getSelection();
+    const range = selection && selection.rangeCount > 0 ? selection.getRangeAt(0) : null;
     if (range) {
       setOffset(range.startOffset);
     }
