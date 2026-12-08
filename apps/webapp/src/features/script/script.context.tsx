@@ -25,6 +25,10 @@ export interface ScriptContext {
   readonly outline: { heading: string; headingLevel: number }[];
   // Exposed for undo/redo
   dispatch: (action: ScriptAction) => void;
+  // save state for the status bar (#290)
+  readonly saving: boolean;
+  readonly lastSavedAt: Date | null;
+  readonly unsaved: boolean;
 }
 
 const ScriptContext = createContext<ScriptContext | null>(null);
@@ -66,31 +70,6 @@ export function ScriptContextProvider(props: PropsWithChildren<ScriptContextProp
     saveScriptState(state, props.uri, props.from);
   }, [state, props.uri, props.from]);
 
-  const contextValue = useMemo(
-    () =>
-      ({
-        lines: state.lines,
-        lineContents: state.lineContents,
-        lineToContents: state.lineToContents,
-        lastModifiedDate: state.lastModifiedDate,
-        remoteLastModifiedDate: state.remoteLastModifiedDate,
-        linesOrder: state.linesOrder,
-        characters: state.characters,
-        outline: state.outline,
-        dispatch,
-      }) satisfies ScriptContext,
-    [
-      state.lines,
-      state.lineContents,
-      state.lineToContents,
-      state.lastModifiedDate,
-      state.remoteLastModifiedDate,
-      state.linesOrder,
-      state.characters,
-      state.outline,
-      dispatch,
-    ],
-  );
   const trpc = useTRPC();
   const query = useSuspenseQuery(
     trpc.script.latestChanges.queryOptions({
@@ -118,6 +97,14 @@ export function ScriptContextProvider(props: PropsWithChildren<ScriptContextProp
       return Array.isArray(path) && path[0] === "script";
     },
   });
+  // last time pending script mutations went back to 0 = last successful
+  // persist to the server (status bar, #290)
+  const [lastSavedAt, setLastSavedAt] = useState<Date | null>(null);
+  const prevPendingRef = useRef(0);
+  useEffect(() => {
+    if (prevPendingRef.current > 0 && pendingScriptMutations === 0) setLastSavedAt(new Date());
+    prevPendingRef.current = pendingScriptMutations;
+  }, [pendingScriptMutations]);
   const pollQuery = useQuery({
     ...trpc.script.latestChanges.queryOptions({
       since,
@@ -149,6 +136,36 @@ export function ScriptContextProvider(props: PropsWithChildren<ScriptContextProp
       payload: query.data,
     });
   }, [query.data]);
+  const contextValue = useMemo(
+    () =>
+      ({
+        saving: pendingScriptMutations > 0,
+        lastSavedAt,
+        unsaved: state.lastModifiedDate > state.remoteLastModifiedDate,
+        lines: state.lines,
+        lineContents: state.lineContents,
+        lineToContents: state.lineToContents,
+        lastModifiedDate: state.lastModifiedDate,
+        remoteLastModifiedDate: state.remoteLastModifiedDate,
+        linesOrder: state.linesOrder,
+        characters: state.characters,
+        outline: state.outline,
+        dispatch,
+      }) satisfies ScriptContext,
+    [
+      pendingScriptMutations,
+      lastSavedAt,
+      state.lines,
+      state.lineContents,
+      state.lineToContents,
+      state.lastModifiedDate,
+      state.remoteLastModifiedDate,
+      state.linesOrder,
+      state.characters,
+      state.outline,
+      dispatch,
+    ],
+  );
   return <ScriptContext.Provider value={contextValue}>{props.children}</ScriptContext.Provider>;
 }
 

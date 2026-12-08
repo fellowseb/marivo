@@ -28,6 +28,10 @@ export interface StagePlanController {
   canWrite: boolean;
   saving: boolean;
   saveError: string | null;
+  /** when the plan was last persisted to the server (status bar, #290) */
+  lastSavedAt: Date | null;
+  /** local working copy differs from the last persisted state (#290) */
+  unsaved: boolean;
   selectedId: string | null;
   setSelectedId: (id: string | null) => void;
   snapEnabled: boolean;
@@ -58,6 +62,7 @@ export function useStagePlan(
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [snapEnabled, setSnapEnabled] = useState(true);
   const [saveError, setSaveError] = useState<string | null>(null);
+  const [lastSavedAt, setLastSavedAt] = useState<Date | null>(null);
   // last state known to be persisted (server or initial load)
   const savedRef = useRef<StagePlanState | null>(null);
   const versionRef = useRef(0);
@@ -69,6 +74,7 @@ export function useStagePlan(
         savedRef.current = vars.state;
         versionRef.current = res.version;
         setSaveError(null);
+        setLastSavedAt(new Date());
       },
       onError: (e) => {
         setSaveError(e.message);
@@ -162,6 +168,8 @@ export function useStagePlan(
       canWrite,
       saving: saveMutation.isPending,
       saveError,
+      lastSavedAt,
+      unsaved: Boolean(history && history.present !== savedRef.current),
       selectedId,
       setSelectedId,
       snapEnabled,

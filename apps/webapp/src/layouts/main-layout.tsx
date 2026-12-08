@@ -9,6 +9,8 @@ interface MainLayoutBaseProps {
   breadcrumbs: ReactNode;
   Menu?: ReactNode;
   Toolbar?: ReactNode;
+  /** optional always-visible bar at the very bottom (e.g. play pages' status bar, #290) */
+  StatusBar?: ReactNode;
 }
 
 export function MainLayoutBase(props: PropsWithChildren<MainLayoutBaseProps>) {
@@ -25,6 +27,7 @@ export function MainLayoutBase(props: PropsWithChildren<MainLayoutBaseProps>) {
       >
         {props.children}
       </main>
+      {props.StatusBar}
       <NotificationsPanel />
     </div>
   );

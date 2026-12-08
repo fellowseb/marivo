@@ -11,5 +11,11 @@
   "edit": "Edit",
   "loading": "Loading…",
   "collapsePanel": "Collapse panel",
-  "expandPanel": "Expand panel"
+  "expandPanel": "Expand panel",
+  "statusBar": {
+    "saving": "Saving…",
+    "savedAt": "Last saved at {{time}}",
+    "unsaved": "Unsaved changes",
+    "saveError": "Save failed: {{message}}"
+  }
 }

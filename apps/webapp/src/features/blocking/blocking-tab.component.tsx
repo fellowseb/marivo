@@ -16,6 +16,7 @@ import BlockingPlaybackPanel from "./blocking-playback-panel.component";
 import BlockingStageDirectionsPanel from "./blocking-stage-directions-panel.component";
 import BlockingViewerPanel from "./blocking-viewer-panel.component";
 import BlockingCuesPanel from "./blocking-cues-panel.component";
+import { useRegisterStatusBarSaveState } from "../../components/status-bar.context";
 import Script from "../script/script.component";
 import BlockingNavigatePanel from "./blocking-navigate-panel.component";
 import { SidePanels } from "../../components/side-panels.component";
@@ -232,6 +233,13 @@ function BlockingTab() {
   const tracks = useMemo(() => [...lineTracks, ...movementTracks], [lineTracks, movementTracks]);
   // the cue currently selected on the timeline (shown in the Cues panel)
   const [selectedCueId, setSelectedCueId] = useState<string | null>(null);
+  // report this page's save state to the status bar (#290)
+  useRegisterStatusBarSaveState({
+    saving: stage.saving,
+    saveError: stage.saveError,
+    lastSavedAt: stage.lastSavedAt,
+    unsaved: stage.unsaved,
+  });
   // live (uncommitted) position/orientation of the element being dragged or
   // transformed on the 2D view — shown in the stage directions Details panel
   const [livePatch, setLivePatch] = useState<{

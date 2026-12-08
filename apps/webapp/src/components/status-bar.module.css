@@ -1,0 +1,53 @@
+.bar {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 22px;
+  padding: 2px 10px;
+  border-top: 1px solid var(--color-border);
+  background: var(--color-surface-alt);
+  color: var(--color-text-muted);
+  font-size: 0.75em;
+}
+
+.saveState {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.dot {
+  flex: none;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+}
+
+.saved {
+  background: var(--color-success);
+}
+
+.saving {
+  background: var(--color-accent);
+}
+
+.unsaved,
+.error {
+  background: var(--color-danger);
+}
+
+.errorText {
+  color: var(--color-error);
+}
+
+.mode {
+  flex: none;
+  margin-left: auto;
+  font-weight: 500;
+}
