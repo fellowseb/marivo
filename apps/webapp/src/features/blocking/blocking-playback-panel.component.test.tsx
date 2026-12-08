@@ -50,6 +50,7 @@ describe("BlockingPlaybackPanel (#249)", () => {
 
   it("offers the resolution (zoom) levels and reports changes", () => {
     const props = renderPanel({ pxPerMs: 0.05 });
+    fireEvent.click(screen.getByRole("button", { name: /details/i }));
     const select = screen.getByLabelText("Resolution") as HTMLSelectElement;
     // one option per zoom level, labelled in ms per px (0.05 px/ms = 20 ms/px)
     expect(select.options.length).toBe(TIMELINE_ZOOM_LEVELS.length);
@@ -64,8 +65,18 @@ describe("BlockingPlaybackPanel (#249)", () => {
 
 describe("BlockingPlaybackPanel WPM / speed (#211)", () => {
   afterEach(() => cleanup());
+  const expandDetails = () => fireEvent.click(screen.getByRole("button", { name: /details/i }));
+  it("details section is collapsed by default and expands on click", () => {
+    renderPanel();
+    expect(screen.queryByLabelText("Speech rate in words per minute")).toBeNull();
+    expandDetails();
+    expect(screen.getByLabelText("Speech rate in words per minute")).toBeTruthy();
+    expect(screen.getByLabelText("Speed")).toBeTruthy();
+    expect(screen.getByLabelText("Resolution")).toBeTruthy();
+  });
   it("reports WPM changes and speed changes", () => {
     const props = renderPanel();
+    expandDetails();
     const wpm = screen.getByLabelText("Speech rate in words per minute") as HTMLInputElement;
     fireEvent.change(wpm, { target: { value: "180" } });
     expect(props.onWpmChange).toHaveBeenCalledWith(180);
