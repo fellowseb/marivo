@@ -50,7 +50,6 @@
 
 .detailsSection {
   margin-top: 4px;
-  font-size: 0.85em;
 }
 
 .detailsToggle {
@@ -79,4 +78,12 @@
 .detailsBody .zoom {
   margin-top: 0;
   justify-content: flex-start;
+  font-size: inherit;
+}
+
+/* labels in a fixed-width column so every input starts at the same left edge */
+.detailsBody .zoomLabel {
+  width: 7.5em;
+  flex: none;
+  text-align: left;
 }
