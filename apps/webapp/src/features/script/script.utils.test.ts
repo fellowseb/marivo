@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { currentReadWordIndex, highlightCurrentWord } from "./script.utils";
+import { buildScriptOutline, currentReadWordIndex, highlightCurrentWord } from "./script.utils";
 
 describe("currentReadWordIndex (#269)", () => {
   it("returns the 0-based index of the word being read, null before the first word", () => {
@@ -44,5 +44,76 @@ describe("highlightCurrentWord (#269)", () => {
     // a line of only punctuation has no words
     expect(currentReadWordIndex("— … !", 1)).toBeNull();
     expect(highlightCurrentWord("— … !", 1, "w")).toBe("— … !");
+  });
+});
+
+describe("buildScriptOutline (#275)", () => {
+  const line = (id: string, type: "heading" | "chartext" | "freetext") =>
+    ({ id, type, lastModifiedDate: new Date(0) }) as never;
+  const headingContent = (id: string, text: string, deleted = false) =>
+    ({
+      id,
+      lineId: id,
+      type: "saved_version",
+      version: 1,
+      lastModifiedDate: new Date(0),
+      authorUsername: "u",
+      lineType: "heading",
+      text,
+      headingLevel: 1,
+      deleted,
+    }) as never;
+
+  it("builds the outline from heading lines with resolvable content", () => {
+    const linesOrder = ["h1", "l1", "h2"];
+    const lines = new Map([
+      ["h1", line("h1", "heading")],
+      ["l1", line("l1", "chartext")],
+      ["h2", line("h2", "heading")],
+    ]);
+    const lineContents = new Map([
+      ["h1", headingContent("h1", "Acte I")],
+      ["h2", headingContent("h2", "Scène 1")],
+    ]);
+    const lineToContents = new Map([
+      ["h1", { versions: ["h1"], sharedDrafts: [] }],
+      ["h2", { versions: ["h2"], sharedDrafts: [] }],
+    ]);
+    expect(buildScriptOutline(linesOrder, lines, lineContents, lineToContents)).toEqual([
+      { lineId: "h1", heading: "Acte I", headingLevel: 1 },
+      { lineId: "h2", heading: "Scène 1", headingLevel: 1 },
+    ]);
+  });
+
+  it("skips headings with no resolvable content instead of throwing", () => {
+    const linesOrder = ["h1", "hOrphan", "h2"];
+    const lines = new Map([
+      ["h1", line("h1", "heading")],
+      ["hOrphan", line("hOrphan", "heading")],
+      ["h2", line("h2", "heading")],
+    ]);
+    const lineContents = new Map([
+      ["h1", headingContent("h1", "Acte I")],
+      ["h2", headingContent("h2", "Scène 1")],
+    ]);
+    // hOrphan: entry exists but its only version content was removed
+    const lineToContents = new Map([
+      ["h1", { versions: ["h1"], sharedDrafts: [] }],
+      ["hOrphan", { versions: ["hOrphan"], sharedDrafts: [] }],
+      ["h2", { versions: ["h2"], sharedDrafts: [] }],
+    ]);
+    expect(() => buildScriptOutline(linesOrder, lines, lineContents, lineToContents)).not.toThrow();
+    expect(buildScriptOutline(linesOrder, lines, lineContents, lineToContents)).toEqual([
+      { lineId: "h1", heading: "Acte I", headingLevel: 1 },
+      { lineId: "h2", heading: "Scène 1", headingLevel: 1 },
+    ]);
+  });
+
+  it("skips deleted heading content", () => {
+    const linesOrder = ["h1"];
+    const lines = new Map([["h1", line("h1", "heading")]]);
+    const lineContents = new Map([["h1", headingContent("h1", "Acte I", true)]]);
+    const lineToContents = new Map([["h1", { versions: ["h1"], sharedDrafts: [] }]]);
+    expect(buildScriptOutline(linesOrder, lines, lineContents, lineToContents)).toEqual([]);
   });
 });
