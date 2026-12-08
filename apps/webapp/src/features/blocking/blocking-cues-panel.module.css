@@ -104,3 +104,12 @@
   color: var(--color-text);
   font: inherit;
 }
+
+/* Timing row: value text on the left, restore button pushed to the right edge */
+.timingValue {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  width: 100%;
+}

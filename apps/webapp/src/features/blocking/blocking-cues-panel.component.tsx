@@ -122,7 +122,7 @@ export function BlockingCuesPanel(props: BlockingCuesPanelProps) {
               {selectedCue.kind === "lineAudio" ? (
                 <>
                   <span className={styles.propLabel}>{t("cues.timing")}</span>
-                  <span className={styles.propValue}>
+                  <span className={`${styles.propValue} ${styles.timingValue}`}>
                     {t(
                       selectedCue.timingSource === "manual"
                         ? "cues.timingManual"
