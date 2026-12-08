@@ -137,7 +137,8 @@
     "to": "To (s)",
     "empty": "No cue at this timestamp",
     "delete": "Delete",
-    "range": "{{from}}–{{to}} s"
+    "range": "{{from}}–{{to}} s",
+    "restoreComputed": "Restore WPM length"
   },
   "toolbar": {
     "undo": "Undo",

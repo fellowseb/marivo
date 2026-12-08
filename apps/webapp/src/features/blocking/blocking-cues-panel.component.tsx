@@ -24,6 +24,8 @@ interface BlockingCuesPanelProps {
   onCueRangeChange: (cueId: string, range: { startMs?: number; endMs?: number }) => void;
   /** delete the selected cue */
   onDeleteCue: (cueId: string) => void;
+  /** restore a manual lineAudio cue to its computed (wpm) length (#211) */
+  onRestoreTiming: (cueId: string) => void;
   onClose?: () => void;
   /** docked mode: collapsed state + toggle (cross collapses instead of closing) */
   collapsed?: boolean;
@@ -44,6 +46,8 @@ export function BlockingCuesPanel(props: BlockingCuesPanelProps) {
   const activeCues = cuesAtTime(allTracks, props.playheadMs, props.selectedElementId ?? undefined);
   const trackOf = (cue: Cue) => allTracks.find((tr) => tr.id === cue.trackId);
   const selectedCue = allTracks.flatMap((tr) => tr.cues).find((c) => c.id === props.selectedCueId);
+  const selectedManualLine =
+    selectedCue?.kind === "lineAudio" && selectedCue.timingSource === "manual";
   // Add is possible when an item is selected on stage and has no cue at the
   // current timestamp
   const canAdd =
@@ -115,6 +119,19 @@ export function BlockingCuesPanel(props: BlockingCuesPanelProps) {
             <div className={styles.propsTable}>
               <span className={styles.propLabel}>{t("cues.type")}</span>
               <span className={styles.propValue}>{t(`tracks.${selectedCue.kind}`)}</span>
+              {selectedManualLine ? (
+                <>
+                  <span className={styles.propLabel}>{t("cues.restoreComputed")}</span>
+                  <Button
+                    size="small"
+                    ariaLabel={t("cues.restoreComputed")}
+                    title={t("cues.restoreComputed")}
+                    onClick={() => props.onRestoreTiming(selectedCue.id)}
+                  >
+                    {t("cues.restoreComputed")}
+                  </Button>
+                </>
+              ) : null}
               <span className={styles.propLabel}>{t("cues.from")}</span>
               <input
                 type="number"

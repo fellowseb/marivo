@@ -137,7 +137,8 @@
     "to": "Fin (s)",
     "empty": "Aucun cue à ce moment",
     "delete": "Supprimer",
-    "range": "{{from}}–{{to}} s"
+    "range": "{{from}}–{{to}} s",
+    "restoreComputed": "Rétablir la durée selon le débit"
   },
   "toolbar": {
     "undo": "Annuler",

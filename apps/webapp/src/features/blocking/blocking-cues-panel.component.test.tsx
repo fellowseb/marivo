@@ -57,6 +57,7 @@ function renderPanel(overrides: Partial<Parameters<typeof BlockingCuesPanel>[0]>
     onAddMovement: vi.fn(),
     onCueRangeChange: vi.fn(),
     onDeleteCue: vi.fn(),
+    onRestoreTiming: vi.fn(),
     onClose: vi.fn(),
     ...overrides,
   };
@@ -159,6 +160,25 @@ describe("BlockingCuesPanel lineAudio cues (#211)", () => {
     expect((screen.getByRole("button", { name: /delete/i }) as HTMLButtonElement).disabled).toBe(
       true,
     );
+  });
+
+  it("shows Restore WPM length only for a manual line cue and calls onRestoreTiming", () => {
+    const manual: Track = {
+      ...lineTrack,
+      cues: [{ ...lineTrack.cues[0], editable: true, timingSource: "manual" }],
+    };
+    const props = renderPanel({
+      lineTracks: [manual],
+      playheadMs: 6000,
+      selectedCueId: "cue-line-l1",
+    });
+    fireEvent.click(screen.getByRole("button", { name: /restore wpm length/i }));
+    expect(props.onRestoreTiming).toHaveBeenCalledWith("cue-line-l1");
+  });
+
+  it("hides Restore WPM length for a wpm line cue", () => {
+    renderPanel({ lineTracks: [lineTrack], playheadMs: 6000, selectedCueId: "cue-line-l1" });
+    expect(screen.queryByRole("button", { name: /restore wpm length/i })).toBeNull();
   });
 
   it("reports from/to edits for line cues", () => {

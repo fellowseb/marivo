@@ -745,6 +745,18 @@ function BlockingTab() {
     stage.commit(updateTrack(stage.state, setCueRange(track, cueId, range)));
   };
 
+  // restore a manual line cue to its computed wpm length (#211): back to
+  // timingSource "wpm" with no stored start/duration, so it recomputes
+  const handleRestoreTiming = (cueId: string) => {
+    if (!stage.state) return;
+    const track = findCueTrack(cueId);
+    const cue = track?.cues.find((c) => c.id === cueId);
+    if (!track || track.kind !== "lineAudio" || !cue) return;
+    const lineId = cue.data?.lineId as string | undefined;
+    if (!lineId) return;
+    stage.commit(setLineTiming(stage.state, lineId, { timingSource: "wpm" }));
+  };
+
   // delete the selected cue (#249)
   const handleDeleteCue = (cueId: string) => {
     if (!stage.state) return;
@@ -1025,6 +1037,7 @@ function BlockingTab() {
                 onAddMovement={handleAddMovement}
                 onCueRangeChange={handleCueRangeChange}
                 onDeleteCue={handleDeleteCue}
+                onRestoreTiming={handleRestoreTiming}
                 onClose={() => setShowCuesPanel(false)}
               />
             ),
