@@ -705,13 +705,19 @@ export class ScriptRepository extends UserRepositoryBase {
       return Result.failure(new ScriptNotFound());
     }
     const now = new Date();
-    await this.sql`
-      DELETE FROM lines WHERE script_id = ${params.scriptId} AND id = ${params.lineId}`;
-    const newOrder = (scriptRow.lines_order ?? []).filter((id) => id !== params.lineId);
-    await this.sql`
-      UPDATE scripts
-      SET lines_order = ${newOrder}::uuid[], last_modified_date = ${now}
-      WHERE id = ${params.scriptId}`;
+    // lines_contents references lines(id, script_id) with a plain FK, so the
+    // contents must go first — otherwise the DELETE 500s (FK violation, #277)
+    await this.sql.begin(async (tx) => {
+      await tx`
+        DELETE FROM lines_contents WHERE script_id = ${params.scriptId} AND line_id = ${params.lineId}`;
+      await tx`
+        DELETE FROM lines WHERE script_id = ${params.scriptId} AND id = ${params.lineId}`;
+      const newOrder = (scriptRow.lines_order ?? []).filter((id) => id !== params.lineId);
+      await tx`
+        UPDATE scripts
+        SET lines_order = ${newOrder}::uuid[], last_modified_date = ${now}
+        WHERE id = ${params.scriptId}`;
+    });
     return Result.ok({ lastModifiedDate: new Date(now) });
   }
 }
