@@ -27,12 +27,6 @@ interface BlockingPlaybackPanelProps {
   playbackSpeed: number;
   playbackSpeeds: readonly number[];
   onPlaybackSpeedChange: (speed: number) => void;
-  /** default timingSource applied to new line cues (#211) */
-  timingSource: "wpm" | "manual";
-  onTimingSourceChange: (source: "wpm" | "manual") => void;
-  /** number of line cues still on wpm timing (enables "apply to all") */
-  wpmCueCount: number;
-  onApplyTimingSourceToAll: () => void;
   /** disabled in movement-cue edit mode (#249) */
   disabled?: boolean;
   onClose?: () => void;
@@ -193,35 +187,6 @@ export function BlockingPlaybackPanel(props: BlockingPlaybackPanelProps) {
             </option>
           ))}
         </select>
-      </div>
-      <div className={styles.zoom}>
-        <label className={styles.zoomLabel} htmlFor="playback-timing-source">
-          {t("controls.timingSource")}
-        </label>
-        <select
-          id="playback-timing-source"
-          className={styles.zoomSelect}
-          disabled={props.disabled}
-          aria-label={t("controls.timingSource")}
-          value={props.timingSource}
-          onChange={(e) =>
-            props.onTimingSourceChange(e.target.value === "manual" ? "manual" : "wpm")
-          }
-        >
-          <option value="wpm">{t("controls.timingWpm")}</option>
-          <option value="manual">{t("controls.timingManual")}</option>
-        </select>
-        {props.wpmCueCount > 0 ? (
-          <button
-            type="button"
-            className={styles.applyAll}
-            disabled={props.disabled}
-            title={t("controls.applyTimingToAll", { count: props.wpmCueCount })}
-            onClick={props.onApplyTimingSourceToAll}
-          >
-            {t("controls.applyTimingToAll", { count: props.wpmCueCount })}
-          </button>
-        ) : null}
       </div>
     </Panel>
   );

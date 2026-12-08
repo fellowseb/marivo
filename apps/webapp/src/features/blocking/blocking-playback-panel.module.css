@@ -47,19 +47,3 @@
   border-radius: 4px;
   padding: 1px 4px;
 }
-
-.applyAll {
-  font: inherit;
-  font-size: 0.9em;
-  color: var(--color-text);
-  background: var(--color-surface);
-  border: 1px solid var(--color-border);
-  border-radius: 4px;
-  padding: 1px 6px;
-  cursor: pointer;
-}
-
-.applyAll:disabled {
-  opacity: 0.5;
-  cursor: default;
-}

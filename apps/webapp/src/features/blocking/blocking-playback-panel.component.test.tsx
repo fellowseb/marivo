@@ -19,10 +19,6 @@ function renderPanel(overrides: Partial<Parameters<typeof BlockingPlaybackPanel>
     playbackSpeed: 1,
     playbackSpeeds: [0.25, 0.5, 1, 1.5, 2],
     onPlaybackSpeedChange: vi.fn(),
-    timingSource: "wpm" as const,
-    onTimingSourceChange: vi.fn(),
-    wpmCueCount: 0,
-    onApplyTimingSourceToAll: vi.fn(),
     ...overrides,
   };
   render(<BlockingPlaybackPanel {...props} />);
@@ -66,7 +62,7 @@ describe("BlockingPlaybackPanel (#249)", () => {
   });
 });
 
-describe("BlockingPlaybackPanel WPM / speed / timing source (#211)", () => {
+describe("BlockingPlaybackPanel WPM / speed (#211)", () => {
   afterEach(() => cleanup());
   it("reports WPM changes and speed changes", () => {
     const props = renderPanel();
@@ -76,20 +72,5 @@ describe("BlockingPlaybackPanel WPM / speed / timing source (#211)", () => {
     const speed = screen.getByLabelText("Speed") as HTMLSelectElement;
     fireEvent.change(speed, { target: { value: "2" } });
     expect(props.onPlaybackSpeedChange).toHaveBeenCalledWith(2);
-  });
-
-  it("offers the default timing source and shows apply-to-all only when wpm cues exist", () => {
-    const props = renderPanel({ wpmCueCount: 3 });
-    const select = screen.getByLabelText("Default timing") as HTMLSelectElement;
-    fireEvent.change(select, { target: { value: "manual" } });
-    expect(props.onTimingSourceChange).toHaveBeenCalledWith("manual");
-    const apply = screen.getByRole("button", { name: /Apply to all/ });
-    fireEvent.click(apply);
-    expect(props.onApplyTimingSourceToAll).toHaveBeenCalled();
-  });
-
-  it("hides apply-to-all when no wpm cues exist", () => {
-    renderPanel({ wpmCueCount: 0 });
-    expect(screen.queryByRole("button", { name: /Apply to all/ })).toBeNull();
   });
 });

@@ -301,8 +301,9 @@ export function buildLineTracks(
       durationMs: timing.durationMs,
       kind: "lineAudio",
       data: { lineId: line.id, characters: line.characters ?? [] },
-      // manual-timing line cues are user-editable (#211); wpm cues stay read-only
-      editable: timingSource === "manual",
+      // line cues are always editable in the UI (#211): the first edit flips
+      // the cue to manual timing (persisted via lineTimings)
+      editable: true,
       timingSource,
     });
   }

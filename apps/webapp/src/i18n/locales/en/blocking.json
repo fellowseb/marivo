@@ -12,11 +12,7 @@
     "wpm": "Speech rate",
     "wpmInput": "Speech rate in words per minute",
     "wpmUnit": "wpm",
-    "speed": "Speed",
-    "timingSource": "Default timing",
-    "timingWpm": "WPM-derived",
-    "timingManual": "Manual",
-    "applyTimingToAll": "Apply to all ({{count}})"
+    "speed": "Speed"
   },
   "tracks": {
     "lineAudio": "Line audio",
@@ -141,10 +137,7 @@
     "to": "To (s)",
     "empty": "No cue at this timestamp",
     "delete": "Delete",
-    "range": "{{from}}–{{to}} s",
-    "timingSource": "Timing",
-    "timingWpm": "WPM-derived",
-    "timingManual": "Manual"
+    "range": "{{from}}–{{to}} s"
   },
   "toolbar": {
     "undo": "Undo",

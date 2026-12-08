@@ -66,7 +66,7 @@ describe("blocking-timeline lib", () => {
     ).toBe(6000);
   });
 
-  it("buildLineTracks creates one read-only lineAudio track per speaking character (#249)", () => {
+  it("buildLineTracks creates one lineAudio track per speaking character (#249)", () => {
     const lines = [
       { id: "l1", type: "heading", text: "ACTE I" },
       { id: "l2", type: "chartext", text: "Bonjour monsieur", characters: ["c1"] },
@@ -85,7 +85,7 @@ describe("blocking-timeline lib", () => {
     ]);
     const c1 = tracks.find((t) => t.subjectId === "c1")!;
     expect(c1.cues).toHaveLength(2);
-    expect(c1.cues.every((c) => !c.editable && c.kind === "lineAudio")).toBe(true);
+    expect(c1.cues.every((c) => c.editable && c.kind === "lineAudio")).toBe(true); // always editable; first edit flips to manual (#211)
     // sequential timings across the whole script: l5 starts after l2+l4
     expect(c1.cues[1].startMs).toBeGreaterThan(c1.cues[0].startMs);
     expect(c1.cues[0].data).toMatchObject({ lineId: "l2" });
@@ -510,7 +510,7 @@ describe("keyframe generation & timing (#209)", () => {
       [{ id: "c1", label: "DORANTE" }],
     );
     const audio = tracks.find((t) => t.kind === "lineAudio")!;
-    expect(audio.cues[0]).toMatchObject({ startMs: 0, durationMs: 3000, editable: false });
+    expect(audio.cues[0]).toMatchObject({ startMs: 0, durationMs: 3000, editable: true });
     expect(audio.cues[1].startMs).toBe(3000 + LINE_GAP_MS);
   });
 });
@@ -1081,7 +1081,8 @@ describe("per-cue timingSource (#211 amendment)", () => {
     // 4 words at 120 wpm = 2s
     expect(cues[0].durationMs).toBe(2000);
     expect(cues[0].timingSource).toBe("wpm");
-    expect(cues[0].editable).toBe(false);
+    // always editable in the UI; the first edit flips the cue to manual
+    expect(cues[0].editable).toBe(true);
     // second line starts after the first + gap
     expect(cues[1].startMs).toBe(2000 + LINE_GAP_MS);
   });

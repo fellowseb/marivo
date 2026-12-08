@@ -12,11 +12,7 @@
     "wpm": "Débit de parole",
     "wpmInput": "Débit de parole en mots par minute",
     "wpmUnit": "mpm",
-    "speed": "Vitesse",
-    "timingSource": "Minutage par défaut",
-    "timingWpm": "Selon débit",
-    "timingManual": "Manuel",
-    "applyTimingToAll": "Tout appliquer ({{count}})"
+    "speed": "Vitesse"
   },
   "tracks": {
     "lineAudio": "Audio des répliques",
@@ -141,10 +137,7 @@
     "to": "Fin (s)",
     "empty": "Aucun cue à ce moment",
     "delete": "Supprimer",
-    "range": "{{from}}–{{to}} s",
-    "timingSource": "Minutage",
-    "timingWpm": "Selon débit",
-    "timingManual": "Manuel"
+    "range": "{{from}}–{{to}} s"
   },
   "toolbar": {
     "undo": "Annuler",

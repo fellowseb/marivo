@@ -57,7 +57,6 @@ function renderPanel(overrides: Partial<Parameters<typeof BlockingCuesPanel>[0]>
     onAddMovement: vi.fn(),
     onCueRangeChange: vi.fn(),
     onDeleteCue: vi.fn(),
-    onToggleTimingSource: vi.fn(),
     onClose: vi.fn(),
     ...overrides,
   };
@@ -131,7 +130,7 @@ describe("BlockingCuesPanel (#249)", () => {
   });
 });
 
-describe("BlockingCuesPanel lineAudio timingSource (#211)", () => {
+describe("BlockingCuesPanel lineAudio cues (#211)", () => {
   afterEach(() => cleanup());
   const lineTrack: Track = {
     id: "track-line-c1",
@@ -147,39 +146,28 @@ describe("BlockingCuesPanel lineAudio timingSource (#211)", () => {
         durationMs: 3000,
         kind: "lineAudio",
         data: { lineId: "l1", characters: ["c1"] },
-        editable: false,
+        editable: true,
         timingSource: "wpm",
       },
     ],
   };
 
-  it("shows the timingSource toggle for a selected lineAudio cue and calls onToggleTimingSource", () => {
-    const props = renderPanel({
-      lineTracks: [lineTrack],
-      playheadMs: 6000,
-      selectedCueId: "cue-line-l1",
-    });
-    const toggle = screen.getByRole("button", { name: /wpm/i });
-    fireEvent.click(toggle);
-    expect(props.onToggleTimingSource).toHaveBeenCalledWith("cue-line-l1");
-  });
-
-  it("keeps from/to read-only for wpm line cues and deletes nothing for them", () => {
+  it("line cues are always editable from/to (first edit flips them to manual) and cannot be deleted", () => {
     renderPanel({ lineTracks: [lineTrack], playheadMs: 6000, selectedCueId: "cue-line-l1" });
-    expect((screen.getByLabelText(/from/i) as HTMLInputElement).disabled).toBe(true);
-    expect((screen.getByLabelText(/to/i) as HTMLInputElement).disabled).toBe(true);
+    expect((screen.getByLabelText(/from/i) as HTMLInputElement).disabled).toBe(false);
+    expect((screen.getByLabelText(/to/i) as HTMLInputElement).disabled).toBe(false);
     expect((screen.getByRole("button", { name: /delete/i }) as HTMLButtonElement).disabled).toBe(
       true,
     );
   });
 
-  it("enables from/to for a manual lineAudio cue", () => {
-    const manual: Track = {
-      ...lineTrack,
-      cues: [{ ...lineTrack.cues[0], editable: true, timingSource: "manual" }],
-    };
-    renderPanel({ lineTracks: [manual], playheadMs: 6000, selectedCueId: "cue-line-l1" });
-    expect((screen.getByLabelText(/from/i) as HTMLInputElement).disabled).toBe(false);
-    expect(screen.getByRole("button", { name: /manual/i })).toBeTruthy();
+  it("reports from/to edits for line cues", () => {
+    const props = renderPanel({
+      lineTracks: [lineTrack],
+      playheadMs: 6000,
+      selectedCueId: "cue-line-l1",
+    });
+    fireEvent.change(screen.getByLabelText(/from/i), { target: { value: "6.5" } });
+    expect(props.onCueRangeChange).toHaveBeenCalledWith("cue-line-l1", { startMs: 6500 });
   });
 });

@@ -9,7 +9,7 @@ import styles from "./blocking-cues-panel.module.css";
 interface BlockingCuesPanelProps {
   /** movement tracks (one per stage element) */
   movementTracks: Track[];
-  /** derived line-audio tracks (one per speaking character) — their cues get a timingSource toggle (#211) */
+  /** derived line-audio tracks (one per speaking character); editing a line cue flips it to manual timing (#211) */
   lineTracks: Track[];
   /** current playhead position in ms */
   playheadMs: number;
@@ -24,8 +24,6 @@ interface BlockingCuesPanelProps {
   onCueRangeChange: (cueId: string, range: { startMs?: number; endMs?: number }) => void;
   /** delete the selected cue */
   onDeleteCue: (cueId: string) => void;
-  /** flip a lineAudio cue between wpm and manual timing (#211) */
-  onToggleTimingSource: (cueId: string) => void;
   onClose?: () => void;
   /** docked mode: collapsed state + toggle (cross collapses instead of closing) */
   collapsed?: boolean;
@@ -46,8 +44,6 @@ export function BlockingCuesPanel(props: BlockingCuesPanelProps) {
   const activeCues = cuesAtTime(allTracks, props.playheadMs, props.selectedElementId ?? undefined);
   const trackOf = (cue: Cue) => allTracks.find((tr) => tr.id === cue.trackId);
   const selectedCue = allTracks.flatMap((tr) => tr.cues).find((c) => c.id === props.selectedCueId);
-  const selectedIsLineAudio = selectedCue?.kind === "lineAudio";
-  const selectedManual = selectedCue?.timingSource === "manual";
   // Add is possible when an item is selected on stage and has no cue at the
   // current timestamp
   const canAdd =
@@ -119,26 +115,11 @@ export function BlockingCuesPanel(props: BlockingCuesPanelProps) {
             <div className={styles.propsTable}>
               <span className={styles.propLabel}>{t("cues.type")}</span>
               <span className={styles.propValue}>{t(`tracks.${selectedCue.kind}`)}</span>
-              {selectedIsLineAudio ? (
-                <>
-                  <span className={styles.propLabel}>{t("cues.timingSource")}</span>
-                  <Button
-                    size="small"
-                    variant={selectedManual ? "standout" : "normal"}
-                    ariaLabel={t(selectedManual ? "cues.timingManual" : "cues.timingWpm")}
-                    title={t(selectedManual ? "cues.timingManual" : "cues.timingWpm")}
-                    onClick={() => props.onToggleTimingSource(selectedCue.id)}
-                  >
-                    {t(selectedManual ? "cues.timingManual" : "cues.timingWpm")}
-                  </Button>
-                </>
-              ) : null}
               <span className={styles.propLabel}>{t("cues.from")}</span>
               <input
                 type="number"
                 min={0}
                 step={props.gridMs / 1000}
-                disabled={!selectedCue.editable}
                 aria-label={t("cues.from")}
                 value={formatMsAsSeconds(selectedCue.startMs)}
                 onChange={(e) =>
@@ -152,7 +133,6 @@ export function BlockingCuesPanel(props: BlockingCuesPanelProps) {
                 type="number"
                 min={0}
                 step={props.gridMs / 1000}
-                disabled={!selectedCue.editable}
                 aria-label={t("cues.to")}
                 value={formatMsAsSeconds(selectedCue.startMs + selectedCue.durationMs)}
                 onChange={(e) =>

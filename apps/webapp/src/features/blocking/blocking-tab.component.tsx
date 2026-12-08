@@ -78,7 +78,6 @@ import styles from "./blocking-tab.module.css";
 const RESOLUTION_STORAGE_KEY = "marivo:blocking-resolution";
 const WPM_STORAGE_KEY = "marivo:blocking-wpm";
 const SPEED_STORAGE_KEY = "marivo:blocking-playback-speed";
-const TIMING_SOURCE_STORAGE_KEY = "marivo:blocking-timing-source";
 
 /** Selectable playback speeds (playhead advance multiplier). */
 export const PLAYBACK_SPEEDS = [0.25, 0.5, 1, 1.5, 2] as const;
@@ -102,14 +101,6 @@ function saveNumber(key: string, v: number) {
     localStorage.setItem(key, String(v));
   } catch (error) {
     logger.warn(`failed to save ${key} to localStorage`, { error });
-  }
-}
-
-function loadTimingSource(): "wpm" | "manual" {
-  try {
-    return localStorage.getItem(TIMING_SOURCE_STORAGE_KEY) === "manual" ? "manual" : "wpm";
-  } catch {
-    return "wpm";
   }
 }
 
@@ -160,17 +151,6 @@ function BlockingTab() {
   const setPlaybackSpeed = (v: number) => {
     setPlaybackSpeedState(v);
     saveNumber(SPEED_STORAGE_KEY, v);
-  };
-  // default timingSource for line cues (#211), persisted; applied to new
-  // cues and bulk-applied to all wpm cues from the playback panel
-  const [defaultTimingSource, setDefaultTimingSourceState] = useState(loadTimingSource);
-  const setDefaultTimingSource = (v: "wpm" | "manual") => {
-    setDefaultTimingSourceState(v);
-    try {
-      localStorage.setItem(TIMING_SOURCE_STORAGE_KEY, v);
-    } catch (error) {
-      logger.warn("failed to save blocking timing source to localStorage", { error });
-    }
   };
   const gridMs = useMemo(() => gridMsForZoom(pxPerMs), [pxPerMs]);
   const tracksScrollRef = useRef<HTMLDivElement>(null);
@@ -668,8 +648,7 @@ function BlockingTab() {
     const cue = track.cues.find((c) => c.id === cueId);
     if (!cue) return;
     if (track.kind === "lineAudio") {
-      // only manual-timing line cues are resizable (#211)
-      if (cue.timingSource !== "manual") return;
+      // any edit flips the cue to manual timing (#211)
       const snapped = snapMs(ms, gridMs, bypass);
       if (edge === "right") {
         commitLineTiming(cue, {
@@ -745,7 +724,6 @@ function BlockingTab() {
     const cue = track.cues.find((c) => c.id === cueId);
     if (!cue) return;
     if (track.kind === "lineAudio") {
-      if (cue.timingSource !== "manual") return;
       const startMs = range.startMs !== undefined ? range.startMs : cue.startMs;
       const endMs = range.endMs !== undefined ? range.endMs : cue.startMs + cue.durationMs;
       commitLineTiming(cue, {
@@ -757,59 +735,6 @@ function BlockingTab() {
     if (track.kind !== "movement") return;
     stage.commit(updateTrack(stage.state, setCueRange(track, cueId, range)));
   };
-
-  // flip a lineAudio cue between wpm (derived, read-only) and manual (editable,
-  // persisted startMs/durationMs) — the per-cue timingSource toggle (#211).
-  // Flipping to manual keeps the current derived values as the initial manual ones.
-  const handleToggleTimingSource = (cueId: string) => {
-    if (!stage.state) return;
-    const track = findCueTrack(cueId);
-    const cue = track?.cues.find((c) => c.id === cueId);
-    if (!track || track.kind !== "lineAudio" || !cue) return;
-    const lineId = cue.data?.lineId as string | undefined;
-    if (!lineId) return;
-    const current = stage.state.lineTimings?.[lineId];
-    const toManual = current?.timingSource !== "manual";
-    stage.commit(
-      setLineTiming(
-        stage.state,
-        lineId,
-        toManual
-          ? { timingSource: "manual", startMs: cue.startMs, durationMs: cue.durationMs }
-          : { timingSource: "wpm" },
-      ),
-    );
-  };
-
-  // bulk-apply the default timing source to every wpm line cue (#211):
-  // manual keeps each cue's current derived values
-  const handleApplyTimingSourceToAll = () => {
-    if (!stage.state) return;
-    const lineTimings: NonNullable<StagePlanState["lineTimings"]> = { ...stage.state.lineTimings };
-    for (const track of lineTracks) {
-      for (const cue of track.cues) {
-        const lineId = cue.data?.lineId as string | undefined;
-        if (!lineId) continue;
-        const current = lineTimings[lineId];
-        if (current?.timingSource === "manual") continue; // only wpm cues
-        if (defaultTimingSource === "manual") {
-          lineTimings[lineId] = {
-            timingSource: "manual",
-            startMs: cue.startMs,
-            durationMs: cue.durationMs,
-          };
-        } else {
-          lineTimings[lineId] = { timingSource: "wpm" };
-        }
-      }
-    }
-    stage.commit({ ...stage.state, lineTimings });
-  };
-  const wpmCueCount = useMemo(
-    () =>
-      lineTracks.reduce((n, t) => n + t.cues.filter((c) => c.timingSource !== "manual").length, 0),
-    [lineTracks],
-  );
 
   // delete the selected cue (#249)
   const handleDeleteCue = (cueId: string) => {
@@ -1024,10 +949,6 @@ function BlockingTab() {
                 playbackSpeed={playbackSpeed}
                 playbackSpeeds={PLAYBACK_SPEEDS}
                 onPlaybackSpeedChange={setPlaybackSpeed}
-                timingSource={defaultTimingSource}
-                onTimingSourceChange={setDefaultTimingSource}
-                wpmCueCount={wpmCueCount}
-                onApplyTimingSourceToAll={handleApplyTimingSourceToAll}
                 disabled={focusMovementCue !== null}
                 onClose={() => setShowPlaybackPanel(false)}
               />
@@ -1094,7 +1015,6 @@ function BlockingTab() {
                 onAddMovement={handleAddMovement}
                 onCueRangeChange={handleCueRangeChange}
                 onDeleteCue={handleDeleteCue}
-                onToggleTimingSource={handleToggleTimingSource}
                 onClose={() => setShowCuesPanel(false)}
               />
             ),
