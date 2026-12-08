@@ -56,7 +56,9 @@ function renderTimeline(overrides: Record<string, unknown> = {}) {
   // jsdom -> fallback); pin it so hit-testing uses 1000px like the rect mock
   const scroller = canvas.parentElement as HTMLDivElement;
   Object.defineProperty(scroller, "clientWidth", { value: 1000, configurable: true });
-  canvas.width = 1000; // the paint effect sets 50 in jsdom; hit-test reads this
+  // force a re-paint so the effect re-reads the pinned clientWidth (hit-testing
+  // reads the CSS-px view size, not canvas.width, since the dpr sharpness fix)
+  fireEvent.mouseMove(canvas, { clientX: 0, clientY: 0 });
   canvas.getBoundingClientRect = () =>
     ({
       left: 0,
@@ -162,6 +164,29 @@ describe("BlockingTimeline two-click movement-cue creation (#211)", () => {
     fireEvent.pointerDown(canvas, { clientX: 850, clientY: 30, pointerId: 1 }); // on cue-1
     fireEvent.pointerDown(canvas, { clientX: 600, clientY: 30, pointerId: 1 });
     expect(onAddMovementCue).not.toHaveBeenCalled();
+  });
+});
+
+describe("BlockingTimeline HiDPI sharpness (#211)", () => {
+  afterEach(() => cleanup());
+
+  it("scales the backing store by devicePixelRatio but keeps CSS-px layout and hit-testing", () => {
+    const original = window.devicePixelRatio;
+    Object.defineProperty(window, "devicePixelRatio", { value: 2, configurable: true });
+    try {
+      const { canvas, props } = renderTimeline();
+      // backing store is 2x, the element stays 1000 CSS px wide
+      expect(canvas.width).toBe(2000);
+      expect(canvas.style.width).toBe("1000px");
+      // hit-testing still maps in CSS px: cue-1 spans 9000..11000ms => x 777.5..925.8
+      fireEvent.pointerDown(canvas, { clientX: 850, clientY: 30, pointerId: 1 });
+      expect(props.onSelectCue).toHaveBeenCalledWith("cue-1");
+    } finally {
+      Object.defineProperty(window, "devicePixelRatio", {
+        value: original,
+        configurable: true,
+      });
+    }
   });
 });
 

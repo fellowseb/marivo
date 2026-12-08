@@ -85,6 +85,9 @@ export function BlockingTimeline(props: BlockingTimelineProps) {
   const { t } = useTranslation("blocking");
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
+  // CSS-px size of the canvas viewport; the backing store is devicePixelRatio
+  // scaled for sharpness, so hit-testing must use this, not canvas.width
+  const viewSizeRef = useRef({ width: 800, height: 0 });
   const scrollRef = props.scrollRef;
   const [drag, setDrag] = useState<DragState | null>(null);
   const dragRef = useRef<DragState | null>(null);
@@ -124,9 +127,8 @@ export function BlockingTimeline(props: BlockingTimelineProps) {
     if (x < LABEL_GUTTER_PX) return null;
     const startMs = props.windowStartMs;
     const endMs = Math.max(props.windowEndMs, startMs + 1);
-    const canvas = canvasRef.current;
     // same mapping as the paint pass: the time area starts after the gutter
-    const pxPerMs = ((canvas?.width ?? 800) - LABEL_GUTTER_PX) / (endMs - startMs);
+    const pxPerMs = (viewSizeRef.current.width - LABEL_GUTTER_PX) / (endMs - startMs);
     for (const group of groups) {
       for (const track of group.tracks) {
         const rowY = trackRowY(track.id);
@@ -184,11 +186,10 @@ export function BlockingTimeline(props: BlockingTimelineProps) {
 
   // canvas x of the red playhead line, using the paint mapping
   const playheadCanvasX = (): number | null => {
-    const canvas = canvasRef.current;
-    if (!canvas) return null;
+    if (!canvasRef.current) return null;
     const startMs = props.windowStartMs;
     const endMs = Math.max(props.windowEndMs, startMs + 1);
-    const pxPerMs = (canvas.width - LABEL_GUTTER_PX) / (endMs - startMs);
+    const pxPerMs = (viewSizeRef.current.width - LABEL_GUTTER_PX) / (endMs - startMs);
     return LABEL_GUTTER_PX + (props.playheadMs - startMs) * pxPerMs;
   };
 
@@ -365,10 +366,18 @@ export function BlockingTimeline(props: BlockingTimelineProps) {
     const width = Math.min(Math.max(50, Math.floor(viewWidth)), MAX_CANVAS_WIDTH_PX);
     const height =
       RULER_HEIGHT_PX + groups.reduce((acc, g) => acc + g.tracks.length * TRACK_HEIGHT_PX, 0);
-    canvas.width = width;
-    canvas.height = height;
+    // HiDPI sharpness: the backing store is scaled by devicePixelRatio while
+    // the element keeps its CSS-px layout size; all painting stays in CSS px
+    // through the transform, and hit-testing reads viewSizeRef (CSS px)
+    const dpr = Math.max(1, Math.min(3, window.devicePixelRatio || 1));
+    canvas.width = Math.round(width * dpr);
+    canvas.height = Math.round(height * dpr);
+    canvas.style.width = `${width}px`;
+    canvas.style.height = `${height}px`;
+    viewSizeRef.current = { width, height };
     const ctx = canvas.getContext("2d");
     if (!ctx) return;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, width, height);
 
     // map the visible ms window onto the viewport-sized canvas (time area only)
