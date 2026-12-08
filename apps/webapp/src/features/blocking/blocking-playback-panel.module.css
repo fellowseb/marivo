@@ -81,9 +81,9 @@
   font-size: inherit;
 }
 
-/* labels in a fixed-width column so every input starts at the same left edge */
+/* labels in a fixed-width right-aligned column, so every input starts at the same left edge */
 .detailsBody .zoomLabel {
   width: 7.5em;
   flex: none;
-  text-align: left;
+  text-align: right;
 }
