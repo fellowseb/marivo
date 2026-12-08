@@ -9,6 +9,7 @@ import {
   removeElement,
 } from "./stage-state.lib";
 import { STAGE_COLORS } from "./blocking.config";
+import Konva from "konva";
 
 // react-konva needs a real canvas; replace it with DOM stubs — the Konva
 // interactions themselves are covered by the pure lib tests. Node props are
@@ -277,5 +278,23 @@ describe("movement cue focus on the stage (#249)", () => {
     expect(c1.props.x).toBe(2000);
     expect(c1.props.y).toBe(2000);
     expect(c1.props.rotation).toBe(45);
+  });
+});
+
+describe("BlockingStageEditor HiDPI pixel ratio (#211)", () => {
+  afterEach(() => cleanup());
+
+  it("applies the current devicePixelRatio to Konva.pixelRatio on mount", () => {
+    const original = window.devicePixelRatio;
+    Object.defineProperty(window, "devicePixelRatio", { value: 2, configurable: true });
+    try {
+      renderEditor();
+      expect((Konva as unknown as { pixelRatio: number }).pixelRatio).toBe(2);
+    } finally {
+      Object.defineProperty(window, "devicePixelRatio", {
+        value: original,
+        configurable: true,
+      });
+    }
   });
 });

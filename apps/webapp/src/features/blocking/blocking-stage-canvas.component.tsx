@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import { Group as KonvaGroup, Layer, Line, Rect, Stage, Text, Transformer } from "react-konva";
 import Konva from "konva";
 import DotsLoader from "../../components/dots-loader.component";
-import { STAGE_COLORS, STAGE_VIEW_MARGIN_PX } from "./blocking.config";
+import { STAGE_COLORS, STAGE_VIEW_MARGIN_PX, stageDevicePixelRatio } from "./blocking.config";
 import { currentLineColors } from "./blocking-colors.lib";
 import { activeConfiguration, fitScalePxPerMm, snapMmToGrid } from "./stage-state.lib";
 import { findVisual } from "./blocking-visuals.lib";
@@ -151,6 +151,41 @@ export function BlockingStageCanvas(props: StageCanvasProps) {
     setSelectedGhost(null);
     setLiveGhost(null);
   }, [props.focusMovementCue]);
+
+  // HiDPI sharpness (#211): Konva.pixelRatio is captured from
+  // window.devicePixelRatio once at import; re-apply the CURRENT ratio to
+  // the layer canvases whenever it changes (browser zoom, monitor move) —
+  // same backing-store fix as the timeline canvas
+  const [dpr, setDpr] = useState(() => stageDevicePixelRatio());
+  useEffect(() => {
+    const sync = () => setDpr(stageDevicePixelRatio());
+    let mq: MediaQueryList | null = null;
+    // a resolution media query fires exactly when the dpr changes
+    // (jsdom has no matchMedia: fall back to resize only)
+    const onMqChange = () => {
+      sync();
+      arm();
+    };
+    const arm = () => {
+      if (typeof window.matchMedia !== "function") return;
+      mq?.removeEventListener("change", onMqChange);
+      mq = window.matchMedia(`(resolution: ${window.devicePixelRatio}dppx)`);
+      mq.addEventListener("change", onMqChange);
+    };
+    arm();
+    window.addEventListener("resize", sync); // fallback for older engines
+    return () => {
+      window.removeEventListener("resize", sync);
+      mq?.removeEventListener("change", onMqChange);
+    };
+  }, []);
+  useEffect(() => {
+    Konva.pixelRatio = dpr;
+    stageRef.current?.getLayers().forEach((layer) => {
+      layer.getCanvas().setPixelRatio(dpr);
+      layer.batchDraw();
+    });
+  }, [dpr]);
 
   // measure the container; Konva needs explicit pixel sizes
   useEffect(() => {
