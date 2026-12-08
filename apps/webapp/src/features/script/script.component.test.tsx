@@ -57,6 +57,23 @@ describe("Script current-line / seek props (blocking page)", () => {
     expect(onLineSeek).toHaveBeenCalledWith("l1");
   });
 
+  it("renders without throwing when a line has no resolvable content (#275)", () => {
+    const ctx = mockContext();
+    // orphan line: in linesOrder/lines but with no draft and no version content
+    ctx.lines.set("orphan", { id: "orphan", type: "heading", lastModifiedDate: new Date(0) });
+    ctx.linesOrder = [...ctx.linesOrder, "orphan"];
+    ctx.lineToContents.set("orphan", { versions: ["orphan-content"], sharedDrafts: [] });
+    const err = vi.spyOn(console, "error").mockImplementation(() => {});
+    const { container } = render(<Script scriptContext={ctx} isEditable={false} />);
+    expect(container.querySelector("#script-line-l1")).toBeTruthy();
+    expect(container.querySelector("#script-line-orphan")).toBeNull(); // skipped, not crashed
+    const throws = err.mock.calls.filter((a) =>
+      a.some((x) => typeof x === "string" && x.includes("No line content found")),
+    );
+    expect(throws).toEqual([]);
+    err.mockRestore();
+  });
+
   it("without the props, lines are neither highlighted nor seekable", () => {
     const { container } = render(<Script scriptContext={mockContext()} isEditable={false} />);
     expect(container.querySelector("#script-line-l1")?.className).not.toContain("current");

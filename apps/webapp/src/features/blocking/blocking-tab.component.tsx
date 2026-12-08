@@ -5,7 +5,7 @@ import { useShortcuts } from "../shortcuts/shortcuts.context";
 import { isShortcutSuppressedTarget } from "../shortcuts/shortcut-event.utils";
 import {
   currentReadWordIndex,
-  getLineContentForDisplayWithInfo,
+  findLineContentForDisplay,
   handleDirections,
 } from "../script/script.utils";
 import { usePlayContext } from "../play-admin/play.context";
@@ -123,7 +123,8 @@ function BlockingTab() {
         .map((id) => scriptContext.lines.get(id))
         .filter((line) => Boolean(line))
         .map((line) => {
-          const [content] = getLineContentForDisplayWithInfo(
+          // orphan lines (no resolvable content) get empty text (#275)
+          const content = findLineContentForDisplay(
             line,
             scriptContext.lineContents,
             scriptContext.lineToContents,
@@ -131,8 +132,11 @@ function BlockingTab() {
           return {
             id: line.id,
             type: line.type,
-            text: content.text,
-            characters: line.type === "chartext" ? content.characters : undefined,
+            text: content?.text ?? "",
+            characters:
+              line.type === "chartext" && content && content.lineType === "chartext"
+                ? content.characters
+                : undefined,
             deleted: content.deleted,
           };
         })

@@ -1,6 +1,6 @@
 import type { Line, LineContent } from "../script/script.models";
 import type { LineContents } from "../script/script-state";
-import { getLineContentForDisplayWithInfo } from "../script/script.utils";
+import { findLineContentForDisplay } from "../script/script.utils";
 
 /**
  * A section: all lines from a heading (inclusive) to the next heading of the
@@ -50,11 +50,8 @@ export function computeImportSelectionModel(state: ScriptStateLike): ImportSelec
     if (!line) {
       continue;
     }
-    const [content] = getLineContentForDisplayWithInfo(
-      line,
-      state.lineContents,
-      state.lineToContents,
-    );
+    const content = findLineContentForDisplay(line, state.lineContents, state.lineToContents);
+    if (!content) continue; // orphan line: no display content (#275)
     display.set(lineId, content);
   }
 
