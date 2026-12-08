@@ -40,6 +40,8 @@ interface BlockingTimelineProps {
   ) => void;
   /** live range of the cue being dragged, for the Cues panel to mirror while dragging */
   onDragPreview?: (cueId: string, range: { startMs: number; durationMs: number } | null) => void;
+  /** two-click creation: (subjectId, snapped startMs, snapped endMs) after the second click on the same track */
+  onAddMovementCue?: (subjectId: string, startMs: number, endMs: number) => void;
   /** configurable modifiers (Settings > Shortcuts) */
   snapBypassModifier?: Modifier;
   pinModifier?: Modifier;
@@ -85,6 +87,12 @@ export function BlockingTimeline(props: BlockingTimelineProps) {
   const scrollRef = props.scrollRef;
   const [drag, setDrag] = useState<DragState | null>(null);
   const dragRef = useRef<DragState | null>(null);
+  // two-click movement-cue creation (#211): first click on a movement track's
+  // background marks one end; the ghost follows the hover until the second click
+  const [pendingAdd, setPendingAdd] = useState<{ trackId: string; ms: number } | null>(null);
+  const pendingAddRef = useRef(pendingAdd);
+  pendingAddRef.current = pendingAdd;
+  const [hover, setHover] = useState<{ x: number; y: number } | null>(null);
 
   // order the tracks: Lines (lineAudio) first, then Movements — no group
   // header lines, rows sit directly below the ruler
@@ -130,6 +138,19 @@ export function BlockingTimeline(props: BlockingTimelineProps) {
           if (x < x0 || x > x1) continue;
           return { cue, track, edge: null };
         }
+      }
+    }
+    return null;
+  };
+
+  // movement track whose row contains (x, y), when no cue is hit there
+  const movementTrackAt = (x: number, y: number): Track | null => {
+    if (x < LABEL_GUTTER_PX) return null;
+    for (const group of groups) {
+      for (const track of group.tracks) {
+        if (track.kind !== "movement") continue;
+        const rowY = trackRowY(track.id);
+        if (y >= rowY && y <= rowY + TRACK_HEIGHT_PX) return track;
       }
     }
     return null;
@@ -200,24 +221,52 @@ export function BlockingTimeline(props: BlockingTimelineProps) {
     const y = e.clientY - rect.top;
     const hit = hitTest(x, y);
     const onHandle = Boolean(hit?.edge && hit.cue.editable);
+    const inRuler = y < RULER_HEIGHT_PX;
     // grabbing the red playhead line (not a resize handle) starts a playhead
     // drag: moving left/right changes the timestamp smoothly
     const phX = playheadCanvasX();
     const onPlayhead =
       !onHandle && phX !== null && x >= LABEL_GUTTER_PX && Math.abs(x - phX) <= PLAYHEAD_HIT_PX;
-    // clicking in the time area (ruler, line band, track rows, cue bodies)
-    // seeks the playhead to that timestamp — EXCEPT on a resize handle:
-    // grabbing a handle must not move the playhead (the handle zone sits
-    // inside the cue edge, which would shift the timestamp)
-    if (x >= LABEL_GUTTER_PX) {
+    // clicking the RULER seeks the playhead (#211); track backgrounds no longer
+    // seek — they start/complete a two-click movement-cue creation instead
+    if (x >= LABEL_GUTTER_PX && inRuler) {
       if (!onHandle) seekToClientX(e.clientX);
       canvas.setPointerCapture(e.pointerId);
+      setPendingAdd(null);
     }
     if (onPlayhead) playheadDragRef.current = true;
     if (!hit) {
       props.onSelectCue(null);
+      // click on a track background (not ruler, not gutter): two-click creation
+      if (x >= LABEL_GUTTER_PX && !inRuler && props.onAddMovementCue) {
+        const track = movementTrackAt(x, y);
+        const snapped = snapMs(
+          canvasMs(e.clientX),
+          props.gridMs ?? TIMELINE_GRID_MS,
+          modifierActive(e, props.snapBypassModifier ?? "shift"),
+        );
+        const pending = pendingAddRef.current;
+        if (pending && track && track.id === pending.trackId) {
+          // second click on the same track: create the cue spanning both ends
+          const startMs = Math.min(pending.ms, snapped);
+          const endMs = Math.max(pending.ms, snapped);
+          setPendingAdd(null);
+          if (endMs - startMs >= MIN_CUE_MS) {
+            props.onAddMovementCue(track.subjectId, startMs, endMs);
+          }
+        } else if (track) {
+          // first click: mark one end, ghost follows the hover
+          setPendingAdd({ trackId: track.id, ms: snapped });
+        } else {
+          // click outside any movement track (e.g. a lineAudio track): cancel
+          setPendingAdd(null);
+        }
+      } else if (pendingAddRef.current) {
+        setPendingAdd(null);
+      }
       return;
     }
+    setPendingAdd(null);
     props.onSelectCue(hit.cue.id);
     if (hit.edge && hit.cue.editable) {
       const d = {
@@ -268,6 +317,16 @@ export function BlockingTimeline(props: BlockingTimelineProps) {
     }
     props.onDragPreview?.(d?.cueId ?? "", null);
   };
+
+  // ESC cancels a pending two-click cue creation (#211)
+  useEffect(() => {
+    if (!pendingAdd) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setPendingAdd(null);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [pendingAdd]);
 
   // wheel scroll on the canvas scrubs the playhead (#211): horizontal
   // (deltaX, e.g. trackpad two-finger swipe) and vertical (deltaY) both move
@@ -334,6 +393,18 @@ export function BlockingTimeline(props: BlockingTimelineProps) {
     ctx.lineWidth = 1;
     ctx.font = "10px sans-serif";
     const gridStep = props.gridMs ?? TIMELINE_GRID_MS;
+    // ruler hover indicator: a light band + hairline at the hovered timestamp
+    if (hover && hover.y < RULER_HEIGHT_PX && hover.x >= LABEL_GUTTER_PX) {
+      ctx.fillStyle = "rgba(109, 76, 47, 0.08)";
+      ctx.fillRect(LABEL_GUTTER_PX, 0, width - LABEL_GUTTER_PX, RULER_HEIGHT_PX);
+      const hx =
+        Math.round(toX(msAtCanvasX(hover.x, width, LABEL_GUTTER_PX, startMs, endMs))) + 0.5;
+      ctx.strokeStyle = TIMELINE_HAIRLINE_COLOR;
+      ctx.beginPath();
+      ctx.moveTo(hx, 0);
+      ctx.lineTo(hx, RULER_HEIGHT_PX);
+      ctx.stroke();
+    }
     const firstGrid = Math.ceil(startMs / gridStep) * gridStep;
     for (let ms = firstGrid; ms <= endMs; ms += gridStep) {
       const x = Math.round(toX(ms)) + 0.5;
@@ -437,6 +508,36 @@ export function BlockingTimeline(props: BlockingTimelineProps) {
       }
     }
 
+    // ghost of a pending two-click movement cue (#211): from the first click
+    // to the current hover (or the click itself when not hovering)
+    if (pendingAdd) {
+      const track = props.tracks.find((t) => t.id === pendingAdd.trackId);
+      if (track) {
+        const rowY = trackRowY(track.id);
+        const hoverMs =
+          hover &&
+          hover.y >= rowY &&
+          hover.y <= rowY + TRACK_HEIGHT_PX &&
+          hover.x >= LABEL_GUTTER_PX
+            ? msAtCanvasX(hover.x, width, LABEL_GUTTER_PX, startMs, endMs)
+            : pendingAdd.ms;
+        const g0 = Math.min(pendingAdd.ms, hoverMs);
+        const g1 = Math.max(pendingAdd.ms, hoverMs);
+        ctx.fillStyle = "rgba(59, 130, 246, 0.30)";
+        ctx.fillRect(toX(g0), rowY + 4, Math.max(2, (g1 - g0) * pxPerMs), TRACK_HEIGHT_PX - 10);
+        ctx.strokeStyle = "#3b82f6";
+        ctx.lineWidth = 1;
+        ctx.strokeRect(
+          toX(g0) + 0.5,
+          rowY + 4.5,
+          Math.max(2, (g1 - g0) * pxPerMs) - 1,
+          TRACK_HEIGHT_PX - 11,
+        );
+        // marker at the first click's end
+        ctx.fillStyle = "#3b82f6";
+        ctx.fillRect(toX(pendingAdd.ms) - 1, rowY + 2, 2, TRACK_HEIGHT_PX - 6);
+      }
+    }
     // playhead (stays centered: the window is centered on it), full height
     const playheadX = toX(props.playheadMs);
     ctx.strokeStyle = "#ef4444";
@@ -478,6 +579,8 @@ export function BlockingTimeline(props: BlockingTimelineProps) {
     props.gridMs,
     props.selectedCueId,
     drag,
+    pendingAdd,
+    hover,
     scrollRef,
     // groups derive from props.tracks + translations
     t,
@@ -490,11 +593,24 @@ export function BlockingTimeline(props: BlockingTimelineProps) {
     if (!canvas) return;
     const rect = canvas.getBoundingClientRect();
     const x = e.clientX - rect.left;
-    const hit = hitTest(x, e.clientY - rect.top);
+    const y = e.clientY - rect.top;
+    setHover({ x, y });
+    const hit = hitTest(x, y);
     const phX = playheadCanvasX();
     const nearPlayhead =
       phX !== null && x >= LABEL_GUTTER_PX && Math.abs(x - phX) <= PLAYHEAD_HIT_PX;
-    canvas.style.cursor = hit?.edge || nearPlayhead ? "ew-resize" : hit ? "pointer" : "default";
+    // ruler hover: the seek affordance (clicking the ruler moves the playhead)
+    const inRuler = y < RULER_HEIGHT_PX && x >= LABEL_GUTTER_PX;
+    canvas.style.cursor =
+      hit?.edge || nearPlayhead
+        ? "ew-resize"
+        : hit
+          ? "pointer"
+          : inRuler
+            ? "pointer"
+            : pendingAddRef.current
+              ? "crosshair"
+              : "default";
   };
 
   return (
@@ -511,6 +627,7 @@ export function BlockingTimeline(props: BlockingTimelineProps) {
           onPointerMove={handlePointerMove}
           onPointerUp={handlePointerUp}
           onMouseMove={handleHoverCursor}
+          onMouseLeave={() => setHover(null)}
         />
       </div>
     </div>

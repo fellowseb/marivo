@@ -45,6 +45,7 @@ import { useStagePlan } from "./use-stage-plan";
 import { useBlockingModifiers } from "./use-blocking-modifiers";
 import {
   addMovementCue,
+  addMovementCueRange,
   buildLineTracks,
   buildMovementTracks,
   clampLineRangeToTrack,
@@ -768,6 +769,30 @@ function BlockingTab() {
     setSelectedCueId(cue.id);
   };
 
+  // two-click creation on a movement track background (#211): create a
+  // movement cue spanning exactly [startMs, endMs] (already grid-snapped by
+  // the canvas), from the element's pose at startMs
+  const handleAddMovementCueRange = (elementId: string, startMs: number, endMs: number) => {
+    if (!stage.state) return;
+    const el = findElement(stage.state, elementId);
+    if (!el) return;
+    const from = poseByElement.get(elementId) ?? poseOf(el);
+    const existing = movementTracks.find((tr) => tr.subjectId === elementId);
+    const track: Track = existing ?? {
+      id: movementTrackId(elementId),
+      kind: "movement",
+      subjectId: elementId,
+      label: el.label,
+      color: CUE_KIND_COLORS.movement,
+      cues: [],
+    };
+    const { track: next, cue } = addMovementCueRange(track, startMs, endMs, from, {
+      faceTrajectory: el.kind === "character",
+    });
+    stage.commit(updateTrack(stage.state, next));
+    setSelectedCueId(cue.id);
+  };
+
   // from/to edits in the Cues panel inspector
   const [pinFollowers, setPinFollowers] = useState(false);
   const handleCueRangeChange = (
@@ -947,6 +972,7 @@ function BlockingTab() {
             onCueResize={handleCueResize}
             onSeek={handleSeek}
             onScrub={handleScrub}
+            onAddMovementCue={handleAddMovementCueRange}
             onDragPreview={(cueId, range) =>
               setDragPreview(
                 range ? { cueId, startMs: range.startMs, durationMs: range.durationMs } : null,

@@ -569,6 +569,53 @@ export function addMovementCue(
 }
 
 /**
+ * Add a movement cue with an explicit [startMs, endMs] range (#211 two-click
+ * creation on the track background): both ends are already snapped by the
+ * caller. The "from" pose should be the element's pose at startMs; the "to"
+ * defaults to a 2 m translation in x, with the character facing the
+ * trajectory when requested. Chained endpoints: a following cue's "from"
+ * becomes the new cue's "to".
+ */
+export function addMovementCueRange(
+  track: Track,
+  startMs: number,
+  endMs: number,
+  from: Pose,
+  opts: { faceTrajectory?: boolean; dxMm?: number } = {},
+): { track: Track; cue: Cue } {
+  const start = Math.round(startMs);
+  const end = Math.max(start + MIN_CUE_MS, Math.round(endMs));
+  const data: MovementCueData = {
+    elementId: track.subjectId,
+    from,
+    to: { ...from, xMm: from.xMm + (opts.dxMm ?? MOVEMENT_CUE_DEFAULT_DX_MM) },
+  };
+  if (opts.faceTrajectory) {
+    const heading = trajectoryHeadingDeg(from, data.to);
+    if (heading !== null) data.to.rotationDeg = heading - CHARACTER_ARROW_FORWARD_DEG;
+  }
+  const cue: Cue = {
+    id: nextCueId(),
+    trackId: track.id,
+    startMs: start,
+    durationMs: end - start,
+    kind: "movement",
+    data: data as unknown as Record<string, unknown>,
+    editable: true,
+  };
+  const sorted = [...track.cues].sort((a, b) => a.startMs - b.startMs);
+  const after = sorted.find((c) => c.startMs >= start);
+  const cues = track.cues.map((c) => {
+    if (after && c.id === after.id && c.kind === "movement" && c.data) {
+      const nd = c.data as unknown as MovementCueData;
+      return { ...c, data: { ...nd, from: data.to } as unknown as Record<string, unknown> };
+    }
+    return c;
+  });
+  return { track: { ...track, cues: [...cues, cue] }, cue };
+}
+
+/**
  * Resize a cue's right edge (#249): the new end snaps to the grid (unless
  * bypassed) and cues on the track that would overlap are pushed to the right,
  * cascading. Cues never overlap on a track.

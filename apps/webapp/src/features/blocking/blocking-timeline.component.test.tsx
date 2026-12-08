@@ -33,20 +33,29 @@ function trackWithCue(): Track {
   };
 }
 
-function renderTimeline(overrides: { playheadMs?: number } = {}) {
+function renderTimeline(overrides: Record<string, unknown> = {}) {
+  // a real scrollRef so the paint effect keeps sizing the canvas from the
+  // scroller's (pinned) clientWidth even after state-triggered re-renders
+  const scrollRef = { current: null as HTMLDivElement | null };
   const props = {
     tracks: [trackWithCue()],
     playheadMs: 0,
     selectedCueId: null,
+    scrollRef,
     onSelectCue: vi.fn(),
     onCueResize: vi.fn(),
     onSeek: vi.fn(),
+    onAddMovementCue: vi.fn(),
     windowStartMs: 0,
     windowEndMs: 12000,
     ...overrides,
   };
   const utils = render(<BlockingTimeline {...props} />);
   const canvas = utils.container.querySelector("canvas") as HTMLCanvasElement;
+  // the paint effect sizes the canvas from the scroller's clientWidth (0 in
+  // jsdom -> fallback); pin it so hit-testing uses 1000px like the rect mock
+  const scroller = canvas.parentElement as HTMLDivElement;
+  Object.defineProperty(scroller, "clientWidth", { value: 1000, configurable: true });
   canvas.width = 1000; // the paint effect sets 50 in jsdom; hit-test reads this
   canvas.getBoundingClientRect = () =>
     ({
@@ -70,20 +79,26 @@ describe("BlockingTimeline seek on click (#249)", () => {
 
   // first track row spans y 20..40 (directly below the 20px ruler).
   // cue 9000..11000ms maps to x0 = 110 + 9000*890/12000 = 777.5, x1 = 925.8
-  it("clicking a cue seeks the playhead AND selects the cue", () => {
+  it("clicking a cue selects it but does NOT seek (only the ruler seeks, #211)", () => {
     const { canvas, props } = renderTimeline();
     fireEvent.pointerDown(canvas, { clientX: 850, clientY: 30, pointerId: 1 });
     expect(props.onSelectCue).toHaveBeenCalledWith("cue-1");
-    // seek ms = (850 - 110) / 890 * 12000
-    expect(props.onSeek.mock.calls[0][0]).toBeCloseTo((740 / 890) * 12000, 5);
+    expect(props.onSeek).not.toHaveBeenCalled();
     expect(props.onCueResize).not.toHaveBeenCalled();
   });
 
-  it("clicking an empty part of a track row seeks and deselects the cue", () => {
+  it("clicking the ruler seeks the playhead", () => {
+    const { canvas, props } = renderTimeline();
+    fireEvent.pointerDown(canvas, { clientX: 300, clientY: 10, pointerId: 1 }); // y=10: ruler
+    expect(props.onSeek.mock.calls[0][0]).toBeCloseTo((190 / 890) * 12000, 5);
+  });
+
+  it("clicking an empty part of a track row does NOT seek — it starts two-click creation (#211)", () => {
     const { canvas, props } = renderTimeline();
     fireEvent.pointerDown(canvas, { clientX: 300, clientY: 30, pointerId: 1 });
     expect(props.onSelectCue).toHaveBeenCalledWith(null);
-    expect(props.onSeek.mock.calls[0][0]).toBeCloseTo((190 / 890) * 12000, 5);
+    expect(props.onSeek).not.toHaveBeenCalled();
+    expect(props.onAddMovementCue ?? vi.fn()).not.toHaveBeenCalled();
   });
 
   it("clicking the label gutter does not seek", () => {
@@ -93,10 +108,60 @@ describe("BlockingTimeline seek on click (#249)", () => {
     expect(props.onSelectCue).toHaveBeenCalledWith(null);
   });
 
-  it("seek is clamped to the timeline duration (last cue end = 11000)", () => {
+  it("seek from the ruler is clamped to the timeline duration (last cue end = 11000)", () => {
     const { canvas, props } = renderTimeline();
-    fireEvent.pointerDown(canvas, { clientX: 990, clientY: 30, pointerId: 1 });
+    fireEvent.pointerDown(canvas, { clientX: 990, clientY: 10, pointerId: 1 });
     expect(props.onSeek).toHaveBeenCalledWith(11000);
+  });
+});
+
+describe("BlockingTimeline two-click movement-cue creation (#211)", () => {
+  afterEach(() => cleanup());
+  // track row y 20..40; cue-1 at 9000..11000 (x 777..926); window 0..12000, 890px
+  // x=300 -> 2561.8ms -> snapped 2500; x=600 -> 6606.7ms -> snapped 6500
+  it("two clicks on the same track background create a cue spanning both snapped ends", () => {
+    const onAddMovementCue = vi.fn();
+    const { canvas } = renderTimeline({ onAddMovementCue });
+    fireEvent.pointerDown(canvas, { clientX: 300, clientY: 30, pointerId: 1 });
+    expect(onAddMovementCue).not.toHaveBeenCalled(); // first click only marks an end
+    fireEvent.pointerDown(canvas, { clientX: 600, clientY: 30, pointerId: 1 });
+    expect(onAddMovementCue).toHaveBeenCalledWith("el-1", 2500, 6500);
+  });
+
+  it("second click BEFORE the first one creates the same range (order-independent)", () => {
+    const onAddMovementCue = vi.fn();
+    const { canvas } = renderTimeline({ onAddMovementCue });
+    fireEvent.pointerDown(canvas, { clientX: 600, clientY: 30, pointerId: 1 });
+    fireEvent.pointerDown(canvas, { clientX: 300, clientY: 30, pointerId: 1 });
+    expect(onAddMovementCue).toHaveBeenCalledWith("el-1", 2500, 6500);
+  });
+
+  it("ESC before the second click cancels the creation", () => {
+    const onAddMovementCue = vi.fn();
+    const { canvas } = renderTimeline({ onAddMovementCue });
+    fireEvent.pointerDown(canvas, { clientX: 300, clientY: 30, pointerId: 1 });
+    fireEvent.keyDown(window, { key: "Escape" });
+    fireEvent.pointerDown(canvas, { clientX: 600, clientY: 30, pointerId: 1 });
+    expect(onAddMovementCue).not.toHaveBeenCalled();
+  });
+
+  it("clicking the ruler cancels a pending creation and seeks", () => {
+    const onAddMovementCue = vi.fn();
+    const { canvas, props } = renderTimeline({ onAddMovementCue });
+    fireEvent.pointerDown(canvas, { clientX: 300, clientY: 30, pointerId: 1 });
+    fireEvent.pointerDown(canvas, { clientX: 600, clientY: 10, pointerId: 1 }); // ruler
+    expect(props.onSeek).toHaveBeenCalled();
+    fireEvent.pointerDown(canvas, { clientX: 700, clientY: 30, pointerId: 1 });
+    expect(onAddMovementCue).not.toHaveBeenCalled();
+  });
+
+  it("clicking a cue while a creation is pending cancels it", () => {
+    const onAddMovementCue = vi.fn();
+    const { canvas } = renderTimeline({ onAddMovementCue });
+    fireEvent.pointerDown(canvas, { clientX: 300, clientY: 30, pointerId: 1 });
+    fireEvent.pointerDown(canvas, { clientX: 850, clientY: 30, pointerId: 1 }); // on cue-1
+    fireEvent.pointerDown(canvas, { clientX: 600, clientY: 30, pointerId: 1 });
+    expect(onAddMovementCue).not.toHaveBeenCalled();
   });
 });
 
@@ -166,18 +231,21 @@ describe("BlockingTimeline playhead drag (#249)", () => {
     // playhead at 10000ms => x = 110 + 10000*890/12000 = 851.3, inside the cue body (777.5..925.8)
     const { canvas, props } = renderTimeline({ playheadMs: 10000 });
     fireEvent.pointerDown(canvas, { clientX: 851, clientY: 30, pointerId: 1 });
+    // pointer-down on a track row no longer seeks (ruler-only seek, #211);
+    // the drag scrubs on move
     fireEvent.pointerMove(canvas, { clientX: 400, clientY: 30, pointerId: 1 });
-    expect(props.onSeek).toHaveBeenCalledTimes(2);
-    expect(props.onSeek.mock.calls[1][0]).toBeCloseTo((290 / 890) * 12000, 5);
+    expect(props.onSeek).toHaveBeenCalledTimes(1);
+    expect(props.onSeek.mock.calls[0][0]).toBeCloseTo((290 / 890) * 12000, 5);
     fireEvent.pointerUp(canvas, { clientX: 400, clientY: 30, pointerId: 1 });
     expect(props.onCueResize).not.toHaveBeenCalled();
   });
 
-  it("clicking away from the playhead still just seeks once (no drag scrub)", () => {
+  it("clicking a track row away from the playhead starts two-click creation, no seek (#211)", () => {
     const { canvas, props } = renderTimeline();
     fireEvent.pointerDown(canvas, { clientX: 300, clientY: 30, pointerId: 1 });
     fireEvent.pointerMove(canvas, { clientX: 600, clientY: 30, pointerId: 1 });
-    expect(props.onSeek).toHaveBeenCalledTimes(1); // only the click seek, no scrub
+    expect(props.onSeek).not.toHaveBeenCalled(); // track rows no longer seek
+    expect(props.onAddMovementCue).not.toHaveBeenCalled(); // one click only marks an end
   });
 
   it("a pointer move without pointer down does not seek", () => {
