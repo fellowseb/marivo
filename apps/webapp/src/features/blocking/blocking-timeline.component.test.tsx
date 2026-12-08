@@ -202,7 +202,7 @@ describe("BlockingTimeline ruler hover (#211)", () => {
       // the second labels of the hover pass are painted with the full
       // hairline color, not a translucent hover leftover
       const labelIdx = calls.findLastIndex(
-        (c) => c.method === "fillText" && /\d+s$/.test(String(c.args[0])),
+        (c) => c.method === "fillText" && /^\d+s$/.test(String(c.args[0])),
       );
       expect(labelIdx).toBeGreaterThan(-1);
       const lastFill = calls
@@ -211,6 +211,19 @@ describe("BlockingTimeline ruler hover (#211)", () => {
         .filter(({ c }) => c.method === "set:fillStyle")
         .pop();
       expect(lastFill?.c.args[0]).toBe(TIMELINE_HAIRLINE_COLOR);
+      // the live timestamp at the mouse position is painted next to the
+      // hover hairline: clientX=300 on a 1000px canvas / 0..12000ms window
+      // => ms = (300-110)/890*12000 = 2561.8 -> "2.56s" at x = 300.5+4
+      const hoverLabel = calls.findLast((c) => c.method === "fillText" && c.args[0] === "2.56s");
+      expect(hoverLabel).toBeTruthy();
+      expect(hoverLabel!.args[1]).toBeCloseTo(304.5, 5);
+      expect(hoverLabel!.args[2]).toBe(10);
+      // near the right edge the label flips to the left of the hairline:
+      // clientX=995 => ms = 11932 -> "11.93s" at x = 995.5-4-10 (mock width 10)
+      fireEvent.mouseMove(canvas, { clientX: 995, clientY: 10 });
+      const edgeLabel = calls.findLast((c) => c.method === "fillText" && c.args[0] === "11.93s");
+      expect(edgeLabel).toBeTruthy();
+      expect(edgeLabel!.args[1]).toBeCloseTo(981.5, 5);
     } finally {
       spy.mockRestore();
     }

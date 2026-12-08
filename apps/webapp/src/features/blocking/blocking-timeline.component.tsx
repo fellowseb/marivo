@@ -9,6 +9,7 @@ import {
   cueEdgeAt,
   cuesInWindow,
   currentLineAudioCue,
+  formatMsAsSeconds,
   msAtCanvasX,
   resizeCueLeft,
   resizeCueRight,
@@ -405,15 +406,23 @@ export function BlockingTimeline(props: BlockingTimelineProps) {
     const gridStep = props.gridMs ?? TIMELINE_GRID_MS;
     // ruler hover indicator: a hairline at the hovered timestamp only — no
     // background band, so the ruler keeps its background and the second
-    // labels stay fully visible while hovering (#211)
+    // labels stay fully visible while hovering (#211) — plus the timestamp
+    // at the mouse position, live, next to the hairline
     if (hover && hover.y < RULER_HEIGHT_PX && hover.x >= LABEL_GUTTER_PX) {
-      const hx =
-        Math.round(toX(msAtCanvasX(hover.x, width, LABEL_GUTTER_PX, startMs, endMs))) + 0.5;
+      const hoverMs = msAtCanvasX(hover.x, width, LABEL_GUTTER_PX, startMs, endMs);
+      const hx = Math.round(toX(hoverMs)) + 0.5;
       ctx.strokeStyle = TIMELINE_HAIRLINE_COLOR;
       ctx.beginPath();
       ctx.moveTo(hx, 0);
       ctx.lineTo(hx, RULER_HEIGHT_PX);
       ctx.stroke();
+      const label = `${formatMsAsSeconds(hoverMs)}s`;
+      const tw = ctx.measureText(label).width;
+      // flip to the left of the hairline when the label would overflow the
+      // right edge of the time area
+      const tx = hx + 4 + tw <= width ? hx + 4 : hx - 4 - tw;
+      ctx.fillStyle = TIMELINE_HAIRLINE_COLOR;
+      ctx.fillText(label, tx, 10);
     }
     // labels always use the hairline color (a hover band must never leak a
     // translucent fillStyle into the second labels)
