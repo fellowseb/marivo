@@ -1,5 +1,13 @@
 import { readWordCount } from "../script/script.utils";
-import type { Cue, Keyframe, MovementCueData, Pose, Timeline, Track } from "./blocking.models";
+import type {
+  Cue,
+  Keyframe,
+  LineTimingOverride,
+  MovementCueData,
+  Pose,
+  Timeline,
+  Track,
+} from "./blocking.models";
 import { CUE_KIND_COLORS } from "./blocking.models";
 import { DEFAULT_WPM, LINE_GAP_MS, TIMELINE_GRID_MS, TIMELINE_PX_PER_MS } from "./blocking.config";
 
@@ -75,6 +83,19 @@ export interface TimingOverride {
   durationMs?: number;
 }
 
+export interface TimingOpts {
+  wpm?: number;
+  overrides?: Record<string, TimingOverride>;
+  gapMs?: number;
+  /**
+   * Per-line timing overrides (#211 amendment): a line with
+   * `timingSource: "manual"` uses the stored `startMs`/`durationMs` for the
+   * whole line cue (its intra-line keyframes collapse to zero duration) and
+   * is laid out at its stored start.
+   */
+  lineOverrides?: Record<string, LineTimingOverride>;
+}
+
 /**
  * Resolve keyframe timings (#209): each segment lasts segmentWords / wpm,
  * laid out sequentially; manual overrides pin a keyframe's startMs and/or
@@ -82,16 +103,31 @@ export interface TimingOverride {
  * before each new spoken line — not between a line's intra-line segments.
  * Returns the timeline with resolved startMs/durationMs.
  */
-export function computeTimings(
-  keyframes: Keyframe[],
-  opts: { wpm?: number; overrides?: Record<string, TimingOverride>; gapMs?: number } = {},
-): Timeline {
+export function computeTimings(keyframes: Keyframe[], opts: TimingOpts = {}): Timeline {
   const wpm = opts.wpm ?? DEFAULT_WPM;
   const gapMs = opts.gapMs ?? LINE_GAP_MS;
   let cursor = 0;
+  // line id of the manual line currently being laid out (its intra-line
+  // keyframes collapse to zero duration so the line cue keeps the stored
+  // manual duration)
+  let manualLine: { lineId: string; startMs: number } | null = null;
   const resolved = keyframes.map((kf, i) => {
     const override = opts.overrides?.[kf.id];
-    const durationMs = override?.durationMs ?? Math.round((kf.segmentWords / wpm) * 60 * 1000);
+    const lineOverride = opts.lineOverrides?.[kf.lineId];
+    const wpmDurationMs = Math.round((kf.segmentWords / wpm) * 60 * 1000);
+    if (lineOverride?.timingSource === "manual" && kf.kind === "lineStart") {
+      const startMs = lineOverride.startMs ?? (i > 0 ? cursor + gapMs : cursor);
+      const durationMs = lineOverride.durationMs ?? wpmDurationMs;
+      manualLine = { lineId: kf.lineId, startMs };
+      cursor = startMs + durationMs;
+      return { ...kf, startMs, durationMs };
+    }
+    if (manualLine && kf.lineId === manualLine.lineId && kf.kind === "intraLine") {
+      // collapse into the manual line cue: zero duration at the line's start
+      return { ...kf, startMs: manualLine.startMs, durationMs: 0 };
+    }
+    manualLine = null;
+    const durationMs = override?.durationMs ?? wpmDurationMs;
     let startMs = override?.startMs ?? cursor;
     if (override?.startMs === undefined && kf.kind === "lineStart" && i > 0) {
       startMs = cursor + gapMs;
@@ -103,10 +139,7 @@ export function computeTimings(
 }
 
 /** Build a timeline from script lines: generate keyframes + resolve timings. */
-export function buildTimeline(
-  lines: LineLike[],
-  opts: { wpm?: number; overrides?: Record<string, TimingOverride>; gapMs?: number } = {},
-): Timeline {
+export function buildTimeline(lines: LineLike[], opts: TimingOpts = {}): Timeline {
   return computeTimings(generateKeyframes(lines), opts);
 }
 
@@ -223,13 +256,15 @@ export function movementTrackId(elementId: string): string {
 /**
  * Build the derived line-audio tracks (#249): one track per character that
  * has spoken (chartext) lines, each line's read-only cue assigned to its
- * first speaker. Timings come from the keyframe pipeline (#209).
+ * first speaker. Timings come from the keyframe pipeline (#209); per-line
+ * overrides (#211) make a cue manual (editable, stored startMs/durationMs).
  */
 export function buildLineTracks(
   lines: LineLike[],
   characters: { id: string; label: string }[],
+  opts: TimingOpts = {},
 ): Track[] {
-  const timeline = buildTimeline(lines);
+  const timeline = buildTimeline(lines, opts);
   const byLine = new Map<string, { startMs: number; durationMs: number }>();
   for (const kf of timeline.keyframes) {
     const acc = byLine.get(kf.lineId) ?? { startMs: kf.startMs, durationMs: 0 };
@@ -244,6 +279,8 @@ export function buildLineTracks(
     if (!speakerId) continue;
     const timing = byLine.get(line.id);
     if (!timing || timing.durationMs <= 0) continue;
+    const lineOverride = opts.lineOverrides?.[line.id];
+    const timingSource = lineOverride?.timingSource ?? "wpm";
     let track = tracks.get(speakerId);
     if (!track) {
       const character = characters.find((c) => c.id === speakerId);
@@ -264,7 +301,9 @@ export function buildLineTracks(
       durationMs: timing.durationMs,
       kind: "lineAudio",
       data: { lineId: line.id, characters: line.characters ?? [] },
-      editable: false,
+      // manual-timing line cues are user-editable (#211); wpm cues stay read-only
+      editable: timingSource === "manual",
+      timingSource,
     });
   }
   return [...tracks.values()].map((track) => ({

@@ -112,7 +112,8 @@ describe("BlockingTab layout (issue #215)", () => {
     // cues panel is shown by default; with nothing selected, Add is disabled
     expect(screen.getByText("Cues")).toBeTruthy();
     expect((screen.getByRole("button", { name: "Add" }) as HTMLButtonElement).disabled).toBe(true);
-    expect(screen.getByText("No cue at this timestamp")).toBeTruthy();
+    // the line-audio cue of the first line is active at t=0, so the list is not empty (#211)
+    expect(screen.queryByText("No cue at this timestamp")).toBeNull();
     // stage editor below (mocked play context grants blockingWrite)
     expect(screen.getByTestId("stage-editor")).toBeTruthy();
   });

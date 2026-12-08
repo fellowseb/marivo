@@ -5,7 +5,7 @@ import type {
   StagePlanState,
 } from "./stage-plan.models";
 import { DEFAULT_CHARACTER_VISUAL_ID, DEFAULT_PROP_VISUAL_ID } from "./blocking-visuals.lib";
-import type { Pose, Track } from "./blocking.models";
+import type { LineTimingOverride, Pose, Track } from "./blocking.models";
 
 /**
  * Default plan size: 7 m wide x 7 m deep = 7 m x 5 m playing area plus a
@@ -167,6 +167,22 @@ export function removeCue(state: StagePlanState, cueId: string): StagePlanState 
     )
     .filter((track) => track.cues.length > 0);
   return { ...state, tracks };
+}
+
+/**
+ * Set or clear the persisted timing override of one script line (#211):
+ * `lineTimings` drives the derived lineAudio cue's timingSource and, for
+ * manual cues, its startMs/durationMs.
+ */
+export function setLineTiming(
+  state: StagePlanState,
+  lineId: string,
+  override: LineTimingOverride | null,
+): StagePlanState {
+  const lineTimings: NonNullable<StagePlanState["lineTimings"]> = { ...state.lineTimings };
+  if (override === null) delete lineTimings[lineId];
+  else lineTimings[lineId] = override;
+  return { ...state, lineTimings };
 }
 
 /** Default name of the auto-created configuration for script characters (#238). */

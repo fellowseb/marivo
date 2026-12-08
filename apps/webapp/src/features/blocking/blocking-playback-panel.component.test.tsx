@@ -14,6 +14,15 @@ function renderPanel(overrides: Partial<Parameters<typeof BlockingPlaybackPanel>
     pxPerMs: 0.05,
     zoomLevels: TIMELINE_ZOOM_LEVELS,
     onZoomChange: vi.fn(),
+    wpm: 140,
+    onWpmChange: vi.fn(),
+    playbackSpeed: 1,
+    playbackSpeeds: [0.25, 0.5, 1, 1.5, 2],
+    onPlaybackSpeedChange: vi.fn(),
+    timingSource: "wpm" as const,
+    onTimingSourceChange: vi.fn(),
+    wpmCueCount: 0,
+    onApplyTimingSourceToAll: vi.fn(),
     ...overrides,
   };
   render(<BlockingPlaybackPanel {...props} />);
@@ -54,5 +63,33 @@ describe("BlockingPlaybackPanel (#249)", () => {
     expect(select.options[select.options.length - 1].textContent).toBe("0.25 ms/px");
     fireEvent.change(select, { target: { value: "4" } });
     expect(props.onZoomChange).toHaveBeenCalledWith(4);
+  });
+});
+
+describe("BlockingPlaybackPanel WPM / speed / timing source (#211)", () => {
+  afterEach(() => cleanup());
+  it("reports WPM changes and speed changes", () => {
+    const props = renderPanel();
+    const wpm = screen.getByLabelText("Speech rate in words per minute") as HTMLInputElement;
+    fireEvent.change(wpm, { target: { value: "180" } });
+    expect(props.onWpmChange).toHaveBeenCalledWith(180);
+    const speed = screen.getByLabelText("Speed") as HTMLSelectElement;
+    fireEvent.change(speed, { target: { value: "2" } });
+    expect(props.onPlaybackSpeedChange).toHaveBeenCalledWith(2);
+  });
+
+  it("offers the default timing source and shows apply-to-all only when wpm cues exist", () => {
+    const props = renderPanel({ wpmCueCount: 3 });
+    const select = screen.getByLabelText("Default timing") as HTMLSelectElement;
+    fireEvent.change(select, { target: { value: "manual" } });
+    expect(props.onTimingSourceChange).toHaveBeenCalledWith("manual");
+    const apply = screen.getByRole("button", { name: /Apply to all/ });
+    fireEvent.click(apply);
+    expect(props.onApplyTimingSourceToAll).toHaveBeenCalled();
+  });
+
+  it("hides apply-to-all when no wpm cues exist", () => {
+    renderPanel({ wpmCueCount: 0 });
+    expect(screen.queryByRole("button", { name: /Apply to all/ })).toBeNull();
   });
 });

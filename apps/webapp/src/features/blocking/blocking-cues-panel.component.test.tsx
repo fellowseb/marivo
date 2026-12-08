@@ -48,6 +48,7 @@ function renderPanel(overrides: Partial<Parameters<typeof BlockingCuesPanel>[0]>
         movementCue("cue-2", movementTrackId("el-2"), 1000, 3000, "el-2"),
       ]),
     ],
+    lineTracks: [],
     playheadMs: 1500,
     gridMs: 500,
     selectedElementId: null,
@@ -56,6 +57,7 @@ function renderPanel(overrides: Partial<Parameters<typeof BlockingCuesPanel>[0]>
     onAddMovement: vi.fn(),
     onCueRangeChange: vi.fn(),
     onDeleteCue: vi.fn(),
+    onToggleTimingSource: vi.fn(),
     onClose: vi.fn(),
     ...overrides,
   };
@@ -126,5 +128,58 @@ describe("BlockingCuesPanel (#249)", () => {
     const row = screen.getByRole("button", { name: /Table/ }).closest("li")!;
     fireEvent.click(within(row).getByRole("button", { name: "Delete" }));
     expect(props.onDeleteCue).toHaveBeenCalledWith("cue-2");
+  });
+});
+
+describe("BlockingCuesPanel lineAudio timingSource (#211)", () => {
+  afterEach(() => cleanup());
+  const lineTrack: Track = {
+    id: "track-line-c1",
+    kind: "lineAudio",
+    subjectId: "c1",
+    label: "DORANTE",
+    color: "#9ca3af",
+    cues: [
+      {
+        id: "cue-line-l1",
+        trackId: "track-line-c1",
+        startMs: 5000,
+        durationMs: 3000,
+        kind: "lineAudio",
+        data: { lineId: "l1", characters: ["c1"] },
+        editable: false,
+        timingSource: "wpm",
+      },
+    ],
+  };
+
+  it("shows the timingSource toggle for a selected lineAudio cue and calls onToggleTimingSource", () => {
+    const props = renderPanel({
+      lineTracks: [lineTrack],
+      playheadMs: 6000,
+      selectedCueId: "cue-line-l1",
+    });
+    const toggle = screen.getByRole("button", { name: /wpm/i });
+    fireEvent.click(toggle);
+    expect(props.onToggleTimingSource).toHaveBeenCalledWith("cue-line-l1");
+  });
+
+  it("keeps from/to read-only for wpm line cues and deletes nothing for them", () => {
+    renderPanel({ lineTracks: [lineTrack], playheadMs: 6000, selectedCueId: "cue-line-l1" });
+    expect((screen.getByLabelText(/from/i) as HTMLInputElement).disabled).toBe(true);
+    expect((screen.getByLabelText(/to/i) as HTMLInputElement).disabled).toBe(true);
+    expect((screen.getByRole("button", { name: /delete/i }) as HTMLButtonElement).disabled).toBe(
+      true,
+    );
+  });
+
+  it("enables from/to for a manual lineAudio cue", () => {
+    const manual: Track = {
+      ...lineTrack,
+      cues: [{ ...lineTrack.cues[0], editable: true, timingSource: "manual" }],
+    };
+    renderPanel({ lineTracks: [manual], playheadMs: 6000, selectedCueId: "cue-line-l1" });
+    expect((screen.getByLabelText(/from/i) as HTMLInputElement).disabled).toBe(false);
+    expect(screen.getByRole("button", { name: /manual/i })).toBeTruthy();
   });
 });

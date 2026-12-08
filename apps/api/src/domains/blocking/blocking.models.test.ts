@@ -174,3 +174,46 @@ describe("StagePlanStateSchema tracks (#249)", () => {
     if (legacy.success) expect(legacy.data.tracks).toBeUndefined();
   });
 });
+
+describe("StagePlanStateSchema lineTimings (#211)", () => {
+  const base = {
+    schemaVersion: 1,
+    plan: {
+      name: "Blocking",
+      dimensionsMm: { width: 7000, height: 7000 },
+      background: { locked: true, elements: [] },
+    },
+    elements: [],
+  };
+
+  it("accepts per-line timing overrides and still parses plans without them", () => {
+    const withTimings = StagePlanStateSchema.safeParse({
+      ...base,
+      lineTimings: {
+        "line-1": { timingSource: "manual", startMs: 1000, durationMs: 2500 },
+        "line-2": { timingSource: "wpm" },
+      },
+    });
+    expect(withTimings.success).toBe(true);
+    if (withTimings.success) {
+      expect(withTimings.data.lineTimings?.["line-1"].timingSource).toBe("manual");
+    }
+
+    const legacy = StagePlanStateSchema.safeParse(base);
+    expect(legacy.success).toBe(true);
+    if (legacy.success) expect(legacy.data.lineTimings).toBeUndefined();
+  });
+
+  it("rejects non-integer ms and unknown timing sources", () => {
+    const bad = StagePlanStateSchema.safeParse({
+      ...base,
+      lineTimings: { "line-1": { timingSource: "manual", startMs: 1.5 } },
+    });
+    expect(bad.success).toBe(false);
+    const badSource = StagePlanStateSchema.safeParse({
+      ...base,
+      lineTimings: { "line-1": { timingSource: "audio" } },
+    });
+    expect(badSource.success).toBe(false);
+  });
+});

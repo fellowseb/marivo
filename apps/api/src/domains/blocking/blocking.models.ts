@@ -165,6 +165,22 @@ export const StagePlanStateSchema = z.object({
    * line-audio tracks are derived from the script.
    */
   tracks: z.array(TrackSchema).optional(),
+  /**
+   * Per-line timing overrides for derived line-audio cues (#211 amendment):
+   * `timingSource: "wpm"` cues are derived from the word count; `"manual"`
+   * cues use the stored integer-ms `startMs`/`durationMs` and are editable.
+   * Keyed by script line id. Optional so older plans still parse.
+   */
+  lineTimings: z
+    .record(
+      z.string(),
+      z.object({
+        timingSource: z.enum(["wpm", "manual"]),
+        startMs: mmInt.optional(),
+        durationMs: mmInt.optional(),
+      }),
+    )
+    .optional(),
 });
 
 export type PtMm = z.infer<typeof PtMmSchema>;

@@ -20,6 +20,19 @@ interface BlockingPlaybackPanelProps {
   /** selectable resolutions (px per ms), zoomed out -> zoomed in */
   zoomLevels: readonly number[];
   onZoomChange: (pxPerMs: number) => void;
+  /** speech rate (words per minute) deriving wpm line-cue durations (#211) */
+  wpm: number;
+  onWpmChange: (wpm: number) => void;
+  /** playback speed multiplier (#211) */
+  playbackSpeed: number;
+  playbackSpeeds: readonly number[];
+  onPlaybackSpeedChange: (speed: number) => void;
+  /** default timingSource applied to new line cues (#211) */
+  timingSource: "wpm" | "manual";
+  onTimingSourceChange: (source: "wpm" | "manual") => void;
+  /** number of line cues still on wpm timing (enables "apply to all") */
+  wpmCueCount: number;
+  onApplyTimingSourceToAll: () => void;
   /** disabled in movement-cue edit mode (#249) */
   disabled?: boolean;
   onClose?: () => void;
@@ -145,6 +158,70 @@ export function BlockingPlaybackPanel(props: BlockingPlaybackPanelProps) {
             </option>
           ))}
         </select>
+      </div>
+      <div className={styles.zoom}>
+        <label className={styles.zoomLabel} htmlFor="playback-wpm">
+          {t("controls.wpm")}
+        </label>
+        <input
+          id="playback-wpm"
+          className={styles.timestampInput}
+          type="number"
+          min={20}
+          max={600}
+          step={5}
+          disabled={props.disabled}
+          aria-label={t("controls.wpmInput")}
+          value={props.wpm}
+          onChange={(e) => props.onWpmChange(Number(e.target.value) || props.wpm)}
+        />
+        <span className={styles.timestampUnit}>{t("controls.wpmUnit")}</span>
+        <label className={styles.zoomLabel} htmlFor="playback-speed">
+          {t("controls.speed")}
+        </label>
+        <select
+          id="playback-speed"
+          className={styles.zoomSelect}
+          disabled={props.disabled}
+          aria-label={t("controls.speed")}
+          value={props.playbackSpeed}
+          onChange={(e) => props.onPlaybackSpeedChange(Number(e.target.value))}
+        >
+          {props.playbackSpeeds.map((s) => (
+            <option key={s} value={s}>
+              {s}×
+            </option>
+          ))}
+        </select>
+      </div>
+      <div className={styles.zoom}>
+        <label className={styles.zoomLabel} htmlFor="playback-timing-source">
+          {t("controls.timingSource")}
+        </label>
+        <select
+          id="playback-timing-source"
+          className={styles.zoomSelect}
+          disabled={props.disabled}
+          aria-label={t("controls.timingSource")}
+          value={props.timingSource}
+          onChange={(e) =>
+            props.onTimingSourceChange(e.target.value === "manual" ? "manual" : "wpm")
+          }
+        >
+          <option value="wpm">{t("controls.timingWpm")}</option>
+          <option value="manual">{t("controls.timingManual")}</option>
+        </select>
+        {props.wpmCueCount > 0 ? (
+          <button
+            type="button"
+            className={styles.applyAll}
+            disabled={props.disabled}
+            title={t("controls.applyTimingToAll", { count: props.wpmCueCount })}
+            onClick={props.onApplyTimingSourceToAll}
+          >
+            {t("controls.applyTimingToAll", { count: props.wpmCueCount })}
+          </button>
+        ) : null}
       </div>
     </Panel>
   );

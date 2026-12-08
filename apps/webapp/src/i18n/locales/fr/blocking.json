@@ -8,7 +8,15 @@
     "timestamp": "t =",
     "timestampInput": "Horodatage courant en secondes",
     "resolution": "Résolution",
-    "msPerPx": "{{ms}} ms/px"
+    "msPerPx": "{{ms}} ms/px",
+    "wpm": "Débit de parole",
+    "wpmInput": "Débit de parole en mots par minute",
+    "wpmUnit": "mpm",
+    "speed": "Vitesse",
+    "timingSource": "Minutage par défaut",
+    "timingWpm": "Selon débit",
+    "timingManual": "Manuel",
+    "applyTimingToAll": "Tout appliquer ({{count}})"
   },
   "tracks": {
     "lineAudio": "Audio des répliques",
@@ -133,7 +141,10 @@
     "to": "Fin (s)",
     "empty": "Aucun cue à ce moment",
     "delete": "Supprimer",
-    "range": "{{from}}–{{to}} s"
+    "range": "{{from}}–{{to}} s",
+    "timingSource": "Minutage",
+    "timingWpm": "Selon débit",
+    "timingManual": "Manuel"
   },
   "toolbar": {
     "undo": "Annuler",

@@ -1067,3 +1067,59 @@ describe("wordBoundaryMs (#69)", () => {
     expect(wordBoundaryMs([{ startMs: 0, durationMs: 0, text: "un deux" }], 0, "next")).toBeNull();
   });
 });
+
+describe("per-cue timingSource (#211 amendment)", () => {
+  const lines = [
+    { id: "l1", type: "chartext", text: "un deux trois quatre", characters: ["c1"] },
+    { id: "l2", type: "chartext", text: "cinq six sept huit", characters: ["c1"] },
+  ];
+  const characters = [{ id: "c1", label: "DORANTE" }];
+
+  it("wpm cues (default) are derived from word count x wpm and stay read-only", () => {
+    const tracks = buildLineTracks(lines, characters, { wpm: 120 });
+    const cues = tracks[0].cues;
+    // 4 words at 120 wpm = 2s
+    expect(cues[0].durationMs).toBe(2000);
+    expect(cues[0].timingSource).toBe("wpm");
+    expect(cues[0].editable).toBe(false);
+    // second line starts after the first + gap
+    expect(cues[1].startMs).toBe(2000 + LINE_GAP_MS);
+  });
+
+  it("recomputes wpm cue durations when the WPM changes", () => {
+    const at120 = buildLineTracks(lines, characters, { wpm: 120 })[0].cues[0];
+    const at60 = buildLineTracks(lines, characters, { wpm: 60 })[0].cues[0];
+    expect(at120.durationMs).toBe(2000);
+    expect(at60.durationMs).toBe(4000);
+  });
+
+  it("manual override pins startMs/durationMs, makes the cue editable, and shifts later lines", () => {
+    const tracks = buildLineTracks(lines, characters, {
+      wpm: 120,
+      lineOverrides: { l1: { timingSource: "manual", startMs: 5000, durationMs: 8000 } },
+    });
+    const cues = tracks[0].cues;
+    expect(cues[0].startMs).toBe(5000);
+    expect(cues[0].durationMs).toBe(8000);
+    expect(cues[0].timingSource).toBe("manual");
+    expect(cues[0].editable).toBe(true);
+    // l2 starts after the manual end + gap
+    expect(cues[1].startMs).toBe(5000 + 8000 + LINE_GAP_MS);
+    expect(cues[1].timingSource).toBe("wpm");
+  });
+
+  it("manual line collapses intra-line keyframes so the cue keeps the manual duration", () => {
+    const longLine = {
+      id: "l1",
+      type: "chartext",
+      text: "un deux trois quatre cinq, six sept huit neuf dix; onze douze treize quatorze quinze. seize",
+      characters: ["c1"],
+    };
+    const tracks = buildLineTracks([longLine], characters, {
+      wpm: 120,
+      lineOverrides: { l1: { timingSource: "manual", durationMs: 9000 } },
+    });
+    expect(tracks[0].cues).toHaveLength(1);
+    expect(tracks[0].cues[0].durationMs).toBe(9000);
+  });
+});

@@ -32,6 +32,7 @@ import {
   removeCue,
   removeElement,
   setActiveConfiguration,
+  setLineTiming,
   setOnStage,
   updateConfiguration,
   updateElement,
@@ -51,19 +52,21 @@ import {
   lineStartMsByLineId,
   moveCueEndpoint,
   movementPoseAtTime,
+  MIN_CUE_MS,
   movementTrackId,
   nextLineStartMs,
   previousLineStartMs,
   resizeCueLeft,
   resizeCueRight,
   setCueRange,
+  snapMs,
   timestampForLine,
   wordBoundaryMs,
   timelineDurationMs,
 } from "./blocking-timeline.lib";
 import { CUE_KIND_COLORS, type MovementCueData, type Track } from "./blocking.models";
 import type { StagePlanState } from "./stage-plan.models";
-import { TIMELINE_PX_PER_MS, TIMELINE_ZOOM_LEVELS } from "./blocking.config";
+import { DEFAULT_WPM, TIMELINE_PX_PER_MS, TIMELINE_ZOOM_LEVELS } from "./blocking.config";
 import { logger } from "../../lib/logger";
 import styles from "./blocking-tab.module.css";
 
@@ -73,6 +76,42 @@ import styles from "./blocking-tab.module.css";
  * multi-track canvas timeline, stage viewer canvas.
  */
 const RESOLUTION_STORAGE_KEY = "marivo:blocking-resolution";
+const WPM_STORAGE_KEY = "marivo:blocking-wpm";
+const SPEED_STORAGE_KEY = "marivo:blocking-playback-speed";
+const TIMING_SOURCE_STORAGE_KEY = "marivo:blocking-timing-source";
+
+/** Selectable playback speeds (playhead advance multiplier). */
+export const PLAYBACK_SPEEDS = [0.25, 0.5, 1, 1.5, 2] as const;
+
+/** Load a numeric setting from localStorage with a fallback. */
+function loadNumber(key: string, fallback: number, allowed?: readonly number[]): number {
+  try {
+    const raw = localStorage.getItem(key);
+    if (!raw) return fallback;
+    const v = Number(raw);
+    if (!Number.isFinite(v)) return fallback;
+    return allowed && !allowed.includes(v) ? fallback : v;
+  } catch (error) {
+    logger.warn(`failed to load ${key} from localStorage`, { error });
+    return fallback;
+  }
+}
+
+function saveNumber(key: string, v: number) {
+  try {
+    localStorage.setItem(key, String(v));
+  } catch (error) {
+    logger.warn(`failed to save ${key} to localStorage`, { error });
+  }
+}
+
+function loadTimingSource(): "wpm" | "manual" {
+  try {
+    return localStorage.getItem(TIMING_SOURCE_STORAGE_KEY) === "manual" ? "manual" : "wpm";
+  } catch {
+    return "wpm";
+  }
+}
 
 /** Load the saved timeline resolution (px/ms); only known zoom levels are accepted. */
 function loadPxPerMs(): number {
@@ -105,6 +144,32 @@ function BlockingTab() {
       localStorage.setItem(RESOLUTION_STORAGE_KEY, String(v));
     } catch (error) {
       logger.warn("failed to save blocking resolution to localStorage", { error });
+    }
+  };
+  // speech rate used to derive wpm line-cue durations (#211), persisted
+  const [wpm, setWpmState] = useState(() => loadNumber(WPM_STORAGE_KEY, DEFAULT_WPM));
+  const setWpm = (v: number) => {
+    const clamped = Math.min(600, Math.max(20, Math.round(v)));
+    setWpmState(clamped);
+    saveNumber(WPM_STORAGE_KEY, clamped);
+  };
+  // playback speed multiplier (playhead advance), persisted (#211)
+  const [playbackSpeed, setPlaybackSpeedState] = useState(() =>
+    loadNumber(SPEED_STORAGE_KEY, 1, PLAYBACK_SPEEDS),
+  );
+  const setPlaybackSpeed = (v: number) => {
+    setPlaybackSpeedState(v);
+    saveNumber(SPEED_STORAGE_KEY, v);
+  };
+  // default timingSource for line cues (#211), persisted; applied to new
+  // cues and bulk-applied to all wpm cues from the playback panel
+  const [defaultTimingSource, setDefaultTimingSourceState] = useState(loadTimingSource);
+  const setDefaultTimingSource = (v: "wpm" | "manual") => {
+    setDefaultTimingSourceState(v);
+    try {
+      localStorage.setItem(TIMING_SOURCE_STORAGE_KEY, v);
+    } catch (error) {
+      logger.warn("failed to save blocking timing source to localStorage", { error });
     }
   };
   const gridMs = useMemo(() => gridMsForZoom(pxPerMs), [pxPerMs]);
@@ -153,8 +218,12 @@ function BlockingTab() {
   // character); movement tracks are persisted in the stage plan state (one
   // per on-stage element)
   const lineTracks = useMemo(
-    () => buildLineTracks(lines, scriptCharacters),
-    [lines, scriptCharacters],
+    () =>
+      buildLineTracks(lines, scriptCharacters, {
+        wpm,
+        lineOverrides: stage.state?.lineTimings,
+      }),
+    [lines, scriptCharacters, wpm, stage.state?.lineTimings],
   );
   const movementTracks = useMemo(
     () =>
@@ -463,12 +532,14 @@ function BlockingTab() {
     const tick = (now: number) => {
       const dt = last === null ? 0 : now - last;
       last = now;
-      setPlayheadMs((prev) => Math.min(prev + dt, totalMs));
+      // playback speed multiplies the playhead advance (#211); playback-only,
+      // never affects stored cue times
+      setPlayheadMs((prev) => Math.min(prev + dt * playbackSpeed, totalMs));
       raf = requestAnimationFrame(tick);
     };
     raf = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(raf);
-  }, [playing, totalMs]);
+  }, [playing, totalMs, playbackSpeed]);
 
   // stop at the end of the timeline
   useEffect(() => {
@@ -571,11 +642,52 @@ function BlockingTab() {
   const findCueTrack = (cueId: string): Track | undefined =>
     tracks.find((track) => track.cues.some((c) => c.id === cueId));
 
+  // lineAudio cues are derived, not stored in state.tracks: their edits write
+  // a lineTimings override (#211) keyed by the script line id
+  const commitLineTiming = (
+    cue: (typeof tracks)[number]["cues"][number],
+    range: { startMs: number; durationMs: number },
+  ) => {
+    if (!stage.state) return;
+    const lineId = cue.data?.lineId as string | undefined;
+    if (!lineId) return;
+    stage.commit(
+      setLineTiming(stage.state, lineId, {
+        timingSource: "manual",
+        startMs: Math.round(range.startMs),
+        durationMs: Math.round(range.durationMs),
+      }),
+    );
+  };
+
   // edge-drag on the timeline: resize the cue (pushing overlapping cues right)
   const handleCueResize = (cueId: string, edge: "left" | "right", ms: number, bypass: boolean) => {
     if (!stage.state) return;
     const track = findCueTrack(cueId);
-    if (!track || track.kind !== "movement") return;
+    if (!track) return;
+    const cue = track.cues.find((c) => c.id === cueId);
+    if (!cue) return;
+    if (track.kind === "lineAudio") {
+      // only manual-timing line cues are resizable (#211)
+      if (cue.timingSource !== "manual") return;
+      const snapped = snapMs(ms, gridMs, bypass);
+      if (edge === "right") {
+        commitLineTiming(cue, {
+          startMs: cue.startMs,
+          durationMs: Math.max(snapped - cue.startMs, MIN_CUE_MS),
+        });
+      } else {
+        commitLineTiming(cue, {
+          startMs: Math.min(snapped, cue.startMs + cue.durationMs - MIN_CUE_MS),
+          durationMs:
+            cue.startMs +
+            cue.durationMs -
+            Math.min(snapped, cue.startMs + cue.durationMs - MIN_CUE_MS),
+        });
+      }
+      return;
+    }
+    if (track.kind !== "movement") return;
     const next =
       edge === "right"
         ? resizeCueRight(track, cueId, ms, gridMs, bypass)
@@ -629,9 +741,75 @@ function BlockingTab() {
   const handleCueRangeChange = (cueId: string, range: { startMs?: number; endMs?: number }) => {
     if (!stage.state) return;
     const track = findCueTrack(cueId);
-    if (!track || track.kind !== "movement") return;
+    if (!track) return;
+    const cue = track.cues.find((c) => c.id === cueId);
+    if (!cue) return;
+    if (track.kind === "lineAudio") {
+      if (cue.timingSource !== "manual") return;
+      const startMs = range.startMs !== undefined ? range.startMs : cue.startMs;
+      const endMs = range.endMs !== undefined ? range.endMs : cue.startMs + cue.durationMs;
+      commitLineTiming(cue, {
+        startMs,
+        durationMs: Math.max(endMs - startMs, MIN_CUE_MS),
+      });
+      return;
+    }
+    if (track.kind !== "movement") return;
     stage.commit(updateTrack(stage.state, setCueRange(track, cueId, range)));
   };
+
+  // flip a lineAudio cue between wpm (derived, read-only) and manual (editable,
+  // persisted startMs/durationMs) — the per-cue timingSource toggle (#211).
+  // Flipping to manual keeps the current derived values as the initial manual ones.
+  const handleToggleTimingSource = (cueId: string) => {
+    if (!stage.state) return;
+    const track = findCueTrack(cueId);
+    const cue = track?.cues.find((c) => c.id === cueId);
+    if (!track || track.kind !== "lineAudio" || !cue) return;
+    const lineId = cue.data?.lineId as string | undefined;
+    if (!lineId) return;
+    const current = stage.state.lineTimings?.[lineId];
+    const toManual = current?.timingSource !== "manual";
+    stage.commit(
+      setLineTiming(
+        stage.state,
+        lineId,
+        toManual
+          ? { timingSource: "manual", startMs: cue.startMs, durationMs: cue.durationMs }
+          : { timingSource: "wpm" },
+      ),
+    );
+  };
+
+  // bulk-apply the default timing source to every wpm line cue (#211):
+  // manual keeps each cue's current derived values
+  const handleApplyTimingSourceToAll = () => {
+    if (!stage.state) return;
+    const lineTimings: NonNullable<StagePlanState["lineTimings"]> = { ...stage.state.lineTimings };
+    for (const track of lineTracks) {
+      for (const cue of track.cues) {
+        const lineId = cue.data?.lineId as string | undefined;
+        if (!lineId) continue;
+        const current = lineTimings[lineId];
+        if (current?.timingSource === "manual") continue; // only wpm cues
+        if (defaultTimingSource === "manual") {
+          lineTimings[lineId] = {
+            timingSource: "manual",
+            startMs: cue.startMs,
+            durationMs: cue.durationMs,
+          };
+        } else {
+          lineTimings[lineId] = { timingSource: "wpm" };
+        }
+      }
+    }
+    stage.commit({ ...stage.state, lineTimings });
+  };
+  const wpmCueCount = useMemo(
+    () =>
+      lineTracks.reduce((n, t) => n + t.cues.filter((c) => c.timingSource !== "manual").length, 0),
+    [lineTracks],
+  );
 
   // delete the selected cue (#249)
   const handleDeleteCue = (cueId: string) => {
@@ -841,6 +1019,15 @@ function BlockingTab() {
                 pxPerMs={pxPerMs}
                 zoomLevels={TIMELINE_ZOOM_LEVELS}
                 onZoomChange={setPxPerMs}
+                wpm={wpm}
+                onWpmChange={setWpm}
+                playbackSpeed={playbackSpeed}
+                playbackSpeeds={PLAYBACK_SPEEDS}
+                onPlaybackSpeedChange={setPlaybackSpeed}
+                timingSource={defaultTimingSource}
+                onTimingSourceChange={setDefaultTimingSource}
+                wpmCueCount={wpmCueCount}
+                onApplyTimingSourceToAll={handleApplyTimingSourceToAll}
                 disabled={focusMovementCue !== null}
                 onClose={() => setShowPlaybackPanel(false)}
               />
@@ -898,6 +1085,7 @@ function BlockingTab() {
             el: (
               <BlockingCuesPanel
                 movementTracks={movementTracks}
+                lineTracks={lineTracks}
                 playheadMs={playheadMs}
                 gridMs={gridMs}
                 selectedElementId={stage.selectedId}
@@ -906,6 +1094,7 @@ function BlockingTab() {
                 onAddMovement={handleAddMovement}
                 onCueRangeChange={handleCueRangeChange}
                 onDeleteCue={handleDeleteCue}
+                onToggleTimingSource={handleToggleTimingSource}
                 onClose={() => setShowCuesPanel(false)}
               />
             ),
