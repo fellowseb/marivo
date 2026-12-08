@@ -1,6 +1,6 @@
 # Garage config template for the prealpha (issue #282). Deploy script
-# (deploy/prealpha/deploy.sh) renders this with envsubst from
-# /etc/marivo-prealpha/env into /etc/marivo-prealpha/garage.toml (0600).
+# (deploy/prealpha/deploy.sh) renders this with envsubst from the host
+# env file into ${MARIVO_PREALPHA_CONFIG_DIR}/garage.toml (0600).
 metadata_dir = "/var/lib/garage/meta"
 data_dir = "/var/lib/garage/data"
 db_engine = "sqlite"

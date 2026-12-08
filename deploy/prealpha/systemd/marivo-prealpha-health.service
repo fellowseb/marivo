@@ -5,4 +5,4 @@ After=docker.service
 [Service]
 Type=oneshot
 EnvironmentFile=/etc/marivo-prealpha/env
-ExecStart=/home/seb/Repositories/marivo/deploy/prealpha/health-check.sh
+ExecStart=${REPO_DIR}/deploy/prealpha/health-check.sh

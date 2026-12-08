@@ -1,13 +1,15 @@
-# Prealpha stack on the Raspberry Pi (issue #282). Docker project name:
-# marivo-prealpha. Secrets come from /etc/marivo-prealpha/env (root:root 0600,
-# NEVER committed) via env_file below.
+# Prealpha stack on a single deployment host (issue #282). Docker project
+# name: marivo-prealpha. Secrets come from the host env file (mode 0600,
+# NEVER committed) via env_file below. MARIVO_PREALPHA_HDD (data disk mount)
+# and MARIVO_PREALPHA_ENV_FILE are interpolated by compose from the shell
+# env or a .env file next to this file.
 #
 #   docker compose -f deploy/prealpha/compose.prealpha.yaml up -d --build
 #
 # Webapp is NOT a container: its static dist/ is served by Caddy (systemd
 # unit, see deploy/prealpha/README.md). Debug UIs (pgadmin, redisinsight,
-# garage-webui) are not part of this stack at all; on the Pi they can be run
-# ad-hoc under the dev compose debug profile via SSH tunnels only.
+# garage-webui) are not part of this stack at all; they can be run ad-hoc
+# under the dev compose debug profile via SSH tunnels only.
 name: marivo-prealpha
 
 services:
@@ -20,7 +22,7 @@ services:
     ports:
       # localhost only: Caddy (host network) proxies /api + /trpc here
       - 127.0.0.1:3001:3001
-    env_file: /etc/marivo-prealpha/env
+    env_file: ${MARIVO_PREALPHA_ENV_FILE:-/etc/marivo-prealpha/env}
     depends_on:
       postgres:
         condition: service_healthy
@@ -48,7 +50,7 @@ services:
     build:
       context: ../../apps/worker
       target: production
-    env_file: /etc/marivo-prealpha/env
+    env_file: ${MARIVO_PREALPHA_ENV_FILE:-/etc/marivo-prealpha/env}
     depends_on:
       redis:
         condition: service_healthy
@@ -58,11 +60,11 @@ services:
   postgres:
     restart: unless-stopped
     image: postgres:19
-    env_file: /etc/marivo-prealpha/env
+    env_file: ${MARIVO_PREALPHA_ENV_FILE:-/etc/marivo-prealpha/env}
     # internal only: no published ports
     volumes:
       # data on the HDD, not the SD card
-      - /mnt/thinkmachine_backup/marivo-prealpha/postgres:/var/lib/postgresql
+      - ${MARIVO_PREALPHA_HDD}/marivo-prealpha/postgres:/var/lib/postgresql
       - ../../apps/api/schema.sql:/docker-entrypoint-initdb.d/01-schema.sql:ro
     networks:
       - prealpha
@@ -77,7 +79,7 @@ services:
     image: redis:7-alpine
     # internal only: no published ports
     volumes:
-      - /mnt/thinkmachine_backup/marivo-prealpha/redis:/data
+      - ${MARIVO_PREALPHA_HDD}/marivo-prealpha/redis:/data
     networks:
       - prealpha
     healthcheck:
@@ -96,9 +98,9 @@ services:
       - 127.0.0.1:3903:3903
     command: /garage server --single-node
     volumes:
-      - /etc/marivo-prealpha/garage.toml:/etc/garage.toml:ro
-      - /mnt/thinkmachine_backup/marivo-prealpha/garage/meta:/var/lib/garage/meta
-      - /mnt/thinkmachine_backup/marivo-prealpha/garage/data:/var/lib/garage/data
+      - ${MARIVO_PREALPHA_CONFIG_DIR:-/etc/marivo-prealpha}/garage.toml:/etc/garage.toml:ro
+      - ${MARIVO_PREALPHA_HDD}/marivo-prealpha/garage/meta:/var/lib/garage/meta
+      - ${MARIVO_PREALPHA_HDD}/marivo-prealpha/garage/data:/var/lib/garage/data
     networks:
       - prealpha
 

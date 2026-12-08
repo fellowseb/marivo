@@ -4,7 +4,7 @@
 # NTFY_TOPIC is set in /etc/marivo-prealpha/env.
 set -uo pipefail
 
-REPO=/home/seb/Repositories/marivo
+REPO="${REPO_DIR:?set REPO_DIR (repo clone on the host)}"
 COMPOSE="docker compose -f $REPO/deploy/prealpha/compose.prealpha.yaml"
 FAIL=0
 

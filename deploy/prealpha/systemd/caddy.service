@@ -6,8 +6,8 @@ Wants=network-online.target
 [Service]
 Type=simple
 EnvironmentFile=/etc/marivo-prealpha/caddy.env
-ExecStart=/usr/local/bin/caddy run --config /home/seb/Repositories/marivo/deploy/prealpha/Caddyfile --adapter caddyfile
-ExecReload=/usr/local/bin/caddy reload --config /home/seb/Repositories/marivo/deploy/prealpha/Caddyfile --adapter caddyfile
+ExecStart=/usr/local/bin/caddy run --config ${REPO_DIR}/deploy/prealpha/Caddyfile --adapter caddyfile
+ExecReload=/usr/local/bin/caddy reload --config ${REPO_DIR}/deploy/prealpha/Caddyfile --adapter caddyfile
 Restart=on-failure
 
 [Install]

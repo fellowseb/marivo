@@ -8,8 +8,8 @@ ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 
 export PG_CONTAINER="${PG_CONTAINER:-marivo-prealpha-postgres-1}"
 export POSTGRES_DB="${POSTGRES_DB:-marivo_prealpha}"
-export GARAGE_DIR="${GARAGE_DIR:-/mnt/thinkmachine_backup/marivo-prealpha/garage}"
-export BACKUP_ROOT="${BACKUP_ROOT:-/mnt/thinkmachine_backup/marivo-prealpha/backups/pre-deploy}"
+export GARAGE_DIR="${GARAGE_DIR:-${MARIVO_PREALPHA_HDD:?set MARIVO_PREALPHA_HDD (data disk mount)}/marivo-prealpha/garage}"
+export BACKUP_ROOT="${BACKUP_ROOT:-${MARIVO_PREALPHA_HDD:?set MARIVO_PREALPHA_HDD}/marivo-prealpha/backups/pre-deploy}"
 export KEEP="${KEEP:-10}"
 
 exec "$ROOT/scripts/backup.sh" pre-deploy
