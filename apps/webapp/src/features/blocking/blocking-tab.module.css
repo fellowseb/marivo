@@ -16,6 +16,47 @@
   flex-direction: column;
 }
 
+/* shimmer skeleton shown on the timeline while the plan loads: mimics the
+   real timeline (20px track rows with a wide label block on the left, like
+   the 110px label gutter). Vertically centered like the real canvas and
+   never taller than the section, so it cannot collide with the Script
+   viewer below. White-ish tone: near-white base with a soft gray shimmer */
+.timelineSkeleton {
+  --_default-color: var(--color-surface-alt);
+  --_shimmer-color: var(--color-border);
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 4px;
+  padding: 8px;
+}
+
+.skeletonRow {
+  flex: none;
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 6px;
+  height: 20px;
+}
+
+/* the wide block on the left mimics a track's label in the gutter */
+.skeletonLabel {
+  flex: none;
+  width: 100px;
+  height: 20px;
+  min-height: 0;
+}
+
+.skeletonTrack {
+  flex: 1;
+  height: 20px;
+  min-height: 0;
+}
+
 .stageSection {
   flex: 1 1 55%;
   min-height: 0;

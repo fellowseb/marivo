@@ -10,6 +10,8 @@ import {
   handleDirections,
 } from "../script/script.utils";
 import { usePlayContext } from "../play-admin/play.context";
+import Skeleton from "../../components/skeleton.component";
+import DotLoader from "../../components/dot-loader.component";
 import BlockingTimeline from "./blocking-timeline.component";
 import BlockingStageEditor from "./blocking-stage-editor.component";
 import BlockingStageViewer from "./blocking-stage-viewer.component";
@@ -1073,27 +1075,38 @@ function BlockingTab() {
     >
       <div className={styles.main}>
         <div className={styles.timelineSection}>
-          <BlockingTimeline
-            tracks={tracks}
-            playheadMs={playheadMs}
-            selectedCueId={selectedCueId}
-            onSelectCue={handleSelectCue}
-            onCueResize={handleCueResize}
-            onSeek={handleSeek}
-            onScrub={handleScrub}
-            onAddMovementCue={handleAddMovementCueRange}
-            onDragPreview={(cueId, range) =>
-              setDragPreview(
-                range ? { cueId, startMs: range.startMs, durationMs: range.durationMs } : null,
-              )
-            }
-            snapBypassModifier={modifiers.snapBypass}
-            pinModifier={modifiers.pinFollowers}
-            gridMs={gridMs}
-            windowStartMs={viewWindow.startMs}
-            windowEndMs={viewWindow.endMs}
-            scrollRef={tracksScrollRef}
-          />
+          {stage.loading ? (
+            <div className={styles.timelineSkeleton} role="status" aria-label={t("common:loading")}>
+              {[0, 1, 2, 3].map((i) => (
+                <div key={i} className={styles.skeletonRow}>
+                  <Skeleton variant="block" className={styles.skeletonLabel} />
+                  <Skeleton variant="block" className={styles.skeletonTrack} />
+                </div>
+              ))}
+            </div>
+          ) : (
+            <BlockingTimeline
+              tracks={tracks}
+              playheadMs={playheadMs}
+              selectedCueId={selectedCueId}
+              onSelectCue={handleSelectCue}
+              onCueResize={handleCueResize}
+              onSeek={handleSeek}
+              onScrub={handleScrub}
+              onAddMovementCue={handleAddMovementCueRange}
+              onDragPreview={(cueId, range) =>
+                setDragPreview(
+                  range ? { cueId, startMs: range.startMs, durationMs: range.durationMs } : null,
+                )
+              }
+              snapBypassModifier={modifiers.snapBypass}
+              pinModifier={modifiers.pinFollowers}
+              gridMs={gridMs}
+              windowStartMs={viewWindow.startMs}
+              windowEndMs={viewWindow.endMs}
+              scrollRef={tracksScrollRef}
+            />
+          )}
         </div>
         <div className={styles.stageSection}>
           <div className={styles.stageRow}>
@@ -1140,7 +1153,9 @@ function BlockingTab() {
                 ) : (
                   <BlockingStageViewer state={stage.state} />
                 )
-              ) : null}
+              ) : (
+                <DotLoader size="large" />
+              )}
             </div>
           </div>
         </div>

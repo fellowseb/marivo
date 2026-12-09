@@ -1,7 +1,17 @@
 import classNames from "classnames";
 import styles from "./skeleton.module.css";
 
-function Skeleton(props: { hideImage?: boolean }) {
+export interface SkeletonProps {
+  hideImage?: boolean;
+  /** "block" renders a single full-size shimmering rectangle (large areas, #300) */
+  variant?: "card" | "block";
+  className?: string;
+}
+
+function Skeleton(props: SkeletonProps) {
+  if (props.variant === "block") {
+    return <div className={classNames([styles.block, props.className])} aria-hidden={true} />;
+  }
   return (
     <div className={styles.skeleton}>
       <div className={classNames([styles.lines, styles.wrapper])}>

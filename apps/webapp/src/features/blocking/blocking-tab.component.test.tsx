@@ -32,25 +32,31 @@ const stageSpies = vi.hoisted(() => ({
   commit: vi.fn(),
 }));
 // mutable selectedId so the useStagePlan mock reflects selection changes
-const stageState = vi.hoisted(() => ({ selectedId: null as string | null }));
+const stageState = vi.hoisted(() => ({
+  selectedId: null as string | null,
+  loading: false,
+  noPlan: false,
+}));
 // props passed to the mocked stage editor, to assert mode-driven gating
 const editorProps = vi.hoisted(() => [] as Record<string, unknown>[]);
 
 vi.mock("./use-stage-plan", () => ({
   useStagePlan: () => ({
-    state: {
-      schemaVersion: 1,
-      plan: {
-        name: "p",
-        dimensionsMm: { width: 12000, height: 8000 },
-        background: { locked: true, elements: [] },
-      },
-      elements: [],
-      groups: [],
-    },
+    state: stageState.noPlan
+      ? null
+      : {
+          schemaVersion: 1,
+          plan: {
+            name: "p",
+            dimensionsMm: { width: 12000, height: 8000 },
+            background: { locked: true, elements: [] },
+          },
+          elements: [],
+          groups: [],
+        },
     planName: "p",
     version: 1,
-    loading: false,
+    loading: stageState.loading,
     canWrite: true,
     saving: false,
     saveError: null,
@@ -287,5 +293,47 @@ describe("status bar mode item wiring (#298)", () => {
     const bar = screen.getByRole("status");
     expect(bar.textContent).toContain("Default");
     expect(bar.querySelector('[class*="command"]')).toBeTruthy();
+  });
+});
+
+describe("Blocking page loading states (#300)", () => {
+  afterEach(() => {
+    cleanup();
+    stageState.loading = false;
+    stageState.noPlan = false;
+  });
+
+  it("shows a shimmer skeleton (ruler + track rows) on the timeline while the plan loads", () => {
+    stageState.loading = true;
+    const { container } = render(<BlockingTab />);
+    const statuses = screen.getAllByRole("status");
+    expect(statuses).toHaveLength(1); // the timeline skeleton
+    const skeleton = container.querySelector('[class*="timelineSkeleton"]')!;
+    expect(skeleton).toBeTruthy();
+    // four rows, each with a wide label block and a thin track block (no ruler)
+    expect(skeleton.querySelectorAll('[class*="skeletonRow"]')).toHaveLength(4);
+    expect(skeleton.querySelectorAll('[class*="block"]')).toHaveLength(8);
+    expect(skeleton.querySelectorAll('[class*="skeletonLabel"]')).toHaveLength(4);
+    expect(skeleton.querySelector('[class*="skeletonRuler"]')).toBeNull();
+    expect(screen.getByTestId("stage-editor")).toBeTruthy(); // canvas still has its plan
+  });
+
+  it("shows a large dot loader without text on the stage canvas (no editor) while the plan has no state", () => {
+    stageState.noPlan = true;
+    const { container } = render(<BlockingTab />);
+    expect(screen.queryByTestId("stage-editor")).toBeNull();
+    const statuses = screen.getAllByRole("status");
+    expect(statuses).toHaveLength(1); // the canvas loader
+    expect(statuses[0].querySelector('[class*="dots"]')!.children).toHaveLength(3);
+    expect(container.querySelector('[class*="large"]')).toBeTruthy();
+    // no visible text on the loader
+    expect(statuses[0].textContent?.trim()).toBe("");
+  });
+
+  it("shows both loaders when the plan is loading and has no state yet", () => {
+    stageState.noPlan = true;
+    stageState.loading = true;
+    render(<BlockingTab />);
+    expect(screen.getAllByRole("status")).toHaveLength(2); // skeleton + dot loader
   });
 });
