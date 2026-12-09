@@ -1,0 +1,57 @@
+/* shared height token: the layout reserves this space (main-layout.module.css)
+   and page containers subtract it from their viewport-height calcs */
+:global(:root) {
+  --status-bar-height: 22px;
+}
+
+/* fixed at the viewport bottom so it never augments the document height
+   (play pages must not scroll); the layout reserves the space with
+   padding-bottom on the main container (see main-layout.module.css) */
+.bar {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 900;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  height: var(--status-bar-height);
+  padding: 0 10px;
+  border-top: 1px solid var(--color-border);
+  background-color: var(--color-text-secondary-a20);
+  backdrop-filter: blur(20px);
+  color: var(--color-text-muted);
+  font-size: 0.75em;
+}
+
+.saveState {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  margin-left: auto;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.savedAt {
+  flex: none;
+  white-space: nowrap;
+}
+
+/* icon-only status: switching status swaps the icon in place, no layout
+   jump — no reserved min-width, no gap, so the icon hugs the Last saved
+   label */
+.status {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+}
+
+.mode {
+  flex: none;
+  font-weight: 500;
+}

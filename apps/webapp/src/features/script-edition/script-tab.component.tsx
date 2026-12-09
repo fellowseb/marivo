@@ -4,6 +4,7 @@ import Button from "../../components/button.component";
 import MenuDropdown from "../../components/menu-dropdown.component";
 import Script from "../script/script.component";
 import { useScriptContext } from "../script/script.context";
+import { useRegisterStatusBarSaveState } from "../../components/status-bar.context";
 import { useScriptEditionContext } from "../script/script-edition.context";
 import type {
   CueLineEditableContent,
@@ -30,6 +31,13 @@ import {
 function ScriptTab() {
   const { t } = useTranslation("script");
   const scriptContext = useScriptContext();
+  // report this page's save state to the status bar (#290)
+  useRegisterStatusBarSaveState("script", {
+    saving: scriptContext.saving,
+    saveError: null,
+    lastSavedAt: scriptContext.lastSavedAt,
+    unsaved: scriptContext.unsaved,
+  });
   const scriptEditionContext = useScriptEditionContext();
   const handleInitDraft = (content: LineContent, text?: string, deleted?: boolean) => {
     scriptEditionContext?.initDraft(content, text, deleted);
