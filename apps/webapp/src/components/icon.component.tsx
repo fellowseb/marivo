@@ -51,6 +51,7 @@ const ICON_CLASSES = {
   online: iconsStyles.online,
   planning: iconsStyles.planning,
   play: iconsStyles.play,
+  prop: iconsStyles.prop,
   previous: iconsStyles.previous,
   redo: iconsStyles.redo,
   removeFromStage: iconsStyles.removeFromStage,

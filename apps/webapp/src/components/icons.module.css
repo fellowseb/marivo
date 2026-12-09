@@ -265,6 +265,10 @@
   mask-image: url("/src/assets/chevron-right-double.svg");
 }
 
+.prop {
+  mask-image: url("/src/assets/icons/dots-grid.svg");
+}
+
 .play {
   mask-image: url("/src/assets/icons/play.svg");
 }
