@@ -20,8 +20,13 @@ export function statusKeyOf(saveState: StatusBarSaveState): StatusKey {
   return "statusSaved";
 }
 
+/** Full date + time as DD/MM/YY HH:MM:SS (locale-independent, #290). */
 export function formatSaveTime(d: Date): string {
-  return d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+  const p = (n: number) => String(n).padStart(2, "0");
+  return (
+    `${p(d.getDate())}/${p(d.getMonth() + 1)}/${p(d.getFullYear() % 100)} ` +
+    `${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`
+  );
 }
 
 export interface StatusBarViewProps {

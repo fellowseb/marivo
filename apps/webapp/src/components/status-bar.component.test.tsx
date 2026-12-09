@@ -66,6 +66,11 @@ describe("StatusBarView (#290)", () => {
     expect(bar.lastElementChild!.textContent).toContain("Last saved at");
   });
 
+  it("formatSaveTime renders a full DD/MM/YY HH:MM:SS date", () => {
+    expect(formatSaveTime(new Date(2026, 11, 9, 8, 5, 3))).toBe("09/12/26 08:05:03");
+    expect(formatSaveTime(new Date(2027, 0, 1, 23, 59, 59))).toBe("01/01/27 23:59:59");
+  });
+
   it("statusKeyOf precedence: error > saving > unsaved > saved", () => {
     expect(statusKeyOf(withSaved())).toBe("statusSaved");
     expect(statusKeyOf(withSaved({ unsaved: true }))).toBe("statusUnsaved");
