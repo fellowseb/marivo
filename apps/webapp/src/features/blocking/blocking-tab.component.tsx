@@ -1128,8 +1128,6 @@ function BlockingTab() {
                     onLiveChange={(id, patch) => setLivePatch({ id, ...patch })}
                     snapEnabled={stage.snapEnabled}
                     gridMm={stage.gridMm}
-                    saving={stage.saving}
-                    saveError={stage.saveError}
                     focusMovementCue={focusMovementCue}
                     poseByElement={poseByElement}
                     speakingElementIds={speakingElementIds}
@@ -1182,6 +1180,16 @@ function BlockingTab() {
               />
             ),
           },
+          {
+            id: "viewer",
+            el: (
+              <BlockingViewerPanel
+                snapEnabled={stage.snapEnabled}
+                onToggleSnap={stage.toggleSnap}
+                onClose={() => setShowViewerPanel(false)}
+              />
+            ),
+          },
           ...(stage.state
             ? [
                 {
@@ -1209,16 +1217,6 @@ function BlockingTab() {
                 },
               ]
             : []),
-          {
-            id: "viewer",
-            el: (
-              <BlockingViewerPanel
-                snapEnabled={stage.snapEnabled}
-                onToggleSnap={stage.toggleSnap}
-                onClose={() => setShowViewerPanel(false)}
-              />
-            ),
-          },
           {
             id: "cues",
             el: (

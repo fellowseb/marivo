@@ -11,8 +11,8 @@ import {
 export const BLOCKING_PANEL_IDS = [
   "playback",
   "navigate",
-  "stageDirections",
   "viewer",
+  "stageDirections",
   "cues",
 ] as const;
 

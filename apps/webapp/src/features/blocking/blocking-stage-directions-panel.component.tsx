@@ -4,7 +4,6 @@ import Button from "../../components/button.component";
 import Icon from "../../components/icon.component";
 import Panel from "../../components/panel.component";
 import Select, { type SelectItem } from "../../components/select.component";
-import Tabs from "../../components/tabs.component";
 import Combobox from "../../components/combobox.component";
 import VisualPreview from "./blocking-visual-preview.component";
 import ConfigurationDialog, {
@@ -66,18 +65,17 @@ interface BlockingStageDirectionsPanelProps {
   headerRef?: Ref<HTMLDivElement>;
 }
 
-type Tab = "characters" | "props";
-
 /**
- * Stage directions panel: tabs for Characters and Props (shared Tabs
- * component). Each tab owns its action buttons (Add / Create / Delete), its
- * selectable list and its Details section. List entries stay in sync with
- * the 2D stage selection (both ways). "Create" adds a brand-new character
- * that is not part of the script.
+ * Stage directions panel (#296): a single list merging characters and props
+ * — each row carries a kind icon (user for characters, prop for props), like
+ * the cue-kind icons in the Cues panel. Below the list: Add to stage /
+ * Remove from stage / Move up / Move down (contextual to the selection), then
+ * "Add character" and "Add prop" which open the create dialog. The Details
+ * section shows the selected entry. List entries stay in sync with the 2D
+ * stage selection (both ways).
  */
 export function BlockingStageDirectionsPanel(props: BlockingStageDirectionsPanelProps) {
   const { t } = useTranslation("blocking");
-  const [tab, setTab] = useState<Tab>("characters");
   // character selected in the list that has no marker on stage yet
   const [pendingCharId, setPendingCharId] = useState<string | null>(null);
   // prop selected in the list that is currently off stage
@@ -127,13 +125,6 @@ export function BlockingStageDirectionsPanel(props: BlockingStageDirectionsPanel
     }
     listSelectRef.current = false;
   }, [selectedId]);
-
-  // Selecting a character/prop on the 2D view switches to the matching tab
-  useEffect(() => {
-    const el = selectedId ? findElement(state, selectedId) : undefined;
-    if (el?.kind === "character") setTab("characters");
-    else if (el?.kind === "prop") setTab("props");
-  }, [selectedId, state]);
 
   const selectedCharacter =
     selectedEl?.kind === "character" && selectedEl.refId
@@ -188,6 +179,21 @@ export function BlockingStageDirectionsPanel(props: BlockingStageDirectionsPanel
       setPendingPropId(null);
       props.onSetOnStage(target.id, true);
       onSelect(target.id);
+    }
+  };
+
+  // single "Add to stage" button for the merged list (#296): a missing
+  // character gets its marker; an off-stage prop is flagged on-stage
+  const canAddToStage = canAddCharacter || canAddProp;
+  const handleAddToStage = () => {
+    if (selectedCharacter && missing.some((c) => c.id === selectedCharacter.id)) {
+      handleAddCharacter();
+    } else if (selectedProp && selectedProp.onStage === false) {
+      handleAddPropToStage();
+    } else if (missing.length > 0) {
+      handleAddCharacter();
+    } else {
+      handleAddPropToStage();
     }
   };
 
@@ -256,19 +262,21 @@ export function BlockingStageDirectionsPanel(props: BlockingStageDirectionsPanel
         })
       : t("configurationDialog.defaultCharacterName", { n: allCharacters.length + 1 });
 
-  const canDeleteCharacter = selectedEl?.kind === "character";
-  const canDeleteProp = selectedEl?.kind === "prop" && selectedEl.onStage !== false;
-  // z-order moves apply to the selected element of the current tab's kind
-  const moveSel =
-    selectedEl && selectedEl.kind === (tab === "characters" ? "character" : "prop")
-      ? selectedEl
-      : undefined;
+  // remove-from-stage applies to a character marker or an on-stage prop
+  const canRemoveFromStage =
+    selectedEl?.kind === "character" ||
+    (selectedEl?.kind === "prop" && selectedEl.onStage !== false);
+  // z-order moves apply to the selected element, within its own layer
+  const moveSel = selectedEl;
   // later in the layer array = painted on top in the 2D view
   const canMoveUp = moveSel ? canMoveElementOrder(state, moveSel.id, 1) : false;
   const canMoveDown = moveSel ? canMoveElementOrder(state, moveSel.id, -1) : false;
-  const characterDetails =
-    selectedEl?.kind === "character" ? selectedEl.label : selectedCharacter?.label;
-  const propDetails = selectedEl?.kind === "prop" ? selectedEl.label : undefined;
+  // Details shows the selected stage element, or the pending list selection
+  // (a not-on-stage character / off-stage prop clicked in the list)
+  const detailsLabel =
+    selectedEl?.label ??
+    selectedCharacter?.label ??
+    (pendingPropId ? findElement(state, pendingPropId)?.label : undefined);
   // while dragging/transforming on the 2D view, show the live position/orientation
   const displayEl =
     selectedEl && props.livePatch?.id === selectedEl.id
@@ -279,49 +287,16 @@ export function BlockingStageDirectionsPanel(props: BlockingStageDirectionsPanel
           rotationDeg: props.livePatch.rotationDeg ?? selectedEl.rotationDeg,
         }
       : selectedEl;
-  const characterDetailsEl = displayEl?.kind === "character" ? displayEl : undefined;
-  const propDetailsEl = displayEl?.kind === "prop" ? displayEl : undefined;
 
-  // position (top-left, mm) + orientation (deg) + active configuration (#238)
-  // of the selected stage element
-  const detailsMeta = (el: StageElement | undefined) => {
-    if (!el) return null;
+  // active configuration row of the Details props table (#238, aligned with
+  // the Cues panel's selected-cue table: muted label left, control right)
+  const configRow = (el: StageElement) => {
     const cfg = activeConfiguration(el);
     const configs = el.configurations ?? [];
     return (
-      <div className={styles.detailsMeta}>
-        <div className={styles.configInfo}>
-          <div className={styles.configNameRow}>
-            <span>{t("panels.configuration")}</span>
-            {cfg ? (
-              <span className={styles.configActions}>
-                <Button
-                  icon="new"
-                  size="small"
-                  ariaLabel={t("configurationDialog.add")}
-                  title={t("configurationDialog.add")}
-                  onClick={() => setDialog({ mode: "add", elementId: el.id, kind: el.kind })}
-                />
-                <Button
-                  icon="settings"
-                  size="small"
-                  ariaLabel={t("configurationDialog.edit")}
-                  title={t("configurationDialog.edit")}
-                  onClick={() =>
-                    setDialog({ mode: "edit", elementId: el.id, configurationId: cfg.id })
-                  }
-                />
-                <Button
-                  icon="delete"
-                  size="small"
-                  ariaLabel={t("configurationDialog.remove")}
-                  title={t("configurationDialog.remove")}
-                  disabled={configs.length <= 1}
-                  onClick={() => props.onRemoveConfiguration(el.id, cfg.id)}
-                />
-              </span>
-            ) : null}
-          </div>
+      <>
+        <span className={styles.propLabel}>{t("panels.configuration")}</span>
+        <span className={styles.configValue}>
           {configs.length > 0 ? (
             <Combobox
               ariaLabel={t("panels.configuration")}
@@ -335,10 +310,36 @@ export function BlockingStageDirectionsPanel(props: BlockingStageDirectionsPanel
               onChange={(configurationId) => props.onSwitchConfiguration(el.id, configurationId)}
             />
           ) : null}
-        </div>
-        <div>{t("panels.position", { x: el.xMm, y: el.yMm })}</div>
-        <div>{t("panels.orientation", { deg: el.rotationDeg ?? 0 })}</div>
-      </div>
+          {cfg ? (
+            <span className={styles.configActions}>
+              <Button
+                icon="new"
+                size="small"
+                ariaLabel={t("configurationDialog.add")}
+                title={t("configurationDialog.add")}
+                onClick={() => setDialog({ mode: "add", elementId: el.id, kind: el.kind })}
+              />
+              <Button
+                icon="settings"
+                size="small"
+                ariaLabel={t("configurationDialog.edit")}
+                title={t("configurationDialog.edit")}
+                onClick={() =>
+                  setDialog({ mode: "edit", elementId: el.id, configurationId: cfg.id })
+                }
+              />
+              <Button
+                icon="delete"
+                size="small"
+                ariaLabel={t("configurationDialog.remove")}
+                title={t("configurationDialog.remove")}
+                disabled={configs.length <= 1}
+                onClick={() => props.onRemoveConfiguration(el.id, cfg.id)}
+              />
+            </span>
+          ) : null}
+        </span>
+      </>
     );
   };
 
@@ -377,56 +378,68 @@ export function BlockingStageDirectionsPanel(props: BlockingStageDirectionsPanel
     />
   );
 
-  // lists are displayed topmost-first: the 2D paints later elements on top,
-  // so the Select shows the layer array reversed (#238)
-  const charactersItems: SelectItem[] = [...allCharacters].reverse().map((c) => {
-    const markerId = charMarkerId(c.id);
-    const marker = findElement(state, markerId);
-    const onStage = Boolean(marker);
-    const isSel = selectedId === markerId || (pendingCharId === c.id && !onStage);
-    return {
-      id: c.id,
-      label: c.label,
-      selected: isSel,
-      suffix: marker ? (
-        <span className={styles.itemSuffix}>
-          <Icon value="layerSingle" size="small" mode="primary" />
-          {configVisual("character", activeConfiguration(marker), marker)}
-        </span>
-      ) : undefined,
-    };
-  });
-
-  const propsItems: SelectItem[] = state.elements
-    .filter((el): el is StageElement & { kind: "prop" } => el.kind === "prop")
-    .reverse()
-    .map((el) => {
-      const onStage = el.onStage !== false;
-      const isSel = selectedId === el.id || (pendingPropId === el.id && !onStage);
+  // one merged list (#296): characters first, then props, each displayed
+  // topmost-first (the 2D paints later elements on top, so the Select shows
+  // the layer array reversed, #238). A leading icon marks the kind, like
+  // the cue-kind icons in the Cues panel.
+  const items: SelectItem[] = [
+    ...[...allCharacters].reverse().map((c): SelectItem => {
+      const markerId = charMarkerId(c.id);
+      const marker = findElement(state, markerId);
+      const onStage = Boolean(marker);
+      const isSel = selectedId === markerId || (pendingCharId === c.id && !onStage);
       return {
-        id: el.id,
-        label: el.label,
+        id: c.id,
+        label: c.label,
         selected: isSel,
-        suffix: onStage ? (
+        prefix: <Icon value="character" size="small" mode="primary" />,
+        suffix: marker ? (
           <span className={styles.itemSuffix}>
             <Icon value="layerSingle" size="small" mode="primary" />
-            {configVisual("prop", activeConfiguration(el), el)}
+            {configVisual("character", activeConfiguration(marker), marker)}
           </span>
         ) : undefined,
       };
-    });
+    }),
+    ...state.elements
+      .filter((el): el is StageElement & { kind: "prop" } => el.kind === "prop")
+      .reverse()
+      .map((el): SelectItem => {
+        const onStage = el.onStage !== false;
+        const isSel = selectedId === el.id || (pendingPropId === el.id && !onStage);
+        return {
+          id: el.id,
+          label: el.label,
+          selected: isSel,
+          prefix: <Icon value="prop" size="small" mode="primary" />,
+          suffix: onStage ? (
+            <span className={styles.itemSuffix}>
+              <Icon value="layerSingle" size="small" mode="primary" />
+              {configVisual("prop", activeConfiguration(el), el)}
+            </span>
+          ) : undefined,
+        };
+      }),
+  ];
 
-  const charactersContent: ReactNode = (
+  // a click on a row: character ids and prop element ids are distinct
+  // namespaces — dispatch on which pool the id belongs to
+  const handleItemClick = (id: string) => {
+    if (allCharacters.some((c) => c.id === id)) handleCharacterClick(id);
+    else handlePropClick(id);
+  };
+
+  const content: ReactNode = (
     <div className={styles.tabContent}>
-      <Select items={charactersItems} onSelect={handleCharacterClick} />
+      <Select items={items} onSelect={handleItemClick} />
       <div className={styles.actions}>
         <Button
           icon="addToStage"
           size="small"
           ariaLabel={t("stage.addToStage")}
           title={t("stage.addToStage")}
-          onClick={handleAddCharacter}
-          disabled={!canAddCharacter}
+          onClick={handleAddToStage}
+          disabled={!canAddToStage}
         />
         <Button
           icon="removeFromStage"
@@ -434,7 +447,7 @@ export function BlockingStageDirectionsPanel(props: BlockingStageDirectionsPanel
           ariaLabel={t("stage.removeFromStage")}
           title={t("stage.removeFromStage")}
           onClick={handleRemoveFromStage}
-          disabled={!canDeleteCharacter}
+          disabled={!canRemoveFromStage}
         />
         <Button
           icon="asc"
@@ -453,72 +466,45 @@ export function BlockingStageDirectionsPanel(props: BlockingStageDirectionsPanel
           disabled={!canMoveDown}
         />
         <Button
-          icon="new"
+          icon="character"
           size="small"
           customClassNames={[styles.createAction]}
-          ariaLabel={t("stage.createCharacter")}
-          title={t("stage.createCharacter")}
+          ariaLabel={t("stage.addCharacter")}
+          title={t("stage.addCharacter")}
           onClick={() => setDialog({ mode: "create", kind: "character" })}
         />
-      </div>
-      <div className={styles.details}>
-        <div className={styles.detailsTitle}>{t("panels.details")}</div>
-        <div>{characterDetails ?? t("panels.nothingSelected")}</div>
-        {detailsMeta(characterDetailsEl)}
-      </div>
-    </div>
-  );
-
-  const propsContent: ReactNode = (
-    <div className={styles.tabContent}>
-      <Select items={propsItems} onSelect={handlePropClick} />
-      <div className={styles.actions}>
         <Button
-          icon="addToStage"
+          icon="prop"
           size="small"
-          ariaLabel={t("stage.addToStage")}
-          title={t("stage.addToStage")}
-          onClick={handleAddPropToStage}
-          disabled={!canAddProp}
-        />
-        <Button
-          icon="removeFromStage"
-          size="small"
-          ariaLabel={t("stage.removeFromStage")}
-          title={t("stage.removeFromStage")}
-          onClick={handleRemoveFromStage}
-          disabled={!canDeleteProp}
-        />
-        <Button
-          icon="asc"
-          size="small"
-          ariaLabel={t("stage.moveUp")}
-          title={t("stage.moveUp")}
-          onClick={() => moveSel && props.onMoveElement(moveSel.id, 1)}
-          disabled={!canMoveUp}
-        />
-        <Button
-          icon="desc"
-          size="small"
-          ariaLabel={t("stage.moveDown")}
-          title={t("stage.moveDown")}
-          onClick={() => moveSel && props.onMoveElement(moveSel.id, -1)}
-          disabled={!canMoveDown}
-        />
-        <Button
-          icon="new"
-          size="small"
-          customClassNames={[styles.createAction]}
-          ariaLabel={t("stage.createProp")}
-          title={t("stage.createProp")}
+          ariaLabel={t("stage.addProp")}
+          title={t("stage.addProp")}
           onClick={() => setDialog({ mode: "create", kind: "prop" })}
         />
       </div>
-      <div className={styles.details}>
-        <div className={styles.detailsTitle}>{t("panels.details")}</div>
-        <div>{propDetails ?? t("panels.nothingSelected")}</div>
-        {detailsMeta(propDetailsEl)}
-      </div>
+      {/* Details section, aligned with the Cues panel's selected-cue table:
+          label-left / value-right grid, no title; hidden when nothing is
+          selected, like the Cues panel (#296) */}
+      {detailsLabel ? (
+        <div className={styles.details} aria-label={t("panels.details")}>
+          <div className={styles.propsTable}>
+            <span className={styles.propLabel}>{t("panels.name")}</span>
+            <span className={styles.propValue}>{detailsLabel}</span>
+            {displayEl ? configRow(displayEl) : null}
+            {displayEl ? (
+              <>
+                <span className={styles.propLabel}>{t("panels.position")}</span>
+                <span className={styles.propValue}>
+                  {t("panels.positionValue", { x: displayEl.xMm, y: displayEl.yMm })}
+                </span>
+                <span className={styles.propLabel}>{t("panels.orientation")}</span>
+                <span className={styles.propValue}>
+                  {t("panels.orientationValue", { deg: displayEl.rotationDeg ?? 0 })}
+                </span>
+              </>
+            ) : null}
+          </div>
+        </div>
+      ) : null}
     </div>
   );
 
@@ -539,15 +525,7 @@ export function BlockingStageDirectionsPanel(props: BlockingStageDirectionsPanel
           className={props.disabled ? styles.disabledBody : undefined}
           aria-disabled={props.disabled || undefined}
         >
-          <Tabs
-            key={tab}
-            activeTab={tab === "characters" ? 0 : 1}
-            onTabChange={(i) => setTab(i === 0 ? "characters" : "props")}
-            tabs={[
-              { name: t("panels.charactersTab"), ContentComponent: charactersContent },
-              { name: t("panels.propsTab"), ContentComponent: propsContent },
-            ]}
-          />
+          {content}
         </div>
       </Panel>
       {dialog ? (

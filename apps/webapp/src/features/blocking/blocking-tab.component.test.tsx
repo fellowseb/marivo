@@ -170,12 +170,8 @@ describe("create prop selects the new element (#238)", () => {
     stageSpies.commit.mockClear();
     stageSpies.setSelectedId.mockClear();
     render(<BlockingTab />);
-    // the panel's Props tab is an <a>; the timeline also shows a "Props" label
-    const propsTab = Array.from(document.querySelectorAll("a")).find(
-      (a) => a.textContent === "Props",
-    );
-    fireEvent.click(propsTab!);
-    fireEvent.click(screen.getByRole("button", { name: "Create prop" }));
+    // merged list (#296): no tabs, the "Add prop" button is directly available
+    fireEvent.click(screen.getByRole("button", { name: "Add prop" }));
     fireEvent.change(screen.getByLabelText("Configuration name"), { target: { value: "Chaise" } });
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
     expect(stageSpies.commit).toHaveBeenCalled();
