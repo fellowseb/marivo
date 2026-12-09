@@ -1128,8 +1128,6 @@ function BlockingTab() {
                     onLiveChange={(id, patch) => setLivePatch({ id, ...patch })}
                     snapEnabled={stage.snapEnabled}
                     gridMm={stage.gridMm}
-                    saving={stage.saving}
-                    saveError={stage.saveError}
                     focusMovementCue={focusMovementCue}
                     poseByElement={poseByElement}
                     speakingElementIds={speakingElementIds}

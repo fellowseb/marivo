@@ -22,8 +22,6 @@ export interface BlockingStageEditorProps {
   onLiveChange?: (id: string, patch: { xMm?: number; yMm?: number; rotationDeg?: number }) => void;
   snapEnabled: boolean;
   gridMm: number;
-  saving: boolean;
-  saveError: string | null;
   /** selected movement cue: other objects dimmed, from/to ghosts drawn (#249) */
   focusMovementCue?: { elementId: string; from: Pose; to: Pose } | null;
   /**
@@ -149,15 +147,6 @@ export function BlockingStageEditor(props: BlockingStageEditorProps) {
 
   return (
     <div className={styles.container}>
-      <div className={styles.header}>
-        <div className={styles.status} aria-live="polite">
-          {props.saving
-            ? t("stage.saving")
-            : props.saveError
-              ? t("stage.saveError", { message: props.saveError })
-              : ""}
-        </div>
-      </div>
       <BlockingStageCanvas
         state={state}
         label={t("stage.label")}

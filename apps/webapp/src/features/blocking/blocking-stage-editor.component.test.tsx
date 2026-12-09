@@ -51,8 +51,6 @@ function renderEditor(overrides: Partial<Parameters<typeof BlockingStageEditor>[
     onCommit: vi.fn(),
     snapEnabled: true,
     gridMm: 250,
-    saving: false,
-    saveError: null,
     ...overrides,
   };
   render(<BlockingStageEditor {...props} />);
@@ -99,12 +97,11 @@ describe("BlockingStageEditor (#210)", () => {
     expect(props.onSelect).toHaveBeenCalledWith(withProp.elements[0].id);
   });
 
-  it("shows saving / error status", () => {
-    renderEditor({ saving: true });
-    expect(screen.getByText("Saving…")).toBeTruthy();
-    cleanup();
-    renderEditor({ saveError: "boom" });
-    expect(screen.getByText("Save failed: boom")).toBeTruthy();
+  it("shows no saving/error text in the viewer — the status bar owns the save status (#296)", () => {
+    renderEditor();
+    expect(screen.queryByText(/Saving/)).toBeNull();
+    expect(screen.queryByText(/Save failed/)).toBeNull();
+    expect(document.querySelector('[class*="status"]')).toBeNull();
   });
 });
 

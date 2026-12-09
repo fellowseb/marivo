@@ -44,8 +44,6 @@
     "selectCharacter": "Select a character to add",
     "noCharacters": "All characters are on stage",
     "propLabel": "Prop",
-    "saving": "Saving…",
-    "saveError": "Save failed: {{message}}",
     "elementsList": "Stage elements",
     "emptyList": "No elements on stage",
     "selected": "Selected: {{label}}",

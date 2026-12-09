@@ -44,8 +44,6 @@
     "selectCharacter": "Sélectionner un personnage à ajouter",
     "noCharacters": "Tous les personnages sont sur scène",
     "propLabel": "Accessoire",
-    "saving": "Enregistrement…",
-    "saveError": "Échec de l'enregistrement : {{message}}",
     "elementsList": "Éléments de la scène",
     "emptyList": "Aucun élément sur la scène",
     "selected": "Sélection : {{label}}",
