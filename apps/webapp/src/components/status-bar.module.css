@@ -29,7 +29,7 @@
 .saveState {
   display: flex;
   align-items: center;
-  gap: 0;
+  gap: 4px;
   min-width: 0;
   margin-left: auto;
   overflow: hidden;
