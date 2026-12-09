@@ -61,7 +61,12 @@ export function StatusBarView(props: StatusBarViewProps) {
               : t(`statusBar.${statusKey}`)
           }
         >
-          <Icon value={STATUS_ICON[statusKey]} size="small" mode="primary" />
+          <Icon
+            value={STATUS_ICON[statusKey]}
+            size="small"
+            mode="primary"
+            customClassNames={[styles.statusIcon]}
+          />
         </span>
         {saveState.lastSavedAt ? (
           <span className={styles.savedAt}>
