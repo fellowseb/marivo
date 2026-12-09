@@ -303,24 +303,32 @@ describe("Blocking page loading states (#300)", () => {
     stageState.noPlan = false;
   });
 
-  it("shows a spinner on the timeline (not the timeline canvas) while the stage plan loads", () => {
+  it("shows a shimmer skeleton (ruler + track rows) on the timeline while the plan loads", () => {
     stageState.loading = true;
-    render(<BlockingTab />);
-    expect(screen.getAllByRole("status")).toHaveLength(1); // the timeline spinner
+    const { container } = render(<BlockingTab />);
+    const statuses = screen.getAllByRole("status");
+    expect(statuses).toHaveLength(1); // the timeline skeleton
+    const skeleton = container.querySelector('[class*="timelineSkeleton"]')!;
+    expect(skeleton).toBeTruthy();
+    // one ruler block + four track blocks
+    expect(skeleton.querySelectorAll('[class*="block"]')).toHaveLength(5);
     expect(screen.getByTestId("stage-editor")).toBeTruthy(); // canvas still has its plan
   });
 
-  it("shows a spinner on the stage canvas (no editor) while the plan has no state", () => {
+  it("shows a large dot loader on the stage canvas (no editor) while the plan has no state", () => {
     stageState.noPlan = true;
-    render(<BlockingTab />);
+    const { container } = render(<BlockingTab />);
     expect(screen.queryByTestId("stage-editor")).toBeNull();
-    expect(screen.getAllByRole("status")).toHaveLength(1); // the canvas spinner
+    const statuses = screen.getAllByRole("status");
+    expect(statuses).toHaveLength(1); // the canvas loader
+    expect(statuses[0].querySelector('[class*="dots"]')!.children).toHaveLength(3);
+    expect(container.querySelector('[class*="large"]')).toBeTruthy();
   });
 
-  it("shows both spinners when script and plan are both loading", () => {
+  it("shows both loaders when the plan is loading and has no state yet", () => {
     stageState.noPlan = true;
     stageState.loading = true;
     render(<BlockingTab />);
-    expect(screen.getAllByRole("status")).toHaveLength(2);
+    expect(screen.getAllByRole("status")).toHaveLength(2); // skeleton + dot loader
   });
 });

@@ -16,6 +16,26 @@
   flex-direction: column;
 }
 
+/* shimmer skeleton shown on the timeline while the plan loads */
+.timelineSkeleton {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px;
+}
+
+.skeletonRuler {
+  flex: none;
+  height: 22px;
+}
+
+.skeletonTrack {
+  flex: 1;
+  min-height: 26px;
+}
+
 .stageSection {
   flex: 1 1 55%;
   min-height: 0;

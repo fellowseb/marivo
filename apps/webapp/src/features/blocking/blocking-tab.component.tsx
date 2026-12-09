@@ -10,7 +10,8 @@ import {
   handleDirections,
 } from "../script/script.utils";
 import { usePlayContext } from "../play-admin/play.context";
-import LoadingSpinner from "../../components/loading-spinner.component";
+import Skeleton from "../../components/skeleton.component";
+import DotLoader from "../../components/dot-loader.component";
 import BlockingTimeline from "./blocking-timeline.component";
 import BlockingStageEditor from "./blocking-stage-editor.component";
 import BlockingStageViewer from "./blocking-stage-viewer.component";
@@ -1075,7 +1076,13 @@ function BlockingTab() {
       <div className={styles.main}>
         <div className={styles.timelineSection}>
           {stage.loading ? (
-            <LoadingSpinner label={t("common:loading")} />
+            <div className={styles.timelineSkeleton} role="status" aria-label={t("common:loading")}>
+              <Skeleton variant="block" className={styles.skeletonRuler} />
+              <Skeleton variant="block" className={styles.skeletonTrack} />
+              <Skeleton variant="block" className={styles.skeletonTrack} />
+              <Skeleton variant="block" className={styles.skeletonTrack} />
+              <Skeleton variant="block" className={styles.skeletonTrack} />
+            </div>
           ) : (
             <BlockingTimeline
               tracks={tracks}
@@ -1146,7 +1153,7 @@ function BlockingTab() {
                   <BlockingStageViewer state={stage.state} />
                 )
               ) : (
-                <LoadingSpinner label={t("common:loading")} />
+                <DotLoader size="large" label={t("common:loading")} />
               )}
             </div>
           </div>
