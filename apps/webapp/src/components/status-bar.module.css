@@ -42,15 +42,22 @@
   white-space: nowrap;
 }
 
-/* reserved width so switching status (All saved / Unsaved / Saving / Failed)
-   never causes a layout jump in the bar */
+/* icon-only status: switching status swaps the icon in place, no layout
+   jump — no reserved min-width, no gap, so the icon hugs the Last saved
+   label */
 .status {
   flex: none;
   display: inline-flex;
   align-items: center;
-  gap: 4px;
-  min-width: 9.5em;
-  white-space: nowrap;
+}
+
+/* shrink the icon box to the glyph itself (the 1rem box centers the mask,
+   which read as a gap next to the Last saved label) — higher specificity
+   than icon.module.css .sizeSmall */
+.status .statusIcon {
+  flex: none;
+  width: 0.75rem;
+  height: 0.75rem;
 }
 
 .mode {
