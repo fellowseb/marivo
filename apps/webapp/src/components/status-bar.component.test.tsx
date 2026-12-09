@@ -22,7 +22,7 @@ describe("StatusBarView (#290)", () => {
   it("always shows Last saved at … with the floppy+check icon on its left; no status text label", () => {
     render(<StatusBarView saveState={withSaved()} />);
     const bar = screen.getByRole("status");
-    expect(bar.textContent).toContain(`Last saved at ${formatSaveTime(savedAt)}`);
+    expect(bar.textContent).toContain(`Last saved on the server at ${formatSaveTime(savedAt)}`);
     // icon-only status: floppy+check, exposed as aria-label, no visible text
     const status = screen.getByRole("img", { name: "All saved" });
     expect(status.querySelector('[class*="statusSaved"]')).toBeTruthy();
@@ -32,7 +32,7 @@ describe("StatusBarView (#290)", () => {
     // icon is LEFT of the Last saved time (inside the right-side saveState)
     const saveState = bar.lastElementChild!;
     expect(saveState.firstElementChild).toBe(status);
-    expect(saveState.lastElementChild!.textContent).toContain("Last saved at");
+    expect(saveState.lastElementChild!.textContent).toContain("Last saved on the server at");
   });
 
   it("floppy+dot icon (aria-label Unsaved changes) when dirty; time still displayed", () => {
@@ -40,7 +40,7 @@ describe("StatusBarView (#290)", () => {
     const bar = screen.getByRole("status");
     const status = screen.getByRole("img", { name: "Unsaved changes" });
     expect(status.querySelector('[class*="statusUnsaved"]')).toBeTruthy();
-    expect(bar.textContent).toContain("Last saved at");
+    expect(bar.textContent).toContain("Last saved on the server at");
   });
 
   it("floppy+spinner icon while saving (takes precedence over unsaved)", () => {
@@ -63,7 +63,7 @@ describe("StatusBarView (#290)", () => {
     render(<StatusBarView saveState={withSaved()} modeLabel="Default" />);
     const bar = screen.getByRole("status");
     expect(bar.firstElementChild!.textContent).toBe("Default");
-    expect(bar.lastElementChild!.textContent).toContain("Last saved at");
+    expect(bar.lastElementChild!.textContent).toContain("Last saved on the server at");
   });
 
   it("formatSaveTime renders a full DD/MM/YY HH:MM:SS date", () => {
@@ -113,7 +113,7 @@ describe("StatusBar context wiring (#290)", () => {
       </StatusBarProvider>,
     );
     const bar = screen.getByRole("status");
-    expect(bar.textContent).toContain(`Last saved at ${formatSaveTime(newer)}`);
+    expect(bar.textContent).toContain(`Last saved on the server at ${formatSaveTime(newer)}`);
     expect(screen.getByRole("img", { name: "All saved" })).toBeTruthy();
   });
 
@@ -141,6 +141,6 @@ describe("StatusBar context wiring (#290)", () => {
       </StatusBarProvider>,
     );
     expect(screen.getByRole("img", { name: "Unsaved changes" })).toBeTruthy();
-    expect(screen.getByRole("status").textContent).toContain("Last saved at");
+    expect(screen.getByRole("status").textContent).toContain("Last saved on the server at");
   });
 });

@@ -13,7 +13,7 @@
   "collapsePanel": "Replier le panneau",
   "expandPanel": "Dérouler le panneau",
   "statusBar": {
-    "savedAt": "Dernière sauvegarde à {{time}}",
+    "savedAt": "Dernière sauvegarde sur le serveur à {{time}}",
     "saveError": "Échec de l'enregistrement : {{message}}",
     "statusSaved": "Tout est enregistré",
     "statusUnsaved": "Modifications non enregistrées",

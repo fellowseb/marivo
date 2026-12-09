@@ -97,14 +97,23 @@ export function ScriptContextProvider(props: PropsWithChildren<ScriptContextProp
       return Array.isArray(path) && path[0] === "script";
     },
   });
-  // last time pending script mutations went back to 0 = last successful
-  // persist to the server (status bar, #290)
+  // "saved on the server" = a real save (version / line create-delete),
+  // NOT the per-user draft upserts that autosave on every keystroke (#290)
+  const pendingVersionSaves = useIsMutating({
+    predicate: (mutation) => {
+      const path = mutation.options.mutationKey?.[0];
+      if (!Array.isArray(path) || path[0] !== "script") return false;
+      const vars = mutation.state.variables as { contentType?: string } | undefined;
+      return vars?.contentType !== "draft";
+    },
+  });
+  // last time a real (non-draft) save completed on the server (status bar)
   const [lastSavedAt, setLastSavedAt] = useState<Date | null>(null);
-  const prevPendingRef = useRef(0);
+  const prevPendingSavesRef = useRef(0);
   useEffect(() => {
-    if (prevPendingRef.current > 0 && pendingScriptMutations === 0) setLastSavedAt(new Date());
-    prevPendingRef.current = pendingScriptMutations;
-  }, [pendingScriptMutations]);
+    if (prevPendingSavesRef.current > 0 && pendingVersionSaves === 0) setLastSavedAt(new Date());
+    prevPendingSavesRef.current = pendingVersionSaves;
+  }, [pendingVersionSaves]);
   const pollQuery = useQuery({
     ...trpc.script.latestChanges.queryOptions({
       since,
@@ -140,12 +149,17 @@ export function ScriptContextProvider(props: PropsWithChildren<ScriptContextProp
     () =>
       ({
         saving: pendingScriptMutations > 0,
+        // unsaved = a local draft not promoted to a saved version yet
+        // (draft autosaves hit the server but are not "saved" in the
+        // version sense, #290)
+        unsaved:
+          [...state.lineContents.values()].some((c) => c.type === "draft") ||
+          state.lastModifiedDate > state.remoteLastModifiedDate,
         // seed from the server's lastModifiedDate on first load so the status
         // bar shows a "last saved" right away (#290)
         lastSavedAt:
           lastSavedAt ??
           (state.remoteLastModifiedDate.getTime() > 0 ? state.remoteLastModifiedDate : null),
-        unsaved: state.lastModifiedDate > state.remoteLastModifiedDate,
         lines: state.lines,
         lineContents: state.lineContents,
         lineToContents: state.lineToContents,
@@ -158,6 +172,7 @@ export function ScriptContextProvider(props: PropsWithChildren<ScriptContextProp
       }) satisfies ScriptContext,
     [
       pendingScriptMutations,
+      pendingVersionSaves,
       lastSavedAt,
       state.lines,
       state.lineContents,
