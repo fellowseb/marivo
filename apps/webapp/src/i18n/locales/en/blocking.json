@@ -49,7 +49,8 @@
     "saveError": "Save failed: {{message}}",
     "elementsList": "Stage elements",
     "emptyList": "No elements on stage",
-    "selected": "Selected: {{label}}"
+    "selected": "Selected: {{label}}",
+    "insideMovementHint": "Inside a movement at this timestamp — select its cue to edit the endpoints"
   },
   "scriptStrip": {
     "label": "Current line"

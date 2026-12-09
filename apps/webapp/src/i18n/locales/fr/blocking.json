@@ -49,7 +49,8 @@
     "saveError": "Échec de l'enregistrement : {{message}}",
     "elementsList": "Éléments de la scène",
     "emptyList": "Aucun élément sur la scène",
-    "selected": "Sélection : {{label}}"
+    "selected": "Sélection : {{label}}",
+    "insideMovementHint": "Dans un mouvement à ce moment — sélectionnez le cue pour modifier ses extrémités"
   },
   "scriptStrip": {
     "label": "Réplique en cours"

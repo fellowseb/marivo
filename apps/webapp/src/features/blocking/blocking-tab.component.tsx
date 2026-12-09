@@ -57,8 +57,10 @@ import {
   clampLineRangeToTrack,
   currentLineAudioCue,
   gridMsForZoom,
+  lastMovementEndedAtMs,
   lineCueStarts,
   lineStartMsByLineId,
+  movementCoveringAtMs,
   moveCueEndpoint,
   movementPoseAtTime,
   MIN_CUE_MS,
@@ -236,6 +238,15 @@ function BlockingTab() {
     [onStageElements, stage.state?.tracks],
   );
   const tracks = useMemo(() => [...lineTracks, ...movementTracks], [lineTracks, movementTracks]);
+  // option A (#293): at the playhead, an element covered by a movement cue is
+  // owned by that movement — it is NOT movable in stage-item-selected mode
+  const blockedMoveIds = useMemo(() => {
+    const set = new Set<string>();
+    for (const el of onStageElements) {
+      if (movementCoveringAtMs(movementTracks, el.id, playheadMs)) set.add(el.id);
+    }
+    return set;
+  }, [onStageElements, movementTracks, playheadMs]);
   // the cue currently selected on the timeline (shown in the Cues panel)
   const [selectedCueId, setSelectedCueId] = useState<string | null>(null);
   const selectedCue = tracks.flatMap((tr) => tr.cues).find((c) => c.id === selectedCueId);
@@ -297,6 +308,37 @@ function BlockingTab() {
     yMm?: number;
     rotationDeg?: number;
   } | null>(null);
+  // option C (#293): in the kept-pose region (after a movement ended, before
+  // the next one), the rendered pose is that movement's `to` — moving the item
+  // there must retarget the cue's `to`, not just the base pose (the base pose
+  // only renders before the first movement)
+  const handlePoseCommit = (id: string, next: StagePlanState) => {
+    if (!stage.state) return;
+    const before = findElement(stage.state, id);
+    const after = findElement(next, id);
+    if (
+      before &&
+      after &&
+      (before.xMm !== after.xMm ||
+        before.yMm !== after.yMm ||
+        before.rotationDeg !== after.rotationDeg)
+    ) {
+      const track = movementTracks.find((t) => t.subjectId === id);
+      const lastEnded = lastMovementEndedAtMs(movementTracks, id, playheadMs);
+      if (track && lastEnded) {
+        next = updateTrack(
+          next,
+          moveCueEndpoint(track, lastEnded.id, "to", {
+            xMm: after.xMm,
+            yMm: after.yMm,
+            rotationDeg: after.rotationDeg,
+          }),
+        );
+      }
+    }
+    stage.commit(next);
+    setLivePatch(null);
+  };
   const handleCommit = (next: StagePlanState) => {
     stage.commit(next);
     setLivePatch(null);
@@ -1065,6 +1107,9 @@ function BlockingTab() {
               </div>
             </div>
             <div className={styles.stageCanvas}>
+              {stage.selectedId && blockedMoveIds.has(stage.selectedId) ? (
+                <div className={styles.movementHint}>{t("stage.insideMovementHint")}</div>
+              ) : null}
               {stage.state ? (
                 canWriteStage ? (
                   <BlockingStageEditor
@@ -1072,6 +1117,8 @@ function BlockingTab() {
                     selectedId={stage.selectedId}
                     onSelect={handleSelectStageItem}
                     itemsMovable={itemsMovableIn(mode)}
+                    blockedMoveIds={blockedMoveIds}
+                    onPoseCommit={handlePoseCommit}
                     onCommit={handleCommit}
                     onLiveChange={(id, patch) => setLivePatch({ id, ...patch })}
                     snapEnabled={stage.snapEnabled}

@@ -515,6 +515,43 @@ export function nextLineStartMs(starts: number[], playheadMs: number): number | 
 }
 
 /** Cues (of the given tracks) active at a timestamp, optionally filtered by subject. */
+/**
+ * The movement cue covering (startMs <= ms < endMs) an element at a timestamp,
+ * if any. While covered, the element's pose is owned by the movement — the
+ * item is NOT movable in stage-item-selected mode there (#293, option A).
+ */
+export function movementCoveringAtMs(
+  tracks: Track[],
+  elementId: string,
+  ms: number,
+): Cue | undefined {
+  const track = tracks.find((t) => t.kind === "movement" && t.subjectId === elementId);
+  return track?.cues.find(
+    (c) => c.kind === "movement" && ms >= c.startMs && ms < c.startMs + c.durationMs,
+  );
+}
+
+/**
+ * The last movement cue of an element that has ENDED at or before ms, if any.
+ * After it ends, its `to` pose is kept until the next movement — so moving the
+ * item there retargets this cue's `to` (#293, option C).
+ */
+export function lastMovementEndedAtMs(
+  tracks: Track[],
+  elementId: string,
+  ms: number,
+): Cue | undefined {
+  // inside a movement the pose is interpolated (owned by the covering cue):
+  // the kept-pose retarget rule does not apply there
+  if (movementCoveringAtMs(tracks, elementId, ms)) return undefined;
+  const track = tracks.find((t) => t.kind === "movement" && t.subjectId === elementId);
+  if (!track) return undefined;
+  const ended = track.cues
+    .filter((c) => c.kind === "movement" && ms >= c.startMs + c.durationMs)
+    .sort((a, b) => b.startMs - a.startMs);
+  return ended[0];
+}
+
 export function cuesAtTime(tracks: Track[], ms: number, subjectId?: string): Cue[] {
   return tracks
     .filter((t) => !subjectId || t.subjectId === subjectId)

@@ -12,6 +12,10 @@ export interface BlockingStageEditorProps {
   onSelect: (id: string | null) => void;
   /** stage items are movable/rotatable only in stage-item-selected mode (#293) */
   itemsMovable?: boolean;
+  /** elements covered by a movement at the playhead cannot be moved (#293, option A) */
+  blockedMoveIds?: ReadonlySet<string>;
+  /** intercept pose commits (drag/rotate/nudge) — e.g. to retarget a movement's `to` (#293, option C) */
+  onPoseCommit?: (id: string, next: StagePlanState) => void;
   /** apply a new plan state (undo stack + autosave) */
   onCommit: (next: StagePlanState) => void;
   /** live (uncommitted) position/orientation while dragging/transforming */
@@ -44,8 +48,13 @@ export function BlockingStageEditor(props: BlockingStageEditorProps) {
   const { state, selectedId } = props;
   const selected = selectedId ? findElement(state, selectedId) : undefined;
 
+  const commitPose = (id: string, next: StagePlanState) => {
+    if (props.onPoseCommit) props.onPoseCommit(id, next);
+    else props.onCommit(next);
+  };
+
   const handleMove = (id: string, xMm: number, yMm: number) => {
-    props.onCommit(moveElement(state, id, xMm, yMm, props.snapEnabled ? props.gridMm : 0));
+    commitPose(id, moveElement(state, id, xMm, yMm, props.snapEnabled ? props.gridMm : 0));
   };
 
   const handleTransformEnd = (
@@ -68,7 +77,7 @@ export function BlockingStageEditor(props: BlockingStageEditorProps) {
       yMm: patch.yMm ?? el?.yMm ?? 0,
       rotationDeg: patch.rotationDeg ?? el?.rotationDeg ?? 0,
     });
-    props.onCommit(next);
+    commitPose(id, next);
   };
 
   const handleKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
@@ -81,6 +90,9 @@ export function BlockingStageEditor(props: BlockingStageEditorProps) {
     }
     if ((props.itemsMovable ?? true) === false) return;
     if (!selected) return;
+    // an element covered by a movement at the playhead is owned by that
+    // movement: no arrow nudges there (#293, option A)
+    if (e.key.startsWith("Arrow") && props.blockedMoveIds?.has(selected.id)) return;
     const step = props.gridMm * (e.shiftKey ? 10 : 1);
     let next: StagePlanState | null = null;
     switch (e.key) {
@@ -132,7 +144,7 @@ export function BlockingStageEditor(props: BlockingStageEditorProps) {
         return;
     }
     e.preventDefault();
-    if (next) props.onCommit(next);
+    if (next) commitPose(selected.id, next);
   };
 
   return (
@@ -155,6 +167,7 @@ export function BlockingStageEditor(props: BlockingStageEditorProps) {
         selectedId={props.selectedId}
         onSelect={props.onSelect}
         itemsMovable={props.itemsMovable ?? true}
+        blockedMoveIds={props.blockedMoveIds}
         onMove={handleMove}
         onTransformEnd={handleTransformEnd}
         onLiveChange={props.onLiveChange}
