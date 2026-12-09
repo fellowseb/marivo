@@ -46,22 +46,23 @@ export function StatusBarView(props: StatusBarViewProps) {
     <div className={styles.bar} role="status">
       {modeLabel ? <span className={styles.mode}>{modeLabel}</span> : null}
       <span className={styles.saveState}>
+        <span
+          className={styles.status}
+          role="img"
+          aria-label={t(`statusBar.${statusKey}`)}
+          title={
+            saveState.saveError
+              ? t("statusBar.saveError", { message: saveState.saveError })
+              : t(`statusBar.${statusKey}`)
+          }
+        >
+          <Icon value={STATUS_ICON[statusKey]} size="small" mode="primary" />
+        </span>
         {saveState.lastSavedAt ? (
           <span className={styles.savedAt}>
             {t("statusBar.savedAt", { time: formatSaveTime(saveState.lastSavedAt) })}
           </span>
         ) : null}
-        <span
-          className={styles.status}
-          title={
-            saveState.saveError
-              ? t("statusBar.saveError", { message: saveState.saveError })
-              : undefined
-          }
-        >
-          <Icon value={STATUS_ICON[statusKey]} size="small" mode="primary" />
-          <span>{t(`statusBar.${statusKey}`)}</span>
-        </span>
       </span>
     </div>
   );

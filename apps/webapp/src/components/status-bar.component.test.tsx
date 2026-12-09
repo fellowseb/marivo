@@ -19,42 +19,43 @@ const withSaved = (over: Partial<StatusBarSaveState> = {}): StatusBarSaveState =
 describe("StatusBarView (#290)", () => {
   afterEach(() => cleanup());
 
-  it("always shows Last saved at … plus the All saved status with a check icon", () => {
+  it("always shows Last saved at … with the floppy+check icon on its left; no status text label", () => {
     render(<StatusBarView saveState={withSaved()} />);
     const bar = screen.getByRole("status");
     expect(bar.textContent).toContain(`Last saved at ${formatSaveTime(savedAt)}`);
-    expect(bar.textContent).toContain("All saved");
-    // greyscale status icon: the check (class contains the icon key)
-    expect(bar.querySelector('[class*="statusSaved"]')).toBeTruthy();
+    // icon-only status: floppy+check, exposed as aria-label, no visible text
+    const status = screen.getByRole("img", { name: "All saved" });
+    expect(status.querySelector('[class*="statusSaved"]')).toBeTruthy();
+    expect(bar.textContent).not.toContain("All saved");
     // no colored dot anymore
     expect(bar.querySelector('[class*="dot"]')).toBeNull();
+    // icon is LEFT of the Last saved time (inside the right-side saveState)
+    const saveState = bar.lastElementChild!;
+    expect(saveState.firstElementChild).toBe(status);
+    expect(saveState.lastElementChild!.textContent).toContain("Last saved at");
   });
 
-  it("shows Unsaved changes with a star icon when dirty", () => {
+  it("floppy+dot icon (aria-label Unsaved changes) when dirty; time still displayed", () => {
     render(<StatusBarView saveState={withSaved({ unsaved: true })} />);
     const bar = screen.getByRole("status");
-    expect(bar.textContent).toContain("Unsaved changes");
-    expect(bar.querySelector('[class*="statusUnsaved"]')).toBeTruthy();
-    // the last-saved time is still displayed
+    const status = screen.getByRole("img", { name: "Unsaved changes" });
+    expect(status.querySelector('[class*="statusUnsaved"]')).toBeTruthy();
     expect(bar.textContent).toContain("Last saved at");
   });
 
-  it("shows Saving with the rotating-circle icon while saving (takes precedence over unsaved)", () => {
+  it("floppy+spinner icon while saving (takes precedence over unsaved)", () => {
     render(<StatusBarView saveState={withSaved({ saving: true, unsaved: true })} />);
-    const bar = screen.getByRole("status");
-    expect(bar.textContent).toContain("Saving");
-    expect(bar.querySelector('[class*="statusSaving"]')).toBeTruthy();
-    expect(bar.textContent).not.toContain("Unsaved changes");
+    const status = screen.getByRole("img", { name: "Saving" });
+    expect(status.querySelector('[class*="statusSaving"]')).toBeTruthy();
+    expect(screen.queryByRole("img", { name: "Unsaved changes" })).toBeNull();
   });
 
-  it("shows Failed saving with a warning triangle on error (top precedence), message as tooltip", () => {
+  it("floppy+warning icon on error (top precedence), error message as tooltip", () => {
     render(
       <StatusBarView saveState={withSaved({ saving: true, saveError: "boom", unsaved: true })} />,
     );
-    const bar = screen.getByRole("status");
-    expect(bar.textContent).toContain("Failed saving");
-    expect(bar.querySelector('[class*="statusError"]')).toBeTruthy();
-    const status = bar.querySelector('[class*="status"]') as HTMLElement;
+    const status = screen.getByRole("img", { name: "Failed saving" });
+    expect(status.querySelector('[class*="statusError"]')).toBeTruthy();
     expect(status.title).toContain("boom");
   });
 
@@ -108,7 +109,7 @@ describe("StatusBar context wiring (#290)", () => {
     );
     const bar = screen.getByRole("status");
     expect(bar.textContent).toContain(`Last saved at ${formatSaveTime(newer)}`);
-    expect(bar.textContent).toContain("All saved");
+    expect(screen.getByRole("img", { name: "All saved" })).toBeTruthy();
   });
 
   it("unregistering one tab keeps the other tab's state (no reset when switching tabs)", () => {
@@ -126,7 +127,7 @@ describe("StatusBar context wiring (#290)", () => {
         <StatusBar />
       </StatusBarProvider>,
     );
-    expect(screen.getByRole("status").textContent).toContain("Unsaved changes");
+    expect(screen.getByRole("img", { name: "Unsaved changes" })).toBeTruthy();
     // switch tab: blocking unmounts, script stays — still unsaved, still saved-at
     rerender(
       <StatusBarProvider>
@@ -134,8 +135,7 @@ describe("StatusBar context wiring (#290)", () => {
         <StatusBar />
       </StatusBarProvider>,
     );
-    const bar = screen.getByRole("status");
-    expect(bar.textContent).toContain("Unsaved changes");
-    expect(bar.textContent).toContain("Last saved at");
+    expect(screen.getByRole("img", { name: "Unsaved changes" })).toBeTruthy();
+    expect(screen.getByRole("status").textContent).toContain("Last saved at");
   });
 });
