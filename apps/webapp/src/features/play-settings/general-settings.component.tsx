@@ -27,7 +27,7 @@ function GeneralSettings() {
       <div className={styles.container}>
         <div className={styles.line}>
           <label>{t("general.playTitle")}</label>
-          <input type="text" value={playDetails.dataOrThrow().details.title} size={40} />
+          <input type="text" value={playDetails.dataOrThrow().details.title} size={40} readOnly />
         </div>
         <div className={styles.line}>
           <label>{t("general.creationDate")}</label>
