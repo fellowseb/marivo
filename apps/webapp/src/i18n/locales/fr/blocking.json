@@ -184,5 +184,11 @@
   },
   "scriptView": {
     "label": "Script"
+  },
+  "modes": {
+    "default": "Par défaut",
+    "stage-item-selected": "Élément de scène sélectionné",
+    "movement-cue-selected": "Cue de mouvement sélectionnée",
+    "playback": "Lecture"
   }
 }

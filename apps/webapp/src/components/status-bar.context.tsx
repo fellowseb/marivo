@@ -75,6 +75,11 @@ export function StatusBarProvider(props: PropsWithChildren) {
   return <StatusBarContext.Provider value={value}>{props.children}</StatusBarContext.Provider>;
 }
 
+/** Like useStatusBar but returns null outside a provider (tests, non-play pages). */
+export function useOptionalStatusBar(): StatusBarContextValue | null {
+  return useContext(StatusBarContext);
+}
+
 /** Must be called under a StatusBarProvider. */
 export function useStatusBar(): StatusBarContextValue {
   const ctx = useContext(StatusBarContext);

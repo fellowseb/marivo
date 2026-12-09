@@ -184,5 +184,11 @@
   },
   "scriptView": {
     "label": "Script"
+  },
+  "modes": {
+    "default": "Default",
+    "stage-item-selected": "Stage item selected",
+    "movement-cue-selected": "Movement cue selected",
+    "playback": "Playback"
   }
 }

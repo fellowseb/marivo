@@ -92,6 +92,8 @@ export interface StageCanvasProps {
   gridMm: number;
   /** edit mode: drag & drop, selection, transformer */
   editable: boolean;
+  /** items are draggable only in stage-item-selected mode (#293) */
+  itemsMovable?: boolean;
   selectedId: string | null;
   onSelect: (id: string | null) => void;
   onMove: (id: string, xMm: number, yMm: number) => void;
@@ -209,6 +211,7 @@ export function BlockingStageCanvas(props: StageCanvasProps) {
   }, []);
 
   const { state, editable, selectedId } = props;
+  const itemsMovable = props.itemsMovable ?? true;
   // movement-cue edit mode: a movement cue is selected — only its from/to
   // ghosts are selectable, movable AND rotatable
   const editMode = Boolean(props.focusMovementCue) && editable;
@@ -416,7 +419,7 @@ export function BlockingStageCanvas(props: StageCanvasProps) {
       offsetY: 0,
       rotation: pose?.rotationDeg ?? el.rotationDeg ?? 0,
       // in movement-cue edit mode, regular elements are not movable
-      draggable: editable && !el.locked && !editMode,
+      draggable: editable && itemsMovable && !el.locked && !editMode,
       // alpha + greyscale on every object except the focused cue's element
       opacity: dimmed ? 0.35 : 1,
       filters: dimmed ? [Konva.Filters.Grayscale] : undefined,

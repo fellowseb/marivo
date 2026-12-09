@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { SHORTCUT_ACTIONS, eventMatchesBinding, type ShortcutAction } from "@marivo/utils";
 import { useScriptContext } from "../script/script.context";
 import { useShortcuts } from "../shortcuts/shortcuts.context";
@@ -16,7 +17,11 @@ import BlockingPlaybackPanel from "./blocking-playback-panel.component";
 import BlockingStageDirectionsPanel from "./blocking-stage-directions-panel.component";
 import BlockingViewerPanel from "./blocking-viewer-panel.component";
 import BlockingCuesPanel from "./blocking-cues-panel.component";
-import { useRegisterStatusBarSaveState } from "../../components/status-bar.context";
+import {
+  useOptionalStatusBar,
+  useRegisterStatusBarSaveState,
+} from "../../components/status-bar.context";
+import { deriveBlockingMode, itemsMovableIn, selectionAllowedIn } from "./blocking-mode.lib";
 import Script from "../script/script.component";
 import BlockingNavigatePanel from "./blocking-navigate-panel.component";
 import { SidePanels } from "../../components/side-panels.component";
@@ -233,6 +238,14 @@ function BlockingTab() {
   const tracks = useMemo(() => [...lineTracks, ...movementTracks], [lineTracks, movementTracks]);
   // the cue currently selected on the timeline (shown in the Cues panel)
   const [selectedCueId, setSelectedCueId] = useState<string | null>(null);
+  const selectedCue = tracks.flatMap((tr) => tr.cues).find((c) => c.id === selectedCueId);
+  // mode state machine (#293): derived, never stored — playback > movement
+  // cue selected > stage item selected > default
+  const mode = deriveBlockingMode({
+    playing,
+    selectedCueKind: selectedCue?.kind ?? null,
+    selectedItemId: stage.selectedId,
+  });
   // report this page's save state to the status bar (#290)
   useRegisterStatusBarSaveState("blocking", {
     saving: stage.saving,
@@ -240,6 +253,42 @@ function BlockingTab() {
     lastSavedAt: stage.lastSavedAt,
     unsaved: stage.unsaved,
   });
+  // back to default mode: stop playback, clear both selections (#293)
+  const resetToDefault = useCallback(() => {
+    setPlaying(false);
+    setSelectedCueId(null);
+    stage.setSelectedId(null);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  // show the current mode on the left of the status bar (#293)
+  const { t } = useTranslation("blocking");
+  const statusBar = useOptionalStatusBar();
+  useEffect(() => {
+    statusBar?.setModeLabel(t(`modes.${mode}`));
+    return () => statusBar?.setModeLabel(null);
+  }, [statusBar, mode, t]);
+  // ESC anywhere goes back to default mode (#293)
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      if (isShortcutSuppressedTarget(e.target)) return;
+      resetToDefault();
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [resetToDefault]);
+  // selection wrappers enforcing the mode rules (#293): no selection during
+  // playback; selecting a stage item clears the cue (last selection wins);
+  // selecting a cue while an item is selected switches to cue mode
+  const handleSelectStageItem = (id: string | null) => {
+    if (!selectionAllowedIn(mode)) return;
+    stage.setSelectedId(id);
+    if (id) setSelectedCueId(null);
+  };
+  const handleSelectCue = (id: string | null) => {
+    if (!selectionAllowedIn(mode)) return;
+    setSelectedCueId(id);
+  };
   // live (uncommitted) position/orientation of the element being dragged or
   // transformed on the 2D view — shown in the stage directions Details panel
   const [livePatch, setLivePatch] = useState<{
@@ -559,13 +608,17 @@ function BlockingTab() {
         readProgress != null ? currentReadWordIndex(currentLineText, readProgress) : null,
       );
     }
+    // play → playback mode (selections locked); pause → default mode (#293)
+    setSelectedCueId(null);
+    stage.setSelectedId(null);
     setPlaying((prev) => !prev);
   };
   const handleStop = () => {
+    // stop → default mode, playhead back to 0 (#293)
     setPlaying(false);
     setPlayheadMs(0);
-    // leave movement-cue edit mode: drop ghosts/trajectory, refresh the 2D
     setSelectedCueId(null);
+    stage.setSelectedId(null);
   };
   // Previous/Next line (#269): prev = current line's start, unless already at
   // a line start -> the one before; next = first line start after the playhead.
@@ -703,6 +756,7 @@ function BlockingTab() {
     bypass: boolean,
     pin: boolean,
   ) => {
+    if (playing) return; // no cue edits during playback (#293)
     if (!stage.state) return;
     const track = findCueTrack(cueId);
     if (!track) return;
@@ -747,6 +801,7 @@ function BlockingTab() {
   // the character's current audio-line end when there is one, otherwise at
   // min(next movement of this element, playhead + 10s).
   const handleAddMovement = (elementId: string) => {
+    if (playing) return; // no cue creation during playback (#293)
     if (!stage.state) return;
     const el = findElement(stage.state, elementId);
     if (!el) return;
@@ -784,6 +839,7 @@ function BlockingTab() {
   // movement cue spanning exactly [startMs, endMs] (already grid-snapped by
   // the canvas), from the element's pose at startMs
   const handleAddMovementCueRange = (elementId: string, startMs: number, endMs: number) => {
+    if (playing) return; // no cue creation during playback (#293)
     if (!stage.state) return;
     const el = findElement(stage.state, elementId);
     if (!el) return;
@@ -811,6 +867,7 @@ function BlockingTab() {
     range: { startMs?: number; endMs?: number },
     pin: boolean = pinFollowers,
   ) => {
+    if (playing) return; // no cue edits during playback (#293)
     if (!stage.state) return;
     const track = findCueTrack(cueId);
     if (!track) return;
@@ -847,6 +904,7 @@ function BlockingTab() {
 
   // delete the selected cue (#249)
   const handleDeleteCue = (cueId: string) => {
+    if (playing) return; // no cue deletion during playback (#293)
     if (!stage.state) return;
     stage.commit(removeCue(stage.state, cueId));
     setSelectedCueId(null);
@@ -868,18 +926,7 @@ function BlockingTab() {
     stage.commit(next);
   };
 
-  // Escape exits movement-cue edit mode (#249)
-  useEffect(() => {
-    if (!selectedCueId) return;
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setSelectedCueId(null);
-    };
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
-  }, [selectedCueId]);
-
   // the selected movement cue drives the stage ghosts/dimming/trajectory (#249)
-  const selectedCue = tracks.flatMap((tr) => tr.cues).find((c) => c.id === selectedCueId);
   const focusMovementCue =
     selectedCue?.kind === "movement" && selectedCue.data
       ? (selectedCue.data as unknown as MovementCueData)
@@ -979,7 +1026,7 @@ function BlockingTab() {
             tracks={tracks}
             playheadMs={playheadMs}
             selectedCueId={selectedCueId}
-            onSelectCue={setSelectedCueId}
+            onSelectCue={handleSelectCue}
             onCueResize={handleCueResize}
             onSeek={handleSeek}
             onScrub={handleScrub}
@@ -1023,7 +1070,8 @@ function BlockingTab() {
                   <BlockingStageEditor
                     state={stage.state}
                     selectedId={stage.selectedId}
-                    onSelect={stage.setSelectedId}
+                    onSelect={handleSelectStageItem}
+                    itemsMovable={itemsMovableIn(mode)}
                     onCommit={handleCommit}
                     onLiveChange={(id, patch) => setLivePatch({ id, ...patch })}
                     snapEnabled={stage.snapEnabled}
@@ -1092,7 +1140,7 @@ function BlockingTab() {
                       state={stage.state}
                       characters={scriptCharacters}
                       selectedId={stage.selectedId}
-                      onSelect={stage.setSelectedId}
+                      onSelect={handleSelectStageItem}
                       onAddCharacter={handleAddCharacter}
                       onCreateProp={handleCreateProp}
                       onDeleteSelected={handleDeleteSelected}
@@ -1129,7 +1177,8 @@ function BlockingTab() {
                 gridMs={gridMs}
                 stageElements={onStageElements}
                 selectedCueId={selectedCueId}
-                onSelectCue={setSelectedCueId}
+                onSelectCue={handleSelectCue}
+                disabled={mode === "playback"}
                 onAddMovement={handleAddMovement}
                 onCueRangeChange={handleCueRangeChange}
                 onDeleteCue={handleDeleteCue}

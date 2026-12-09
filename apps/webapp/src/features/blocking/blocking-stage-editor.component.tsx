@@ -10,6 +10,8 @@ export interface BlockingStageEditorProps {
   state: StagePlanState;
   selectedId: string | null;
   onSelect: (id: string | null) => void;
+  /** stage items are movable/rotatable only in stage-item-selected mode (#293) */
+  itemsMovable?: boolean;
   /** apply a new plan state (undo stack + autosave) */
   onCommit: (next: StagePlanState) => void;
   /** live (uncommitted) position/orientation while dragging/transforming */
@@ -77,6 +79,7 @@ export function BlockingStageEditor(props: BlockingStageEditorProps) {
     if (props.focusMovementCue) {
       return;
     }
+    if ((props.itemsMovable ?? true) === false) return;
     if (!selected) return;
     const step = props.gridMm * (e.shiftKey ? 10 : 1);
     let next: StagePlanState | null = null;
@@ -151,6 +154,7 @@ export function BlockingStageEditor(props: BlockingStageEditorProps) {
         gridMm={props.gridMm}
         selectedId={props.selectedId}
         onSelect={props.onSelect}
+        itemsMovable={props.itemsMovable ?? true}
         onMove={handleMove}
         onTransformEnd={handleTransformEnd}
         onLiveChange={props.onLiveChange}
