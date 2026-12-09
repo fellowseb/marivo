@@ -75,6 +75,8 @@ function rowToModel(row: CollectionStagePlanRow): CollectionStagePlan {
     createdBy: row.created_by,
     lastModifiedDate: row.last_modified_date,
     createdDate: row.created_date,
+    // derived, so the get output matches the list summary shape (#307)
+    ...summarizePlanState(parsedState.data),
   };
 }
 

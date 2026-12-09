@@ -9,7 +9,9 @@ import { StagePlanRepository } from "./stage-plan.repository.ts";
 import {
   CreateStageLibraryPlanUseCase,
   DeleteStageLibraryPlanUseCase,
+  GetStageLibraryPlanOutputSchema,
   GetStageLibraryPlanUseCase,
+  ListStageLibraryPlansOutputSchema,
   ListStageLibraryPlansUseCase,
   UpdateStageLibraryPlanUseCase,
 } from "./collection-stage-plan.use-cases.ts";
@@ -152,6 +154,15 @@ describe("collection stage library (real Postgres)", () => {
 
     const got = await maint.get.execute({ id: plan.id });
     expect(got.dataOrThrow().state.plan.dimensionsMm).toEqual({ width: 12000, height: 8000 });
+
+    // regression (#307): the tRPC `.output()` schemas must accept what the use
+    // cases return — the get output extends the summary (derived dims included),
+    // otherwise the endpoint 500s on output validation
+    expect(() => ListStageLibraryPlansOutputSchema.parse(list.dataOrThrow())).not.toThrow();
+    expect(() => GetStageLibraryPlanOutputSchema.parse(got.dataOrThrow())).not.toThrow();
+    expect(got.dataOrThrow().widthMm).toBe(12000);
+    expect(got.dataOrThrow().heightMm).toBe(8000);
+    expect(got.dataOrThrow().seatCount).toBe(0);
 
     // archive hides it from the default list
     const del = await maint.delete.execute({ id: created2.dataOrThrow().id });

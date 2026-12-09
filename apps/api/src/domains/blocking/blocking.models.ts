@@ -245,13 +245,12 @@ export interface CollectionStagePlan extends CollectionStagePlanMeta {
   createdBy: number | null;
   lastModifiedDate: Date;
   createdDate: Date;
-}
-
-export type CollectionStagePlanSummary = Omit<CollectionStagePlan, "state"> & {
   /** derived from state.plan (#307): stage width in mm */
   widthMm: number;
   /** derived from state.plan (#307): stage depth in mm */
   heightMm: number;
   /** derived from state.plan (#307): count of `seat` background elements */
   seatCount: number;
-};
+}
+
+export type CollectionStagePlanSummary = Omit<CollectionStagePlan, "state">;

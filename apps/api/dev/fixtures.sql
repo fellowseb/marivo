@@ -381,3 +381,57 @@ BEGIN
       VALUES (gen_random_uuid()::varchar, r.title, r.author, r.lang, r.roles, r.male, r.female, r.genre, r.period, r.synopsis, sid);
   END LOOP;
 END $$;
+
+-- Stage floorplan library seeds (#230, picker #307): built-in generic
+-- layouts plus a couple of real venues. `state` matches StagePlanStateSchema
+-- (integer mm, origin = top-left, y down). Walls are 200 mm thick rects
+-- around the perimeter; venues also get a small seat grid.
+INSERT INTO collection_stage_plans (name, state, is_generic, layout_type, theatre_name, city, country)
+SELECT v.name,
+       jsonb_build_object(
+         'schemaVersion', 1,
+         'plan', jsonb_build_object(
+           'collectionStagePlanId', null,
+           'name', v.name,
+           'dimensionsMm', jsonb_build_object('width', v.w, 'height', v.h),
+           'background', jsonb_build_object(
+             'locked', true,
+             'elements', jsonb_build_array(
+               jsonb_build_object('id', 'wall-north', 'semantics', jsonb_build_object('type', 'wall'),
+                 'geometry', jsonb_build_object('kind', 'rect', 'xMm', 0, 'yMm', 0, 'widthMm', v.w, 'heightMm', 200)),
+               jsonb_build_object('id', 'wall-south', 'semantics', jsonb_build_object('type', 'wall'),
+                 'geometry', jsonb_build_object('kind', 'rect', 'xMm', 0, 'yMm', v.h - 200, 'widthMm', v.w, 'heightMm', 200)),
+               jsonb_build_object('id', 'wall-west', 'semantics', jsonb_build_object('type', 'wall'),
+                 'geometry', jsonb_build_object('kind', 'rect', 'xMm', 0, 'yMm', 0, 'widthMm', 200, 'heightMm', v.h)),
+               jsonb_build_object('id', 'wall-east', 'semantics', jsonb_build_object('type', 'wall'),
+                 'geometry', jsonb_build_object('kind', 'rect', 'xMm', v.w - 200, 'yMm', 0, 'widthMm', 200, 'heightMm', v.h))
+             ) || COALESCE(s.seats, '[]'::jsonb)
+           )
+         ),
+         'elements', '[]'::jsonb
+       ),
+       v.is_generic, v.layout_type, v.theatre_name, v.city, v.country
+FROM (
+  VALUES
+    ('Proscenium 12 x 8 m', 12000, 8000, true, 'proscenium', null, null, null),
+    ('Thrust 10 x 8 m',     10000, 8000, true, 'thrust',      null, null, null),
+    ('Arena 9 x 9 m',        9000, 9000, true, 'arena',       null, null, null),
+    ('Black box 8 x 6 m',    8000, 6000, true, 'blackbox',    null, null, null),
+    ('Traverse 14 x 6 m',   14000, 6000, true, 'traverse',    null, null, null),
+    ('Cartoucherie 16 x 9 m', 16000, 9000, false, null, 'Théâtre du Soleil', 'Paris', 'France'),
+    ('Rond-Point 12 x 7 m',   12000, 7000, false, null, 'Théâtre du Rond-Point', 'Paris', 'France')
+) AS v(name, w, h, is_generic, layout_type, theatre_name, city, country)
+LEFT JOIN LATERAL (
+  SELECT jsonb_agg(
+           jsonb_build_object(
+             'id', 'seat-' || r.r || '-' || c.c,
+             'semantics', jsonb_build_object('type', 'seat', 'row', chr(64 + r.r)),
+             'geometry', jsonb_build_object('kind', 'rect',
+               'xMm', (v.w - 8 * 900) / 2 + (c.c - 1) * 900 + 225,
+               'yMm', v.h - 3000 + (r.r - 1) * 700,
+               'widthMm', 450, 'heightMm', 450)
+           ) ORDER BY r.r, c.c
+         ) AS seats
+  FROM generate_series(1, 3) AS r(r)
+  CROSS JOIN generate_series(1, 8) AS c(c)
+) AS s ON (NOT v.is_generic);
