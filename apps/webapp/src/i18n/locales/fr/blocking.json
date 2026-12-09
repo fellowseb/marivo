@@ -175,7 +175,8 @@
     "closePanel": "Fermer le panneau",
     "navigate": "Naviguer",
     "collapsePanel": "Réduire le panneau",
-    "expandPanel": "Déplier le panneau"
+    "expandPanel": "Déplier le panneau",
+    "changeFloorplan": "Changer de plan…"
   },
   "navigate": {
     "outline": "Plan"
@@ -189,5 +190,43 @@
     "movement-cue-selected": "Cue de mouvement sélectionnée",
     "playback": "Lecture",
     "escHint": "(Échap pour quitter)"
+  },
+  "floorplanLibrary": {
+    "title": "Bibliothèque de plans de scène",
+    "filter": "Filtrer…",
+    "kind": "Type",
+    "kinds": {
+      "all": "Tous",
+      "generic": "Configurations intégrées",
+      "venues": "Lieux réels"
+    },
+    "country": "Pays",
+    "seats": "Sièges",
+    "seatMin": "{{n}}+ sièges",
+    "seatCount": "{{count}} sièges",
+    "size": "Taille de scène",
+    "sizes": {
+      "any": "Toutes tailles",
+      "small": "Petite (< 8 m)",
+      "medium": "Moyenne (8–15 m)",
+      "large": "Grande (> 15 m)"
+    },
+    "any": "Tous",
+    "dims": "{{w}} × {{h}} m",
+    "current": "actuel",
+    "use": "Utiliser ce plan",
+    "cancel": "Annuler",
+    "empty": "Aucun plan ne correspond aux filtres",
+    "selectHint": "Sélectionnez un plan pour le prévisualiser",
+    "previewLabel": "Aperçu du plan",
+    "readOnlyHint": "Lecture seule : il faut les droits d'écriture pour changer de plan",
+    "layoutTypes": {
+      "proscenium": "Proscénium",
+      "thrust": "Théâtre en avant-scène",
+      "arena": "Arène",
+      "blackbox": "Boîte noire",
+      "traverse": "Traverse",
+      "generic": "Générique"
+    }
   }
 }

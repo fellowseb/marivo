@@ -175,7 +175,8 @@
     "closePanel": "Close panel",
     "navigate": "Navigate",
     "collapsePanel": "Collapse panel",
-    "expandPanel": "Expand panel"
+    "expandPanel": "Expand panel",
+    "changeFloorplan": "Change floorplan…"
   },
   "navigate": {
     "outline": "Outline"
@@ -189,5 +190,43 @@
     "movement-cue-selected": "Movement cue selected",
     "playback": "Playback",
     "escHint": "(ESC to exit)"
+  },
+  "floorplanLibrary": {
+    "title": "Stage floorplan library",
+    "filter": "Filter…",
+    "kind": "Kind",
+    "kinds": {
+      "all": "All",
+      "generic": "Built-in layouts",
+      "venues": "Real venues"
+    },
+    "country": "Country",
+    "seats": "Seats",
+    "seatMin": "{{n}}+ seats",
+    "seatCount": "{{count}} seats",
+    "size": "Stage size",
+    "sizes": {
+      "any": "Any size",
+      "small": "Small (< 8 m)",
+      "medium": "Medium (8–15 m)",
+      "large": "Large (> 15 m)"
+    },
+    "any": "Any",
+    "dims": "{{w}} × {{h}} m",
+    "current": "current",
+    "use": "Use this floorplan",
+    "cancel": "Cancel",
+    "empty": "No floorplan matches the filters",
+    "selectHint": "Select a floorplan to preview it",
+    "previewLabel": "Floorplan preview",
+    "readOnlyHint": "Read-only: you need write access to change the floorplan",
+    "layoutTypes": {
+      "proscenium": "Proscenium",
+      "thrust": "Thrust",
+      "arena": "Arena",
+      "blackbox": "Black box",
+      "traverse": "Traverse",
+      "generic": "Generic"
+    }
   }
 }

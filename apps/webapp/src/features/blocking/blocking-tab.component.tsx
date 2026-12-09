@@ -16,6 +16,8 @@ import BlockingStageViewer from "./blocking-stage-viewer.component";
 import BlockingPlaybackPanel from "./blocking-playback-panel.component";
 import BlockingStageDirectionsPanel from "./blocking-stage-directions-panel.component";
 import BlockingViewerPanel from "./blocking-viewer-panel.component";
+import StageLibraryDialog from "./blocking-stage-library-dialog.component";
+import { buildStateWithLibraryPlan } from "./blocking-floorplan.lib";
 import BlockingCuesPanel from "./blocking-cues-panel.component";
 import {
   useOptionalStatusBar,
@@ -172,6 +174,17 @@ function BlockingTab() {
   );
 
   const stage = useStagePlan(playUri, scriptCharacters, canWriteStage);
+  // stage floorplan library dialog (#307)
+  const [libraryOpen, setLibraryOpen] = useState(false);
+  const applyLibraryPlan = useCallback(
+    (plan: { id: number; state: StagePlanState }) => {
+      if (!stage.state) return;
+      const swap = buildStateWithLibraryPlan(stage.state, plan.state, plan.id);
+      stage.commit(swap.state);
+      setLibraryOpen(false);
+    },
+    [stage],
+  );
   const modifiers = useBlockingModifiers();
   // live range of the cue currently dragged on the canvas (mirrored in the
   // Cues panel while dragging)
@@ -1190,6 +1203,7 @@ function BlockingTab() {
               <BlockingViewerPanel
                 snapEnabled={stage.snapEnabled}
                 onToggleSnap={stage.toggleSnap}
+                onOpenFloorplanLibrary={canWriteStage ? () => setLibraryOpen(true) : undefined}
                 onClose={() => setShowViewerPanel(false)}
               />
             ),
@@ -1246,6 +1260,14 @@ function BlockingTab() {
           },
         ]}
       />
+      {libraryOpen && stage.state ? (
+        <StageLibraryDialog
+          currentPlanId={stage.state.plan.collectionStagePlanId ?? null}
+          canWrite={canWriteStage}
+          onClose={() => setLibraryOpen(false)}
+          onApply={applyLibraryPlan}
+        />
+      ) : null}
     </div>
   );
 }

@@ -1,11 +1,14 @@
 import { type Ref } from "react";
 import { useTranslation } from "react-i18next";
+import Button from "../../components/button.component";
 import Panel from "../../components/panel.component";
 import { ToggleButton } from "../../components/toggle-button.component";
 
 interface BlockingViewerPanelProps {
   snapEnabled: boolean;
   onToggleSnap: () => void;
+  /** opens the stage floorplan library dialog (#307); hidden when not provided */
+  onOpenFloorplanLibrary?: () => void;
   onClose?: () => void;
   /** docked mode: collapsed state + toggle (cross collapses instead of closing) */
   collapsed?: boolean;
@@ -36,6 +39,15 @@ export function BlockingViewerPanel(props: BlockingViewerPanelProps) {
           if (v !== props.snapEnabled) props.onToggleSnap();
         }}
       />
+      {props.onOpenFloorplanLibrary ? (
+        <Button
+          icon="layoutRight"
+          size="small"
+          ariaLabel={t("panels.changeFloorplan")}
+          title={t("panels.changeFloorplan")}
+          onClick={props.onOpenFloorplanLibrary}
+        />
+      ) : null}
     </Panel>
   );
 }

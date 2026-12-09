@@ -35,6 +35,10 @@ const summarySchema = z.object({
   createdBy: z.number().nullable(),
   lastModifiedDate: z.date(),
   createdDate: z.date(),
+  // derived from state (#307): for filtering by stage size / seats
+  widthMm: z.number().int().nonnegative(),
+  heightMm: z.number().int().nonnegative(),
+  seatCount: z.number().int().nonnegative(),
 });
 
 export const ListStageLibraryPlansOutputSchema = z.object({

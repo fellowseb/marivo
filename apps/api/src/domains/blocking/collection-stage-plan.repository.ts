@@ -9,6 +9,7 @@ import {
   type CollectionStagePlanSummary,
   type StagePlanState,
 } from "./blocking.models.ts";
+import { summarizePlanState } from "./collection-stage-plan.lib.ts";
 
 export class CollectionStagePlanNotFound extends AppError {
   constructor(id: number) {
@@ -78,6 +79,12 @@ function rowToModel(row: CollectionStagePlanRow): CollectionStagePlan {
 }
 
 function rowToSummary(row: CollectionStagePlanRow): CollectionStagePlanSummary {
+  // the list query selects `state` too, so dimensions/seat count are derived
+  // here without an extra round-trip (#307)
+  const parsedState = StagePlanStateSchema.safeParse(parseJsonb(row.state));
+  const dims = parsedState.success
+    ? summarizePlanState(parsedState.data)
+    : { widthMm: 0, heightMm: 0, seatCount: 0 };
   return {
     id: row.id,
     name: row.name,
@@ -91,6 +98,7 @@ function rowToSummary(row: CollectionStagePlanRow): CollectionStagePlanSummary {
     createdBy: row.created_by,
     lastModifiedDate: row.last_modified_date,
     createdDate: row.created_date,
+    ...dims,
   };
 }
 
