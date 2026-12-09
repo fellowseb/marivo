@@ -2,6 +2,8 @@ import { describe, it, expect, vi, afterEach } from "vitest";
 import { DEFAULT_SHORTCUTS } from "@marivo/utils";
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import BlockingTab from "./blocking-tab.component";
+import { StatusBarProvider } from "../../components/status-bar.context";
+import StatusBar from "../../components/status-bar.component";
 
 const lineContents = new Map([
   [
@@ -266,5 +268,24 @@ describe("BlockingTab mode state machine (#293)", () => {
     selectItem(utils, "el-2");
     expect(stageSpies.setSelectedId).toHaveBeenCalledWith("el-2");
     expect(latestEditorProps().itemsMovable).toBe(true);
+  });
+});
+
+describe("status bar mode item wiring (#298)", () => {
+  afterEach(() => cleanup());
+
+  it("renders under a StatusBarProvider without an update loop; the bar shows the mode item", () => {
+    // with the effect depending on the whole context value, this render
+    // loops ("Maximum update depth exceeded"); the stable setter dep fixes it
+    stageState.selectedId = null;
+    render(
+      <StatusBarProvider>
+        <BlockingTab />
+        <StatusBar />
+      </StatusBarProvider>,
+    );
+    const bar = screen.getByRole("status");
+    expect(bar.textContent).toContain("Default");
+    expect(bar.querySelector('[class*="command"]')).toBeTruthy();
   });
 });

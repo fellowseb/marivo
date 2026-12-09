@@ -274,15 +274,19 @@ function BlockingTab() {
   // show the current mode in the status bar, on the right next to the save
   // status; in a non-default mode append "(ESC to exit)" (#293)
   const { t } = useTranslation("blocking");
-  const statusBar = useOptionalStatusBar();
+  // depend on the stable setter, NOT the context value: the value object
+  // changes identity on every setModeItem call (fresh item object), which
+  // would re-run this effect in an infinite update loop (#298)
+  const setModeItem = useOptionalStatusBar()?.setModeItem;
   useEffect(() => {
-    statusBar?.setModeItem({
+    if (!setModeItem) return;
+    setModeItem({
       icon: "command",
       label: t(`modes.${mode}`),
       hint: mode === "default" ? undefined : t("modes.escHint"),
     });
-    return () => statusBar?.setModeItem(null);
-  }, [statusBar, mode, t]);
+    return () => setModeItem(null);
+  }, [setModeItem, mode, t]);
   // ESC anywhere goes back to default mode (#293)
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
