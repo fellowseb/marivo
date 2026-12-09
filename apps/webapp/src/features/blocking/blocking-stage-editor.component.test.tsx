@@ -170,8 +170,8 @@ describe("movement cue focus on the stage (#249)", () => {
     // ghosts are all black
     const rects = konvaNodes.filter((n) => n.name === "Rect" && n.props.fill === "#000000");
     expect(rects.length).toBeGreaterThanOrEqual(2); // the two ghost bodies
-    // ESC hint in the top right of the viewer
-    expect(screen.getByText("Hit ESC to exit movement cue mode")).toBeTruthy();
+    // the ESC hint is NOT in the viewer anymore — it lives in the status bar (#293)
+    expect(screen.queryByText("Hit ESC to exit movement cue mode")).toBeNull();
   });
 
   it("in edit mode a ghost is rotatable: transform-end commits the endpoint pose incl. rotation, and ghost clicks don't select elements (#249)", () => {

@@ -177,9 +177,6 @@ export function BlockingStageEditor(props: BlockingStageEditorProps) {
         speakingElementIds={props.speakingElementIds}
         onGhostMove={props.onGhostMove}
       />
-      {props.focusMovementCue ? (
-        <div className={styles.escHint}>{t("stage.escMovementMode")}</div>
-      ) : null}
       {/* visually-hidden textual representation: Tab-accessible element list */}
       <ul className={styles.srOnly} aria-label={t("stage.elementsList")}>
         {state.elements.length === 0 ? <li>{t("stage.emptyList")}</li> : null}

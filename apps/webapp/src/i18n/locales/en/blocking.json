@@ -31,7 +31,6 @@
   "stage": {
     "label": "Stage",
     "title": "Stage viewer",
-    "escMovementMode": "Hit ESC to exit movement cue mode",
     "addToStage": "Add to stage",
     "removeFromStage": "Remove from stage",
     "moveUp": "Move up (on top)",
@@ -190,6 +189,7 @@
     "default": "Default",
     "stage-item-selected": "Stage item selected",
     "movement-cue-selected": "Movement cue selected",
-    "playback": "Playback"
+    "playback": "Playback",
+    "escHint": "(ESC to exit)"
   }
 }

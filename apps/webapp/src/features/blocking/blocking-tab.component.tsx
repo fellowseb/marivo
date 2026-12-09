@@ -271,12 +271,17 @@ function BlockingTab() {
     stage.setSelectedId(null);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
-  // show the current mode on the left of the status bar (#293)
+  // show the current mode in the status bar, on the right next to the save
+  // status; in a non-default mode append "(ESC to exit)" (#293)
   const { t } = useTranslation("blocking");
   const statusBar = useOptionalStatusBar();
   useEffect(() => {
-    statusBar?.setModeLabel(t(`modes.${mode}`));
-    return () => statusBar?.setModeLabel(null);
+    statusBar?.setModeItem({
+      icon: "command",
+      label: t(`modes.${mode}`),
+      hint: mode === "default" ? undefined : t("modes.escHint"),
+    });
+    return () => statusBar?.setModeItem(null);
   }, [statusBar, mode, t]);
   // ESC anywhere goes back to default mode (#293)
   useEffect(() => {

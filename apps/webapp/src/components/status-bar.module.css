@@ -26,12 +26,20 @@
   font-size: 0.75em;
 }
 
+/* right-side stack: mode item just left of the save status */
+.right {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  margin-left: auto;
+}
+
 .saveState {
   display: flex;
   align-items: center;
   gap: 4px;
   min-width: 0;
-  margin-left: auto;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -49,9 +57,4 @@
   flex: none;
   display: inline-flex;
   align-items: center;
-}
-
-.mode {
-  flex: none;
-  font-weight: 500;
 }

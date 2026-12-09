@@ -31,7 +31,6 @@
   "stage": {
     "label": "Scène",
     "title": "Visualiseur de scène",
-    "escMovementMode": "Échap pour quitter le mode édition de mouvement",
     "addToStage": "Ajouter à la scène",
     "removeFromStage": "Retirer de la scène",
     "moveUp": "Monter (au-dessus)",
@@ -190,6 +189,7 @@
     "default": "Par défaut",
     "stage-item-selected": "Élément de scène sélectionné",
     "movement-cue-selected": "Cue de mouvement sélectionnée",
-    "playback": "Lecture"
+    "playback": "Lecture",
+    "escHint": "(Échap pour quitter)"
   }
 }

@@ -20,6 +20,7 @@ const ICON_CLASSES = {
   statusSaving: iconsStyles.statusSaving,
   statusError: iconsStyles.statusError,
   clear: iconsStyles.clear,
+  command: iconsStyles.command,
   close: iconsStyles.close,
   decline: iconsStyles.decline,
   delete: iconsStyles.delete,
