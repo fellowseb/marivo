@@ -1077,7 +1077,6 @@ function BlockingTab() {
         <div className={styles.timelineSection}>
           {stage.loading ? (
             <div className={styles.timelineSkeleton} role="status" aria-label={t("common:loading")}>
-              <Skeleton variant="block" className={styles.skeletonRuler} />
               {[0, 1, 2, 3].map((i) => (
                 <div key={i} className={styles.skeletonRow}>
                   <Skeleton variant="block" className={styles.skeletonLabel} />

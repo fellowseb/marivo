@@ -310,10 +310,11 @@ describe("Blocking page loading states (#300)", () => {
     expect(statuses).toHaveLength(1); // the timeline skeleton
     const skeleton = container.querySelector('[class*="timelineSkeleton"]')!;
     expect(skeleton).toBeTruthy();
-    // one ruler block + four rows, each with a label square and a thin track block
+    // four rows, each with a wide label block and a thin track block (no ruler)
     expect(skeleton.querySelectorAll('[class*="skeletonRow"]')).toHaveLength(4);
-    expect(skeleton.querySelectorAll('[class*="block"]')).toHaveLength(9);
+    expect(skeleton.querySelectorAll('[class*="block"]')).toHaveLength(8);
     expect(skeleton.querySelectorAll('[class*="skeletonLabel"]')).toHaveLength(4);
+    expect(skeleton.querySelector('[class*="skeletonRuler"]')).toBeNull();
     expect(screen.getByTestId("stage-editor")).toBeTruthy(); // canvas still has its plan
   });
 
