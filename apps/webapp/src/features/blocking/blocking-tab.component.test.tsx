@@ -112,7 +112,8 @@ describe("BlockingTab layout (issue #215)", () => {
     // cues panel is shown by default; with nothing selected, Add is disabled
     expect(screen.getByText("Cues")).toBeTruthy();
     expect((screen.getByRole("button", { name: "Add" }) as HTMLButtonElement).disabled).toBe(true);
-    expect(screen.getByText("No cue at this timestamp")).toBeTruthy();
+    // the line-audio cue of the first line is active at t=0, so the list is not empty (#211)
+    expect(screen.queryByText("No cue at this timestamp")).toBeNull();
     // stage editor below (mocked play context grants blockingWrite)
     expect(screen.getByTestId("stage-editor")).toBeTruthy();
   });
@@ -185,6 +186,7 @@ describe("resolution persistence (#249)", () => {
 
   it("saves the chosen resolution to localStorage and restores it on the next mount", () => {
     render(<BlockingTab />);
+    fireEvent.click(screen.getByRole("button", { name: /details/i })); // expand Playback > Details
     const select = screen.getByLabelText("Resolution") as HTMLSelectElement;
     expect(select.value).toBe("0.05"); // default zoom
     fireEvent.change(select, { target: { value: "4" } });
@@ -192,12 +194,14 @@ describe("resolution persistence (#249)", () => {
     cleanup();
     // next visit: the saved resolution is selected
     render(<BlockingTab />);
+    fireEvent.click(screen.getByRole("button", { name: /details/i }));
     expect((screen.getByLabelText("Resolution") as HTMLSelectElement).value).toBe("4");
   });
 
   it("ignores an unknown saved resolution and falls back to the default", () => {
     localStorage.setItem("marivo:blocking-resolution", "999");
     render(<BlockingTab />);
+    fireEvent.click(screen.getByRole("button", { name: /details/i }));
     expect((screen.getByLabelText("Resolution") as HTMLSelectElement).value).toBe("0.05");
   });
 });

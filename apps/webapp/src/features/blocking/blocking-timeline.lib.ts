@@ -1,5 +1,13 @@
 import { readWordCount } from "../script/script.utils";
-import type { Cue, Keyframe, MovementCueData, Pose, Timeline, Track } from "./blocking.models";
+import type {
+  Cue,
+  Keyframe,
+  LineTimingOverride,
+  MovementCueData,
+  Pose,
+  Timeline,
+  Track,
+} from "./blocking.models";
 import { CUE_KIND_COLORS } from "./blocking.models";
 import { DEFAULT_WPM, LINE_GAP_MS, TIMELINE_GRID_MS, TIMELINE_PX_PER_MS } from "./blocking.config";
 
@@ -75,6 +83,19 @@ export interface TimingOverride {
   durationMs?: number;
 }
 
+export interface TimingOpts {
+  wpm?: number;
+  overrides?: Record<string, TimingOverride>;
+  gapMs?: number;
+  /**
+   * Per-line timing overrides (#211 amendment): a line with
+   * `timingSource: "manual"` uses the stored `startMs`/`durationMs` for the
+   * whole line cue (its intra-line keyframes collapse to zero duration) and
+   * is laid out at its stored start.
+   */
+  lineOverrides?: Record<string, LineTimingOverride>;
+}
+
 /**
  * Resolve keyframe timings (#209): each segment lasts segmentWords / wpm,
  * laid out sequentially; manual overrides pin a keyframe's startMs and/or
@@ -82,16 +103,38 @@ export interface TimingOverride {
  * before each new spoken line — not between a line's intra-line segments.
  * Returns the timeline with resolved startMs/durationMs.
  */
-export function computeTimings(
-  keyframes: Keyframe[],
-  opts: { wpm?: number; overrides?: Record<string, TimingOverride>; gapMs?: number } = {},
-): Timeline {
+export function computeTimings(keyframes: Keyframe[], opts: TimingOpts = {}): Timeline {
   const wpm = opts.wpm ?? DEFAULT_WPM;
   const gapMs = opts.gapMs ?? LINE_GAP_MS;
   let cursor = 0;
+  // line id of the manual line currently being laid out (its intra-line
+  // keyframes collapse to zero duration so the line cue keeps the stored
+  // manual duration)
+  let manualLine: { lineId: string; startMs: number } | null = null;
   const resolved = keyframes.map((kf, i) => {
     const override = opts.overrides?.[kf.id];
-    const durationMs = override?.durationMs ?? Math.round((kf.segmentWords / wpm) * 60 * 1000);
+    const lineOverride = opts.lineOverrides?.[kf.lineId];
+    const wpmDurationMs = Math.round((kf.segmentWords / wpm) * 60 * 1000);
+    if (lineOverride?.timingSource === "manual" && kf.kind === "lineStart") {
+      // manual start is pinned but never allowed to overlap the previous
+      // line's end: clamp to the cursor so cues on a track never collide
+      const startMs =
+        lineOverride.startMs !== undefined
+          ? Math.max(lineOverride.startMs, cursor)
+          : i > 0
+            ? cursor + gapMs
+            : cursor;
+      const durationMs = lineOverride.durationMs ?? wpmDurationMs;
+      manualLine = { lineId: kf.lineId, startMs };
+      cursor = startMs + durationMs;
+      return { ...kf, startMs, durationMs };
+    }
+    if (manualLine && kf.lineId === manualLine.lineId && kf.kind === "intraLine") {
+      // collapse into the manual line cue: zero duration at the line's start
+      return { ...kf, startMs: manualLine.startMs, durationMs: 0 };
+    }
+    manualLine = null;
+    const durationMs = override?.durationMs ?? wpmDurationMs;
     let startMs = override?.startMs ?? cursor;
     if (override?.startMs === undefined && kf.kind === "lineStart" && i > 0) {
       startMs = cursor + gapMs;
@@ -103,10 +146,7 @@ export function computeTimings(
 }
 
 /** Build a timeline from script lines: generate keyframes + resolve timings. */
-export function buildTimeline(
-  lines: LineLike[],
-  opts: { wpm?: number; overrides?: Record<string, TimingOverride>; gapMs?: number } = {},
-): Timeline {
+export function buildTimeline(lines: LineLike[], opts: TimingOpts = {}): Timeline {
   return computeTimings(generateKeyframes(lines), opts);
 }
 
@@ -223,13 +263,15 @@ export function movementTrackId(elementId: string): string {
 /**
  * Build the derived line-audio tracks (#249): one track per character that
  * has spoken (chartext) lines, each line's read-only cue assigned to its
- * first speaker. Timings come from the keyframe pipeline (#209).
+ * first speaker. Timings come from the keyframe pipeline (#209); per-line
+ * overrides (#211) make a cue manual (editable, stored startMs/durationMs).
  */
 export function buildLineTracks(
   lines: LineLike[],
   characters: { id: string; label: string }[],
+  opts: TimingOpts = {},
 ): Track[] {
-  const timeline = buildTimeline(lines);
+  const timeline = buildTimeline(lines, opts);
   const byLine = new Map<string, { startMs: number; durationMs: number }>();
   for (const kf of timeline.keyframes) {
     const acc = byLine.get(kf.lineId) ?? { startMs: kf.startMs, durationMs: 0 };
@@ -244,6 +286,8 @@ export function buildLineTracks(
     if (!speakerId) continue;
     const timing = byLine.get(line.id);
     if (!timing || timing.durationMs <= 0) continue;
+    const lineOverride = opts.lineOverrides?.[line.id];
+    const timingSource = lineOverride?.timingSource ?? "wpm";
     let track = tracks.get(speakerId);
     if (!track) {
       const character = characters.find((c) => c.id === speakerId);
@@ -264,7 +308,10 @@ export function buildLineTracks(
       durationMs: timing.durationMs,
       kind: "lineAudio",
       data: { lineId: line.id, characters: line.characters ?? [] },
-      editable: false,
+      // line cues are always editable in the UI (#211): the first edit flips
+      // the cue to manual timing (persisted via lineTimings)
+      editable: true,
+      timingSource,
     });
   }
   return [...tracks.values()].map((track) => ({
@@ -319,6 +366,69 @@ export function cueEdgeAt(
   if (x >= x0 - CUE_HANDLE_PX / 2 && x - x0 <= CUE_HANDLE_PX) return "left";
   if (x <= x1 + CUE_HANDLE_PX / 2 && x1 - x <= CUE_HANDLE_PX) return "right";
   return null;
+}
+
+/** Minimal 2D context surface used by paintCueKindIcon (testable with a mock). */
+export interface CueKindIconCtx {
+  strokeStyle: string | CanvasGradient | CanvasPattern;
+  fillStyle: string | CanvasGradient | CanvasPattern;
+  lineWidth: number;
+  beginPath(): void;
+  rect(x: number, y: number, w: number, h: number): void;
+  arc(x: number, y: number, r: number, startAngle: number, endAngle: number): void;
+  moveTo(x: number, y: number): void;
+  lineTo(x: number, y: number): void;
+  stroke(): void;
+  fill(): void;
+  save(): void;
+  restore(): void;
+}
+
+/**
+ * Draw the cue-kind glyph in front of a track name in the timeline gutter
+ * (#211): a speech bubble with text lines for lineAudio tracks, a
+ * dot-to-arrow for movement tracks. Matches the cueLine/cueMovement icons.
+ * The glyph fits in a 10x10 box whose top-left is (x, cy - 5).
+ */
+export function paintCueKindIcon(ctx: CueKindIconCtx, kind: string, x: number, cy: number): void {
+  ctx.save();
+  ctx.strokeStyle = "#000000";
+  ctx.fillStyle = "#000000";
+  ctx.lineWidth = 1.4;
+  if (kind === "lineAudio") {
+    // speech bubble
+    ctx.beginPath();
+    ctx.rect(x + 0.5, cy - 4.5, 9, 7);
+    ctx.stroke();
+    // bubble tail
+    ctx.beginPath();
+    ctx.moveTo(x + 2.5, cy + 2.5);
+    ctx.lineTo(x + 2.5, cy + 5.5);
+    ctx.lineTo(x + 5.5, cy + 2.5);
+    ctx.stroke();
+    // text lines inside the bubble
+    ctx.beginPath();
+    ctx.moveTo(x + 2.5, cy - 1.5);
+    ctx.lineTo(x + 7.5, cy - 1.5);
+    ctx.moveTo(x + 2.5, cy + 1);
+    ctx.lineTo(x + 6, cy + 1);
+    ctx.stroke();
+  } else {
+    // movement: start dot, shaft, arrow head
+    ctx.beginPath();
+    ctx.arc(x + 1.6, cy, 1.4, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.beginPath();
+    ctx.moveTo(x + 4, cy);
+    ctx.lineTo(x + 9.5, cy);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(x + 6.5, cy - 2.5);
+    ctx.lineTo(x + 9.5, cy);
+    ctx.lineTo(x + 6.5, cy + 2.5);
+    ctx.stroke();
+  }
+  ctx.restore();
 }
 
 /**
@@ -510,6 +620,53 @@ export function addMovementCue(
   };
   // chained endpoints: the cue after the new one starts where the new one
   // ends — its "from" becomes the new cue's "to"
+  const after = sorted.find((c) => c.startMs >= start);
+  const cues = track.cues.map((c) => {
+    if (after && c.id === after.id && c.kind === "movement" && c.data) {
+      const nd = c.data as unknown as MovementCueData;
+      return { ...c, data: { ...nd, from: data.to } as unknown as Record<string, unknown> };
+    }
+    return c;
+  });
+  return { track: { ...track, cues: [...cues, cue] }, cue };
+}
+
+/**
+ * Add a movement cue with an explicit [startMs, endMs] range (#211 two-click
+ * creation on the track background): both ends are already snapped by the
+ * caller. The "from" pose should be the element's pose at startMs; the "to"
+ * defaults to a 2 m translation in x, with the character facing the
+ * trajectory when requested. Chained endpoints: a following cue's "from"
+ * becomes the new cue's "to".
+ */
+export function addMovementCueRange(
+  track: Track,
+  startMs: number,
+  endMs: number,
+  from: Pose,
+  opts: { faceTrajectory?: boolean; dxMm?: number } = {},
+): { track: Track; cue: Cue } {
+  const start = Math.round(startMs);
+  const end = Math.max(start + MIN_CUE_MS, Math.round(endMs));
+  const data: MovementCueData = {
+    elementId: track.subjectId,
+    from,
+    to: { ...from, xMm: from.xMm + (opts.dxMm ?? MOVEMENT_CUE_DEFAULT_DX_MM) },
+  };
+  if (opts.faceTrajectory) {
+    const heading = trajectoryHeadingDeg(from, data.to);
+    if (heading !== null) data.to.rotationDeg = heading - CHARACTER_ARROW_FORWARD_DEG;
+  }
+  const cue: Cue = {
+    id: nextCueId(),
+    trackId: track.id,
+    startMs: start,
+    durationMs: end - start,
+    kind: "movement",
+    data: data as unknown as Record<string, unknown>,
+    editable: true,
+  };
+  const sorted = [...track.cues].sort((a, b) => a.startMs - b.startMs);
   const after = sorted.find((c) => c.startMs >= start);
   const cues = track.cues.map((c) => {
     if (after && c.id === after.id && c.kind === "movement" && c.data) {
@@ -764,6 +921,38 @@ export function timelineDurationMs(tracks: Track[]): number {
 export function snapMs(valueMs: number, gridMs: number, bypass: boolean): number {
   if (bypass || gridMs <= 0) return Math.round(valueMs);
   return Math.round(valueMs / gridMs) * gridMs;
+}
+
+/**
+ * Clamp a line cue's edited range so it never collides with the other cues on
+ * its track (#211): the start stays after the previous cue's end, the end
+ * before the next cue's start. Returns integer ms.
+ */
+export function clampLineRangeToTrack(
+  track: Track,
+  cueId: string,
+  startMs: number,
+  durationMs: number,
+): { startMs: number; durationMs: number } {
+  const cue = track.cues.find((c) => c.id === cueId);
+  if (!cue)
+    return {
+      startMs: Math.round(startMs),
+      durationMs: Math.max(MIN_CUE_MS, Math.round(durationMs)),
+    };
+  const others = track.cues.filter((c) => c.id !== cueId);
+  const prevEnd = Math.max(
+    0,
+    ...others.filter((c) => c.startMs < cue.startMs).map((c) => c.startMs + c.durationMs),
+  );
+  const nextStart = Math.min(
+    Infinity,
+    ...others.filter((c) => c.startMs > cue.startMs).map((c) => c.startMs),
+  );
+  const maxStart = nextStart === Infinity ? Infinity : Math.max(prevEnd, nextStart - MIN_CUE_MS);
+  const start = Math.min(Math.max(prevEnd, Math.round(startMs)), maxStart);
+  const end = Math.min(nextStart, start + Math.max(MIN_CUE_MS, Math.round(durationMs)));
+  return { startMs: start, durationMs: Math.max(MIN_CUE_MS, end - start) };
 }
 
 /**

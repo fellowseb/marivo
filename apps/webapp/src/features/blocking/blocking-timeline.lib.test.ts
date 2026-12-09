@@ -23,6 +23,7 @@ import {
   previousLineStartMs,
   msAtCanvasX,
   moveCueEndpoint,
+  paintCueKindIcon,
   MOVEMENT_FACE_ALIGN_MS,
   trajectoryHeadingDeg,
   movementPoseAtTime,
@@ -35,6 +36,7 @@ import {
   timelineDurationMs,
   visibleWindowMs,
   wordBoundaryMs,
+  clampLineRangeToTrack,
 } from "./blocking-timeline.lib";
 import { LINE_GAP_MS } from "./blocking.config";
 import type { Pose, Track } from "./blocking.models";
@@ -66,7 +68,7 @@ describe("blocking-timeline lib", () => {
     ).toBe(6000);
   });
 
-  it("buildLineTracks creates one read-only lineAudio track per speaking character (#249)", () => {
+  it("buildLineTracks creates one lineAudio track per speaking character (#249)", () => {
     const lines = [
       { id: "l1", type: "heading", text: "ACTE I" },
       { id: "l2", type: "chartext", text: "Bonjour monsieur", characters: ["c1"] },
@@ -85,7 +87,7 @@ describe("blocking-timeline lib", () => {
     ]);
     const c1 = tracks.find((t) => t.subjectId === "c1")!;
     expect(c1.cues).toHaveLength(2);
-    expect(c1.cues.every((c) => !c.editable && c.kind === "lineAudio")).toBe(true);
+    expect(c1.cues.every((c) => c.editable && c.kind === "lineAudio")).toBe(true); // always editable; first edit flips to manual (#211)
     // sequential timings across the whole script: l5 starts after l2+l4
     expect(c1.cues[1].startMs).toBeGreaterThan(c1.cues[0].startMs);
     expect(c1.cues[0].data).toMatchObject({ lineId: "l2" });
@@ -510,7 +512,7 @@ describe("keyframe generation & timing (#209)", () => {
       [{ id: "c1", label: "DORANTE" }],
     );
     const audio = tracks.find((t) => t.kind === "lineAudio")!;
-    expect(audio.cues[0]).toMatchObject({ startMs: 0, durationMs: 3000, editable: false });
+    expect(audio.cues[0]).toMatchObject({ startMs: 0, durationMs: 3000, editable: true });
     expect(audio.cues[1].startMs).toBe(3000 + LINE_GAP_MS);
   });
 });
@@ -1065,5 +1067,173 @@ describe("wordBoundaryMs (#69)", () => {
       wordBoundaryMs([{ startMs: 0, durationMs: 1000, text: "— … ," }], 500, "next"),
     ).toBeNull();
     expect(wordBoundaryMs([{ startMs: 0, durationMs: 0, text: "un deux" }], 0, "next")).toBeNull();
+  });
+});
+
+describe("per-cue timingSource (#211 amendment)", () => {
+  const lines = [
+    { id: "l1", type: "chartext", text: "un deux trois quatre", characters: ["c1"] },
+    { id: "l2", type: "chartext", text: "cinq six sept huit", characters: ["c1"] },
+  ];
+  const characters = [{ id: "c1", label: "DORANTE" }];
+
+  it("wpm cues (default) are derived from word count x wpm and stay read-only", () => {
+    const tracks = buildLineTracks(lines, characters, { wpm: 120 });
+    const cues = tracks[0].cues;
+    // 4 words at 120 wpm = 2s
+    expect(cues[0].durationMs).toBe(2000);
+    expect(cues[0].timingSource).toBe("wpm");
+    // always editable in the UI; the first edit flips the cue to manual
+    expect(cues[0].editable).toBe(true);
+    // second line starts after the first + gap
+    expect(cues[1].startMs).toBe(2000 + LINE_GAP_MS);
+  });
+
+  it("recomputes wpm cue durations when the WPM changes", () => {
+    const at120 = buildLineTracks(lines, characters, { wpm: 120 })[0].cues[0];
+    const at60 = buildLineTracks(lines, characters, { wpm: 60 })[0].cues[0];
+    expect(at120.durationMs).toBe(2000);
+    expect(at60.durationMs).toBe(4000);
+  });
+
+  it("manual override pins startMs/durationMs, makes the cue editable, and shifts later lines", () => {
+    const tracks = buildLineTracks(lines, characters, {
+      wpm: 120,
+      lineOverrides: { l1: { timingSource: "manual", startMs: 5000, durationMs: 8000 } },
+    });
+    const cues = tracks[0].cues;
+    expect(cues[0].startMs).toBe(5000);
+    expect(cues[0].durationMs).toBe(8000);
+    expect(cues[0].timingSource).toBe("manual");
+    expect(cues[0].editable).toBe(true);
+    // l2 starts after the manual end + gap
+    expect(cues[1].startMs).toBe(5000 + 8000 + LINE_GAP_MS);
+    expect(cues[1].timingSource).toBe("wpm");
+  });
+
+  it("manual line collapses intra-line keyframes so the cue keeps the manual duration", () => {
+    const longLine = {
+      id: "l1",
+      type: "chartext",
+      text: "un deux trois quatre cinq, six sept huit neuf dix; onze douze treize quatorze quinze. seize",
+      characters: ["c1"],
+    };
+    const tracks = buildLineTracks([longLine], characters, {
+      wpm: 120,
+      lineOverrides: { l1: { timingSource: "manual", durationMs: 9000 } },
+    });
+    expect(tracks[0].cues).toHaveLength(1);
+    expect(tracks[0].cues[0].durationMs).toBe(9000);
+  });
+});
+
+describe("no collisions on a line track (#211)", () => {
+  const lines = [
+    { id: "l1", type: "chartext", text: "un deux trois quatre", characters: ["c1"] },
+    { id: "l2", type: "chartext", text: "cinq six sept huit", characters: ["c1"] },
+    { id: "l3", type: "chartext", text: "neuf dix", characters: ["c1"] },
+  ];
+  const characters = [{ id: "c1", label: "DORANTE" }];
+
+  it("a manual start earlier than the previous cue's end is clamped to the cursor", () => {
+    // l1: 4 words at 120wpm = 2000ms; l2 manual pinned at 500ms would overlap
+    const tracks = buildLineTracks(lines, characters, {
+      wpm: 120,
+      lineOverrides: { l2: { timingSource: "manual", startMs: 500, durationMs: 1000 } },
+    });
+    const cues = tracks[0].cues;
+    expect(cues[1].startMs).toBe(2000); // max(pinned 500, cursor 2000): no overlap with l1
+    expect(cues[1].startMs).toBeGreaterThanOrEqual(cues[0].startMs + cues[0].durationMs);
+    expect(cues[1].startMs + cues[1].durationMs).toBeLessThanOrEqual(cues[2].startMs);
+  });
+
+  it("clampLineRangeToTrack keeps the edited cue between its neighbors", () => {
+    const tracks = buildLineTracks(lines, characters, { wpm: 120 });
+    const track = tracks[0];
+    // l2 is at 2500..4500 (2000+gap, 2000 dur). Try to start it at 0 (overlapping l1)
+    const clamped = clampLineRangeToTrack(track, track.cues[1].id, 0, 2000);
+    expect(clamped.startMs).toBe(track.cues[0].startMs + track.cues[0].durationMs);
+    // try to extend l2's end past l3's start
+    const clamped2 = clampLineRangeToTrack(track, track.cues[1].id, track.cues[1].startMs, 99999);
+    expect(clamped2.startMs + clamped2.durationMs).toBeLessThanOrEqual(track.cues[2].startMs);
+  });
+});
+
+describe("gap preservation on non-pin edits (#211)", () => {
+  const lines = [
+    { id: "l1", type: "chartext", text: "un deux trois quatre", characters: ["c1"] },
+    { id: "l2", type: "chartext", text: "cinq six sept huit", characters: ["c1"] },
+    { id: "l3", type: "chartext", text: "neuf dix", characters: ["c1"] },
+  ];
+  const characters = [{ id: "c1", label: "DORANTE" }];
+
+  it("a later manual cue WITHOUT a pinned start follows the cursor, keeping the gap constant when an earlier cue shrinks", () => {
+    // l2 manual, short; l3 manual with duration only (its startMs was cleared
+    // by a non-pin edit of l2)
+    const tracks = buildLineTracks(lines, characters, {
+      wpm: 120,
+      lineOverrides: {
+        l2: { timingSource: "manual", startMs: 2000, durationMs: 1000 },
+        l3: { timingSource: "manual", durationMs: 500 },
+      },
+    });
+    const cues = tracks[0].cues;
+    // l1: 0..2000; l2: 2000..3000; l3 follows cursor + gap = 3500 (gap preserved)
+    expect(cues[2].startMs).toBe(3000 + LINE_GAP_MS);
+    expect(cues[2].durationMs).toBe(500);
+  });
+
+  it("a later manual cue WITH a pinned start stays put (pin mode: gap absorbs)", () => {
+    const tracks = buildLineTracks(lines, characters, {
+      wpm: 120,
+      lineOverrides: {
+        l2: { timingSource: "manual", startMs: 2000, durationMs: 1000 },
+        l3: { timingSource: "manual", startMs: 9000, durationMs: 500 },
+      },
+    });
+    const cues = tracks[0].cues;
+    expect(cues[2].startMs).toBe(9000); // pinned, gap grew
+  });
+});
+
+describe("paintCueKindIcon (#211)", () => {
+  function mockCtx() {
+    const calls: { method: string; args: unknown[] }[] = [];
+    const ctx = new Proxy(
+      {},
+      {
+        get:
+          (_t, prop) =>
+          (...args: unknown[]) => {
+            calls.push({ method: String(prop), args });
+          },
+        set: (_t, prop, v) => {
+          calls.push({ method: `set:${String(prop)}`, args: [v] });
+          return true;
+        },
+      },
+    );
+    return { ctx: ctx as never, calls };
+  }
+
+  it("lineAudio draws a speech bubble (rect + tail + text lines)", () => {
+    const { ctx, calls } = mockCtx();
+    paintCueKindIcon(ctx, "lineAudio", 4, 30);
+    expect(calls.some((c) => c.method === "rect" && c.args[0] === 4.5)).toBe(true);
+    // two text lines inside the bubble
+    const lineTos = calls.filter((c) => c.method === "lineTo").length;
+    expect(lineTos).toBeGreaterThanOrEqual(4); // tail (2) + text lines (2)
+    expect(calls.some((c) => c.method === "stroke")).toBe(true);
+  });
+
+  it("movement draws a start dot (filled arc) and an arrow (shaft + head)", () => {
+    const { ctx, calls } = mockCtx();
+    paintCueKindIcon(ctx, "movement", 4, 30);
+    expect(calls.some((c) => c.method === "arc" && c.args[0] === 5.6 && c.args[2] === 1.4)).toBe(
+      true,
+    );
+    expect(calls.some((c) => c.method === "fill")).toBe(true);
+    // shaft + arrow head = 3 lineTo segments
+    expect(calls.filter((c) => c.method === "lineTo").length).toBe(3);
   });
 });

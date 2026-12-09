@@ -27,6 +27,17 @@ export const PRELOAD_MS = 5000;
 /** Max canvas backing width in px (browser canvas limit guard). */
 export const MAX_CANVAS_WIDTH_PX = 4096;
 
+/**
+ * Current device pixel ratio, capped to [1, 3] — the same cap the timeline
+ * canvas uses. Konva captures window.devicePixelRatio once at import into
+ * Konva.pixelRatio, so this must be re-read and re-applied when it changes
+ * (browser zoom, moving the window to another monitor) to keep the stage
+ * canvas backing store sharp (#211).
+ */
+export function stageDevicePixelRatio(): number {
+  return Math.max(1, Math.min(3, window.devicePixelRatio || 1));
+}
+
 /** Default speech rate used to estimate line durations before audio exists (see #209). */
 export const DEFAULT_WPM = 140;
 

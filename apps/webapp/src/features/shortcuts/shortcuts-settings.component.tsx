@@ -8,6 +8,14 @@ import {
 } from "@marivo/utils";
 import Button from "../../components/button.component";
 import { useShortcuts } from "./shortcuts.context.tsx";
+import {
+  MODIFIERS,
+  formatModifier,
+  setBlockingModifier,
+  type Modifier,
+  type ModifierKey,
+} from "../blocking/blocking-modifiers.lib";
+import { useBlockingModifiers } from "../blocking/use-blocking-modifiers";
 import styles from "./shortcuts-settings.module.css";
 
 /**
@@ -19,6 +27,11 @@ export function ShortcutsSettings() {
   const { t } = useTranslation("account");
   const { shortcuts, setShortcut, resetShortcuts } = useShortcuts();
   const [rebinding, setRebinding] = useState<ShortcutAction | null>(null);
+  const modifiers = useBlockingModifiers();
+  const modifierRows: { key: ModifierKey; labelKey: string }[] = [
+    { key: "snapBypass", labelKey: "shortcuts.snapBypass" },
+    { key: "pinFollowers", labelKey: "shortcuts.pinFollowers" },
+  ];
 
   useEffect(() => {
     if (rebinding === null) return;
@@ -67,6 +80,27 @@ export function ShortcutsSettings() {
             >
               {rebinding === action ? t("shortcuts.rebinding") : t("shortcuts.rebind")}
             </Button>
+          </li>
+        ))}
+      </ul>
+      <h3 className={styles.sectionTitle}>{t("shortcuts.modifiersTitle")}</h3>
+      <p className={styles.hint}>{t("shortcuts.modifiersHint")}</p>
+      <ul className={styles.list}>
+        {modifierRows.map(({ key, labelKey }) => (
+          <li key={key} className={styles.row}>
+            <span className={styles.action}>{t(labelKey)}</span>
+            <select
+              className={styles.modifierSelect}
+              aria-label={t(labelKey)}
+              value={modifiers[key]}
+              onChange={(e) => setBlockingModifier(key, e.target.value as Modifier)}
+            >
+              {MODIFIERS.map((m) => (
+                <option key={m} value={m}>
+                  {formatModifier(m)}
+                </option>
+              ))}
+            </select>
           </li>
         ))}
       </ul>

@@ -5,6 +5,8 @@ import styles from "./combobox.module.css";
 export interface ComboboxOption<T> {
   id: T;
   label: string;
+  /** rendered at the left of the option row and of the closed value (#211) */
+  prefix?: ReactNode;
   /** rendered at the far right of the option row (e.g. a mini visual) */
   suffix?: ReactNode;
 }
@@ -54,7 +56,10 @@ function Combobox<T extends string>(props: ComboboxProps<T>) {
         title={selected?.label ?? props.placeholder}
         onClick={() => setOpen((o) => !o)}
       >
-        <span className={styles.value}>{selected?.label ?? props.placeholder ?? ""}</span>
+        <span className={styles.valueWrap}>
+          {selected?.prefix ? <span className={styles.valuePrefix}>{selected.prefix}</span> : null}
+          <span className={styles.value}>{selected?.label ?? props.placeholder ?? ""}</span>
+        </span>
         <Icon value="triangleDown" size="small" mode="primary" />
       </button>
       {open ? (
@@ -71,6 +76,7 @@ function Combobox<T extends string>(props: ComboboxProps<T>) {
                   setOpen(false);
                 }}
               >
+                {o.prefix ? <span className={styles.optionPrefix}>{o.prefix}</span> : null}
                 <span className={styles.optionLabel}>{o.label}</span>
                 {o.suffix ? <span className={styles.optionSuffix}>{o.suffix}</span> : null}
               </button>

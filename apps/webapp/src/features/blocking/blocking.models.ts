@@ -23,8 +23,24 @@ export interface Cue {
   durationMs: number;
   kind: CueKind;
   data?: Record<string, unknown>;
-  /** lineAudio cues are generated and not editable */
+  /** lineAudio cues are generated and not editable, unless manual timing (#211) */
   editable: boolean;
+  /**
+   * Per-cue timing source for lineAudio cues (#211 amendment): "wpm" cues are
+   * derived from the line's word count x the WPM setting; "manual" cues use
+   * the persisted startMs/durationMs and are editable. Undefined for movement cues.
+   */
+  timingSource?: "wpm" | "manual";
+}
+
+/**
+ * Persisted per-line timing override for a derived lineAudio cue (#211),
+ * stored in the stage-plan state under `lineTimings` keyed by script line id.
+ */
+export interface LineTimingOverride {
+  timingSource: "wpm" | "manual";
+  startMs?: number;
+  durationMs?: number;
 }
 
 export interface MovementCueData {

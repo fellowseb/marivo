@@ -8,7 +8,11 @@
     "timestamp": "t =",
     "timestampInput": "Horodatage courant en secondes",
     "resolution": "Résolution",
-    "msPerPx": "{{ms}} ms/px"
+    "msPerPx": "{{ms}} ms/px",
+    "wpm": "Débit de parole",
+    "wpmInput": "Débit de parole en mots par minute",
+    "wpmUnit": "mpm",
+    "speed": "Vitesse"
   },
   "tracks": {
     "lineAudio": "Audio des répliques",
@@ -128,12 +132,21 @@
   },
   "cues": {
     "add": "Ajouter",
+    "addFor": "Cue à ajouter pour…",
+    "noAddable": "Tous les éléments ont une cue ici",
     "type": "Type",
     "from": "Début (s)",
     "to": "Fin (s)",
     "empty": "Aucun cue à ce moment",
     "delete": "Supprimer",
-    "range": "{{from}}–{{to}} s"
+    "range": "{{from}}–{{to}} s",
+    "timing": "Minutage",
+    "timingAutoWpm": "Auto (débit)",
+    "timingAutoAudio": "Auto (audio)",
+    "timingManual": "Manuel",
+    "restoreAuto": "Rétablir auto",
+    "duration": "Durée (s)",
+    "pinFollowers": "Figer les cues suivants"
   },
   "toolbar": {
     "undo": "Annuler",

@@ -8,7 +8,11 @@
     "timestamp": "t =",
     "timestampInput": "Current timestamp in seconds",
     "resolution": "Resolution",
-    "msPerPx": "{{ms}} ms/px"
+    "msPerPx": "{{ms}} ms/px",
+    "wpm": "Speech rate",
+    "wpmInput": "Speech rate in words per minute",
+    "wpmUnit": "wpm",
+    "speed": "Speed"
   },
   "tracks": {
     "lineAudio": "Line audio",
@@ -128,12 +132,21 @@
   },
   "cues": {
     "add": "Add",
+    "addFor": "Cue to add for…",
+    "noAddable": "All elements have a cue here",
     "type": "Type",
     "from": "From (s)",
     "to": "To (s)",
     "empty": "No cue at this timestamp",
     "delete": "Delete",
-    "range": "{{from}}–{{to}} s"
+    "range": "{{from}}–{{to}} s",
+    "timing": "Timing",
+    "timingAutoWpm": "Auto (WPM)",
+    "timingAutoAudio": "Auto (audio)",
+    "timingManual": "Manual",
+    "restoreAuto": "Restore auto",
+    "duration": "Duration (s)",
+    "pinFollowers": "Pin following cues"
   },
   "toolbar": {
     "undo": "Undo",

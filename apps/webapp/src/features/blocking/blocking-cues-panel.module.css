@@ -5,21 +5,17 @@
   padding: 8px;
 }
 
+/* combobox + Add button sit below the cue list; the combo takes the room */
 .addRow {
   display: flex;
   flex-direction: row;
-  justify-content: flex-start;
+  align-items: center;
+  gap: 4px;
 }
 
-.cueList {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  max-height: 180px;
-  overflow-y: auto;
+.addCombo {
+  flex: 1;
+  min-width: 0;
 }
 
 .empty {
@@ -27,50 +23,28 @@
   font-size: 0.85em;
 }
 
-.cueRow,
-.cueRowSelected {
+.itemSuffix {
   display: flex;
-  flex-direction: row;
   align-items: center;
   gap: 4px;
-  width: 100%;
-  padding: 2px 4px 2px 0;
-  border: 1px solid var(--color-border-strong);
-  border-radius: 6px;
-  background: var(--color-panel);
-}
-
-.cueRowSelected {
-  border-color: var(--color-accent);
-  background: var(--color-surface-alt);
-}
-
-.cueSelect {
-  display: flex;
-  flex-direction: row;
-  justify-content: space-between;
-  gap: 8px;
-  flex: 1;
-  min-width: 0;
-  padding: 4px 8px;
-  border: none;
-  background: transparent;
-  color: var(--color-text);
-  font: inherit;
-  cursor: pointer;
-  text-align: left;
-}
-
-.cueLabel {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 .cueRange {
   color: var(--color-text-muted);
   font-size: 0.85em;
   white-space: nowrap;
+}
+
+.rowDelete {
+  display: flex;
+  align-items: center;
+  cursor: pointer;
+  border-radius: 4px;
+  padding: 1px;
+}
+
+.rowDelete:hover {
+  background: var(--color-surface-alt);
 }
 
 .props {
@@ -103,4 +77,13 @@
   background: var(--color-panel);
   color: var(--color-text);
   font: inherit;
+}
+
+/* Timing row: value text on the left, restore button pushed to the right edge */
+.timingValue {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  width: 100%;
 }

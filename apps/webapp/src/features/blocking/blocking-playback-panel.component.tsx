@@ -20,6 +20,13 @@ interface BlockingPlaybackPanelProps {
   /** selectable resolutions (px per ms), zoomed out -> zoomed in */
   zoomLevels: readonly number[];
   onZoomChange: (pxPerMs: number) => void;
+  /** speech rate (words per minute) deriving wpm line-cue durations (#211) */
+  wpm: number;
+  onWpmChange: (wpm: number) => void;
+  /** playback speed multiplier (#211) */
+  playbackSpeed: number;
+  playbackSpeeds: readonly number[];
+  onPlaybackSpeedChange: (speed: number) => void;
   /** disabled in movement-cue edit mode (#249) */
   disabled?: boolean;
   onClose?: () => void;
@@ -44,6 +51,7 @@ export function BlockingPlaybackPanel(props: BlockingPlaybackPanelProps) {
   // timestamp at centisecond (1/100th of a second) precision; while editing,
   // the raw typed text is shown and committed (as ms) on blur / Enter
   const [editing, setEditing] = useState<string | null>(null);
+  const [detailsCollapsed, setDetailsCollapsed] = useState(true);
   const secondsDisplay = formatMsAsSeconds(props.playheadMs);
   const commitSeek = (raw: string) => {
     const v = parseFloat(raw);
@@ -127,24 +135,77 @@ export function BlockingPlaybackPanel(props: BlockingPlaybackPanelProps) {
         />
         <span className={styles.timestampUnit}>s</span>
       </div>
-      <div className={styles.zoom}>
-        <label className={styles.zoomLabel} htmlFor="playback-resolution">
-          {t("controls.resolution")}
-        </label>
-        <select
-          id="playback-resolution"
-          className={styles.zoomSelect}
-          disabled={props.disabled}
-          aria-label={t("controls.resolution")}
-          value={props.pxPerMs}
-          onChange={(e) => props.onZoomChange(Number(e.target.value))}
+      <div className={styles.detailsSection}>
+        <button
+          type="button"
+          className={styles.detailsToggle}
+          aria-expanded={!detailsCollapsed}
+          aria-controls="playback-details"
+          onClick={() => setDetailsCollapsed((c) => !c)}
         >
-          {props.zoomLevels.map((px) => (
-            <option key={px} value={px}>
-              {t("controls.msPerPx", { ms: msPerPx(px) })}
-            </option>
-          ))}
-        </select>
+          <span className={styles.detailsChevron}>{detailsCollapsed ? "▸" : "▾"}</span>
+          {t("panels.details")}
+        </button>
+        {!detailsCollapsed ? (
+          <div id="playback-details" className={styles.detailsBody}>
+            <div className={styles.zoom}>
+              <label className={styles.zoomLabel} htmlFor="playback-resolution">
+                {t("controls.resolution")}
+              </label>
+              <select
+                id="playback-resolution"
+                className={styles.zoomSelect}
+                disabled={props.disabled}
+                aria-label={t("controls.resolution")}
+                value={props.pxPerMs}
+                onChange={(e) => props.onZoomChange(Number(e.target.value))}
+              >
+                {props.zoomLevels.map((px) => (
+                  <option key={px} value={px}>
+                    {t("controls.msPerPx", { ms: msPerPx(px) })}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div className={styles.zoom}>
+              <label className={styles.zoomLabel} htmlFor="playback-wpm">
+                {t("controls.wpm")}
+              </label>
+              <input
+                id="playback-wpm"
+                className={styles.timestampInput}
+                type="number"
+                min={20}
+                max={600}
+                step={5}
+                disabled={props.disabled}
+                aria-label={t("controls.wpmInput")}
+                value={props.wpm}
+                onChange={(e) => props.onWpmChange(Number(e.target.value) || props.wpm)}
+              />
+              <span className={styles.timestampUnit}>{t("controls.wpmUnit")}</span>
+            </div>
+            <div className={styles.zoom}>
+              <label className={styles.zoomLabel} htmlFor="playback-speed">
+                {t("controls.speed")}
+              </label>
+              <select
+                id="playback-speed"
+                className={styles.zoomSelect}
+                disabled={props.disabled}
+                aria-label={t("controls.speed")}
+                value={props.playbackSpeed}
+                onChange={(e) => props.onPlaybackSpeedChange(Number(e.target.value))}
+              >
+                {props.playbackSpeeds.map((s) => (
+                  <option key={s} value={s}>
+                    {s}×
+                  </option>
+                ))}
+              </select>
+            </div>
+          </div>
+        ) : null}
       </div>
     </Panel>
   );

@@ -14,6 +14,11 @@ function renderPanel(overrides: Partial<Parameters<typeof BlockingPlaybackPanel>
     pxPerMs: 0.05,
     zoomLevels: TIMELINE_ZOOM_LEVELS,
     onZoomChange: vi.fn(),
+    wpm: 140,
+    onWpmChange: vi.fn(),
+    playbackSpeed: 1,
+    playbackSpeeds: [0.25, 0.5, 1, 1.5, 2],
+    onPlaybackSpeedChange: vi.fn(),
     ...overrides,
   };
   render(<BlockingPlaybackPanel {...props} />);
@@ -45,6 +50,7 @@ describe("BlockingPlaybackPanel (#249)", () => {
 
   it("offers the resolution (zoom) levels and reports changes", () => {
     const props = renderPanel({ pxPerMs: 0.05 });
+    fireEvent.click(screen.getByRole("button", { name: /details/i }));
     const select = screen.getByLabelText("Resolution") as HTMLSelectElement;
     // one option per zoom level, labelled in ms per px (0.05 px/ms = 20 ms/px)
     expect(select.options.length).toBe(TIMELINE_ZOOM_LEVELS.length);
@@ -54,5 +60,28 @@ describe("BlockingPlaybackPanel (#249)", () => {
     expect(select.options[select.options.length - 1].textContent).toBe("0.25 ms/px");
     fireEvent.change(select, { target: { value: "4" } });
     expect(props.onZoomChange).toHaveBeenCalledWith(4);
+  });
+});
+
+describe("BlockingPlaybackPanel WPM / speed (#211)", () => {
+  afterEach(() => cleanup());
+  const expandDetails = () => fireEvent.click(screen.getByRole("button", { name: /details/i }));
+  it("details section is collapsed by default and expands on click", () => {
+    renderPanel();
+    expect(screen.queryByLabelText("Speech rate in words per minute")).toBeNull();
+    expandDetails();
+    expect(screen.getByLabelText("Speech rate in words per minute")).toBeTruthy();
+    expect(screen.getByLabelText("Speed")).toBeTruthy();
+    expect(screen.getByLabelText("Resolution")).toBeTruthy();
+  });
+  it("reports WPM changes and speed changes", () => {
+    const props = renderPanel();
+    expandDetails();
+    const wpm = screen.getByLabelText("Speech rate in words per minute") as HTMLInputElement;
+    fireEvent.change(wpm, { target: { value: "180" } });
+    expect(props.onWpmChange).toHaveBeenCalledWith(180);
+    const speed = screen.getByLabelText("Speed") as HTMLSelectElement;
+    fireEvent.change(speed, { target: { value: "2" } });
+    expect(props.onPlaybackSpeedChange).toHaveBeenCalledWith(2);
   });
 });
