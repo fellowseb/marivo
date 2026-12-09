@@ -18,7 +18,16 @@ export const E2E_EMAIL_DOMAIN = "@example.com";
 export interface ClerkUserLike {
   id: string;
   email_addresses?: { email_address: string }[];
+  /** unix ms — present on Clerk user objects */
+  created_at?: number;
 }
+
+/**
+ * Only collect users at least this old (#303): a concurrently running CI
+ * job's per-run users are minutes old, so an age threshold makes parallel
+ * runs safe — we never delete another run's in-flight users.
+ */
+export const DEFAULT_MIN_AGE_MS = 2 * 60 * 60 * 1000; // 2h
 
 /** Pure: is this email one of ours? */
 export function isE2eClerkEmail(email: string): boolean {
@@ -30,6 +39,21 @@ export function filterE2eUsers<T extends ClerkUserLike>(users: T[]): T[] {
   return users.filter((u) =>
     (u.email_addresses ?? []).some((e) => isE2eClerkEmail(e.email_address)),
   );
+}
+
+/**
+ * Pure: an E2E user is collectable only when it is at least `minAgeMs` old
+ * (and has a created_at — without one we conservatively skip it). This is
+ * what makes the GC safe with parallel CI runs.
+ */
+export function isStaleE2eUser(
+  user: ClerkUserLike,
+  nowMs: number,
+  minAgeMs: number = DEFAULT_MIN_AGE_MS,
+): boolean {
+  const isE2e = (user.email_addresses ?? []).some((e) => isE2eClerkEmail(e.email_address));
+  if (!isE2e || user.created_at == null) return false;
+  return nowMs - user.created_at >= minAgeMs;
 }
 
 /** Pure: SQL deleting the `users` DB rows for the given clerk ids. FKs are
@@ -62,7 +86,12 @@ export function deleteDbUser(clerkId: string): void {
 }
 
 /** Lists ALL E2E users across pagination (Clerk caps list pages). */
-export async function listE2eUsers(request: APIRequestContext): Promise<ClerkUserLike[]> {
+export async function listE2eUsers(
+  request: APIRequestContext,
+  opts: { minAgeMs?: number } = {},
+): Promise<ClerkUserLike[]> {
+  const minAgeMs = opts.minAgeMs ?? DEFAULT_MIN_AGE_MS;
+  const nowMs = Date.now();
   const headers = clerkApiHeaders();
   const out: ClerkUserLike[] = [];
   const limit = 100;
@@ -73,24 +102,27 @@ export async function listE2eUsers(request: APIRequestContext): Promise<ClerkUse
     });
     if (!res.ok()) throw new Error(`Clerk list users failed: ${res.status()} ${await res.text()}`);
     const body = (await res.json()) as { data: ClerkUserLike[]; total_count: number };
-    out.push(...filterE2eUsers(body.data));
+    out.push(...body.data.filter((u) => isStaleE2eUser(u, nowMs, minAgeMs)));
     if (offset + limit >= body.total_count || body.data.length === 0) break;
   }
   return out;
 }
 
 /**
- * Deletes every E2E Clerk user (and its DB row). Called from globalSetup —
- * at that point no user can belong to the current run yet, so ALL e2e users
- * are stale leftovers from previous runs — and from globalTeardown to catch
- * anything a crashed run left behind.
+ * Deletes stale E2E Clerk users (and their DB rows). Only users at least
+ * `minAgeMs` old are collected, so parallel CI runs never delete each
+ * other's in-flight per-run users (#303). Called from globalSetup and
+ * globalTeardown to catch leftovers from crashed/interrupted runs.
  */
-export async function collectE2eUsers(request: APIRequestContext): Promise<number> {
+export async function collectE2eUsers(
+  request: APIRequestContext,
+  opts: { minAgeMs?: number } = {},
+): Promise<number> {
   if (!process.env.E2E_CLERK_SECRET_KEY) {
     console.warn("[e2e-gc] E2E_CLERK_SECRET_KEY not set — skipping Clerk user GC");
     return 0;
   }
-  const users = await listE2eUsers(request);
+  const users = await listE2eUsers(request, opts);
   for (const user of users) {
     const res = await request.delete(`${CLERK_API}/users/${user.id}`, {
       headers: clerkApiHeaders(),
