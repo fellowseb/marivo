@@ -13,7 +13,7 @@
   "collapsePanel": "Collapse panel",
   "expandPanel": "Expand panel",
   "statusBar": {
-    "savedAt": "Last saved on the server at {{time}}",
+    "savedAt": "Last saved at {{time}}",
     "saveError": "Save failed: {{message}}",
     "statusSaved": "All saved",
     "statusUnsaved": "Unsaved changes",
