@@ -383,55 +383,202 @@ BEGIN
 END $$;
 
 -- Stage floorplan library seeds (#230, picker #307): built-in generic
--- layouts plus a couple of real venues. `state` matches StagePlanStateSchema
--- (integer mm, origin = top-left, y down). Walls are 200 mm thick rects
--- around the perimeter; venues also get a small seat grid.
-INSERT INTO collection_stage_plans (name, state, is_generic, layout_type, theatre_name, city, country)
-SELECT v.name,
-       jsonb_build_object(
-         'schemaVersion', 1,
-         'plan', jsonb_build_object(
-           'collectionStagePlanId', null,
-           'name', v.name,
-           'dimensionsMm', jsonb_build_object('width', v.w, 'height', v.h),
-           'background', jsonb_build_object(
-             'locked', true,
-             'elements', jsonb_build_array(
-               jsonb_build_object('id', 'wall-north', 'semantics', jsonb_build_object('type', 'wall'),
-                 'geometry', jsonb_build_object('kind', 'rect', 'xMm', 0, 'yMm', 0, 'widthMm', v.w, 'heightMm', 200)),
-               jsonb_build_object('id', 'wall-south', 'semantics', jsonb_build_object('type', 'wall'),
-                 'geometry', jsonb_build_object('kind', 'rect', 'xMm', 0, 'yMm', v.h - 200, 'widthMm', v.w, 'heightMm', 200)),
-               jsonb_build_object('id', 'wall-west', 'semantics', jsonb_build_object('type', 'wall'),
-                 'geometry', jsonb_build_object('kind', 'rect', 'xMm', 0, 'yMm', 0, 'widthMm', 200, 'heightMm', v.h)),
-               jsonb_build_object('id', 'wall-east', 'semantics', jsonb_build_object('type', 'wall'),
-                 'geometry', jsonb_build_object('kind', 'rect', 'xMm', v.w - 200, 'yMm', 0, 'widthMm', 200, 'heightMm', v.h))
-             ) || COALESCE(s.seats, '[]'::jsonb)
-           )
-         ),
-         'elements', '[]'::jsonb
-       ),
-       v.is_generic, v.layout_type, v.theatre_name, v.city, v.country
-FROM (
-  VALUES
-    ('Proscenium 12 x 8 m', 12000, 8000, true, 'proscenium', null, null, null),
-    ('Thrust 10 x 8 m',     10000, 8000, true, 'thrust',      null, null, null),
-    ('Arena 9 x 9 m',        9000, 9000, true, 'arena',       null, null, null),
-    ('Black box 8 x 6 m',    8000, 6000, true, 'blackbox',    null, null, null),
-    ('Traverse 14 x 6 m',   14000, 6000, true, 'traverse',    null, null, null),
-    ('Cartoucherie 16 x 9 m', 16000, 9000, false, null, 'Théâtre du Soleil', 'Paris', 'France'),
-    ('Rond-Point 12 x 7 m',   12000, 7000, false, null, 'Théâtre du Rond-Point', 'Paris', 'France')
-) AS v(name, w, h, is_generic, layout_type, theatre_name, city, country)
-LEFT JOIN LATERAL (
-  SELECT jsonb_agg(
-           jsonb_build_object(
-             'id', 'seat-' || r.r || '-' || c.c,
-             'semantics', jsonb_build_object('type', 'seat', 'row', chr(64 + r.r)),
-             'geometry', jsonb_build_object('kind', 'rect',
-               'xMm', (v.w - 8 * 900) / 2 + (c.c - 1) * 900 + 225,
-               'yMm', v.h - 3000 + (r.r - 1) * 700,
-               'widthMm', 450, 'heightMm', 450)
-           ) ORDER BY r.r, c.c
-         ) AS seats
-  FROM generate_series(1, 3) AS r(r)
-  CROSS JOIN generate_series(1, 8) AS c(c)
-) AS s ON (NOT v.is_generic);
+-- layouts plus a couple of real venues. Geometry follows the app's default
+-- plan convention (stage-state.lib.ts): integer mm, origin = top-left, y
+-- down; walls 100 mm thick; the plan's height includes a 2 m audience strip
+-- downstage of the stage-front line, where the red armchair seats sit (never
+-- on the stage itself). `state` matches StagePlanStateSchema.
+DO $$
+DECLARE
+  wall_t CONSTANT integer := 100;    -- WALL_THICKNESS_MM
+  audience CONSTANT integer := 2000; -- AUDIENCE_DEPTH_MM
+  gap CONSTANT integer := 400;       -- AUDIENCE_GAP_MM
+  seat_w CONSTANT integer := 600;    -- ARMCHAIR_SIZE_MM.width
+  seat_h CONSTANT integer := 450;    -- ARMCHAIR_SIZE_MM.height
+  pitch_x CONSTANT integer := 800;   -- ARMCHAIR_PITCH_MM
+  pitch_y CONSTANT integer := 550;   -- ARMCHAIR_ROW_PITCH_MM
+  seat_rows CONSTANT integer := 3;   -- ARMCHAIR_ROWS
+
+  spec record;
+  wall_spec record;
+  plan_w integer;
+  plan_h integer;
+  els jsonb;
+  x integer;
+  y integer;
+  r integer;
+  k integer;
+  ang double precision;
+  n integer;
+BEGIN
+  FOR spec IN
+    SELECT * FROM (VALUES
+      -- name, stage_w, stage_h, kind, is_generic, layout_type, theatre_name, city, country
+      ('Proscenium 12 x 8 m',   12000, 8000, 'front', true,  'proscenium', null, null, null),
+      ('Thrust 10 x 8 m',       10000, 8000, 'front', true,  'thrust',     null, null, null),
+      ('Black box 8 x 6 m',      8000, 6000, 'front', true,  'blackbox',   null, null, null),
+      ('Traverse 14 x 6 m',     14000, 6000, 'both',  true,  'traverse',   null, null, null),
+      ('Round stage 9 m',       12000, 12000, 'round', true, 'arena',     null, null, null),
+      ('Rehearsal room 8 x 6 m', 8000, 6000, 'room',  true,  null,        null, null, null),
+      ('Cartoucherie 16 x 9 m', 16000, 9000, 'venue', false, null, 'Théâtre du Soleil', 'Paris', 'France'),
+      ('Rond-Point 12 x 7 m',   12000, 7000, 'venue', false, null, 'Théâtre du Rond-Point', 'Paris', 'France')
+    ) AS t(name, stage_w, stage_h, kind, is_generic, layout_type, theatre_name, city, country)
+  LOOP
+    els := '[]'::jsonb;
+    n := 0;
+
+    IF spec.kind = 'room' THEN
+      -- closed room: 4 walls, no audience
+      plan_w := spec.stage_w;
+      plan_h := spec.stage_h;
+      FOR wall_spec IN SELECT * FROM (VALUES
+        ('wall-back', 0, 0, plan_w, wall_t),
+        ('wall-front', 0, plan_h - wall_t, plan_w, wall_t),
+        ('wall-left', 0, 0, wall_t, plan_h),
+        ('wall-right', plan_w - wall_t, 0, wall_t, plan_h)
+      ) AS t(id, x, y, w, h) LOOP
+        els := els || jsonb_build_array(jsonb_build_object(
+          'id', wall_spec.id, 'semantics', jsonb_build_object('type', 'wall'),
+          'geometry', jsonb_build_object('kind', 'rect', 'xMm', wall_spec.x, 'yMm', wall_spec.y,
+                                         'widthMm', wall_spec.w, 'heightMm', wall_spec.h)));
+      END LOOP;
+
+    ELSIF spec.kind = 'round' THEN
+      -- arena: round stage (24-gon) in the middle, armchairs all around
+      plan_w := spec.stage_w;
+      plan_h := spec.stage_h;
+      els := els || jsonb_build_array(jsonb_build_object(
+        'id', 'stage-circle', 'semantics', jsonb_build_object('type', 'generic'),
+        'style', jsonb_build_object('role', 'stageFront'),
+        'geometry', jsonb_build_object('kind', 'path', 'points',
+          (SELECT jsonb_agg(jsonb_build_object(
+             'xMm', round(6000 + 4500 * cos(2 * pi() * g / 24))::int,
+             'yMm', round(6000 + 4500 * sin(2 * pi() * g / 24))::int) ORDER BY g)
+           FROM generate_series(0, 23) AS g))));
+      FOR k IN 0..15 LOOP
+        ang := 2 * pi() * k / 16;
+        els := els || jsonb_build_array(jsonb_build_object(
+          'id', 'seat-' || k,
+          'semantics', jsonb_build_object('type', 'seat'),
+          'geometry', jsonb_build_object('kind', 'rect',
+            'xMm', round(6000 + 5500 * cos(ang))::int - 300,
+            'yMm', round(6000 + 5500 * sin(ang))::int - 225,
+            'widthMm', seat_w, 'heightMm', seat_h),
+          'style', jsonb_build_object('role', 'armchair')));
+      END LOOP;
+
+    ELSE
+      -- 'front' / 'venue': audience strip downstage; 'both' (traverse): stage
+      -- strip in the middle, audience on both long sides
+      IF spec.kind = 'both' THEN
+        plan_w := spec.stage_w;
+        plan_h := spec.stage_h + 2 * audience;
+      ELSE
+        plan_w := spec.stage_w;
+        plan_h := spec.stage_h + audience;
+      END IF;
+
+      -- walls: venues get a closed auditorium; stage layouts keep the
+      -- downstage edge open (front) or only the short ends (traverse)
+      FOR wall_spec IN SELECT * FROM (VALUES
+        ('wall-back', 0, 0, plan_w, wall_t),
+        ('wall-front', 0, plan_h - wall_t, plan_w, wall_t),
+        ('wall-left', 0, 0, wall_t, plan_h),
+        ('wall-right', plan_w - wall_t, 0, wall_t, plan_h)
+      ) AS t(id, x, y, w, h) LOOP
+        IF (spec.kind = 'venue' OR spec.kind = 'front')
+           AND wall_spec.id IN ('wall-back', 'wall-left', 'wall-right')
+           OR spec.kind = 'venue' AND wall_spec.id = 'wall-front'
+           OR spec.kind = 'both' AND wall_spec.id IN ('wall-left', 'wall-right') THEN
+          els := els || jsonb_build_array(jsonb_build_object(
+            'id', wall_spec.id, 'semantics', jsonb_build_object('type', 'wall'),
+            'geometry', jsonb_build_object('kind', 'rect', 'xMm', wall_spec.x, 'yMm', wall_spec.y,
+                                           'widthMm', wall_spec.w, 'heightMm', wall_spec.h)));
+        END IF;
+      END LOOP;
+
+      -- stage-front line(s)
+      IF spec.kind = 'both' THEN
+        els := els || jsonb_build_array(
+          jsonb_build_object('id', 'stage-front-up', 'semantics', jsonb_build_object('type', 'generic'),
+            'style', jsonb_build_object('role', 'stageFront'),
+            'geometry', jsonb_build_object('kind', 'path', 'points', jsonb_build_array(
+              jsonb_build_object('xMm', 0, 'yMm', audience),
+              jsonb_build_object('xMm', plan_w, 'yMm', audience)))),
+          jsonb_build_object('id', 'stage-front-down', 'semantics', jsonb_build_object('type', 'generic'),
+            'style', jsonb_build_object('role', 'stageFront'),
+            'geometry', jsonb_build_object('kind', 'path', 'points', jsonb_build_array(
+              jsonb_build_object('xMm', 0, 'yMm', audience + spec.stage_h),
+              jsonb_build_object('xMm', plan_w, 'yMm', audience + spec.stage_h)))));
+      ELSE
+        els := els || jsonb_build_array(jsonb_build_object(
+          'id', 'stage-front', 'semantics', jsonb_build_object('type', 'generic'),
+          'style', jsonb_build_object('role', 'stageFront'),
+          'geometry', jsonb_build_object('kind', 'path', 'points', jsonb_build_array(
+            jsonb_build_object('xMm', 0, 'yMm', spec.stage_h),
+            jsonb_build_object('xMm', plan_w, 'yMm', spec.stage_h)))));
+      END IF;
+
+      -- armchair seats (red, style role 'armchair') in the audience area only
+      IF spec.kind = 'both' THEN
+        FOR r IN 0..seat_rows - 1 LOOP
+          y := gap + r * pitch_y; -- upstage block
+          x := 400;
+          WHILE x + seat_w <= plan_w - 400 LOOP
+            n := n + 1;
+            els := els || jsonb_build_array(jsonb_build_object(
+              'id', 'seat-' || chr(65 + r) || '-' || n,
+              'semantics', jsonb_build_object('type', 'seat', 'row', chr(65 + r)),
+              'geometry', jsonb_build_object('kind', 'rect', 'xMm', x, 'yMm', y,
+                                             'widthMm', seat_w, 'heightMm', seat_h),
+              'style', jsonb_build_object('role', 'armchair')));
+            x := x + pitch_x;
+          END LOOP;
+          y := audience + spec.stage_h + gap + r * pitch_y; -- downstage block
+          x := 400;
+          WHILE x + seat_w <= plan_w - 400 LOOP
+            n := n + 1;
+            els := els || jsonb_build_array(jsonb_build_object(
+              'id', 'seat-' || chr(65 + r) || 'b-' || n,
+              'semantics', jsonb_build_object('type', 'seat', 'row', chr(65 + r)),
+              'geometry', jsonb_build_object('kind', 'rect', 'xMm', x, 'yMm', y,
+                                             'widthMm', seat_w, 'heightMm', seat_h),
+              'style', jsonb_build_object('role', 'armchair')));
+            x := x + pitch_x;
+          END LOOP;
+        END LOOP;
+      ELSE
+        FOR r IN 0..seat_rows - 1 LOOP
+          y := spec.stage_h + gap + r * pitch_y;
+          x := 400;
+          WHILE x + seat_w <= plan_w - 400 LOOP
+            n := n + 1;
+            els := els || jsonb_build_array(jsonb_build_object(
+              'id', 'seat-' || chr(65 + r) || '-' || n,
+              'semantics', jsonb_build_object('type', 'seat', 'row', chr(65 + r)),
+              'geometry', jsonb_build_object('kind', 'rect', 'xMm', x, 'yMm', y,
+                                             'widthMm', seat_w, 'heightMm', seat_h),
+              'style', jsonb_build_object('role', 'armchair')));
+            x := x + pitch_x;
+          END LOOP;
+        END LOOP;
+      END IF;
+    END IF;
+
+    INSERT INTO collection_stage_plans (name, state, is_generic, layout_type, theatre_name, city, country)
+    VALUES (
+      spec.name,
+      jsonb_build_object(
+        'schemaVersion', 1,
+        'plan', jsonb_build_object(
+          'collectionStagePlanId', null,
+          'name', spec.name,
+          'dimensionsMm', jsonb_build_object('width', plan_w, 'height', plan_h),
+          'background', jsonb_build_object('locked', true, 'elements', els)
+        ),
+        'elements', '[]'::jsonb
+      ),
+      spec.is_generic, spec.layout_type, spec.theatre_name, spec.city, spec.country
+    );
+  END LOOP;
+END $$;
