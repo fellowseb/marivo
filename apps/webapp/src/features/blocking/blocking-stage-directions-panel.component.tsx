@@ -397,7 +397,7 @@ export function BlockingStageDirectionsPanel(props: BlockingStageDirectionsPanel
         id: c.id,
         label: c.label,
         selected: isSel,
-        prefix: <Icon value="user" size="small" mode="primary" />,
+        prefix: <Icon value="character" size="small" mode="primary" />,
         suffix: marker ? (
           <span className={styles.itemSuffix}>
             <Icon value="layerSingle" size="small" mode="primary" />
@@ -471,7 +471,7 @@ export function BlockingStageDirectionsPanel(props: BlockingStageDirectionsPanel
           disabled={!canMoveDown}
         />
         <Button
-          icon="user"
+          icon="character"
           size="small"
           customClassNames={[styles.createAction]}
           ariaLabel={t("stage.addCharacter")}

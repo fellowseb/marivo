@@ -316,10 +316,10 @@ describe("BlockingStageDirectionsPanel (#210)", () => {
     expect(screen.queryByRole("tab")).toBeNull();
     // both kinds in one list; character rows carry the user icon, prop rows the prop icon
     const charRow = screen.getByRole("button", { name: "DORANTE" });
-    expect(charRow.querySelector('[class*="user"]')).toBeTruthy();
+    expect(charRow.querySelector('[class*="character"]')).toBeTruthy();
     const propRow = screen.getByRole("button", { name: "Table" });
     expect(propRow.querySelector('[class*="prop"]')).toBeTruthy();
-    expect(propRow.querySelector('[class*="user"]')).toBeNull();
+    expect(propRow.querySelector('[class*="character"]')).toBeNull();
     // both Add buttons are available below the single list
     expect(screen.getByRole("button", { name: "Add character" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Add prop" })).toBeTruthy();

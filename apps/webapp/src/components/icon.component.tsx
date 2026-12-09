@@ -10,6 +10,7 @@ const ICON_CLASSES = {
   asc: iconsStyles.asc,
   blocking: iconsStyles.blocking,
   browseFiles: iconsStyles.browseFiles,
+  character: iconsStyles.character,
   characterLine: iconsStyles.characterLine,
   chevronLeftDouble: iconsStyles.chevronLeftDouble,
   chevronRightDouble: iconsStyles.chevronRightDouble,
