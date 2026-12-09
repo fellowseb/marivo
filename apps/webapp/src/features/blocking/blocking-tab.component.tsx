@@ -1182,6 +1182,16 @@ function BlockingTab() {
               />
             ),
           },
+          {
+            id: "viewer",
+            el: (
+              <BlockingViewerPanel
+                snapEnabled={stage.snapEnabled}
+                onToggleSnap={stage.toggleSnap}
+                onClose={() => setShowViewerPanel(false)}
+              />
+            ),
+          },
           ...(stage.state
             ? [
                 {
@@ -1209,16 +1219,6 @@ function BlockingTab() {
                 },
               ]
             : []),
-          {
-            id: "viewer",
-            el: (
-              <BlockingViewerPanel
-                snapEnabled={stage.snapEnabled}
-                onToggleSnap={stage.toggleSnap}
-                onClose={() => setShowViewerPanel(false)}
-              />
-            ),
-          },
           {
             id: "cues",
             el: (

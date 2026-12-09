@@ -152,7 +152,7 @@
     "undo": "Undo",
     "redo": "Redo",
     "playback": "Playback",
-    "stageDirections": "Stage directions",
+    "stageDirections": "Stage items",
     "viewer": "Viewer",
     "cues": "Cues",
     "navigate": "Navigate",
@@ -163,7 +163,7 @@
   },
   "panels": {
     "playback": "Playback",
-    "stageDirections": "Stage directions",
+    "stageDirections": "Stage items",
     "viewer": "Viewer",
     "cues": "Cues",
     "snapToGrid": "Snap to grid",

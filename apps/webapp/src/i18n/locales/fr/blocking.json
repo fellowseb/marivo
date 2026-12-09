@@ -152,7 +152,7 @@
     "undo": "Annuler",
     "redo": "Rétablir",
     "playback": "Lecture",
-    "stageDirections": "Mises en scène",
+    "stageDirections": "Éléments de scène",
     "viewer": "Viewer",
     "cues": "Cues",
     "navigate": "Naviguer",
@@ -163,7 +163,7 @@
   },
   "panels": {
     "playback": "Lecture",
-    "stageDirections": "Mises en scène",
+    "stageDirections": "Éléments de scène",
     "viewer": "Viewer",
     "cues": "Cues",
     "snapToGrid": "Aimanter à la grille",
