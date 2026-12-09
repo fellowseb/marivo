@@ -16,24 +16,47 @@
   flex-direction: column;
 }
 
-/* shimmer skeleton shown on the timeline while the plan loads */
+/* shimmer skeleton shown on the timeline while the plan loads: mimics the
+   real timeline (20px ruler + 20px track rows with a label square on the
+   left). Vertically centered like the real canvas and never taller than
+   the section, so it cannot collide with the Script viewer below */
 .timelineSkeleton {
   flex: 1;
   min-height: 0;
+  overflow: hidden;
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  justify-content: center;
+  gap: 4px;
   padding: 8px;
 }
 
 .skeletonRuler {
   flex: none;
-  height: 22px;
+  height: 20px;
+}
+
+.skeletonRow {
+  flex: none;
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 6px;
+  height: 20px;
+}
+
+/* the square on the left mimics a track's label in the gutter */
+.skeletonLabel {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  min-height: 0;
 }
 
 .skeletonTrack {
   flex: 1;
-  min-height: 26px;
+  height: 20px;
+  min-height: 0;
 }
 
 .stageSection {

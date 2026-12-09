@@ -310,12 +310,14 @@ describe("Blocking page loading states (#300)", () => {
     expect(statuses).toHaveLength(1); // the timeline skeleton
     const skeleton = container.querySelector('[class*="timelineSkeleton"]')!;
     expect(skeleton).toBeTruthy();
-    // one ruler block + four track blocks
-    expect(skeleton.querySelectorAll('[class*="block"]')).toHaveLength(5);
+    // one ruler block + four rows, each with a label square and a thin track block
+    expect(skeleton.querySelectorAll('[class*="skeletonRow"]')).toHaveLength(4);
+    expect(skeleton.querySelectorAll('[class*="block"]')).toHaveLength(9);
+    expect(skeleton.querySelectorAll('[class*="skeletonLabel"]')).toHaveLength(4);
     expect(screen.getByTestId("stage-editor")).toBeTruthy(); // canvas still has its plan
   });
 
-  it("shows a large dot loader on the stage canvas (no editor) while the plan has no state", () => {
+  it("shows a large dot loader without text on the stage canvas (no editor) while the plan has no state", () => {
     stageState.noPlan = true;
     const { container } = render(<BlockingTab />);
     expect(screen.queryByTestId("stage-editor")).toBeNull();
@@ -323,6 +325,8 @@ describe("Blocking page loading states (#300)", () => {
     expect(statuses).toHaveLength(1); // the canvas loader
     expect(statuses[0].querySelector('[class*="dots"]')!.children).toHaveLength(3);
     expect(container.querySelector('[class*="large"]')).toBeTruthy();
+    // no visible text on the loader
+    expect(statuses[0].textContent?.trim()).toBe("");
   });
 
   it("shows both loaders when the plan is loading and has no state yet", () => {

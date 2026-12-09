@@ -1078,10 +1078,12 @@ function BlockingTab() {
           {stage.loading ? (
             <div className={styles.timelineSkeleton} role="status" aria-label={t("common:loading")}>
               <Skeleton variant="block" className={styles.skeletonRuler} />
-              <Skeleton variant="block" className={styles.skeletonTrack} />
-              <Skeleton variant="block" className={styles.skeletonTrack} />
-              <Skeleton variant="block" className={styles.skeletonTrack} />
-              <Skeleton variant="block" className={styles.skeletonTrack} />
+              {[0, 1, 2, 3].map((i) => (
+                <div key={i} className={styles.skeletonRow}>
+                  <Skeleton variant="block" className={styles.skeletonLabel} />
+                  <Skeleton variant="block" className={styles.skeletonTrack} />
+                </div>
+              ))}
             </div>
           ) : (
             <BlockingTimeline
@@ -1153,7 +1155,7 @@ function BlockingTab() {
                   <BlockingStageViewer state={stage.state} />
                 )
               ) : (
-                <DotLoader size="large" label={t("common:loading")} />
+                <DotLoader size="large" />
               )}
             </div>
           </div>
