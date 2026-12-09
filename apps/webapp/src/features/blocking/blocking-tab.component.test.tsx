@@ -32,25 +32,31 @@ const stageSpies = vi.hoisted(() => ({
   commit: vi.fn(),
 }));
 // mutable selectedId so the useStagePlan mock reflects selection changes
-const stageState = vi.hoisted(() => ({ selectedId: null as string | null }));
+const stageState = vi.hoisted(() => ({
+  selectedId: null as string | null,
+  loading: false,
+  noPlan: false,
+}));
 // props passed to the mocked stage editor, to assert mode-driven gating
 const editorProps = vi.hoisted(() => [] as Record<string, unknown>[]);
 
 vi.mock("./use-stage-plan", () => ({
   useStagePlan: () => ({
-    state: {
-      schemaVersion: 1,
-      plan: {
-        name: "p",
-        dimensionsMm: { width: 12000, height: 8000 },
-        background: { locked: true, elements: [] },
-      },
-      elements: [],
-      groups: [],
-    },
+    state: stageState.noPlan
+      ? null
+      : {
+          schemaVersion: 1,
+          plan: {
+            name: "p",
+            dimensionsMm: { width: 12000, height: 8000 },
+            background: { locked: true, elements: [] },
+          },
+          elements: [],
+          groups: [],
+        },
     planName: "p",
     version: 1,
-    loading: false,
+    loading: stageState.loading,
     canWrite: true,
     saving: false,
     saveError: null,
@@ -287,5 +293,34 @@ describe("status bar mode item wiring (#298)", () => {
     const bar = screen.getByRole("status");
     expect(bar.textContent).toContain("Default");
     expect(bar.querySelector('[class*="command"]')).toBeTruthy();
+  });
+});
+
+describe("Blocking page loading states (#300)", () => {
+  afterEach(() => {
+    cleanup();
+    stageState.loading = false;
+    stageState.noPlan = false;
+  });
+
+  it("shows a spinner on the timeline (not the timeline canvas) while the stage plan loads", () => {
+    stageState.loading = true;
+    render(<BlockingTab />);
+    expect(screen.getAllByRole("status")).toHaveLength(1); // the timeline spinner
+    expect(screen.getByTestId("stage-editor")).toBeTruthy(); // canvas still has its plan
+  });
+
+  it("shows a spinner on the stage canvas (no editor) while the plan has no state", () => {
+    stageState.noPlan = true;
+    render(<BlockingTab />);
+    expect(screen.queryByTestId("stage-editor")).toBeNull();
+    expect(screen.getAllByRole("status")).toHaveLength(1); // the canvas spinner
+  });
+
+  it("shows both spinners when script and plan are both loading", () => {
+    stageState.noPlan = true;
+    stageState.loading = true;
+    render(<BlockingTab />);
+    expect(screen.getAllByRole("status")).toHaveLength(2);
   });
 });

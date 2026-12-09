@@ -10,6 +10,7 @@ import {
   handleDirections,
 } from "../script/script.utils";
 import { usePlayContext } from "../play-admin/play.context";
+import LoadingSpinner from "../../components/loading-spinner.component";
 import BlockingTimeline from "./blocking-timeline.component";
 import BlockingStageEditor from "./blocking-stage-editor.component";
 import BlockingStageViewer from "./blocking-stage-viewer.component";
@@ -1073,27 +1074,31 @@ function BlockingTab() {
     >
       <div className={styles.main}>
         <div className={styles.timelineSection}>
-          <BlockingTimeline
-            tracks={tracks}
-            playheadMs={playheadMs}
-            selectedCueId={selectedCueId}
-            onSelectCue={handleSelectCue}
-            onCueResize={handleCueResize}
-            onSeek={handleSeek}
-            onScrub={handleScrub}
-            onAddMovementCue={handleAddMovementCueRange}
-            onDragPreview={(cueId, range) =>
-              setDragPreview(
-                range ? { cueId, startMs: range.startMs, durationMs: range.durationMs } : null,
-              )
-            }
-            snapBypassModifier={modifiers.snapBypass}
-            pinModifier={modifiers.pinFollowers}
-            gridMs={gridMs}
-            windowStartMs={viewWindow.startMs}
-            windowEndMs={viewWindow.endMs}
-            scrollRef={tracksScrollRef}
-          />
+          {stage.loading ? (
+            <LoadingSpinner label={t("common:loading")} />
+          ) : (
+            <BlockingTimeline
+              tracks={tracks}
+              playheadMs={playheadMs}
+              selectedCueId={selectedCueId}
+              onSelectCue={handleSelectCue}
+              onCueResize={handleCueResize}
+              onSeek={handleSeek}
+              onScrub={handleScrub}
+              onAddMovementCue={handleAddMovementCueRange}
+              onDragPreview={(cueId, range) =>
+                setDragPreview(
+                  range ? { cueId, startMs: range.startMs, durationMs: range.durationMs } : null,
+                )
+              }
+              snapBypassModifier={modifiers.snapBypass}
+              pinModifier={modifiers.pinFollowers}
+              gridMs={gridMs}
+              windowStartMs={viewWindow.startMs}
+              windowEndMs={viewWindow.endMs}
+              scrollRef={tracksScrollRef}
+            />
+          )}
         </div>
         <div className={styles.stageSection}>
           <div className={styles.stageRow}>
@@ -1140,7 +1145,9 @@ function BlockingTab() {
                 ) : (
                   <BlockingStageViewer state={stage.state} />
                 )
-              ) : null}
+              ) : (
+                <LoadingSpinner label={t("common:loading")} />
+              )}
             </div>
           </div>
         </div>
