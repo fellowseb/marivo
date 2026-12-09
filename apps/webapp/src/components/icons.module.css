@@ -38,6 +38,29 @@
   mask-image: url("/src/assets/icons/check.svg");
 }
 
+.statusSaved {
+  mask-image: url("/src/assets/icons/check.svg");
+}
+
+.statusUnsaved {
+  mask-image: url("/src/assets/icons/stars-02.svg");
+}
+
+.statusSaving {
+  mask-image: url("/src/assets/icons/status-spinner.svg");
+  animation: status-spin 1s linear infinite;
+}
+
+.statusError {
+  mask-image: url("/src/assets/icons/status-warning.svg");
+}
+
+@keyframes status-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
 .cueLine {
   mask-image: url("/src/assets/icons/cue-line.svg");
 }

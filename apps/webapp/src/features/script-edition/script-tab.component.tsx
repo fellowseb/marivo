@@ -32,7 +32,7 @@ function ScriptTab() {
   const { t } = useTranslation("script");
   const scriptContext = useScriptContext();
   // report this page's save state to the status bar (#290)
-  useRegisterStatusBarSaveState({
+  useRegisterStatusBarSaveState("script", {
     saving: scriptContext.saving,
     saveError: null,
     lastSavedAt: scriptContext.lastSavedAt,

@@ -234,7 +234,7 @@ function BlockingTab() {
   // the cue currently selected on the timeline (shown in the Cues panel)
   const [selectedCueId, setSelectedCueId] = useState<string | null>(null);
   // report this page's save state to the status bar (#290)
-  useRegisterStatusBarSaveState({
+  useRegisterStatusBarSaveState("blocking", {
     saving: stage.saving,
     saveError: stage.saveError,
     lastSavedAt: stage.lastSavedAt,

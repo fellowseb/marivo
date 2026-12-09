@@ -13,9 +13,11 @@
   "collapsePanel": "Replier le panneau",
   "expandPanel": "Dérouler le panneau",
   "statusBar": {
-    "saving": "Enregistrement…",
     "savedAt": "Dernière sauvegarde à {{time}}",
-    "unsaved": "Modifications non enregistrées",
-    "saveError": "Échec de l'enregistrement : {{message}}"
+    "saveError": "Échec de l'enregistrement : {{message}}",
+    "statusSaved": "Tout est enregistré",
+    "statusUnsaved": "Modifications non enregistrées",
+    "statusSaving": "Enregistrement…",
+    "statusError": "Échec de l'enregistrement"
   }
 }

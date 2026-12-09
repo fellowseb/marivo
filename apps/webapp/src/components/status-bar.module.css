@@ -37,28 +37,20 @@
   white-space: nowrap;
 }
 
-.dot {
+.savedAt {
   flex: none;
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
+  white-space: nowrap;
 }
 
-.saved {
-  background: var(--color-success);
-}
-
-.saving {
-  background: var(--color-accent);
-}
-
-.unsaved,
-.error {
-  background: var(--color-danger);
-}
-
-.errorText {
-  color: var(--color-error);
+/* reserved width so switching status (All saved / Unsaved / Saving / Failed)
+   never causes a layout jump in the bar */
+.status {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 9.5em;
+  white-space: nowrap;
 }
 
 .mode {

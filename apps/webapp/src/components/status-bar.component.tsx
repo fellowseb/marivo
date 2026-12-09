@@ -1,9 +1,24 @@
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
+import Icon, { type IconValue } from "./icon.component";
 import { useStatusBar, type StatusBarSaveState } from "./status-bar.context";
 import styles from "./status-bar.module.css";
 
-export type StatusBarTone = "saved" | "saving" | "unsaved" | "error";
+type StatusKey = "statusSaved" | "statusUnsaved" | "statusSaving" | "statusError";
+
+const STATUS_ICON: Record<StatusKey, IconValue> = {
+  statusSaved: "statusSaved",
+  statusUnsaved: "statusUnsaved",
+  statusSaving: "statusSaving",
+  statusError: "statusError",
+};
+
+export function statusKeyOf(saveState: StatusBarSaveState): StatusKey {
+  if (saveState.saveError) return "statusError";
+  if (saveState.saving) return "statusSaving";
+  if (saveState.unsaved) return "statusUnsaved";
+  return "statusSaved";
+}
 
 export function formatSaveTime(d: Date): string {
   return d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" });
@@ -11,40 +26,42 @@ export function formatSaveTime(d: Date): string {
 
 export interface StatusBarViewProps {
   saveState: StatusBarSaveState;
-  /** right-side slot (e.g. the current Blocking mode) */
+  /** left-side slot (e.g. the current Blocking mode) */
   modeLabel?: ReactNode;
 }
 
 /**
  * Generic status bar (#290): optional label on the left (e.g. the Blocking
- * mode), save state on the right with a status dot. Always visible at the
- * bottom of Play pages. Presentational — the connected default export reads
- * the StatusBarContext.
+ * mode), and on the right the "Last saved at HH:MM:SS" time always visible,
+ * followed by a status (All saved / Unsaved changes / Saving / Failed
+ * saving) with a small greyscale icon. The status block has a reserved
+ * min-width so switching status doesn't cause layout jumps. Presentational —
+ * the connected default export reads the StatusBarContext.
  */
 export function StatusBarView(props: StatusBarViewProps) {
   const { t } = useTranslation("common");
   const { saveState, modeLabel } = props;
-  let text: string | null = null;
-  let tone: StatusBarTone | null = null;
-  if (saveState.saveError) {
-    text = t("statusBar.saveError", { message: saveState.saveError });
-    tone = "error";
-  } else if (saveState.saving) {
-    text = t("statusBar.saving");
-    tone = "saving";
-  } else if (saveState.unsaved) {
-    text = t("statusBar.unsaved");
-    tone = "unsaved";
-  } else if (saveState.lastSavedAt) {
-    text = t("statusBar.savedAt", { time: formatSaveTime(saveState.lastSavedAt) });
-    tone = "saved";
-  }
+  const statusKey = statusKeyOf(saveState);
   return (
     <div className={styles.bar} role="status">
       {modeLabel ? <span className={styles.mode}>{modeLabel}</span> : null}
       <span className={styles.saveState}>
-        {tone ? <span className={`${styles.dot} ${styles[tone]}`} aria-hidden /> : null}
-        <span className={tone === "error" ? styles.errorText : undefined}>{text}</span>
+        {saveState.lastSavedAt ? (
+          <span className={styles.savedAt}>
+            {t("statusBar.savedAt", { time: formatSaveTime(saveState.lastSavedAt) })}
+          </span>
+        ) : null}
+        <span
+          className={styles.status}
+          title={
+            saveState.saveError
+              ? t("statusBar.saveError", { message: saveState.saveError })
+              : undefined
+          }
+        >
+          <Icon value={STATUS_ICON[statusKey]} size="small" mode="primary" />
+          <span>{t(`statusBar.${statusKey}`)}</span>
+        </span>
       </span>
     </div>
   );
