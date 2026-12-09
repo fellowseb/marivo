@@ -288,46 +288,15 @@ export function BlockingStageDirectionsPanel(props: BlockingStageDirectionsPanel
         }
       : selectedEl;
 
-  // position (top-left, mm) + orientation (deg) + active configuration (#238)
-  // of the selected stage element
-  const detailsMeta = (el: StageElement | undefined) => {
-    if (!el) return null;
+  // active configuration row of the Details props table (#238, aligned with
+  // the Cues panel's selected-cue table: muted label left, control right)
+  const configRow = (el: StageElement) => {
     const cfg = activeConfiguration(el);
     const configs = el.configurations ?? [];
     return (
-      <div className={styles.detailsMeta}>
-        <div className={styles.configInfo}>
-          <div className={styles.configNameRow}>
-            <span>{t("panels.configuration")}</span>
-            {cfg ? (
-              <span className={styles.configActions}>
-                <Button
-                  icon="new"
-                  size="small"
-                  ariaLabel={t("configurationDialog.add")}
-                  title={t("configurationDialog.add")}
-                  onClick={() => setDialog({ mode: "add", elementId: el.id, kind: el.kind })}
-                />
-                <Button
-                  icon="settings"
-                  size="small"
-                  ariaLabel={t("configurationDialog.edit")}
-                  title={t("configurationDialog.edit")}
-                  onClick={() =>
-                    setDialog({ mode: "edit", elementId: el.id, configurationId: cfg.id })
-                  }
-                />
-                <Button
-                  icon="delete"
-                  size="small"
-                  ariaLabel={t("configurationDialog.remove")}
-                  title={t("configurationDialog.remove")}
-                  disabled={configs.length <= 1}
-                  onClick={() => props.onRemoveConfiguration(el.id, cfg.id)}
-                />
-              </span>
-            ) : null}
-          </div>
+      <>
+        <span className={styles.propLabel}>{t("panels.configuration")}</span>
+        <span className={styles.configValue}>
           {configs.length > 0 ? (
             <Combobox
               ariaLabel={t("panels.configuration")}
@@ -341,10 +310,36 @@ export function BlockingStageDirectionsPanel(props: BlockingStageDirectionsPanel
               onChange={(configurationId) => props.onSwitchConfiguration(el.id, configurationId)}
             />
           ) : null}
-        </div>
-        <div>{t("panels.position", { x: el.xMm, y: el.yMm })}</div>
-        <div>{t("panels.orientation", { deg: el.rotationDeg ?? 0 })}</div>
-      </div>
+          {cfg ? (
+            <span className={styles.configActions}>
+              <Button
+                icon="new"
+                size="small"
+                ariaLabel={t("configurationDialog.add")}
+                title={t("configurationDialog.add")}
+                onClick={() => setDialog({ mode: "add", elementId: el.id, kind: el.kind })}
+              />
+              <Button
+                icon="settings"
+                size="small"
+                ariaLabel={t("configurationDialog.edit")}
+                title={t("configurationDialog.edit")}
+                onClick={() =>
+                  setDialog({ mode: "edit", elementId: el.id, configurationId: cfg.id })
+                }
+              />
+              <Button
+                icon="delete"
+                size="small"
+                ariaLabel={t("configurationDialog.remove")}
+                title={t("configurationDialog.remove")}
+                disabled={configs.length <= 1}
+                onClick={() => props.onRemoveConfiguration(el.id, cfg.id)}
+              />
+            </span>
+          ) : null}
+        </span>
+      </>
     );
   };
 
@@ -486,11 +481,30 @@ export function BlockingStageDirectionsPanel(props: BlockingStageDirectionsPanel
           onClick={() => setDialog({ mode: "create", kind: "prop" })}
         />
       </div>
-      <div className={styles.details}>
-        <div className={styles.detailsTitle}>{t("panels.details")}</div>
-        <div>{detailsLabel ?? t("panels.nothingSelected")}</div>
-        {detailsMeta(displayEl)}
-      </div>
+      {/* Details section, aligned with the Cues panel's selected-cue table:
+          label-left / value-right grid, no title; hidden when nothing is
+          selected, like the Cues panel (#296) */}
+      {detailsLabel ? (
+        <div className={styles.details} aria-label={t("panels.details")}>
+          <div className={styles.propsTable}>
+            <span className={styles.propLabel}>{t("panels.name")}</span>
+            <span className={styles.propValue}>{detailsLabel}</span>
+            {displayEl ? configRow(displayEl) : null}
+            {displayEl ? (
+              <>
+                <span className={styles.propLabel}>{t("panels.position")}</span>
+                <span className={styles.propValue}>
+                  {t("panels.positionValue", { x: displayEl.xMm, y: displayEl.yMm })}
+                </span>
+                <span className={styles.propLabel}>{t("panels.orientation")}</span>
+                <span className={styles.propValue}>
+                  {t("panels.orientationValue", { deg: displayEl.rotationDeg ?? 0 })}
+                </span>
+              </>
+            ) : null}
+          </div>
+        </div>
+      ) : null}
     </div>
   );
 

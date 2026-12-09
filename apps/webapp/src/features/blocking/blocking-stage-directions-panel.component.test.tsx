@@ -227,11 +227,17 @@ describe("BlockingStageDirectionsPanel (#210)", () => {
   it("details section shows the selected item name, position (mm) and orientation (deg)", () => {
     const withChar = addCharacter(createEmptyStagePlanState("Acte I"), characters[0]);
     renderPanel({ state: withChar, selectedId: "char-c1" });
-    const details = screen.getByText("Details").parentElement!;
+    const details = screen.getByLabelText("Details");
     expect(within(details).getByText("DORANTE")).toBeTruthy();
+    // props-table layout like the Cues panel: muted label left, value right
+    expect(within(details).getByText("Name")).toBeTruthy();
+    expect(within(details).getByText("Position")).toBeTruthy();
     // addCharacter places the marker at the snapped stage center of a 7000x7000 plan
-    expect(within(details).getByText("Position: 3500 mm, 3500 mm")).toBeTruthy();
-    expect(within(details).getByText("Orientation: 0°")).toBeTruthy();
+    expect(within(details).getByText("3500 mm, 3500 mm")).toBeTruthy();
+    expect(within(details).getByText("Orientation")).toBeTruthy();
+    expect(within(details).getByText("0°")).toBeTruthy();
+    // no visible "Details" title anymore (the section is labelled, not headed)
+    expect(within(details).queryByText("Details")).toBeNull();
   });
 
   it("details show live position/orientation while the marker is being dragged", () => {
@@ -259,9 +265,9 @@ describe("BlockingStageDirectionsPanel (#210)", () => {
         livePatch={{ id: "char-c1", xMm: 1250, yMm: 2000, rotationDeg: 90 }}
       />,
     );
-    const details = screen.getByText("Details").parentElement!;
-    expect(within(details).getByText("Position: 1250 mm, 2000 mm")).toBeTruthy();
-    expect(within(details).getByText("Orientation: 90°")).toBeTruthy();
+    const details = screen.getByLabelText("Details");
+    expect(within(details).getByText("1250 mm, 2000 mm")).toBeTruthy();
+    expect(within(details).getByText("90°")).toBeTruthy();
   });
 
   it("clears the Details section when the canvas selection is cleared (ESC on the 2D view)", () => {
@@ -284,13 +290,13 @@ describe("BlockingStageDirectionsPanel (#210)", () => {
     const { rerender } = render(<BlockingStageDirectionsPanel {...props} />);
     // click a not-on-stage character in the list: details show it
     fireEvent.click(screen.getByRole("button", { name: /CLÉON/ }));
-    let details = screen.getByText("Details").parentElement!;
+    let details = screen.getByLabelText("Details");
     expect(within(details).getByText("CLÉON")).toBeTruthy();
     // select the marker on the 2D view, then ESC (selection -> null)
     rerender(<BlockingStageDirectionsPanel {...props} selectedId="char-c1" />);
     rerender(<BlockingStageDirectionsPanel {...props} selectedId={null} />);
-    details = screen.getByText("Details").parentElement!;
-    expect(within(details).getByText("Nothing selected")).toBeTruthy();
+    // like the Cues panel, the Details section is hidden when nothing is selected
+    expect(screen.queryByLabelText("Details")).toBeNull();
   });
 
   it("merged list shows characters and props together, no tabs, kind icons on each row (#296)", () => {
@@ -379,7 +385,7 @@ describe("configuration switcher in Details (#238)", () => {
       onSetOnStage: vi.fn(),
     };
     render(<BlockingStageDirectionsPanel {...props} />);
-    const details = screen.getByText("Details").parentElement!;
+    const details = screen.getByLabelText("Details");
     // no big preview in Details anymore; the combobox shows the active configuration
     expect(within(details).queryByTestId("config-preview")).toBeNull();
     const combobox = screen.getByRole("button", { name: "Configuration" });

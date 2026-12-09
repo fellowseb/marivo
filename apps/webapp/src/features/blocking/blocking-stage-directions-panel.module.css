@@ -15,22 +15,46 @@
   margin-left: auto;
 }
 
+/* Details section: same props-table layout as the Cues panel's selected-cue
+   section (border-top separator, label-left / value-right grid) */
 .details {
   border-top: 1px solid var(--color-border-strong);
-  padding-top: 4px;
-  font-size: 0.85em;
-  color: var(--color-text);
+  padding-top: 8px;
   min-height: 3ch;
 }
 
-.detailsTitle {
-  color: var(--color-text-muted);
-  font-size: 0.9em;
+.propsTable {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: center;
+  column-gap: 8px;
+  row-gap: 4px;
 }
 
-.detailsMeta {
+.propLabel {
   color: var(--color-text-muted);
+  font-size: 0.85em;
+}
+
+.propValue {
+  display: flex;
+  align-items: center;
+  gap: 4px;
   font-size: 0.9em;
+  min-width: 0;
+}
+
+.configValue {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  flex: 1;
+}
+
+.configValue > :first-child {
+  flex: 1;
+  min-width: 0;
 }
 
 .itemSuffix {
@@ -38,22 +62,6 @@
   flex-direction: row;
   align-items: center;
   gap: 2px;
-}
-
-.configInfo {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  min-width: 0;
-  flex: 1;
-}
-
-.configNameRow {
-  display: flex;
-  flex-direction: row;
-  align-items: center;
-  justify-content: space-between;
-  gap: 4px;
 }
 
 .configActions {
