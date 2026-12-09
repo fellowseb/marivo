@@ -34,6 +34,8 @@ interface BlockingCuesPanelProps {
   /** pin following cues when editing from/to (gap absorbs instead of shifting) */
   pinFollowers?: boolean;
   onPinFollowersChange?: (pin: boolean) => void;
+  /** disable Add (e.g. playback mode, #293) */
+  disabled?: boolean;
   onClose?: () => void;
   /** docked mode: collapsed state + toggle (cross collapses instead of closing) */
   collapsed?: boolean;
@@ -156,7 +158,7 @@ export function BlockingCuesPanel(props: BlockingCuesPanelProps) {
             icon="new"
             ariaLabel={t("cues.add")}
             title={t("cues.add")}
-            disabled={!addTarget}
+            disabled={!addTarget || props.disabled}
             onClick={() => addTarget && props.onAddMovement(addTarget)}
           >
             {t("cues.add")}

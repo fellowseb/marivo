@@ -30,7 +30,7 @@ describe("StatusBarView (#290)", () => {
     // no colored dot anymore
     expect(bar.querySelector('[class*="dot"]')).toBeNull();
     // icon is LEFT of the Last saved time (inside the right-side saveState)
-    const saveState = bar.lastElementChild!;
+    const saveState = bar.lastElementChild!.lastElementChild!;
     expect(saveState.firstElementChild).toBe(status);
     expect(saveState.lastElementChild!.textContent).toContain("Last saved at");
   });
@@ -59,11 +59,23 @@ describe("StatusBarView (#290)", () => {
     expect(status.title).toContain("boom");
   });
 
-  it("keeps the mode label on the left and the save state on the right", () => {
-    render(<StatusBarView saveState={withSaved()} modeLabel="Default" />);
+  it("stacks the mode item on the right, just left of the save status", () => {
+    render(
+      <StatusBarView
+        saveState={withSaved()}
+        modeItem={{ icon: "command", label: "Playback", hint: "(ESC to exit)" }}
+      />,
+    );
     const bar = screen.getByRole("status");
-    expect(bar.firstElementChild!.textContent).toBe("Default");
-    expect(bar.lastElementChild!.textContent).toContain("Last saved at");
+    const right = bar.lastElementChild!;
+    // mode item first, save status second, both on the right side
+    expect(right.children).toHaveLength(2);
+    expect(right.firstElementChild!.textContent).toContain("Playback");
+    expect(right.firstElementChild!.textContent).toContain("(ESC to exit)");
+    expect(right.firstElementChild!.querySelector('[class*="command"]')).toBeTruthy();
+    expect(right.lastElementChild!.textContent).toContain("Last saved at");
+    // nothing on the left
+    expect(bar.firstElementChild).toBe(right);
   });
 
   it("formatSaveTime renders a full DD/MM/YY HH:MM:SS date", () => {

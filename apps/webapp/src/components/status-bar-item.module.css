@@ -1,0 +1,16 @@
+.item {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  white-space: nowrap;
+}
+
+.label {
+  white-space: nowrap;
+}
+
+.hint {
+  color: var(--color-text-muted);
+  white-space: nowrap;
+}

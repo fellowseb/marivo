@@ -92,6 +92,10 @@ export interface StageCanvasProps {
   gridMm: number;
   /** edit mode: drag & drop, selection, transformer */
   editable: boolean;
+  /** items are draggable only in stage-item-selected mode (#293) */
+  itemsMovable?: boolean;
+  /** elements covered by a movement at the playhead are not movable (#293, option A) */
+  blockedMoveIds?: ReadonlySet<string>;
   selectedId: string | null;
   onSelect: (id: string | null) => void;
   onMove: (id: string, xMm: number, yMm: number) => void;
@@ -209,6 +213,7 @@ export function BlockingStageCanvas(props: StageCanvasProps) {
   }, []);
 
   const { state, editable, selectedId } = props;
+  const itemsMovable = props.itemsMovable ?? true;
   // movement-cue edit mode: a movement cue is selected — only its from/to
   // ghosts are selectable, movable AND rotatable
   const editMode = Boolean(props.focusMovementCue) && editable;
@@ -235,12 +240,19 @@ export function BlockingStageCanvas(props: StageCanvasProps) {
         stageRef.current?.findOne(
           `#ghost-${selectedGhost}-${CSS.escape(props.focusMovementCue.elementId)}`,
         ) ?? null;
-    } else if (!editMode && selectedId) {
+    } else if (!editMode && selectedId && !props.blockedMoveIds?.has(selectedId)) {
       node = stageRef.current?.findOne(`#${CSS.escape(selectedId)}`) ?? null;
     }
     transformer.nodes(node ? [node as Konva.Shape] : []);
     transformer.getLayer()?.batchDraw();
-  }, [selectedId, state.elements, editMode, selectedGhost, props.focusMovementCue]);
+  }, [
+    selectedId,
+    state.elements,
+    editMode,
+    selectedGhost,
+    props.focusMovementCue,
+    props.blockedMoveIds,
+  ]);
 
   const handleStageMouseDown = (e: Konva.KonvaEventObject<MouseEvent>) => {
     if (e.target === e.target.getStage()) {
@@ -416,7 +428,8 @@ export function BlockingStageCanvas(props: StageCanvasProps) {
       offsetY: 0,
       rotation: pose?.rotationDeg ?? el.rotationDeg ?? 0,
       // in movement-cue edit mode, regular elements are not movable
-      draggable: editable && !el.locked && !editMode,
+      draggable:
+        editable && itemsMovable && !el.locked && !editMode && !props.blockedMoveIds?.has(el.id),
       // alpha + greyscale on every object except the focused cue's element
       opacity: dimmed ? 0.35 : 1,
       filters: dimmed ? [Konva.Filters.Grayscale] : undefined,

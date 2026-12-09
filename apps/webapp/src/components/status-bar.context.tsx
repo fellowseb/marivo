@@ -7,8 +7,8 @@ import {
   useRef,
   useState,
   type PropsWithChildren,
-  type ReactNode,
 } from "react";
+import type { StatusBarItemData } from "./status-bar-item.component";
 
 /** Save state reported by one source (a page tab), shown in the status bar (#290). */
 export interface StatusBarSaveState {
@@ -47,9 +47,9 @@ interface StatusBarContextValue {
   /** global save state, aggregated across all registered tabs (#290) */
   saveState: StatusBarSaveState;
   setSaveState: (source: string, s: StatusBarSaveState | null) => void;
-  /** left-side slot (e.g. the current Blocking mode) — set by the page */
-  modeLabel: ReactNode;
-  setModeLabel: (m: ReactNode) => void;
+  /** mode item shown on the right, next to the save status (e.g. the current Blocking mode) — set by the page */
+  modeItem: StatusBarItemData | null;
+  setModeItem: (m: StatusBarItemData | null) => void;
 }
 
 const StatusBarContext = createContext<StatusBarContextValue | null>(null);
@@ -67,12 +67,17 @@ export function StatusBarProvider(props: PropsWithChildren) {
     });
   }, []);
   const saveState = useMemo(() => aggregateSaveStates(Object.values(sources)), [sources]);
-  const [modeLabel, setModeLabel] = useState<ReactNode>(null);
+  const [modeItem, setModeItem] = useState<StatusBarItemData | null>(null);
   const value = useMemo(
-    () => ({ saveState, setSaveState, modeLabel, setModeLabel }),
-    [saveState, setSaveState, modeLabel],
+    () => ({ saveState, setSaveState, modeItem, setModeItem }),
+    [saveState, setSaveState, modeItem],
   );
   return <StatusBarContext.Provider value={value}>{props.children}</StatusBarContext.Provider>;
+}
+
+/** Like useStatusBar but returns null outside a provider (tests, non-play pages). */
+export function useOptionalStatusBar(): StatusBarContextValue | null {
+  return useContext(StatusBarContext);
 }
 
 /** Must be called under a StatusBarProvider. */

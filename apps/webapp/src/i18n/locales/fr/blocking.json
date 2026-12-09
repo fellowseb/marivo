@@ -31,7 +31,6 @@
   "stage": {
     "label": "Scène",
     "title": "Visualiseur de scène",
-    "escMovementMode": "Échap pour quitter le mode édition de mouvement",
     "addToStage": "Ajouter à la scène",
     "removeFromStage": "Retirer de la scène",
     "moveUp": "Monter (au-dessus)",
@@ -49,7 +48,8 @@
     "saveError": "Échec de l'enregistrement : {{message}}",
     "elementsList": "Éléments de la scène",
     "emptyList": "Aucun élément sur la scène",
-    "selected": "Sélection : {{label}}"
+    "selected": "Sélection : {{label}}",
+    "insideMovementHint": "Dans un mouvement à ce moment — sélectionnez le cue pour modifier ses extrémités"
   },
   "scriptStrip": {
     "label": "Réplique en cours"
@@ -184,5 +184,12 @@
   },
   "scriptView": {
     "label": "Script"
+  },
+  "modes": {
+    "default": "Par défaut",
+    "stage-item-selected": "Élément de scène sélectionné",
+    "movement-cue-selected": "Cue de mouvement sélectionnée",
+    "playback": "Lecture",
+    "escHint": "(Échap pour quitter)"
   }
 }

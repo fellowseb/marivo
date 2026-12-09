@@ -1,6 +1,6 @@
-import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import Icon, { type IconValue } from "./icon.component";
+import { StatusBarItem, type StatusBarItemData } from "./status-bar-item.component";
 import { useStatusBar, type StatusBarSaveState } from "./status-bar.context";
 import styles from "./status-bar.module.css";
 
@@ -31,43 +31,44 @@ export function formatSaveTime(d: Date): string {
 
 export interface StatusBarViewProps {
   saveState: StatusBarSaveState;
-  /** left-side slot (e.g. the current Blocking mode) */
-  modeLabel?: ReactNode;
+  /** mode item shown on the right, just left of the save status (e.g. the current Blocking mode) */
+  modeItem?: StatusBarItemData | null;
 }
 
 /**
- * Generic status bar (#290): optional label on the left (e.g. the Blocking
- * mode), and on the right the "Last saved at HH:MM:SS" time always visible,
- * followed by a status (All saved / Unsaved changes / Saving / Failed
- * saving) with a small greyscale icon. The status block has a reserved
- * min-width so switching status doesn't cause layout jumps. Presentational —
- * the connected default export reads the StatusBarContext.
+ * Generic status bar (#290): on the right, an optional mode item (icon +
+ * label, e.g. the current Blocking mode) stacked just left of the save
+ * status — "Last saved at HH:MM:SS" always visible, preceded by a status
+ * icon (All saved / Unsaved changes / Saving / Failed saving).
+ * Presentational — the connected default export reads the StatusBarContext.
  */
 export function StatusBarView(props: StatusBarViewProps) {
   const { t } = useTranslation("common");
-  const { saveState, modeLabel } = props;
+  const { saveState, modeItem } = props;
   const statusKey = statusKeyOf(saveState);
   return (
     <div className={styles.bar} role="status">
-      {modeLabel ? <span className={styles.mode}>{modeLabel}</span> : null}
-      <span className={styles.saveState}>
-        <span
-          className={styles.status}
-          role="img"
-          aria-label={t(`statusBar.${statusKey}`)}
-          title={
-            saveState.saveError
-              ? t("statusBar.saveError", { message: saveState.saveError })
-              : t(`statusBar.${statusKey}`)
-          }
-        >
-          <Icon value={STATUS_ICON[statusKey]} size="small" mode="primary" />
-        </span>
-        {saveState.lastSavedAt ? (
-          <span className={styles.savedAt}>
-            {t("statusBar.savedAt", { time: formatSaveTime(saveState.lastSavedAt) })}
+      <span className={styles.right}>
+        {modeItem ? <StatusBarItem {...modeItem} /> : null}
+        <span className={styles.saveState}>
+          <span
+            className={styles.status}
+            role="img"
+            aria-label={t(`statusBar.${statusKey}`)}
+            title={
+              saveState.saveError
+                ? t("statusBar.saveError", { message: saveState.saveError })
+                : t(`statusBar.${statusKey}`)
+            }
+          >
+            <Icon value={STATUS_ICON[statusKey]} size="small" mode="primary" />
           </span>
-        ) : null}
+          {saveState.lastSavedAt ? (
+            <span className={styles.savedAt}>
+              {t("statusBar.savedAt", { time: formatSaveTime(saveState.lastSavedAt) })}
+            </span>
+          ) : null}
+        </span>
       </span>
     </div>
   );
@@ -75,8 +76,8 @@ export function StatusBarView(props: StatusBarViewProps) {
 
 /** Status bar connected to the StatusBarContext (#290). */
 export function StatusBar() {
-  const { saveState, modeLabel } = useStatusBar();
-  return <StatusBarView saveState={saveState} modeLabel={modeLabel} />;
+  const { saveState, modeItem } = useStatusBar();
+  return <StatusBarView saveState={saveState} modeItem={modeItem} />;
 }
 
 export default StatusBar;

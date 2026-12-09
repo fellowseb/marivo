@@ -29,6 +29,10 @@ const stageSpies = vi.hoisted(() => ({
   setSelectedId: vi.fn(),
   commit: vi.fn(),
 }));
+// mutable selectedId so the useStagePlan mock reflects selection changes
+const stageState = vi.hoisted(() => ({ selectedId: null as string | null }));
+// props passed to the mocked stage editor, to assert mode-driven gating
+const editorProps = vi.hoisted(() => [] as Record<string, unknown>[]);
 
 vi.mock("./use-stage-plan", () => ({
   useStagePlan: () => ({
@@ -48,8 +52,11 @@ vi.mock("./use-stage-plan", () => ({
     canWrite: true,
     saving: false,
     saveError: null,
-    selectedId: null,
-    setSelectedId: stageSpies.setSelectedId,
+    selectedId: stageState.selectedId,
+    setSelectedId: (id: string | null) => {
+      stageState.selectedId = id;
+      stageSpies.setSelectedId(id);
+    },
     snapEnabled: true,
     toggleSnap: vi.fn(),
     gridMm: 250,
@@ -65,7 +72,10 @@ vi.mock("./blocking-visual-preview.component", () => ({
   default: () => <div data-testid="visual-preview" />,
 }));
 vi.mock("./blocking-stage-editor.component", () => ({
-  default: () => <div data-testid="stage-editor" />,
+  default: (props: Record<string, unknown>) => {
+    editorProps.push(props);
+    return <div data-testid="stage-editor" />;
+  },
 }));
 
 vi.mock("./blocking-stage-viewer.component", () => ({
@@ -203,5 +213,62 @@ describe("resolution persistence (#249)", () => {
     render(<BlockingTab />);
     fireEvent.click(screen.getByRole("button", { name: /details/i }));
     expect((screen.getByLabelText("Resolution") as HTMLSelectElement).value).toBe("0.05");
+  });
+});
+
+describe("BlockingTab mode state machine (#293)", () => {
+  afterEach(() => cleanup());
+
+  const latestEditorProps = () => editorProps[editorProps.length - 1];
+
+  // the useStagePlan mock's setSelectedId mutates a plain object, so it does
+  // not re-render by itself: rerender explicitly to read the new mode
+  function selectItem(utils: { rerender: (ui: React.ReactElement) => void }, id: string) {
+    act(() => {
+      (latestEditorProps().onSelect as (id: string | null) => void)(id);
+    });
+    utils.rerender(<BlockingTab />);
+  }
+
+  it("default mode: items not movable; selecting an item switches to stage-item-selected (items movable)", () => {
+    stageState.selectedId = null;
+    const utils = render(<BlockingTab />);
+    expect(latestEditorProps().itemsMovable).toBe(false);
+    selectItem(utils, "el-1");
+    expect(stageSpies.setSelectedId).toHaveBeenCalledWith("el-1");
+    expect(latestEditorProps().itemsMovable).toBe(true);
+  });
+
+  it("ESC goes back to default: clears the stage selection and items become immovable", () => {
+    stageState.selectedId = null;
+    stageSpies.setSelectedId.mockClear();
+    const utils = render(<BlockingTab />);
+    selectItem(utils, "el-1");
+    expect(latestEditorProps().itemsMovable).toBe(true);
+    fireEvent.keyDown(window, { key: "Escape" });
+    utils.rerender(<BlockingTab />);
+    expect(stageSpies.setSelectedId).toHaveBeenLastCalledWith(null);
+    expect(latestEditorProps().itemsMovable).toBe(false);
+  });
+
+  it("playback mode locks selection; pause goes back to default and unlocks", () => {
+    stageState.selectedId = null;
+    stageSpies.setSelectedId.mockClear();
+    const utils = render(<BlockingTab />);
+    fireEvent.click(screen.getByRole("button", { name: "Play" }));
+    // entering playback clears the selection
+    expect(stageSpies.setSelectedId).toHaveBeenCalledWith(null);
+    stageSpies.setSelectedId.mockClear();
+    // while playing, selecting an item is ignored (no state change, no rerender needed)
+    act(() => {
+      (latestEditorProps().onSelect as (id: string | null) => void)("el-1");
+    });
+    expect(stageSpies.setSelectedId).not.toHaveBeenCalledWith("el-1");
+    // pause → default mode: selection cleared again and allowed afterwards
+    fireEvent.click(screen.getByRole("button", { name: "Pause" }));
+    expect(stageSpies.setSelectedId).toHaveBeenLastCalledWith(null);
+    selectItem(utils, "el-2");
+    expect(stageSpies.setSelectedId).toHaveBeenCalledWith("el-2");
+    expect(latestEditorProps().itemsMovable).toBe(true);
   });
 });

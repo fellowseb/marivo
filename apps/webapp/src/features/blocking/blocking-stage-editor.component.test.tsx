@@ -170,8 +170,8 @@ describe("movement cue focus on the stage (#249)", () => {
     // ghosts are all black
     const rects = konvaNodes.filter((n) => n.name === "Rect" && n.props.fill === "#000000");
     expect(rects.length).toBeGreaterThanOrEqual(2); // the two ghost bodies
-    // ESC hint in the top right of the viewer
-    expect(screen.getByText("Hit ESC to exit movement cue mode")).toBeTruthy();
+    // the ESC hint is NOT in the viewer anymore — it lives in the status bar (#293)
+    expect(screen.queryByText("Hit ESC to exit movement cue mode")).toBeNull();
   });
 
   it("in edit mode a ghost is rotatable: transform-end commits the endpoint pose incl. rotation, and ghost clicks don't select elements (#249)", () => {
@@ -296,5 +296,50 @@ describe("BlockingStageEditor HiDPI pixel ratio (#211)", () => {
         configurable: true,
       });
     }
+  });
+});
+
+describe("movement-covered elements are not movable (#293 option A)", () => {
+  afterEach(() => {
+    cleanup();
+    konvaNodes.length = 0;
+  });
+
+  const oneChar = () => addCharacter(baseState(), { id: "c1", label: "DORANTE" });
+
+  it("an element in blockedMoveIds is not draggable and arrow keys don't move it", () => {
+    const state = oneChar();
+    const props = renderEditor({
+      state,
+      selectedId: "char-c1",
+      blockedMoveIds: new Set(["char-c1"]),
+    });
+    const el = konvaNodes.find((n) => n.name === "Group" && n.props.id === "char-c1")!;
+    expect(el.props.draggable).toBe(false);
+    const canvas = screen.getByRole("application", { name: "Stage" });
+    fireEvent.keyDown(canvas, { key: "ArrowRight" });
+    expect(props.onCommit).not.toHaveBeenCalled();
+    // Delete still works (removal is not a move)
+    fireEvent.keyDown(canvas, { key: "Delete" });
+    expect(props.onCommit).toHaveBeenCalledWith(removeElement(state, "char-c1"));
+  });
+
+  it("an element NOT in blockedMoveIds stays draggable", () => {
+    renderEditor({ state: oneChar(), selectedId: "char-c1", blockedMoveIds: new Set(["other"]) });
+    const el = konvaNodes.find((n) => n.name === "Group" && n.props.id === "char-c1")!;
+    expect(el.props.draggable).toBe(true);
+  });
+
+  it("onPoseCommit intercepts pose commits (option C retarget hook)", () => {
+    const state = oneChar();
+    const onPoseCommit = vi.fn();
+    const props = renderEditor({ state, selectedId: "char-c1", onPoseCommit });
+    const canvas = screen.getByRole("application", { name: "Stage" });
+    fireEvent.keyDown(canvas, { key: "ArrowRight" });
+    expect(props.onCommit).not.toHaveBeenCalled();
+    expect(onPoseCommit).toHaveBeenCalledWith(
+      "char-c1",
+      moveElement(state, "char-c1", state.elements[0].xMm + 250, state.elements[0].yMm, 250),
+    );
   });
 });

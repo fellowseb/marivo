@@ -14,8 +14,10 @@ import {
   formatMsAsSeconds,
   generateKeyframes,
   gridMsForZoom,
+  lastMovementEndedAtMs,
   lerpAngleDeg,
   lerpPose,
+  movementCoveringAtMs,
   lineCueStarts,
   lineReadProgress,
   lineStartMsByLineId,
@@ -1235,5 +1237,62 @@ describe("paintCueKindIcon (#211)", () => {
     expect(calls.some((c) => c.method === "fill")).toBe(true);
     // shaft + arrow head = 3 lineTo segments
     expect(calls.filter((c) => c.method === "lineTo").length).toBe(3);
+  });
+});
+
+describe("movementCoveringAtMs / lastMovementEndedAtMs (#293)", () => {
+  const tracks: Track[] = [
+    {
+      id: "track-move-el-1",
+      kind: "movement",
+      subjectId: "el-1",
+      label: "DORANTE",
+      color: "#3b82f6",
+      cues: [
+        {
+          id: "m1",
+          trackId: "track-move-el-1",
+          startMs: 1000,
+          durationMs: 2000,
+          kind: "movement",
+          editable: true,
+          data: {
+            elementId: "el-1",
+            from: { xMm: 0, yMm: 0, rotationDeg: 0 },
+            to: { xMm: 1000, yMm: 0, rotationDeg: 0 },
+          },
+        },
+        {
+          id: "m2",
+          trackId: "track-move-el-1",
+          startMs: 5000,
+          durationMs: 1000,
+          kind: "movement",
+          editable: true,
+          data: {
+            elementId: "el-1",
+            from: { xMm: 1000, yMm: 0, rotationDeg: 0 },
+            to: { xMm: 2000, yMm: 0, rotationDeg: 0 },
+          },
+        },
+      ],
+    },
+  ];
+
+  it("movementCoveringAtMs returns the cue spanning ms (inside only, not at end)", () => {
+    expect(movementCoveringAtMs(tracks, "el-1", 500)?.id).toBeUndefined();
+    expect(movementCoveringAtMs(tracks, "el-1", 1000)?.id).toBe("m1");
+    expect(movementCoveringAtMs(tracks, "el-1", 2999)?.id).toBe("m1");
+    expect(movementCoveringAtMs(tracks, "el-1", 3000)?.id).toBeUndefined(); // ended
+    expect(movementCoveringAtMs(tracks, "el-1", 5500)?.id).toBe("m2");
+    expect(movementCoveringAtMs(tracks, "other", 1500)?.id).toBeUndefined();
+  });
+
+  it("lastMovementEndedAtMs returns the latest cue ended at or before ms", () => {
+    expect(lastMovementEndedAtMs(tracks, "el-1", 500)?.id).toBeUndefined();
+    expect(lastMovementEndedAtMs(tracks, "el-1", 3000)?.id).toBe("m1"); // kept pose region
+    expect(lastMovementEndedAtMs(tracks, "el-1", 4999)?.id).toBe("m1");
+    expect(lastMovementEndedAtMs(tracks, "el-1", 5500)?.id).toBeUndefined(); // inside m2
+    expect(lastMovementEndedAtMs(tracks, "el-1", 6000)?.id).toBe("m2");
   });
 });
