@@ -35,24 +35,24 @@
 }
 
 .accept {
-  mask-image: url("/src/assets/icons/floppy-saved.svg");
+  mask-image: url("/src/assets/icons/check.svg");
 }
 
 .statusSaved {
-  mask-image: url("/src/assets/icons/floppy-saved.svg");
+  mask-image: url("/src/assets/icons/check.svg");
 }
 
 .statusUnsaved {
-  mask-image: url("/src/assets/icons/floppy-unsaved.svg");
+  mask-image: url("/src/assets/icons/status-dot.svg");
 }
 
 .statusSaving {
-  mask-image: url("/src/assets/icons/floppy-saving.svg");
+  mask-image: url("/src/assets/icons/status-spinner.svg");
   animation: status-spin 1s linear infinite;
 }
 
 .statusError {
-  mask-image: url("/src/assets/icons/floppy-error.svg");
+  mask-image: url("/src/assets/icons/status-warning.svg");
 }
 
 @keyframes status-spin {
@@ -250,7 +250,7 @@
 }
 
 .import {
-  mask-image: url("/src/assets/icons/floppy-unsaved.svg");
+  mask-image: url("/src/assets/icons/status-dot.svg");
 }
 
 .chevronLeftDouble {
