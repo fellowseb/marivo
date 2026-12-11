@@ -30,11 +30,7 @@ export function BlockingStagePanel(props: BlockingStagePanelProps) {
       expandLabel={t("panels.expandPanel")}
     >
       {props.onOpenFloorplanLibrary ? (
-        <Button
-          icon="layoutRight"
-          title={t("panels.changeFloorplan")}
-          onClick={props.onOpenFloorplanLibrary}
-        >
+        <Button title={t("panels.changeFloorplan")} onClick={props.onOpenFloorplanLibrary}>
           {t("panels.changeFloorplan")}
         </Button>
       ) : null}
