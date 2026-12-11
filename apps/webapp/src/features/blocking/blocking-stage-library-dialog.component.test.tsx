@@ -177,4 +177,17 @@ describe("StageLibraryDialog (#307)", () => {
     fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
     expect(props.onClose).toHaveBeenCalled();
   });
+
+  it("Escape cancels the dialog", () => {
+    const props = renderDialog();
+    fireEvent.keyDown(document, { key: "Escape" });
+    expect(props.onClose).toHaveBeenCalled();
+  });
+
+  it("the main 'Use this floorplan' action uses the normal (not discrete) variant", () => {
+    renderDialog();
+    const useBtn = screen.getByRole("button", { name: "Use this floorplan" });
+    expect(useBtn.className).toContain("normal");
+    expect(useBtn.className).not.toContain("discrete");
+  });
 });

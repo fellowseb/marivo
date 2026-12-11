@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import Button from "../../components/button.component";
@@ -118,6 +118,15 @@ export function StageLibraryDialog(props: StageLibraryDialogProps) {
   const [size, setSize] = useState<SizeFilter>("any");
   const [selectedId, setSelectedId] = useState<number | null>(null);
 
+  // ESC cancels the dialog wherever the focus is
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") props.onClose();
+    };
+    document.addEventListener("keydown", onKeyDown);
+    return () => document.removeEventListener("keydown", onKeyDown);
+  }, [props.onClose]);
+
   const listQuery = useQuery(
     trpc.blockingCollection.listStageLibraryPlans.queryOptions({
       query: query.trim() || undefined,
@@ -166,7 +175,6 @@ export function StageLibraryDialog(props: StageLibraryDialogProps) {
         <>
           <Button onClick={props.onClose}>{t("floorplanLibrary.cancel")}</Button>
           <Button
-            variant="standout"
             disabled={
               !props.canWrite ||
               selected == null ||

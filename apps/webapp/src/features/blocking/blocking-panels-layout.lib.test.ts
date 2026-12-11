@@ -10,10 +10,11 @@ import {
 describe("blocking panels layout persistence (#253)", () => {
   afterEach(() => localStorage.clear());
 
-  it("default panel order: Viewer sits above Stage items (#296)", () => {
+  it("default panel order: Viewer and Stage sit above Stage items (#296, #307)", () => {
     const ids = [...BLOCKING_PANEL_IDS];
     expect(ids.indexOf("viewer")).toBeLessThan(ids.indexOf("stageDirections"));
-    expect(ids).toEqual(["playback", "navigate", "viewer", "stageDirections", "cues"]);
+    expect(ids.indexOf("stage")).toBeLessThan(ids.indexOf("stageDirections"));
+    expect(ids).toEqual(["playback", "navigate", "viewer", "stage", "stageDirections", "cues"]);
   });
 
   it("returns defaults when nothing is stored", () => {

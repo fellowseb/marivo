@@ -36,6 +36,8 @@ interface BlockingTabToolbarContextValue {
   setShowStageDirectionsPanel: Dispatch<SetStateAction<boolean>>;
   showViewerPanel: boolean;
   setShowViewerPanel: Dispatch<SetStateAction<boolean>>;
+  showStagePanel: boolean;
+  setShowStagePanel: Dispatch<SetStateAction<boolean>>;
   showCuesPanel: boolean;
   setShowCuesPanel: Dispatch<SetStateAction<boolean>>;
   showNavigatePanel: boolean;
@@ -67,6 +69,8 @@ const BlockingTabToolbarContext = createContext<BlockingTabToolbarContextValue>(
   setShowStageDirectionsPanel: () => {},
   showViewerPanel: true,
   setShowViewerPanel: () => {},
+  showStagePanel: true,
+  setShowStagePanel: () => {},
   showCuesPanel: true,
   setShowCuesPanel: () => {},
   showNavigatePanel: true,
@@ -102,6 +106,7 @@ function BlockingTabToolbarContextInner(props: PropsWithChildren) {
   const playback = bindPanel("playback");
   const stageDirections = bindPanel("stageDirections");
   const viewer = bindPanel("viewer");
+  const stage = bindPanel("stage");
   const cues = bindPanel("cues");
   const navigate = bindPanel("navigate");
 
@@ -116,6 +121,8 @@ function BlockingTabToolbarContextInner(props: PropsWithChildren) {
         setShowStageDirectionsPanel: stageDirections.setVisible,
         showViewerPanel: viewer.visible,
         setShowViewerPanel: viewer.setVisible,
+        showStagePanel: stage.visible,
+        setShowStagePanel: stage.setVisible,
         showCuesPanel: cues.visible,
         setShowCuesPanel: cues.setVisible,
         showNavigatePanel: navigate.visible,

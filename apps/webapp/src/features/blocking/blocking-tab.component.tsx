@@ -16,6 +16,7 @@ import BlockingStageViewer from "./blocking-stage-viewer.component";
 import BlockingPlaybackPanel from "./blocking-playback-panel.component";
 import BlockingStageDirectionsPanel from "./blocking-stage-directions-panel.component";
 import BlockingViewerPanel from "./blocking-viewer-panel.component";
+import BlockingStagePanel from "./blocking-stage-panel.component";
 import StageLibraryDialog from "./blocking-stage-library-dialog.component";
 import { buildStateWithLibraryPlan } from "./blocking-floorplan.lib";
 import BlockingCuesPanel from "./blocking-cues-panel.component";
@@ -1017,6 +1018,7 @@ function BlockingTab() {
     setShowPlaybackPanel,
     setShowStageDirectionsPanel,
     setShowViewerPanel,
+    setShowStagePanel,
     setShowCuesPanel,
     setShowNavigatePanel,
     dockMode,
@@ -1203,8 +1205,16 @@ function BlockingTab() {
               <BlockingViewerPanel
                 snapEnabled={stage.snapEnabled}
                 onToggleSnap={stage.toggleSnap}
-                onOpenFloorplanLibrary={canWriteStage ? () => setLibraryOpen(true) : undefined}
                 onClose={() => setShowViewerPanel(false)}
+              />
+            ),
+          },
+          {
+            id: "stage",
+            el: (
+              <BlockingStagePanel
+                onOpenFloorplanLibrary={canWriteStage ? () => setLibraryOpen(true) : undefined}
+                onClose={() => setShowStagePanel(false)}
               />
             ),
           },

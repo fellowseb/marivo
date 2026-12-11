@@ -12,6 +12,7 @@ export const BLOCKING_PANEL_IDS = [
   "playback",
   "navigate",
   "viewer",
+  "stage",
   "stageDirections",
   "cues",
 ] as const;
