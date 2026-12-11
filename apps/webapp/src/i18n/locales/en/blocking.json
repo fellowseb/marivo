@@ -152,7 +152,7 @@
     "playback": "Playback",
     "stageDirections": "Stage items",
     "viewer": "Viewer",
-    "stage": "Stage",
+    "stage": "Floorplan",
     "cues": "Cues",
     "navigate": "Navigate",
     "dockLeft": "Dock panels left",
@@ -164,7 +164,7 @@
     "playback": "Playback",
     "stageDirections": "Stage items",
     "viewer": "Viewer",
-    "stage": "Stage",
+    "stage": "Floorplan",
     "cues": "Cues",
     "snapToGrid": "Snap to grid",
     "details": "Details",
@@ -178,7 +178,7 @@
     "navigate": "Navigate",
     "collapsePanel": "Collapse panel",
     "expandPanel": "Expand panel",
-    "changeFloorplan": "Change floorplan…"
+    "changeFloorplan": "Change…"
   },
   "navigate": {
     "outline": "Outline"

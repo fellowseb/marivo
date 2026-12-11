@@ -152,7 +152,7 @@
     "playback": "Lecture",
     "stageDirections": "Éléments de scène",
     "viewer": "Viewer",
-    "stage": "Scène",
+    "stage": "Plan de scène",
     "cues": "Cues",
     "navigate": "Naviguer",
     "dockLeft": "Ancrer les panneaux à gauche",
@@ -164,7 +164,7 @@
     "playback": "Lecture",
     "stageDirections": "Éléments de scène",
     "viewer": "Viewer",
-    "stage": "Scène",
+    "stage": "Plan de scène",
     "cues": "Cues",
     "snapToGrid": "Aimanter à la grille",
     "details": "Détails",
@@ -178,7 +178,7 @@
     "navigate": "Naviguer",
     "collapsePanel": "Réduire le panneau",
     "expandPanel": "Déplier le panneau",
-    "changeFloorplan": "Changer de plan…"
+    "changeFloorplan": "Modifier…"
   },
   "navigate": {
     "outline": "Plan"

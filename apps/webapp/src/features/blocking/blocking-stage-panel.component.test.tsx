@@ -15,17 +15,17 @@ function renderPanel(overrides: Partial<Parameters<typeof BlockingStagePanel>[0]
 describe("BlockingStagePanel (#307)", () => {
   afterEach(() => cleanup());
 
-  it("renders the Stage title and a labelled 'Change floorplan…' button that opens the library", () => {
+  it("renders the Floorplan title and a labelled 'Change…' button that opens the library", () => {
     const props = renderPanel();
-    expect(screen.getByText("Stage")).toBeTruthy();
-    const btn = screen.getByRole("button", { name: "Change floorplan…" });
-    expect(btn.textContent).toContain("Change floorplan…"); // text label, not icon-only
+    expect(screen.getByText("Floorplan")).toBeTruthy();
+    const btn = screen.getByRole("button", { name: "Change…" });
+    expect(btn.textContent).toContain("Change…"); // text label, not icon-only
     fireEvent.click(btn);
     expect(props.onOpenFloorplanLibrary).toHaveBeenCalled();
   });
 
   it("hides the button when the user cannot write the stage", () => {
     renderPanel({ onOpenFloorplanLibrary: undefined });
-    expect(screen.queryByRole("button", { name: /Change floorplan/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: /Change…/ })).toBeNull();
   });
 });
