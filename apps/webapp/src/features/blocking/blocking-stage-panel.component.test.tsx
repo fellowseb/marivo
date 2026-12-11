@@ -5,6 +5,7 @@ import BlockingStagePanel from "./blocking-stage-panel.component";
 function renderPanel(overrides: Partial<Parameters<typeof BlockingStagePanel>[0]> = {}) {
   const props = {
     onOpenFloorplanLibrary: vi.fn(),
+    onOpenFloorplanEdit: vi.fn(),
     onClose: vi.fn(),
     ...overrides,
   };
@@ -24,8 +25,15 @@ describe("BlockingStagePanel (#307)", () => {
     expect(props.onOpenFloorplanLibrary).toHaveBeenCalled();
   });
 
-  it("hides the button when the user cannot write the stage", () => {
-    renderPanel({ onOpenFloorplanLibrary: undefined });
+  it("hides the buttons when the user cannot write the stage", () => {
+    renderPanel({ onOpenFloorplanLibrary: undefined, onOpenFloorplanEdit: undefined });
     expect(screen.queryByRole("button", { name: /Change…/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Edit" })).toBeNull();
+  });
+
+  it("the Edit button opens the floorplan editor (#308)", () => {
+    const props = renderPanel();
+    fireEvent.click(screen.getByRole("button", { name: "Edit" }));
+    expect(props.onOpenFloorplanEdit).toHaveBeenCalled();
   });
 });

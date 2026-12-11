@@ -178,7 +178,8 @@
     "navigate": "Navigate",
     "collapsePanel": "Collapse panel",
     "expandPanel": "Expand panel",
-    "changeFloorplan": "Change…"
+    "changeFloorplan": "Change…",
+    "editFloorplan": "Edit"
   },
   "navigate": {
     "outline": "Outline"
@@ -230,5 +231,19 @@
       "traverse": "Traverse",
       "generic": "Generic"
     }
+  },
+  "floorplanEditor": {
+    "title": "Edit floorplan",
+    "cancel": "Cancel",
+    "save": "Save",
+    "walls": "Walls",
+    "wall": "Wall",
+    "roomSeparator": "Room separator",
+    "split": "Split",
+    "furniture": "Theatre furniture",
+    "seat": "Seat",
+    "hintSelect": "Click an element to select it; drag it to move it, drag its nodes to reshape it.",
+    "hintCreateEdge": "Click on the plan to add edge nodes; double-click or Enter to finish, ESC to cancel.",
+    "hintPlaceSeat": "Click on the plan to place a seat."
   }
 }

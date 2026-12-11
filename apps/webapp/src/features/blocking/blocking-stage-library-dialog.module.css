@@ -116,6 +116,18 @@
   fill: var(--color-text-secondary-a20);
 }
 
+.previewWallLine {
+  fill: none;
+  stroke: var(--color-text-secondary);
+  stroke-width: 2;
+}
+
+.previewGenericLine {
+  fill: none;
+  stroke: var(--color-border-strong);
+  stroke-width: 1;
+}
+
 .previewSeat {
   fill: var(--color-accent);
 }

@@ -178,7 +178,8 @@
     "navigate": "Naviguer",
     "collapsePanel": "Réduire le panneau",
     "expandPanel": "Déplier le panneau",
-    "changeFloorplan": "Modifier…"
+    "changeFloorplan": "Modifier…",
+    "editFloorplan": "Éditer"
   },
   "navigate": {
     "outline": "Plan"
@@ -230,5 +231,19 @@
       "traverse": "Traverse",
       "generic": "Générique"
     }
+  },
+  "floorplanEditor": {
+    "title": "Modifier le plan de scène",
+    "cancel": "Annuler",
+    "save": "Enregistrer",
+    "walls": "Murs",
+    "wall": "Mur",
+    "roomSeparator": "Séparation de salle",
+    "split": "Scinder",
+    "furniture": "Mobilier de théâtre",
+    "seat": "Siège",
+    "hintSelect": "Cliquez sur un élément pour le sélectionner ; faites-le glisser pour le déplacer, ou ses nœuds pour le déformer.",
+    "hintCreateEdge": "Cliquez sur le plan pour ajouter des nœuds ; double-clic ou Entrée pour terminer, Échap pour annuler.",
+    "hintPlaceSeat": "Cliquez sur le plan pour placer un siège."
   }
 }

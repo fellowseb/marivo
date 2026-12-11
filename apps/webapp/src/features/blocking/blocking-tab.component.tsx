@@ -18,6 +18,7 @@ import BlockingStageDirectionsPanel from "./blocking-stage-directions-panel.comp
 import BlockingViewerPanel from "./blocking-viewer-panel.component";
 import BlockingStagePanel from "./blocking-stage-panel.component";
 import StageLibraryDialog from "./blocking-stage-library-dialog.component";
+import FloorplanEditorDialog from "./blocking-floorplan-editor-dialog.component";
 import { buildStateWithLibraryPlan } from "./blocking-floorplan.lib";
 import BlockingCuesPanel from "./blocking-cues-panel.component";
 import {
@@ -177,6 +178,7 @@ function BlockingTab() {
   const stage = useStagePlan(playUri, scriptCharacters, canWriteStage);
   // stage floorplan library dialog (#307)
   const [libraryOpen, setLibraryOpen] = useState(false);
+  const [floorplanEditOpen, setFloorplanEditOpen] = useState(false);
   const applyLibraryPlan = useCallback(
     (plan: { id: number; state: StagePlanState }) => {
       if (!stage.state) return;
@@ -1214,6 +1216,7 @@ function BlockingTab() {
             el: (
               <BlockingStagePanel
                 onOpenFloorplanLibrary={canWriteStage ? () => setLibraryOpen(true) : undefined}
+                onOpenFloorplanEdit={canWriteStage ? () => setFloorplanEditOpen(true) : undefined}
                 onClose={() => setShowStagePanel(false)}
               />
             ),
@@ -1276,6 +1279,16 @@ function BlockingTab() {
           canWrite={canWriteStage}
           onClose={() => setLibraryOpen(false)}
           onApply={applyLibraryPlan}
+        />
+      ) : null}
+      {floorplanEditOpen && stage.state ? (
+        <FloorplanEditorDialog
+          state={stage.state}
+          onClose={() => setFloorplanEditOpen(false)}
+          onSave={(next) => {
+            stage.commit(next);
+            setFloorplanEditOpen(false);
+          }}
         />
       ) : null}
     </div>

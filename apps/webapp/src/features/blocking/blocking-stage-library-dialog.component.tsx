@@ -98,6 +98,20 @@ function FloorplanPreview(props: { state: StagePlanState }) {
             />
           );
         })}
+      {elements
+        .filter((el) => el.geometry.kind === "path")
+        .map((el) => {
+          const g = el.geometry as { kind: "path"; points: { xMm: number; yMm: number }[] };
+          return (
+            <polyline
+              key={el.id}
+              points={g.points.map((p) => `${p.xMm * scale},${p.yMm * scale}`).join(" ")}
+              className={
+                el.semantics.type === "wall" ? styles.previewWallLine : styles.previewGenericLine
+              }
+            />
+          );
+        })}
     </svg>
   );
 }
