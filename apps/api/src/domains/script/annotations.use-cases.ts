@@ -53,12 +53,17 @@ export class ListAnnotationsUseCase extends AuthenticatedUseCase<{
   success: { annotations: ScriptAnnotation[] };
   failure: PlayNotFound | PlayAccessForbidden;
 }> {
+  private annotationsRepository: AnnotationsRepository;
+  private userPlaysRepository: UserPlaysRepository;
+
   constructor(
-    private annotationsRepository: AnnotationsRepository,
-    private userPlaysRepository: UserPlaysRepository,
+    annotationsRepository: AnnotationsRepository,
+    userPlaysRepository: UserPlaysRepository,
     userContext: UserContextService,
   ) {
     super(userContext);
+    this.annotationsRepository = annotationsRepository;
+    this.userPlaysRepository = userPlaysRepository;
   }
 
   async execute(params: ListInput) {
@@ -82,12 +87,17 @@ export class CreateAnnotationUseCase extends AuthenticatedUseCase<{
   success: ScriptAnnotation;
   failure: PlayNotFound | PlayAccessForbidden | AnnotationLineNotFound | AnnotationRangeInvalid;
 }> {
+  private annotationsRepository: AnnotationsRepository;
+  private userPlaysRepository: UserPlaysRepository;
+
   constructor(
-    private annotationsRepository: AnnotationsRepository,
-    private userPlaysRepository: UserPlaysRepository,
+    annotationsRepository: AnnotationsRepository,
+    userPlaysRepository: UserPlaysRepository,
     userContext: UserContextService,
   ) {
     super(userContext);
+    this.annotationsRepository = annotationsRepository;
+    this.userPlaysRepository = userPlaysRepository;
   }
 
   async execute(params: CreateInput) {
