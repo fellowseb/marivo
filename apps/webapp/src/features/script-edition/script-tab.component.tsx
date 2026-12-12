@@ -1,5 +1,7 @@
 import { useTranslation } from "react-i18next";
-import { useEffect, useRef, useState } from "react";
+import classNames from "classnames";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import Button from "../../components/button.component";
 import MenuDropdown from "../../components/menu-dropdown.component";
 import Script from "../script/script.component";
@@ -26,7 +28,17 @@ import {
   getLineContentForDisplayWithInfo,
   getLinePreviousVersions,
   getLineSharedDrafts,
+  handleDirections,
 } from "../script/script.utils";
+import {
+  annotationsByLine,
+  selectionToRange,
+  sortAnnotationsByLineOrder,
+} from "../script/script-annotations.lib";
+import { usePlayContext } from "../play-admin/play.context";
+import { useTRPC } from "../../trpc";
+import ScriptAnnotationDialog from "./script-annotation-dialog.component";
+import ScriptAnnotationsPanel from "./script-annotations-panel.component";
 
 function ScriptTab() {
   const { t } = useTranslation("script");
@@ -53,9 +65,159 @@ function ScriptTab() {
   const [showChangeCharactersDialog, setShowChangeCharactersDialog] = useState(false);
   const [showPreviousVersionsDialog, setShowPreviousVersionsDialog] = useState(false);
   const [showSharedDraftsDialog, setShowSharedDraftsDialog] = useState(false);
-  const { setShowSearchPanel, setShowNavigatePanel, setShowCharactersPanel } =
-    useScriptTabToolbarContext();
+  const {
+    setShowSearchPanel,
+    setShowNavigatePanel,
+    setShowCharactersPanel,
+    setShowAnnotationsPanel,
+  } = useScriptTabToolbarContext();
   const scriptPanels = useScriptPanels();
+
+  // --- inline annotations (#310) ---
+  const playContext = usePlayContext();
+  const playUri = playContext?.dataOr(undefined)?.details.uri ?? "";
+  const playPermissions = playContext?.dataOr(undefined)?.permissions;
+  const canReadAnnotations = playPermissions?.annotationsRead === true;
+  const canWriteAnnotations = playPermissions?.annotationsWrite === true;
+  const trpc = useTRPC();
+  const queryClient = useQueryClient();
+  const annotationsQuery = useQuery(
+    trpc.annotations.list.queryOptions(
+      { uri: playUri },
+      { enabled: canReadAnnotations && playUri !== "" },
+    ),
+  );
+  const annotations = useMemo(
+    () => annotationsQuery.data?.annotations ?? [],
+    [annotationsQuery.data],
+  );
+  const createAnnotation = useMutation(
+    trpc.annotations.create.mutationOptions({
+      onSuccess: () => {
+        queryClient.invalidateQueries({
+          queryKey: trpc.annotations.list.queryKey({ uri: playUri }),
+        });
+      },
+    }),
+  );
+  const sortedAnnotations = useMemo(
+    () => sortAnnotationsByLineOrder(annotations, scriptContext?.linesOrder ?? []),
+    [annotations, scriptContext?.linesOrder],
+  );
+  const byLine = useMemo(() => annotationsByLine(annotations), [annotations]);
+  const [annotating, setAnnotating] = useState<{
+    lineId: string;
+    startChar?: number;
+    endChar?: number;
+  } | null>(null);
+  const [openLineId, setOpenLineId] = useState<string | null>(null);
+  const [showAllAnnotations, setShowAllAnnotations] = useState(
+    () => localStorage.getItem("marivo:script-annotations-show-all") === "1",
+  );
+  const [navIndex, setNavIndex] = useState(-1);
+  const [selectionAnnotate, setSelectionAnnotate] = useState<{
+    lineId: string;
+    startChar: number;
+    endChar: number;
+    x: number;
+    y: number;
+  } | null>(null);
+  // re-render on scroll so fixed-position bubbles follow their lines
+  const [, setScrollTick] = useState(0);
+  useEffect(() => {
+    const onScroll = () => setScrollTick((t) => t + 1);
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, []);
+
+  const handleToggleShowAll = (v: boolean) => {
+    setShowAllAnnotations(v);
+    localStorage.setItem("marivo:script-annotations-show-all", v ? "1" : "0");
+  };
+  const handleToggleLineAnnotations = (lineId: string) => {
+    setOpenLineId((prev) => (prev === lineId ? null : lineId));
+  };
+  const jumpToAnnotation = (index: number) => {
+    if (sortedAnnotations.length === 0) return;
+    const i = (index + sortedAnnotations.length) % sortedAnnotations.length;
+    setNavIndex(i);
+    const a = sortedAnnotations[i];
+    setOpenLineId(a.lineId);
+    document.getElementById(`script-line-${a.lineId}`)?.scrollIntoView({ block: "center" });
+  };
+  const handleAnnotateLine = () => {
+    if (lineIdForMenu) setAnnotating({ lineId: lineIdForMenu });
+    setLineIdForMenu(null);
+  };
+  // selecting words in a line shows a floating Annotate button (#310)
+  const handleMouseUp = () => {
+    if (!canWriteAnnotations || !scriptContext) {
+      setSelectionAnnotate(null);
+      return;
+    }
+    const sel = document.getSelection();
+    if (!sel || sel.isCollapsed || sel.rangeCount === 0) {
+      setSelectionAnnotate(null);
+      return;
+    }
+    const anchorEl = (sel.anchorNode as Node).parentElement;
+    const lineEl = anchorEl?.closest("[id^='script-line-']") as HTMLElement | null;
+    if (!lineEl) {
+      setSelectionAnnotate(null);
+      return;
+    }
+    const lineId = lineEl.id.replace("script-line-", "");
+    const textEl = lineEl.querySelector("[class*='repliqueText']") as HTMLElement | null;
+    if (!textEl) {
+      setSelectionAnnotate(null);
+      return;
+    }
+    const range = selectionToRange(textEl, sel);
+    if (!range) {
+      setSelectionAnnotate(null);
+      return;
+    }
+    // DOM offsets are relative to the rendered text (direction prefix removed);
+    // stored ranges are relative to the full saved text
+    const content = findLineContentForDisplay(
+      scriptContext.lines.get(lineId),
+      scriptContext.lineContents,
+      scriptContext.lineToContents,
+    );
+    const fullText = content?.text ?? "";
+    const shift = fullText.length - handleDirections(fullText)[1].length;
+    const rect = sel.getRangeAt(0).getBoundingClientRect();
+    setSelectionAnnotate({
+      lineId,
+      startChar: range.start + shift,
+      endChar: range.end + shift,
+      x: rect.left,
+      y: rect.bottom + 4,
+    });
+  };
+  const activeLineIds = useMemo(() => {
+    if (!canReadAnnotations) return new Set<string>();
+    if (showAllAnnotations) return new Set(annotations.map((a) => a.lineId));
+    return openLineId ? new Set([openLineId]) : new Set<string>();
+  }, [canReadAnnotations, showAllAnnotations, annotations, openLineId]);
+  const visibleAnnotations = useMemo(
+    () =>
+      sortedAnnotations
+        .filter((a) => activeLineIds.has(a.lineId))
+        .map((a) => {
+          const el = document.getElementById(`script-line-${a.lineId}`);
+          const rect = el?.getBoundingClientRect();
+          const lineRight = rect?.right ?? window.innerWidth / 2;
+          return {
+            annotation: a,
+            // bubble on the right of the page, or on the left when the line is on the right half
+            side: lineRight > window.innerWidth / 2 ? "right" : "left",
+            top: rect?.top ?? 0,
+          };
+        }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [sortedAnnotations, activeLineIds],
+  );
   const menuLine = lineIdForMenu ? scriptContext?.lines.get(lineIdForMenu) : undefined;
   const [menuLineContent, menuLineInfo] =
     menuLine &&
@@ -244,7 +406,11 @@ function ScriptTab() {
       )) ||
     [];
   return (
-    <div className={styles.container}>
+    <div
+      className={styles.container}
+      onMouseUp={handleMouseUp}
+      onMouseDown={() => setSelectionAnnotate(null)}
+    >
       <Script
         scriptContext={scriptContext}
         scriptEditionContext={scriptEditionContext}
@@ -253,6 +419,9 @@ function ScriptTab() {
         onLineEdit={handleEdit}
         onLineDraftInit={handleInitDraft}
         onLineDraftTextEdit={handleEditLineText}
+        annotationsByLine={canReadAnnotations ? byLine : undefined}
+        annotationsActiveLines={activeLineIds}
+        onToggleLineAnnotations={canReadAnnotations ? handleToggleLineAnnotations : undefined}
       />
       {menuLineContent && !showModalDialog ? (
         <MenuDropdown
@@ -268,6 +437,11 @@ function ScriptTab() {
           {menuLineContent.lineType === "chartext" ? (
             <Button icon="characterLine" onClick={handleChangeCharacters}>
               {t("lineMenu.changeCharacters")}
+            </Button>
+          ) : null}
+          {canWriteAnnotations && menuLine ? (
+            <Button icon="info" onClick={handleAnnotateLine}>
+              {t("lineMenu.annotate")}
             </Button>
           ) : null}
           {!menuLineContent.deleted ? (
@@ -347,8 +521,80 @@ function ScriptTab() {
               />
             ),
           },
+          {
+            id: "annotations",
+            el: (
+              <ScriptAnnotationsPanel
+                count={sortedAnnotations.length}
+                showAll={showAllAnnotations}
+                onToggleShowAll={handleToggleShowAll}
+                currentIndex={navIndex}
+                onPrevious={() => jumpToAnnotation(navIndex - 1)}
+                onNext={() => jumpToAnnotation(navIndex + 1)}
+                onClose={() => setShowAnnotationsPanel(false)}
+              />
+            ),
+          },
         ]}
       />
+      {annotating ? (
+        <ScriptAnnotationDialog
+          selection={
+            annotating.startChar !== undefined && annotating.endChar !== undefined
+              ? { startChar: annotating.startChar, endChar: annotating.endChar }
+              : null
+          }
+          onClose={() => setAnnotating(null)}
+          onSave={(text) =>
+            createAnnotation.mutate({
+              uri: playUri,
+              lineId: annotating.lineId,
+              text,
+              ...(annotating.startChar !== undefined && annotating.endChar !== undefined
+                ? { startChar: annotating.startChar, endChar: annotating.endChar }
+                : {}),
+            })
+          }
+        />
+      ) : null}
+      {canReadAnnotations
+        ? visibleAnnotations.map(({ annotation: a, side, top }) => (
+            <div
+              key={a.id}
+              className={classNames(
+                styles.annotationBubble,
+                side === "left" ? styles.annotationBubbleLeft : styles.annotationBubbleRight,
+              )}
+              style={{ top }}
+            >
+              <div className={styles.annotationBubbleText}>{a.text}</div>
+              <div className={styles.annotationBubbleMeta}>
+                {a.createdDate.toLocaleDateString()}{" "}
+                {a.createdDate.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
+              </div>
+            </div>
+          ))
+        : null}
+      {selectionAnnotate ? (
+        <div
+          className={styles.selectionAnnotateBtn}
+          style={{ left: selectionAnnotate.x, top: selectionAnnotate.y }}
+        >
+          <Button
+            icon="info"
+            onClick={() => {
+              setAnnotating({
+                lineId: selectionAnnotate.lineId,
+                startChar: selectionAnnotate.startChar,
+                endChar: selectionAnnotate.endChar,
+              });
+              setSelectionAnnotate(null);
+            }}
+          >
+            {t("lineMenu.annotate")}
+          </Button>
+        </div>
+      ) : null}
       {showModalDialog && menuLineContent ? (
         <div className={styles.modalContainer} onClick={handleDialogOutsideClick}>
           {showChangeHeadingDialog ? (

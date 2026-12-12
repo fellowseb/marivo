@@ -11,6 +11,13 @@ import {
   type PropsWithChildren,
 } from "react";
 import classNames from "classnames";
+import { useTranslation } from "react-i18next";
+import Icon from "../../components/icon.component";
+import {
+  annotateRangesToHtml,
+  rangesForLine,
+  type ScriptAnnotation,
+} from "./script-annotations.lib";
 import {
   type CueLineEditableContent,
   type FreeTextLineEditableContent,
@@ -52,10 +59,16 @@ interface ScriptLineProps {
   readProgress?: number | null;
   /** Blocking page: click on the line seeks the playhead to it. */
   onSeek?: (id: string) => void;
+  /** Inline annotations of this line (#310): drives the right-edge icon + blue ranges. */
+  annotations?: ScriptAnnotation[];
+  /** true when this line's annotation bubbles are currently shown (#310) */
+  annotationsActive?: boolean;
+  onToggleAnnotations?: (id: string) => void;
   characters: { [id: string]: string };
 }
 
 function ScriptLine(props: ScriptLineProps) {
+  const { t } = useTranslation("script");
   const timeoutIdRef = useRef<number>(null);
   const { characters, content: lineContent, isEditable, line } = props;
   const newlyInserted = useRef(props.newlyInserted);
@@ -199,13 +212,25 @@ function ScriptLine(props: ScriptLineProps) {
     isEditing || props.line.type !== "chartext"
       ? ["", lineContent.text]
       : handleDirections(lineContent.text);
+  // inline annotations (#310): ranged annotations highlight their words in
+  // blue via display:contents spans (no box, layout/caret untouched). Ranges
+  // are stored against the full line text; the rendered text may drop a
+  // direction prefix, so shift them. Skipped while editing.
+  const prefixShift = lineContent.text.length - textWithoutPrefix.length;
+  const annRanges = isEditing
+    ? []
+    : rangesForLine(props.annotations)
+        .map((r) => ({ start: r.start - prefixShift, end: r.end - prefixShift }))
+        .filter((r) => r.end > 0 && r.start < textWithoutPrefix.length);
   const textWithBRs = isEditable
     ? textWithoutPrefix
     : replaceBreaklines(
         // read-only (#269): wrap the word currently being read in a span
         props.readProgress != null && lineContent.lineType === "chartext"
           ? highlightCurrentWord(textWithoutPrefix, props.readProgress, styles.wordRead)
-          : textWithoutPrefix,
+          : annRanges.length > 0
+            ? annotateRangesToHtml(textWithoutPrefix, annRanges, styles.annotatedText)
+            : textWithoutPrefix,
       );
   const dangerouslySetInnerHTML = useMemo(() => ({ __html: textWithBRs }), [textWithBRs]);
   const isHeading = lineContent.lineType === "heading";
@@ -316,6 +341,24 @@ function ScriptLine(props: ScriptLineProps) {
             dangerouslySetInnerHTML={dangerouslySetInnerHTML}
             suppressContentEditableWarning={true}
           ></div>
+          {props.annotations && props.annotations.length > 0 ? (
+            <button
+              type="button"
+              className={classNames({
+                [styles.annotationsIndicator]: true,
+                [styles.annotationsIndicatorActive]: Boolean(props.annotationsActive),
+              })}
+              onClick={(e) => {
+                e.stopPropagation();
+                props.onToggleAnnotations?.(props.line.id);
+              }}
+              title={t("annotations.toggle")}
+              aria-label={t("annotations.toggle")}
+              aria-pressed={Boolean(props.annotationsActive)}
+            >
+              <Icon value="characterLine" size="small" mode="secondary" />
+            </button>
+          ) : null}
           {props.onShowMenu ? (
             <div
               className={classNames({

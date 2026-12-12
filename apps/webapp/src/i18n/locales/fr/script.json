@@ -5,6 +5,7 @@
     "search": "rechercher",
     "navigate": "naviguer",
     "characters": "personnages",
+    "annotations": "Annotations",
     "importSelection": "sélection d'import",
     "dockLeft": "Ancrer les panneaux à gauche",
     "dockRight": "Ancrer les panneaux à droite",
@@ -15,6 +16,7 @@
     "navigate": "Navigation",
     "search": "Recherche",
     "characters": "Personnages",
+    "annotations": "Annotations",
     "importSelection": "Sélection d'import"
   },
   "importSelection": {
@@ -39,11 +41,16 @@
     "saveAsSharedDraft": "Enregistrer comme brouillon partagé",
     "discardChanges": "Annuler les modifications",
     "showPreviousVersions": "Afficher les versions précédentes",
-    "showSharedDrafts": "Afficher les brouillons partagés"
+    "showSharedDrafts": "Afficher les brouillons partagés",
+    "annotate": "Annoter"
   },
   "versions": {
     "title": "Versions de la ligne « {{kind}} »",
-    "kind": { "heading": "Titre", "cue": "Réplique", "freetext": "Texte libre" },
+    "kind": {
+      "heading": "Titre",
+      "cue": "Réplique",
+      "freetext": "Texte libre"
+    },
     "someone": "Quelqu'un",
     "current": "Version courante",
     "previous": "Versions précédentes",
@@ -65,5 +72,18 @@
   "charactersDialog": {
     "title": "Choisir les personnages de la réplique",
     "selectMultiple": "Sélection multiple"
+  },
+  "annotations": {
+    "dialogTitle": "Nouvelle annotation",
+    "placeholder": "Écrivez votre annotation…",
+    "save": "Enregistrer",
+    "cancel": "Annuler",
+    "selectionHint": "Cette annotation est attachée aux mots sélectionnés.",
+    "showAll": "Afficher les annotations",
+    "previous": "Précédente",
+    "next": "Suivante",
+    "none": "Aucune annotation",
+    "position": "{{current}} / {{total}}",
+    "toggle": "Afficher les annotations de cette ligne"
   }
 }

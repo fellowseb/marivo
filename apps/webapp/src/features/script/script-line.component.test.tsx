@@ -85,3 +85,67 @@ describe("ScriptLine render loop (#272)", () => {
     err.mockRestore();
   });
 });
+
+describe("ScriptLine annotations (#310)", () => {
+  afterEach(() => cleanup());
+
+  const rangedAnnotation = {
+    id: "a1",
+    lineId: "l1",
+    startChar: 0,
+    endChar: 7, // "Bonjour"
+    text: "greeting",
+    authorId: 1,
+    createdDate: new Date("2026-12-10T10:00:00Z"),
+  };
+
+  it("shows the far-right indicator on annotated lines and toggles on click", () => {
+    const onToggle = vi.fn();
+    const { container } = render(
+      <ScriptLine
+        line={line}
+        lineInfo={lineInfo}
+        content={content}
+        isEditable={false}
+        characters={{ c1: "DORANTE" }}
+        annotations={[rangedAnnotation]}
+        annotationsActive={false}
+        onToggleAnnotations={onToggle}
+      />,
+    );
+    const indicator = container.querySelector('[class*="annotationsIndicator"]') as HTMLElement;
+    expect(indicator).toBeTruthy();
+    fireEvent.click(indicator);
+    expect(onToggle).toHaveBeenCalledWith("l1");
+  });
+
+  it("renders the annotated range in blue via a display:contents span", () => {
+    const { container } = render(
+      <ScriptLine
+        line={line}
+        lineInfo={lineInfo}
+        content={content}
+        isEditable={false}
+        characters={{ c1: "DORANTE" }}
+        annotations={[rangedAnnotation]}
+      />,
+    );
+    const span = container.querySelector('[class*="annotatedText"]');
+    expect(span).toBeTruthy();
+    expect(span?.getAttribute("style")).toContain("display: contents");
+    expect(span?.textContent).toBe("Bonjour");
+  });
+
+  it("shows no indicator when the line has no annotations", () => {
+    const { container } = render(
+      <ScriptLine
+        line={line}
+        lineInfo={lineInfo}
+        content={content}
+        isEditable={false}
+        characters={{ c1: "DORANTE" }}
+      />,
+    );
+    expect(container.querySelector('[class*="annotationsIndicator"]')).toBeNull();
+  });
+});

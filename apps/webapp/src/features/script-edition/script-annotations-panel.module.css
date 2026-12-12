@@ -1,0 +1,14 @@
+.navRow {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.count {
+  flex: 1;
+  text-align: center;
+  font-size: 0.85rem;
+  color: var(--color-text-secondary);
+}

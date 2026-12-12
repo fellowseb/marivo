@@ -323,3 +323,33 @@
   align-items: center;
   gap: 4px;
 }
+
+.annotationsIndicator {
+  position: absolute;
+  right: -72px;
+  top: 0;
+  height: 24px;
+  width: 28px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--radius-sm);
+  border: 1px solid transparent;
+  background: transparent;
+  cursor: pointer;
+  color: var(--color-info);
+}
+
+.annotationsIndicator:hover {
+  border: 1px solid var(--color-bg);
+  background: var(--color-bg);
+}
+
+.annotationsIndicatorActive {
+  background: var(--color-info-bg);
+  border-color: var(--color-info);
+}
+
+.annotatedText {
+  color: var(--color-info);
+}
