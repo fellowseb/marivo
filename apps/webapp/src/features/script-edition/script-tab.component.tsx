@@ -253,6 +253,12 @@ function ScriptTab() {
                 : rect && containerRect
                   ? rect.left - containerRect.left
                   : 0,
+            sourceRight:
+              srcRect && containerRect
+                ? srcRect.right - containerRect.left
+                : rect && containerRect
+                  ? rect.right - containerRect.left
+                  : 0,
             sourceY:
               srcRect && containerRect
                 ? srcRect.top - containerRect.top + srcRect.height / 2
@@ -301,7 +307,9 @@ function ScriptTab() {
         side === "left"
           ? left + BUBBLE_W_PX - BUBBLE_CONNECTOR_OVERLAP_PX
           : left + BUBBLE_CONNECTOR_OVERLAP_PX;
-      const sourceX = side === "left" ? b.sourceX : b.lineRight;
+      // start the segment at the annotated words (their near edge), or the
+      // line's edge when no finer source is available
+      const sourceX = side === "left" ? b.sourceX : b.sourceRight;
       const connector = {
         x1: sourceX,
         y1: b.sourceY,

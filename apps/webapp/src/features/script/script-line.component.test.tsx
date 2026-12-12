@@ -137,6 +137,42 @@ describe("ScriptLine annotations (#310)", () => {
     expect(span?.textContent).toBe("Bonjour");
   });
 
+  it("keeps annotated words blue in the editable tab while the line is not being edited", () => {
+    const { container } = render(
+      <ScriptLine
+        line={line}
+        lineInfo={lineInfo}
+        content={content}
+        isEditable={true}
+        characters={{ c1: "DORANTE" }}
+        annotations={[rangedAnnotation]}
+      />,
+    );
+    const span = container.querySelector('[class*="annotatedText"]');
+    expect(span).toBeTruthy();
+    expect(span?.getAttribute("data-annotation-id")).toBe("a1");
+    expect(span?.getAttribute("style")).toContain("display: contents");
+    expect(span?.textContent).toBe("Bonjour");
+  });
+
+  it("hides the blue span while the line is being edited (plain text keeps the caret stable)", () => {
+    const { container } = render(
+      <ScriptLine
+        line={line}
+        lineInfo={lineInfo}
+        content={content}
+        isEditable={true}
+        characters={{ c1: "DORANTE" }}
+        annotations={[rangedAnnotation]}
+      />,
+    );
+    expect(container.querySelector('[class*="annotatedText"]')).toBeTruthy();
+    const text = container.querySelector('[class*="repliqueText"]') as HTMLElement;
+    fireEvent.focus(text);
+    expect(container.querySelector('[class*="annotatedText"]')).toBeNull();
+    expect(text.textContent).toBe("Bonjour monsieur.");
+  });
+
   it("whole-line annotations color the line number blue instead of showing the icon", () => {
     const onToggle = vi.fn();
     const { container } = render(

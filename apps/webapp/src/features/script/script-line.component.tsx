@@ -228,16 +228,19 @@ function ScriptLine(props: ScriptLineProps) {
   const hasAnnotations = (props.annotations?.length ?? 0) > 0;
   const wholeLineOnly = hasAnnotations && lineRanges.length === 0;
   const showNumInstead = wholeLineOnly && line.type === "chartext" && props.num !== undefined;
-  const textWithBRs = isEditable
-    ? textWithoutPrefix
-    : replaceBreaklines(
-        // read-only (#269): wrap the word currently being read in a span
-        props.readProgress != null && lineContent.lineType === "chartext"
-          ? highlightCurrentWord(textWithoutPrefix, props.readProgress, styles.wordRead)
-          : annRanges.length > 0
-            ? annotateRangesToHtml(textWithoutPrefix, annRanges, styles.annotatedText)
-            : textWithoutPrefix,
-      );
+  // editable tab: annotated words stay blue via display:contents spans, but
+  // only while the line is not being edited (plain text keeps caret offsets
+  // stable while typing — annRanges is already emptied in that case, #310)
+  const textWithBRs =
+    isEditable && isEditing
+      ? textWithoutPrefix
+      : replaceBreaklines(
+          !isEditable && props.readProgress != null && lineContent.lineType === "chartext"
+            ? highlightCurrentWord(textWithoutPrefix, props.readProgress, styles.wordRead)
+            : annRanges.length > 0
+              ? annotateRangesToHtml(textWithoutPrefix, annRanges, styles.annotatedText)
+              : textWithoutPrefix,
+        );
   const dangerouslySetInnerHTML = useMemo(() => ({ __html: textWithBRs }), [textWithBRs]);
   const isHeading = lineContent.lineType === "heading";
   const focusOnNewMount = useEffectEvent(() => {
