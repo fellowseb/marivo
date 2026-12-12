@@ -81,7 +81,7 @@ function ScriptTab() {
   const BUBBLE_CONNECTOR_TOP_PX = 16;
   // the connector reaches slightly past the bubble's border so it visibly
   // touches it (the bubble paints above the svg overlay)
-  const BUBBLE_CONNECTOR_OVERLAP_PX = 4;
+  const BUBBLE_CONNECTOR_OVERLAP_PX = 6;
   const playContext = usePlayContext();
   const playUri = playContext?.dataOr(undefined)?.details.uri ?? "";
   const playPermissions = playContext?.dataOr(undefined)?.permissions;
@@ -659,21 +659,6 @@ function ScriptTab() {
           }
         />
       ) : null}
-      {canReadAnnotations ? (
-        <svg className={styles.annotationConnectors}>
-          {laidOutBubbles.map((b) =>
-            b.connector ? (
-              <line
-                key={b.annotation.id}
-                x1={b.connector.x1}
-                y1={b.connector.y1}
-                x2={b.connector.x2}
-                y2={b.connector.y2}
-              />
-            ) : null,
-          )}
-        </svg>
-      ) : null}
       {canReadAnnotations
         ? laidOutBubbles.map((b) => (
             <div
@@ -696,6 +681,21 @@ function ScriptTab() {
             </div>
           ))
         : null}
+      {canReadAnnotations ? (
+        <svg className={styles.annotationConnectors}>
+          {laidOutBubbles.map((b) =>
+            b.connector ? (
+              <line
+                key={b.annotation.id}
+                x1={b.connector.x1}
+                y1={b.connector.y1}
+                x2={b.connector.x2}
+                y2={b.connector.y2}
+              />
+            ) : null,
+          )}
+        </svg>
+      ) : null}
       {selectionAnnotate ? (
         <div
           className={styles.selectionAnnotateBtn}
