@@ -122,13 +122,9 @@ function ScriptTab() {
     x: number;
     y: number;
   } | null>(null);
-  // re-render on scroll so fixed-position bubbles follow their lines
-  const [, setScrollTick] = useState(0);
-  useEffect(() => {
-    const onScroll = () => setScrollTick((t) => t + 1);
-    window.addEventListener("scroll", onScroll, { passive: true });
-    return () => window.removeEventListener("scroll", onScroll);
-  }, []);
+  // the tab container is the positioning context for annotation bubbles:
+  // absolute inside it, they scroll with the script instead of floating fixed
+  const containerRef = useRef<HTMLDivElement>(null);
 
   const handleToggleShowAll = (v: boolean) => {
     setShowAllAnnotations(v);
@@ -407,6 +403,7 @@ function ScriptTab() {
     [];
   return (
     <div
+      ref={containerRef}
       className={styles.container}
       onMouseUp={handleMouseUp}
       onMouseDown={() => setSelectionAnnotate(null)}

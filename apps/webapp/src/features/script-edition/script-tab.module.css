@@ -1,6 +1,8 @@
 .container {
   display: flex;
   justify-content: center;
+  /* positioning context for annotation bubbles: they scroll with the script */
+  position: relative;
 }
 
 .modalContainer {
@@ -66,8 +68,8 @@
 }
 
 .annotationBubble {
-  position: fixed;
-  z-index: 9000;
+  position: absolute;
+  z-index: 900;
   width: 240px;
   padding: 8px 10px;
   border-radius: 8px;
