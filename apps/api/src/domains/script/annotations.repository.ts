@@ -67,6 +67,15 @@ export class AnnotationsRepository extends UserRepositoryBase {
     return rows[0]?.text ?? null;
   }
 
+  /** delete scoped to the script so an annotation of another play can never be removed */
+  async deleteById(scriptId: number, annotationId: string): Promise<boolean> {
+    const rows = await this.sql<{ id: string }[]>`
+      DELETE FROM script_annotations WHERE id = ${annotationId} AND script_id = ${scriptId}
+      RETURNING id
+    `;
+    return rows.length > 0;
+  }
+
   async create(params: {
     scriptId: number;
     lineId: string;

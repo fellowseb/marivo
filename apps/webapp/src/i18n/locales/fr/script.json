@@ -84,6 +84,7 @@
     "next": "Suivante",
     "none": "Aucune annotation",
     "position": "{{current}} / {{total}}",
-    "toggle": "Afficher les annotations de cette ligne"
+    "toggle": "Afficher les annotations de cette ligne",
+    "delete": "Supprimer l'annotation"
   }
 }

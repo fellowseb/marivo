@@ -2,6 +2,7 @@ import { useTranslation } from "react-i18next";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import Button from "../../components/button.component";
+import Icon from "../../components/icon.component";
 import MenuDropdown from "../../components/menu-dropdown.component";
 import Script from "../script/script.component";
 import { useScriptContext } from "../script/script.context";
@@ -87,6 +88,7 @@ function ScriptTab() {
   const playPermissions = playContext?.dataOr(undefined)?.permissions;
   const canReadAnnotations = playPermissions?.annotationsRead === true;
   const canWriteAnnotations = playPermissions?.annotationsWrite === true;
+  const canDeleteAnnotations = playPermissions?.annotationsDelete === true;
   const trpc = useTRPC();
   const queryClient = useQueryClient();
   const annotationsQuery = useQuery(
@@ -101,6 +103,15 @@ function ScriptTab() {
   );
   const createAnnotation = useMutation(
     trpc.annotations.create.mutationOptions({
+      onSuccess: () => {
+        queryClient.invalidateQueries({
+          queryKey: trpc.annotations.list.queryKey({ uri: playUri }),
+        });
+      },
+    }),
+  );
+  const deleteAnnotation = useMutation(
+    trpc.annotations.delete.mutationOptions({
       onSuccess: () => {
         queryClient.invalidateQueries({
           queryKey: trpc.annotations.list.queryKey({ uri: playUri }),
@@ -693,6 +704,19 @@ function ScriptTab() {
                 })}
               </div>
               <div className={styles.annotationBubbleAuthor}>{b.annotation.authorName}</div>
+              {canDeleteAnnotations ? (
+                <button
+                  type="button"
+                  className={styles.annotationBubbleDelete}
+                  title={t("annotations.delete")}
+                  aria-label={t("annotations.delete")}
+                  onClick={() =>
+                    deleteAnnotation.mutate({ uri: playUri, annotationId: b.annotation.id })
+                  }
+                >
+                  <Icon value="delete" size="small" mode="secondary" />
+                </button>
+              ) : null}
             </div>
           ))
         : null}

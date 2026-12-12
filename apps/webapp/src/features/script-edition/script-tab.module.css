@@ -98,6 +98,22 @@
   color: var(--color-info);
 }
 
+.annotationBubbleDelete {
+  position: absolute;
+  right: 4px;
+  bottom: 4px;
+  display: flex;
+  padding: 2px;
+  border: none;
+  background: transparent;
+  cursor: pointer;
+  color: var(--color-text-secondary);
+}
+
+.annotationBubbleDelete:hover {
+  color: var(--color-danger);
+}
+
 .selectionAnnotateBtn {
   position: fixed;
   z-index: 9500;

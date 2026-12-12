@@ -5,8 +5,10 @@ import { UserPlaysRepository } from "../plays/user-plays.repository.ts";
 import type { UserContextService } from "../../shared/use-case.ts";
 import { AnnotationsRepository } from "./annotations.repository.ts";
 import {
+  AnnotationNotFound,
   AnnotationRangeInvalid,
   CreateAnnotationUseCase,
+  DeleteAnnotationUseCase,
   ListAnnotationsUseCase,
 } from "./annotations.use-cases.ts";
 import { PlayAccessForbidden, PlayNotFound } from "../plays/user-plays.repository.ts";
@@ -193,5 +195,61 @@ describe("script annotations permission enforcement (real Postgres)", () => {
     const createRes = await create.execute({ uri: playUri, from: "play", lineId, text: "nope" });
     expect(createRes.isFailure()).toBe(true);
     expect(createRes.errorOrThrow()).toBeInstanceOf(PlayNotFound);
+  });
+
+  it("owner can delete an annotation (annotationsDelete); viewer FORBIDDEN; outsider NOT_FOUND", async () => {
+    const ownerRepos = makeRepos(ownerId);
+    const create = new CreateAnnotationUseCase(
+      ownerRepos.annotationsRepository,
+      ownerRepos.userPlaysRepository,
+      ctxFor(ownerId),
+    );
+    const created = await create.execute({ uri: playUri, from: "play", lineId, text: "to delete" });
+    expect(created.isOk()).toBe(true);
+    const annotationId = created.dataOrThrow().id;
+
+    const del = new DeleteAnnotationUseCase(
+      ownerRepos.annotationsRepository,
+      ownerRepos.userPlaysRepository,
+      ctxFor(ownerId),
+    );
+    const res = await del.execute({ uri: playUri, from: "play", annotationId });
+    expect(res.isOk()).toBe(true);
+    expect(res.dataOrThrow().deleted).toBe(true);
+
+    // deleting again -> NOT_FOUND (scoped to this play's script)
+    const again = await del.execute({ uri: playUri, from: "play", annotationId });
+    expect(again.isFailure()).toBe(true);
+    expect(again.errorOrThrow()).toBeInstanceOf(AnnotationNotFound);
+
+    // viewer has annotationsRead but not annotationsDelete -> FORBIDDEN
+    const viewerRepos = makeRepos(viewerId);
+    const viewerDel = new DeleteAnnotationUseCase(
+      viewerRepos.annotationsRepository,
+      viewerRepos.userPlaysRepository,
+      ctxFor(viewerId),
+    );
+    const forbidden = await viewerDel.execute({
+      uri: playUri,
+      from: "play",
+      annotationId: "423e4567-e89b-42d3-a456-426614174000",
+    });
+    expect(forbidden.isFailure()).toBe(true);
+    expect(forbidden.errorOrThrow()).toBeInstanceOf(PlayAccessForbidden);
+
+    // non-participant -> NOT_FOUND
+    const outsiderRepos = makeRepos(outsiderId);
+    const outsiderDel = new DeleteAnnotationUseCase(
+      outsiderRepos.annotationsRepository,
+      outsiderRepos.userPlaysRepository,
+      ctxFor(outsiderId),
+    );
+    const notFound = await outsiderDel.execute({
+      uri: playUri,
+      from: "play",
+      annotationId: "423e4567-e89b-42d3-a456-426614174000",
+    });
+    expect(notFound.isFailure()).toBe(true);
+    expect(notFound.errorOrThrow()).toBeInstanceOf(PlayNotFound);
   });
 });

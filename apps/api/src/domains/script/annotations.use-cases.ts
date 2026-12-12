@@ -22,6 +22,12 @@ export class AnnotationRangeInvalid extends AppError {
   }
 }
 
+export class AnnotationNotFound extends AppError {
+  constructor(annotationId: string) {
+    super(`Annotation ${annotationId} not found in this play's script`, "NOT_FOUND");
+  }
+}
+
 const uriInput = z.object({
   uri: z.uuid(),
   from: z.enum(["play", "collection"]).default("play"),
@@ -40,6 +46,13 @@ export const CreateAnnotationUseCaseInputSchema = uriInput.extend({
   endChar: z.number().int().positive().optional(),
 });
 export const CreateAnnotationUseCaseOutputSchema = ScriptAnnotationSchema;
+
+export const DeleteAnnotationUseCaseInputSchema = uriInput.extend({
+  annotationId: z.uuidv4(),
+});
+export const DeleteAnnotationUseCaseOutputSchema = z.object({
+  deleted: z.boolean(),
+});
 
 type ListInput = z.infer<typeof ListAnnotationsUseCaseInputSchema>;
 type CreateInput = z.infer<typeof CreateAnnotationUseCaseInputSchema>;
@@ -145,5 +158,44 @@ export class CreateAnnotationUseCase extends AuthenticatedUseCase<{
       text: params.text,
     });
     return Result.ok(created);
+  }
+}
+
+type DeleteInput = z.infer<typeof DeleteAnnotationUseCaseInputSchema>;
+
+/**
+ * Delete an annotation of the play's script (#310). Gated by the
+ * annotationsDelete play permission (middleware + use-case check).
+ */
+export class DeleteAnnotationUseCase extends AuthenticatedUseCase<{
+  params: DeleteInput;
+  success: { deleted: boolean };
+  failure: PlayNotFound | PlayAccessForbidden | AnnotationNotFound;
+}> {
+  private annotationsRepository: AnnotationsRepository;
+  private userPlaysRepository: UserPlaysRepository;
+
+  constructor(
+    annotationsRepository: AnnotationsRepository,
+    userPlaysRepository: UserPlaysRepository,
+    userContext: UserContextService,
+  ) {
+    super(userContext);
+    this.annotationsRepository = annotationsRepository;
+    this.userPlaysRepository = userPlaysRepository;
+  }
+
+  async execute(params: DeleteInput) {
+    const scriptIdRes = await this.userPlaysRepository.getScriptIdForPermission({
+      uri: params.uri,
+      permission: "annotationsDelete",
+    });
+    if (scriptIdRes.isFailure()) return Result.failure(scriptIdRes.errorOrThrow());
+    const deleted = await this.annotationsRepository.deleteById(
+      scriptIdRes.dataOrThrow(),
+      params.annotationId,
+    );
+    if (!deleted) return Result.failure(new AnnotationNotFound(params.annotationId));
+    return Result.ok({ deleted: true });
   }
 }

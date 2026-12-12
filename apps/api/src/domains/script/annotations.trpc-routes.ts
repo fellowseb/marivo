@@ -5,13 +5,16 @@ import { annotationsProviders } from "./annotations.providers.ts";
 import {
   CreateAnnotationUseCaseInputSchema,
   CreateAnnotationUseCaseOutputSchema,
+  DeleteAnnotationUseCaseInputSchema,
+  DeleteAnnotationUseCaseOutputSchema,
   ListAnnotationsUseCaseInputSchema,
   ListAnnotationsUseCaseOutputSchema,
 } from "./annotations.use-cases.ts";
 
 /**
  * Inline script annotations (#310). Server-side play-scoped permission
- * enforcement: annotationsRead for list, annotationsWrite for create.
+ * enforcement: annotationsRead for list, annotationsWrite for create,
+ * annotationsDelete for delete.
  */
 export default router({
   list: publicProcedure
@@ -24,4 +27,9 @@ export default router({
     .use(requirePlayPermission("annotationsWrite"))
     .output(CreateAnnotationUseCaseOutputSchema)
     .mutation(handleUseCase(annotationsProviders.CreateAnnotationUseCase)),
+  delete: publicProcedure
+    .input(DeleteAnnotationUseCaseInputSchema)
+    .use(requirePlayPermission("annotationsDelete"))
+    .output(DeleteAnnotationUseCaseOutputSchema)
+    .mutation(handleUseCase(annotationsProviders.DeleteAnnotationUseCase)),
 });

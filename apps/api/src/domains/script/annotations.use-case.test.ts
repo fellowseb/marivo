@@ -2,8 +2,10 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 import { Result } from "@marivo/utils";
 import {
   AnnotationLineNotFound,
+  AnnotationNotFound,
   AnnotationRangeInvalid,
   CreateAnnotationUseCase,
+  DeleteAnnotationUseCase,
   ListAnnotationsUseCase,
 } from "./annotations.use-cases.ts";
 import type { AnnotationsRepository } from "./annotations.repository.ts";
@@ -40,6 +42,7 @@ describe("annotations use cases (unit, mocked repositories) (#310)", () => {
       lineExists: vi.fn(),
       getSavedLineText: vi.fn(),
       create: vi.fn(),
+      deleteById: vi.fn(),
     } as unknown as vi.Mocked<AnnotationsRepository>;
     userPlaysRepository = {
       getScriptIdForPermission: vi.fn(),
@@ -203,6 +206,70 @@ describe("annotations use cases (unit, mocked repositories) (#310)", () => {
       const res = await makeUc().execute({ uri: URI, from: "play", lineId: LINE_ID, text: "x" });
       expect(res.isFailure()).toBe(true);
       expect(res.errorOrThrow()).toBeInstanceOf(PlayAccessForbidden);
+    });
+  });
+
+  describe("DeleteAnnotationUseCase", () => {
+    const ANNOTATION_ID = "323e4567-e89b-42d3-a456-426614174000";
+
+    function makeDeleteUc() {
+      return new DeleteAnnotationUseCase(annotationsRepository, userPlaysRepository, userContext);
+    }
+
+    it("deletes an annotation after enforcing annotationsDelete", async () => {
+      userPlaysRepository.getScriptIdForPermission.mockResolvedValue(Result.ok(42));
+      annotationsRepository.deleteById.mockResolvedValue(true);
+      const res = await makeDeleteUc().execute({
+        uri: URI,
+        from: "play",
+        annotationId: ANNOTATION_ID,
+      });
+      expect(userPlaysRepository.getScriptIdForPermission).toHaveBeenCalledWith({
+        uri: URI,
+        permission: "annotationsDelete",
+      });
+      expect(annotationsRepository.deleteById).toHaveBeenCalledWith(42, ANNOTATION_ID);
+      expect(res.isOk()).toBe(true);
+      expect(res.dataOrThrow().deleted).toBe(true);
+    });
+
+    it("returns NOT_FOUND when the annotation does not exist in this play's script", async () => {
+      userPlaysRepository.getScriptIdForPermission.mockResolvedValue(Result.ok(42));
+      annotationsRepository.deleteById.mockResolvedValue(false);
+      const res = await makeDeleteUc().execute({
+        uri: URI,
+        from: "play",
+        annotationId: ANNOTATION_ID,
+      });
+      expect(res.isFailure()).toBe(true);
+      expect(res.errorOrThrow()).toBeInstanceOf(AnnotationNotFound);
+    });
+
+    it("propagates FORBIDDEN when the role lacks annotationsDelete", async () => {
+      userPlaysRepository.getScriptIdForPermission.mockResolvedValue(
+        Result.failure(new PlayAccessForbidden()),
+      );
+      const res = await makeDeleteUc().execute({
+        uri: URI,
+        from: "play",
+        annotationId: ANNOTATION_ID,
+      });
+      expect(res.isFailure()).toBe(true);
+      expect(res.errorOrThrow()).toBeInstanceOf(PlayAccessForbidden);
+      expect(annotationsRepository.deleteById).not.toHaveBeenCalled();
+    });
+
+    it("propagates NOT_FOUND for non-participants", async () => {
+      userPlaysRepository.getScriptIdForPermission.mockResolvedValue(
+        Result.failure(new PlayNotFound(URI)),
+      );
+      const res = await makeDeleteUc().execute({
+        uri: URI,
+        from: "play",
+        annotationId: ANNOTATION_ID,
+      });
+      expect(res.isFailure()).toBe(true);
+      expect(res.errorOrThrow()).toBeInstanceOf(PlayNotFound);
     });
   });
 });
