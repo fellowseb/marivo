@@ -67,6 +67,8 @@ export const PERMISSIONS_SCHEMA = z.looseObject({
   scriptWrite: z.boolean(),
   stagingNotesRead: z.boolean(),
   stagingNotesWrite: z.boolean(),
+  annotationsRead: z.boolean(),
+  annotationsWrite: z.boolean(),
   blockingRead: z.boolean(),
   blockingWrite: z.boolean(),
   memorizeRead: z.boolean(),
@@ -87,6 +89,8 @@ const PERMISSIONS_DEFAULTS = {
   scriptWrite: false,
   stagingNotesRead: false,
   stagingNotesWrite: false,
+  annotationsRead: false,
+  annotationsWrite: false,
   blockingRead: false,
   blockingWrite: false,
   memorizeRead: false,
@@ -114,14 +118,17 @@ function resolveParticipantPermissions(
     return { ...playRolePermissions(roleName) };
   }
   if (dbPermissions) {
-    const result = PERMISSIONS_SCHEMA.safeParse(dbPermissions);
+    // partial: stored custom-role jsonb may predate newer permission keys;
+    // missing keys fall back to PERMISSIONS_DEFAULTS below
+    const result = PERMISSIONS_SCHEMA.partial().safeParse(dbPermissions);
     if (!result.success) {
       throw new InternalServerError("Invalid permissions object in database");
     }
     return Object.keys(PERMISSIONS_DEFAULTS).reduce(
       (acc, key) => ({
         ...acc,
-        [key]: result.data[key],
+        // stored custom-role jsonb may predate newer permissions: fall back to the default
+        [key]: result.data[key] ?? PERMISSIONS_DEFAULTS[key as keyof typeof PERMISSIONS_DEFAULTS],
       }),
       {} as UserPermissions,
     );
