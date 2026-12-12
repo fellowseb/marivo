@@ -1,5 +1,4 @@
 import { useTranslation } from "react-i18next";
-import classNames from "classnames";
 import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import Button from "../../components/button.component";
@@ -215,13 +214,11 @@ function ScriptTab() {
           const el = document.getElementById(`script-line-${a.lineId}`);
           const rect = el?.getBoundingClientRect();
           const containerRect = containerRef.current?.getBoundingClientRect();
-          const lineRightPx = rect?.right ?? window.innerWidth / 2;
           return {
             annotation: a,
-            // bubble on the right of the page, or on the left when the line is on the right half
-            side: (lineRightPx > window.innerWidth / 2 ? "right" : "left") as "right" | "left",
             // relative to the tab container: scroll-invariant, the bubble follows the script
             lineTop: rect && containerRect ? rect.top - containerRect.top : 0,
+            lineLeft: rect && containerRect ? rect.left - containerRect.left : 0,
             lineRight: rect && containerRect ? rect.right - containerRect.left : 0,
           };
         }),
@@ -233,7 +230,12 @@ function ScriptTab() {
     setBubbleHeights((prev) => (JSON.stringify(prev) === JSON.stringify(next) ? prev : next));
   }, [bubbleItems]);
   const laidOutBubbles = useMemo(() => {
-    const containerW = containerRef.current?.getBoundingClientRect().width ?? 0;
+    const containerRect = containerRef.current?.getBoundingClientRect();
+    // the script sheet (21cm page) inside the container: bubbles go beside it
+    const scriptEl = containerRef.current?.querySelector("[class*='scriptContent']");
+    const scriptRect = scriptEl?.getBoundingClientRect();
+    const scriptLeft = containerRect && scriptRect ? scriptRect.left - containerRect.left : 0;
+    const scriptRight = containerRect && scriptRect ? scriptRect.right - containerRect.left : 0;
     const layout = layoutBubbles(
       bubbleItems.map((b) => ({
         id: b.annotation.id,
@@ -244,23 +246,28 @@ function ScriptTab() {
     return bubbleItems.map((b) => {
       const top = layout.get(b.annotation.id) ?? b.lineTop;
       const height = bubbleHeights[b.annotation.id] ?? 60;
-      // connector line between the line's right edge and its bubble
+      // bubbles sit on the LEFT of the script sheet; fall back to its right
+      // when there is not enough room on the left
+      let left = scriptLeft - BUBBLE_EDGE_PX - BUBBLE_W_PX;
+      let side: "left" | "right" = "left";
+      if (left < 0) {
+        side = "right";
+        left = scriptRight + BUBBLE_EDGE_PX;
+      }
+      // connector line between the line's edge and its bubble
       let connector: { left: number; width: number; top: number } | null = null;
-      if (containerW > 0) {
-        const bubbleY = top + height / 2;
-        if (b.side === "right") {
-          const bubbleLeft = containerW - BUBBLE_EDGE_PX - BUBBLE_W_PX;
-          if (bubbleLeft > b.lineRight) {
-            connector = { left: b.lineRight, width: bubbleLeft - b.lineRight, top: bubbleY };
-          }
-        } else {
-          const bubbleRight = BUBBLE_EDGE_PX + BUBBLE_W_PX;
-          if (b.lineRight > bubbleRight) {
-            connector = { left: bubbleRight, width: b.lineRight - bubbleRight, top: bubbleY };
-          }
+      const bubbleY = top + height / 2;
+      if (side === "left") {
+        const bubbleRight = left + BUBBLE_W_PX;
+        if (b.lineLeft > bubbleRight) {
+          connector = { left: bubbleRight, width: b.lineLeft - bubbleRight, top: bubbleY };
+        }
+      } else {
+        if (left > b.lineRight) {
+          connector = { left: b.lineRight, width: left - b.lineRight, top: bubbleY };
         }
       }
-      return { ...b, top, height, connector };
+      return { ...b, top, height, left, side, connector };
     });
   }, [bubbleItems, bubbleHeights]);
   const menuLine = lineIdForMenu ? scriptContext?.lines.get(lineIdForMenu) : undefined;
@@ -617,11 +624,8 @@ function ScriptTab() {
                   if (el) bubbleRefs.current.set(b.annotation.id, el);
                   else bubbleRefs.current.delete(b.annotation.id);
                 }}
-                className={classNames(
-                  styles.annotationBubble,
-                  b.side === "left" ? styles.annotationBubbleLeft : styles.annotationBubbleRight,
-                )}
-                style={{ top: b.top }}
+                className={styles.annotationBubble}
+                style={{ top: b.top, left: b.left }}
               >
                 <div className={styles.annotationBubbleText}>{b.annotation.text}</div>
                 <div className={styles.annotationBubbleMeta}>

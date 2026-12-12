@@ -78,14 +78,6 @@
   box-shadow: var(--shadow-md);
 }
 
-.annotationBubbleRight {
-  right: 12px;
-}
-
-.annotationBubbleLeft {
-  left: 12px;
-}
-
 .annotationBubbleText {
   color: var(--color-text);
   font-size: 0.9rem;
