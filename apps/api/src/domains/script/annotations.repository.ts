@@ -10,6 +10,7 @@ interface AnnotationRow {
   end_char: number | null;
   text: string;
   author_id: number;
+  author_name: string;
   created_date: Date;
 }
 
@@ -21,11 +22,12 @@ function rowToModel(row: AnnotationRow): ScriptAnnotation {
     endChar: row.end_char,
     text: row.text,
     authorId: row.author_id,
+    authorName: row.author_name,
     createdDate: row.created_date,
   };
 }
 
-const COLUMNS = `id, line_id, start_char, end_char, text, author_id, created_date`;
+const COLUMNS = `sa.id, sa.line_id, sa.start_char, sa.end_char, sa.text, sa.author_id, u.username AS author_name, sa.created_date`;
 
 export class AnnotationsRepository extends UserRepositoryBase {
   constructor(sql: TransactionSql, userService: UserContextService) {
@@ -35,9 +37,10 @@ export class AnnotationsRepository extends UserRepositoryBase {
   async listByScript(scriptId: number): Promise<ScriptAnnotation[]> {
     const rows = await this.sql<AnnotationRow[]>`
       SELECT ${this.sql.unsafe(COLUMNS)}
-      FROM script_annotations
-      WHERE script_id = ${scriptId}
-      ORDER BY created_date ASC, id ASC
+      FROM script_annotations sa
+      LEFT JOIN users u ON u.id = sa.author_id
+      WHERE sa.script_id = ${scriptId}
+      ORDER BY sa.created_date ASC, sa.id ASC
     `;
     return rows.map(rowToModel);
   }
@@ -72,9 +75,14 @@ export class AnnotationsRepository extends UserRepositoryBase {
     text: string;
   }): Promise<ScriptAnnotation> {
     const [row] = await this.sql<AnnotationRow[]>`
-      INSERT INTO script_annotations (script_id, line_id, start_char, end_char, text, author_id)
-      VALUES (${params.scriptId}, ${params.lineId}, ${params.startChar}, ${params.endChar}, ${params.text}, ${this.userId()})
-      RETURNING ${this.sql.unsafe(COLUMNS)}
+      WITH ins AS (
+        INSERT INTO script_annotations (script_id, line_id, start_char, end_char, text, author_id)
+        VALUES (${params.scriptId}, ${params.lineId}, ${params.startChar}, ${params.endChar}, ${params.text}, ${this.userId()})
+        RETURNING id, line_id, start_char, end_char, text, author_id, created_date
+      )
+      SELECT ${this.sql.unsafe(COLUMNS)}
+      FROM ins sa
+      LEFT JOIN users u ON u.id = sa.author_id
     `;
     if (!row) throw new Error("Unexpected empty row on annotation create");
     return rowToModel(row);

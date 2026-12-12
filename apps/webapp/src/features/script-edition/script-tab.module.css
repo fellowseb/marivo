@@ -92,6 +92,12 @@
   color: var(--color-text-secondary);
 }
 
+.annotationBubbleAuthor {
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--color-info);
+}
+
 .selectionAnnotateBtn {
   position: fixed;
   z-index: 9500;

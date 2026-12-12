@@ -25,6 +25,7 @@ const sampleAnnotation: ScriptAnnotation = {
   endChar: null,
   text: "Check the delivery here",
   authorId: 7,
+  authorName: "alice",
   createdDate: new Date("2026-12-10T10:00:00Z"),
 };
 
@@ -117,6 +118,7 @@ describe("annotations use cases (unit, mocked repositories) (#310)", () => {
       });
       expect(res.isOk()).toBe(true);
       expect(res.dataOrThrow().authorId).toBe(7);
+      expect(res.dataOrThrow().authorName).toBe("alice");
     });
 
     it("creates a word-range annotation when offsets fit the line text", async () => {

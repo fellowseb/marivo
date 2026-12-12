@@ -96,6 +96,7 @@ describe("ScriptLine annotations (#310)", () => {
     endChar: 7, // "Bonjour"
     text: "greeting",
     authorId: 1,
+    authorName: "author",
     createdDate: new Date("2026-12-10T10:00:00Z"),
   };
 

@@ -680,6 +680,7 @@ function ScriptTab() {
                   minute: "2-digit",
                 })}
               </div>
+              <div className={styles.annotationBubbleAuthor}>{b.annotation.authorName}</div>
             </div>
           ))
         : null}

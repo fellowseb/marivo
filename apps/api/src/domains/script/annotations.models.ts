@@ -15,6 +15,8 @@ export const ScriptAnnotationSchema = z.object({
   endChar: z.number().int().positive().nullable(),
   text: z.string().min(1).max(4000),
   authorId: z.number().int().positive(),
+  /** username of the author, shown in the bubble (#310) */
+  authorName: z.string(),
   createdDate: z.date(),
 });
 

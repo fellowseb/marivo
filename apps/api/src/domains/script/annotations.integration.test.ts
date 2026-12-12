@@ -108,6 +108,7 @@ describe("script annotations permission enforcement (real Postgres)", () => {
     });
     expect(whole.isOk()).toBe(true);
     expect(whole.dataOrThrow().authorId).toBe(ownerId);
+    expect(whole.dataOrThrow().authorName).toBe("annowner");
     expect(whole.dataOrThrow().startChar).toBeNull();
     expect(whole.dataOrThrow().createdDate).toBeInstanceOf(Date);
 

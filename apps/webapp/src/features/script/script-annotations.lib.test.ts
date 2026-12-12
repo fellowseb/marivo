@@ -19,6 +19,7 @@ function ann(partial: Partial<ScriptAnnotation> & { lineId: string }): ScriptAnn
     endChar: null,
     text: "note",
     authorId: 1,
+    authorName: "author",
     createdDate: new Date("2026-12-10T10:00:00Z"),
     ...partial,
   };
