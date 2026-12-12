@@ -16,16 +16,16 @@ export function escapeHtml(s: string): string {
     .replace(/"/g, "&quot;");
 }
 
-/** sort + merge overlapping/adjacent ranges */
-export function mergeRanges(ranges: CharRange[]): CharRange[] {
+/** sort + merge overlapping/adjacent ranges (extra fields of the first range of a group are kept) */
+export function mergeRanges<T extends CharRange>(ranges: T[]): T[] {
   const sorted = [...ranges].sort((a, b) => a.start - b.start || a.end - b.end);
-  const merged: CharRange[] = [];
+  const merged: T[] = [];
   for (const r of sorted) {
     const last = merged[merged.length - 1];
     if (last && r.start <= last.end) {
       last.end = Math.max(last.end, r.end);
     } else {
-      merged.push({ start: r.start, end: r.end });
+      merged.push({ ...r });
     }
   }
   return merged;
@@ -37,12 +37,17 @@ export function mergeRanges(ranges: CharRange[]): CharRange[] {
  * layout (and caret offsets) while being colored (#310). The text is HTML-
  * escaped first, so callers must pass raw text here.
  */
-export function annotateRangesToHtml(text: string, ranges: CharRange[], className: string): string {
+export function annotateRangesToHtml(
+  text: string,
+  ranges: (CharRange & { annotationId?: string })[],
+  className: string,
+): string {
   const merged = mergeRanges(
     ranges
       .map((r) => ({
         start: Math.max(0, Math.min(r.start, text.length)),
         end: Math.max(0, Math.min(r.end, text.length)),
+        annotationId: r.annotationId,
       }))
       .filter((r) => r.end > r.start),
   );
@@ -51,7 +56,8 @@ export function annotateRangesToHtml(text: string, ranges: CharRange[], classNam
   let pos = 0;
   for (const r of merged) {
     out += escapeHtml(text.slice(pos, r.start));
-    out += `<span class="${className}" style="display: contents">${escapeHtml(text.slice(r.start, r.end))}</span>`;
+    const idAttr = r.annotationId ? ` data-annotation-id="${escapeHtml(r.annotationId)}"` : "";
+    out += `<span class="${className}"${idAttr} style="display: contents">${escapeHtml(text.slice(r.start, r.end))}</span>`;
     pos = r.end;
   }
   out += escapeHtml(text.slice(pos));
@@ -133,11 +139,13 @@ export function sortAnnotationsByLineOrder(
   );
 }
 
-/** ranged annotations of a line as char ranges (whole-line ones excluded) */
-export function rangesForLine(annotations: ScriptAnnotation[] | undefined): CharRange[] {
+/** ranged annotations of a line as char ranges tagged with their annotation id (whole-line ones excluded) */
+export function rangesForLine(
+  annotations: ScriptAnnotation[] | undefined,
+): (CharRange & { annotationId: string })[] {
   return (annotations ?? [])
     .filter((a) => a.startChar != null && a.endChar != null)
-    .map((a) => ({ start: a.startChar as number, end: a.endChar as number }));
+    .map((a) => ({ start: a.startChar as number, end: a.endChar as number, annotationId: a.id }));
 }
 
 export interface BubbleLayoutItem {

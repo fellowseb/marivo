@@ -1,5 +1,5 @@
 import { useTranslation } from "react-i18next";
-import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import Button from "../../components/button.component";
 import MenuDropdown from "../../components/menu-dropdown.component";
@@ -77,6 +77,11 @@ function ScriptTab() {
   // keep in sync with .annotationBubble in script-tab.module.css
   const BUBBLE_W_PX = 240;
   const BUBBLE_EDGE_PX = 12;
+  // the connector arrives near the top of the bubble, not at its vertical center
+  const BUBBLE_CONNECTOR_TOP_PX = 16;
+  // the connector reaches slightly past the bubble's border so it visibly
+  // touches it (the bubble paints above the svg overlay)
+  const BUBBLE_CONNECTOR_OVERLAP_PX = 4;
   const playContext = usePlayContext();
   const playUri = playContext?.dataOr(undefined)?.details.uri ?? "";
   const playPermissions = playContext?.dataOr(undefined)?.permissions;
@@ -214,12 +219,46 @@ function ScriptTab() {
           const el = document.getElementById(`script-line-${a.lineId}`);
           const rect = el?.getBoundingClientRect();
           const containerRect = containerRef.current?.getBoundingClientRect();
+          // connector source: the annotated text span for ranged annotations
+          // (measured via a DOM Range because the span is display:contents and
+          // has no box), the characters line for whole-line annotations, else
+          // the line itself
+          const ranged = a.startChar != null && a.endChar != null;
+          let srcRect: DOMRect | null = null;
+          if (ranged && el) {
+            const span = el.querySelector(`[data-annotation-id="${a.id}"]`);
+            if (span) {
+              const range = document.createRange();
+              range.selectNodeContents(span);
+              const rects = range.getClientRects();
+              srcRect = rects.length > 0 ? rects[0] : range.getBoundingClientRect();
+            }
+          }
+          if (!srcRect) {
+            const fallbackEl = ranged
+              ? el
+              : (el?.querySelector("[class*='repliqueCharacter']") ?? el);
+            srcRect = fallbackEl?.getBoundingClientRect() ?? null;
+          }
           return {
             annotation: a,
+            ranged,
             // relative to the tab container: scroll-invariant, the bubble follows the script
             lineTop: rect && containerRect ? rect.top - containerRect.top : 0,
             lineLeft: rect && containerRect ? rect.left - containerRect.left : 0,
             lineRight: rect && containerRect ? rect.right - containerRect.left : 0,
+            sourceX:
+              srcRect && containerRect
+                ? srcRect.left - containerRect.left
+                : rect && containerRect
+                  ? rect.left - containerRect.left
+                  : 0,
+            sourceY:
+              srcRect && containerRect
+                ? srcRect.top - containerRect.top + srcRect.height / 2
+                : rect && containerRect
+                  ? rect.top - containerRect.top + rect.height / 2
+                  : 0,
           };
         }),
     [sortedAnnotations, activeLineIds, mounted],
@@ -243,7 +282,7 @@ function ScriptTab() {
         height: bubbleHeights[b.annotation.id] ?? 60,
       })),
     );
-    return bubbleItems.map((b) => {
+    const laid = bubbleItems.map((b) => {
       const top = layout.get(b.annotation.id) ?? b.lineTop;
       const height = bubbleHeights[b.annotation.id] ?? 60;
       // bubbles sit on the LEFT of the script sheet; fall back to its right
@@ -254,21 +293,31 @@ function ScriptTab() {
         side = "right";
         left = scriptRight + BUBBLE_EDGE_PX;
       }
-      // connector line between the line's edge and its bubble
-      let connector: { left: number; width: number; top: number } | null = null;
-      const bubbleY = top + height / 2;
-      if (side === "left") {
-        const bubbleRight = left + BUBBLE_W_PX;
-        if (b.lineLeft > bubbleRight) {
-          connector = { left: bubbleRight, width: b.lineLeft - bubbleRight, top: bubbleY };
-        }
-      } else {
-        if (left > b.lineRight) {
-          connector = { left: b.lineRight, width: left - b.lineRight, top: bubbleY };
-        }
-      }
+      // connector: from the annotated text span (ranged) or the characters line
+      // (whole-line annotation) to near the TOP of the bubble, not its center
+      const bubbleEdgeX =
+        side === "left"
+          ? left + BUBBLE_W_PX + BUBBLE_CONNECTOR_OVERLAP_PX
+          : left - BUBBLE_CONNECTOR_OVERLAP_PX;
+      const sourceX = side === "left" ? b.sourceX : b.lineRight;
+      const connector = {
+        x1: sourceX,
+        y1: b.sourceY,
+        x2: bubbleEdgeX,
+        y2: top + BUBBLE_CONNECTOR_TOP_PX,
+      };
       return { ...b, top, height, left, side, connector };
     });
+    // when several annotations target the same line, only the top-most bubble
+    // gets a link segment towards the line
+    const topByLine = new Map<string, number>();
+    for (const b of laid) {
+      const t = topByLine.get(b.annotation.lineId);
+      if (t === undefined || b.top < t) topByLine.set(b.annotation.lineId, b.top);
+    }
+    return laid.map((b) =>
+      b.top === topByLine.get(b.annotation.lineId) ? b : { ...b, connector: null },
+    );
   }, [bubbleItems, bubbleHeights]);
   const menuLine = lineIdForMenu ? scriptContext?.lines.get(lineIdForMenu) : undefined;
   const [menuLineContent, menuLineInfo] =
@@ -610,33 +659,41 @@ function ScriptTab() {
           }
         />
       ) : null}
+      {canReadAnnotations ? (
+        <svg className={styles.annotationConnectors}>
+          {laidOutBubbles.map((b) =>
+            b.connector ? (
+              <line
+                key={b.annotation.id}
+                x1={b.connector.x1}
+                y1={b.connector.y1}
+                x2={b.connector.x2}
+                y2={b.connector.y2}
+              />
+            ) : null,
+          )}
+        </svg>
+      ) : null}
       {canReadAnnotations
         ? laidOutBubbles.map((b) => (
-            <Fragment key={b.annotation.id}>
-              {b.connector ? (
-                <div
-                  className={styles.annotationConnector}
-                  style={{ left: b.connector.left, width: b.connector.width, top: b.connector.top }}
-                />
-              ) : null}
-              <div
-                ref={(el) => {
-                  if (el) bubbleRefs.current.set(b.annotation.id, el);
-                  else bubbleRefs.current.delete(b.annotation.id);
-                }}
-                className={styles.annotationBubble}
-                style={{ top: b.top, left: b.left }}
-              >
-                <div className={styles.annotationBubbleText}>{b.annotation.text}</div>
-                <div className={styles.annotationBubbleMeta}>
-                  {b.annotation.createdDate.toLocaleDateString()}{" "}
-                  {b.annotation.createdDate.toLocaleTimeString([], {
-                    hour: "2-digit",
-                    minute: "2-digit",
-                  })}
-                </div>
+            <div
+              key={b.annotation.id}
+              ref={(el) => {
+                if (el) bubbleRefs.current.set(b.annotation.id, el);
+                else bubbleRefs.current.delete(b.annotation.id);
+              }}
+              className={styles.annotationBubble}
+              style={{ top: b.top, left: b.left }}
+            >
+              <div className={styles.annotationBubbleText}>{b.annotation.text}</div>
+              <div className={styles.annotationBubbleMeta}>
+                {b.annotation.createdDate.toLocaleDateString()}{" "}
+                {b.annotation.createdDate.toLocaleTimeString([], {
+                  hour: "2-digit",
+                  minute: "2-digit",
+                })}
               </div>
-            </Fragment>
+            </div>
           ))
         : null}
       {selectionAnnotate ? (

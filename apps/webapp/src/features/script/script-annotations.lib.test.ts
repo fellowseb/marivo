@@ -127,11 +127,21 @@ describe("script-annotations.lib (#310)", () => {
     ]);
   });
 
-  it("rangesForLine keeps only ranged annotations", () => {
+  it("rangesForLine keeps only ranged annotations and tags them with their id", () => {
     expect(
-      rangesForLine([ann({ lineId: "l1" }), ann({ lineId: "l1", startChar: 2, endChar: 5 })]),
-    ).toEqual([{ start: 2, end: 5 }]);
+      rangesForLine([
+        ann({ lineId: "l1" }),
+        ann({ id: "a9", lineId: "l1", startChar: 2, endChar: 5 }),
+      ]),
+    ).toEqual([{ start: 2, end: 5, annotationId: "a9" }]);
     expect(rangesForLine(undefined)).toEqual([]);
+  });
+
+  it("annotateRangesToHtml emits data-annotation-id when the range carries one", () => {
+    const html = annotateRangesToHtml("abcdef", [{ start: 1, end: 3, annotationId: "a9" }], "ann");
+    expect(html).toBe(
+      'a<span class="ann" data-annotation-id="a9" style="display: contents">bc</span>def',
+    );
   });
 });
 
