@@ -85,6 +85,9 @@
     "none": "Aucune annotation",
     "position": "{{current}} / {{total}}",
     "toggle": "Afficher les annotations de cette ligne",
-    "delete": "Supprimer l'annotation"
+    "delete": "Supprimer l'annotation",
+    "deleteTitle": "Supprimer l'annotation",
+    "deleteConfirm": "Supprimer cette annotation ? Cette action est irréversible.",
+    "confirmDelete": "Supprimer"
   }
 }

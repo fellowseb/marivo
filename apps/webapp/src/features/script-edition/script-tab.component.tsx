@@ -35,9 +35,11 @@ import {
   layoutBubbles,
   selectionToRange,
   sortAnnotationsByLineOrder,
+  type ScriptAnnotation,
 } from "../script/script-annotations.lib";
 import { usePlayContext } from "../play-admin/play.context";
 import { useTRPC } from "../../trpc";
+import { Dialog } from "../../components/dialog.component";
 import ScriptAnnotationDialog from "./script-annotation-dialog.component";
 import ScriptAnnotationsPanel from "./script-annotations-panel.component";
 
@@ -129,6 +131,8 @@ function ScriptTab() {
     startChar?: number;
     endChar?: number;
   } | null>(null);
+  // annotation pending delete confirmation (#310)
+  const [deletingAnnotation, setDeletingAnnotation] = useState<ScriptAnnotation | null>(null);
   const [openLineId, setOpenLineId] = useState<string | null>(null);
   const [showAllAnnotations, setShowAllAnnotations] = useState(
     () => localStorage.getItem("marivo:script-annotations-show-all") === "1",
@@ -684,6 +688,32 @@ function ScriptTab() {
           }
         />
       ) : null}
+      {deletingAnnotation ? (
+        <Dialog
+          title={t("annotations.deleteTitle")}
+          icon="delete"
+          onBackdropClick={() => setDeletingAnnotation(null)}
+          actions={
+            <>
+              <Button onClick={() => setDeletingAnnotation(null)}>{t("annotations.cancel")}</Button>
+              <Button
+                customClassNames={[styles.dangerButton]}
+                onClick={() => {
+                  deleteAnnotation.mutate({
+                    uri: playUri,
+                    annotationId: deletingAnnotation.id,
+                  });
+                  setDeletingAnnotation(null);
+                }}
+              >
+                {t("annotations.confirmDelete")}
+              </Button>
+            </>
+          }
+        >
+          <p>{t("annotations.deleteConfirm")}</p>
+        </Dialog>
+      ) : null}
       {canReadAnnotations
         ? laidOutBubbles.map((b) => (
             <div
@@ -710,11 +740,14 @@ function ScriptTab() {
                   className={styles.annotationBubbleDelete}
                   title={t("annotations.delete")}
                   aria-label={t("annotations.delete")}
-                  onClick={() =>
-                    deleteAnnotation.mutate({ uri: playUri, annotationId: b.annotation.id })
-                  }
+                  onClick={() => setDeletingAnnotation(b.annotation)}
                 >
-                  <Icon value="delete" size="small" mode="secondary" />
+                  <Icon
+                    value="delete"
+                    size="small"
+                    mode="primary"
+                    customClassNames={[styles.annotationBubbleDeleteIcon]}
+                  />
                 </button>
               ) : null}
             </div>

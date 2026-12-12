@@ -107,11 +107,21 @@
   border: none;
   background: transparent;
   cursor: pointer;
-  color: var(--color-text-secondary);
 }
 
-.annotationBubbleDelete:hover {
-  color: var(--color-danger);
+/* the Icon colors itself via background-color (mask icon): secondary mode is
+   invisible on the info-tinted bubble, so force a visible color here */
+.annotationBubbleDelete .annotationBubbleDeleteIcon {
+  background-color: var(--color-text-secondary);
+}
+
+.annotationBubbleDelete:hover .annotationBubbleDeleteIcon {
+  background-color: var(--color-danger);
+}
+
+.dangerButton {
+  background-color: var(--color-danger);
+  border-color: var(--color-danger);
 }
 
 .selectionAnnotateBtn {
