@@ -134,10 +134,10 @@ function ScriptTab() {
   // annotation pending delete confirmation (#310)
   const [deletingAnnotation, setDeletingAnnotation] = useState<ScriptAnnotation | null>(null);
   const [openLineId, setOpenLineId] = useState<string | null>(null);
+  // persisted "Show annotations" toggle (#310)
   const [showAllAnnotations, setShowAllAnnotations] = useState(
     () => localStorage.getItem("marivo:script-annotations-show-all") === "1",
   );
-  const [navIndex, setNavIndex] = useState(-1);
   const [selectionAnnotate, setSelectionAnnotate] = useState<{
     lineId: string;
     startChar: number;
@@ -156,13 +156,31 @@ function ScriptTab() {
   const handleToggleLineAnnotations = (lineId: string) => {
     setOpenLineId((prev) => (prev === lineId ? null : lineId));
   };
-  const jumpToAnnotation = (index: number) => {
-    if (sortedAnnotations.length === 0) return;
-    const i = (index + sortedAnnotations.length) % sortedAnnotations.length;
-    setNavIndex(i);
-    const a = sortedAnnotations[i];
+  // "current line" of the script, kept in memory only (no special display):
+  // the line closest to the viewport center, refreshed on scroll (#310)
+  const currentLineIdRef = useRef<string | null>(null);
+  const lineIndexOf = (lineId: string | null | undefined) => {
+    if (!lineId) return -1;
+    return (scriptContext?.linesOrder ?? []).indexOf(lineId);
+  };
+  const activateAnnotation = (a: ScriptAnnotation) => {
     setOpenLineId(a.lineId);
     document.getElementById(`script-line-${a.lineId}`)?.scrollIntoView({ block: "center" });
+  };
+  // Next/Previous navigate relative to the current line (wrapping around)
+  const jumpToNextAnnotation = () => {
+    if (sortedAnnotations.length === 0) return;
+    const cur = lineIndexOf(currentLineIdRef.current);
+    const next = sortedAnnotations.find((a) => lineIndexOf(a.lineId) > cur) ?? sortedAnnotations[0];
+    activateAnnotation(next);
+  };
+  const jumpToPreviousAnnotation = () => {
+    if (sortedAnnotations.length === 0) return;
+    const cur = lineIndexOf(currentLineIdRef.current);
+    const prev =
+      [...sortedAnnotations].reverse().find((a) => lineIndexOf(a.lineId) < cur) ??
+      sortedAnnotations[sortedAnnotations.length - 1];
+    activateAnnotation(prev);
   };
   const handleAnnotateLine = () => {
     if (lineIdForMenu) setAnnotating({ lineId: lineIdForMenu });
@@ -224,6 +242,35 @@ function ScriptTab() {
   // bubbles next to their line without overlapping each other (#310)
   const [mounted, setMounted] = useState(false);
   useEffect(() => setMounted(true), []);
+  // track the "current line" (closest to the viewport center) on scroll (#310)
+  useEffect(() => {
+    const update = () => {
+      const container = containerRef.current;
+      if (!container) return;
+      const lineEls = Array.from(container.querySelectorAll<HTMLElement>("[id^='script-line-']"));
+      if (lineEls.length === 0) return;
+      const mid = window.innerHeight / 2;
+      let best: HTMLElement | null = null;
+      let bestDist = Infinity;
+      for (const el of lineEls) {
+        const r = el.getBoundingClientRect();
+        const dist = Math.abs(r.top + r.height / 2 - mid);
+        if (dist < bestDist) {
+          bestDist = dist;
+          best = el;
+        }
+      }
+      const id = best?.id.replace("script-line-", "") ?? null;
+      if (id !== currentLineIdRef.current) currentLineIdRef.current = id;
+    };
+    update();
+    // capture phase: scroll events don't bubble, but a capturing window
+    // listener still hears them from any inner scroll container
+    window.addEventListener("scroll", update, { passive: true, capture: true });
+    return () => {
+      window.removeEventListener("scroll", update, { capture: true });
+    };
+  }, [scriptContext?.linesOrder, mounted]);
   const bubbleRefs = useRef(new Map<string, HTMLDivElement>());
   const [bubbleHeights, setBubbleHeights] = useState<Record<string, number>>({});
   const bubbleItems = useMemo(
@@ -659,9 +706,8 @@ function ScriptTab() {
                 count={sortedAnnotations.length}
                 showAll={showAllAnnotations}
                 onToggleShowAll={handleToggleShowAll}
-                currentIndex={navIndex}
-                onPrevious={() => jumpToAnnotation(navIndex - 1)}
-                onNext={() => jumpToAnnotation(navIndex + 1)}
+                onPrevious={jumpToPreviousAnnotation}
+                onNext={jumpToNextAnnotation}
                 onClose={() => setShowAnnotationsPanel(false)}
               />
             ),

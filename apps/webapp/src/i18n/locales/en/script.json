@@ -82,8 +82,6 @@
     "showAll": "Show annotations",
     "previous": "Previous",
     "next": "Next",
-    "none": "No annotations",
-    "position": "{{current}} / {{total}}",
     "toggle": "Show annotations for this line",
     "delete": "Delete annotation",
     "deleteTitle": "Delete annotation",

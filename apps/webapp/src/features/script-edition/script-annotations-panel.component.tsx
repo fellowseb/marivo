@@ -12,8 +12,6 @@ export interface ScriptAnnotationsPanelProps extends PanelDockProps {
   onToggleShowAll: (v: boolean) => void;
   onPrevious: () => void;
   onNext: () => void;
-  /** index (in script order) of the annotation the Previous/Next cursor is on, -1 = none */
-  currentIndex: number;
   onClose?: () => void;
 }
 
@@ -43,11 +41,6 @@ export function ScriptAnnotationsPanel(props: ScriptAnnotationsPanelProps) {
         >
           {t("annotations.previous")}
         </Button>
-        <span className={styles.count}>
-          {props.count === 0
-            ? t("annotations.none")
-            : t("annotations.position", { current: props.currentIndex + 1, total: props.count })}
-        </span>
         <Button
           icon="next"
           disabled={props.count === 0}

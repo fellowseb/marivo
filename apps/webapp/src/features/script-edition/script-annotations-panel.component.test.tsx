@@ -9,7 +9,6 @@ function renderPanel(overrides: Partial<Parameters<typeof ScriptAnnotationsPanel
     onToggleShowAll: vi.fn(),
     onPrevious: vi.fn(),
     onNext: vi.fn(),
-    currentIndex: 1,
     onClose: vi.fn(),
     ...overrides,
   };
@@ -28,7 +27,6 @@ describe("ScriptAnnotationsPanel (#310)", () => {
     fireEvent.click(screen.getByRole("button", { name: "Next" }));
     expect(props.onPrevious).toHaveBeenCalled();
     expect(props.onNext).toHaveBeenCalled();
-    expect(screen.getByText("2 / 3")).toBeTruthy();
   });
 
   it("the Show annotations toggle reports changes (persisted by the caller)", () => {
@@ -37,9 +35,8 @@ describe("ScriptAnnotationsPanel (#310)", () => {
     expect(props.onToggleShowAll).toHaveBeenCalledWith(true);
   });
 
-  it("disables navigation and shows 'No annotations' when empty", () => {
-    renderPanel({ count: 0, currentIndex: -1 });
-    expect(screen.getByText("No annotations")).toBeTruthy();
+  it("disables navigation when there are no annotations", () => {
+    renderPanel({ count: 0 });
     expect((screen.getByRole("button", { name: "Previous" }) as HTMLButtonElement).disabled).toBe(
       true,
     );
