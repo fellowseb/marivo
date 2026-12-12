@@ -20,6 +20,8 @@ export function ScriptToolbar() {
     setShowNavigatePanel,
     showCharactersPanel,
     setShowCharactersPanel,
+    showAnnotationsPanel,
+    setShowAnnotationsPanel,
   } = useScriptTabToolbarContext();
   const { dockMode, setDockMode } = useScriptPanels();
   const { undo, getUndoItems, redo, getRedoItems } = useScriptUndoRedo();
@@ -91,6 +93,17 @@ export function ScriptToolbar() {
                   iconOnly: true,
                   onAction: () => {
                     setShowCharactersPanel((prev) => !prev);
+                  },
+                },
+                {
+                  id: "script-annotations",
+                  label: t("toolbar.annotations"),
+                  icon: "info" as const,
+                  disabled: false,
+                  active: showAnnotationsPanel,
+                  iconOnly: true,
+                  onAction: () => {
+                    setShowAnnotationsPanel((prev) => !prev);
                   },
                 },
               ] as const)
