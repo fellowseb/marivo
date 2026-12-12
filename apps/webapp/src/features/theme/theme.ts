@@ -11,6 +11,7 @@ import {
   type ThemeName,
   type ThemeValue,
 } from "@marivo/utils";
+import { safeSetItem } from "../../lib/safe-storage";
 
 export const THEME_STORAGE_KEY = "marivo-theme";
 
@@ -49,7 +50,7 @@ export function readStoredTheme(): ThemeValue {
 
 export function storeTheme(theme: ThemeValue): void {
   try {
-    window.localStorage.setItem(THEME_STORAGE_KEY, theme);
+    safeSetItem(THEME_STORAGE_KEY, theme);
   } catch {
     // storage unavailable (private mode etc.): the theme stays session-only
   }

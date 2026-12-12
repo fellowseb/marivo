@@ -6,6 +6,7 @@ import { hasCapability, parseRole } from "@marivo/utils";
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTRPC } from "../../trpc";
 import { logger } from "../../lib/logger";
+import { safeSetItem } from "../../lib/safe-storage";
 import Button from "../../components/button.component";
 import { HeaderBreadcrumbs } from "../../layouts/header.component";
 import FlowStep from "../../components/flow-step.component";
@@ -243,7 +244,7 @@ function PickStep(props: PickStepProps) {
   // Persist filter state so it is restored on the next visit
   useEffect(() => {
     try {
-      localStorage.setItem(FILTERS_STORAGE_KEY, JSON.stringify(filters));
+      safeSetItem(FILTERS_STORAGE_KEY, JSON.stringify(filters));
     } catch (error) {
       logger.warn("failed to save collection filters to localStorage", {
         error,

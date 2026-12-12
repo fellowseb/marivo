@@ -1,3 +1,5 @@
+import { safeSetItem } from "../../lib/safe-storage";
+
 /**
  * Configurable timeline modifiers (#211), editable in Settings > Shortcuts.
  * Persisted to localStorage like the other blocking UI prefs (resolution,
@@ -39,7 +41,7 @@ export function getBlockingModifiers(): Record<ModifierKey, Modifier> {
 
 export function setBlockingModifier(key: ModifierKey, value: Modifier): void {
   try {
-    localStorage.setItem(STORAGE_KEYS[key], value);
+    safeSetItem(STORAGE_KEYS[key], value);
   } catch {
     // ignore
   }

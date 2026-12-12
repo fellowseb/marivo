@@ -39,6 +39,7 @@ import {
 } from "../script/script-annotations.lib";
 import { usePlayContext } from "../play-admin/play.context";
 import { useTRPC } from "../../trpc";
+import { safeSetItem } from "../../lib/safe-storage";
 import { Dialog } from "../../components/dialog.component";
 import ScriptAnnotationDialog from "./script-annotation-dialog.component";
 import ScriptAnnotationsPanel from "./script-annotations-panel.component";
@@ -151,7 +152,7 @@ function ScriptTab() {
 
   const handleToggleShowAll = (v: boolean) => {
     setShowAllAnnotations(v);
-    localStorage.setItem("marivo:script-annotations-show-all", v ? "1" : "0");
+    safeSetItem("marivo:script-annotations-show-all", v ? "1" : "0");
   };
   const handleToggleLineAnnotations = (lineId: string) => {
     setOpenLineId((prev) => (prev === lineId ? null : lineId));

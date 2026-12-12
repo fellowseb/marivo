@@ -9,6 +9,7 @@ import {
   type ShortcutsMap,
 } from "@marivo/utils";
 import { useTRPC } from "../../trpc.ts";
+import { safeSetItem } from "../../lib/safe-storage";
 
 export const SHORTCUTS_STORAGE_KEY = "marivo-shortcuts";
 
@@ -22,7 +23,7 @@ function readStoredShortcuts(): ShortcutsMap {
 
 function storeShortcuts(shortcuts: ShortcutsMap): void {
   try {
-    window.localStorage.setItem(SHORTCUTS_STORAGE_KEY, JSON.stringify(shortcuts));
+    safeSetItem(SHORTCUTS_STORAGE_KEY, JSON.stringify(shortcuts));
   } catch {
     // storage unavailable (private mode etc.): the bindings stay session-only
   }

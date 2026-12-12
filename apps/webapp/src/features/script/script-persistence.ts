@@ -1,7 +1,8 @@
 import type { ScriptState } from "./script-state";
 import { logger } from "../../lib/logger";
+import { safeSetItem, SCRIPT_STATE_STORAGE_PREFIX } from "../../lib/safe-storage";
 
-const STORAGE_KEY_PREFIX = "marivo:script-state:";
+const STORAGE_KEY_PREFIX = SCRIPT_STATE_STORAGE_PREFIX;
 const STORAGE_VERSION = 1;
 
 interface PersistedScriptState {
@@ -114,7 +115,7 @@ export function saveScriptState(state: ScriptState, uri: string, from: string): 
   try {
     const key = `${STORAGE_KEY_PREFIX}${uri}:${from}`;
     const persisted = serializeState(state, uri, from);
-    localStorage.setItem(key, JSON.stringify(persisted));
+    safeSetItem(key, JSON.stringify(persisted));
   } catch (e) {
     logger.warn("failed to save script state to localStorage", { error: e });
   }

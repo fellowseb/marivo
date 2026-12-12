@@ -4,6 +4,7 @@ import { SHORTCUT_ACTIONS, eventMatchesBinding, type ShortcutAction } from "@mar
 import { useScriptContext } from "../script/script.context";
 import { useShortcuts } from "../shortcuts/shortcuts.context";
 import { isShortcutSuppressedTarget } from "../shortcuts/shortcut-event.utils";
+import { safeSetItem } from "../../lib/safe-storage";
 import {
   currentReadWordIndex,
   findLineContentForDisplay,
@@ -115,7 +116,7 @@ function loadNumber(key: string, fallback: number, allowed?: readonly number[]):
 
 function saveNumber(key: string, v: number) {
   try {
-    localStorage.setItem(key, String(v));
+    safeSetItem(key, String(v));
   } catch (error) {
     logger.warn(`failed to save ${key} to localStorage`, { error });
   }
@@ -149,7 +150,7 @@ function BlockingTab() {
   const setPxPerMs = (v: number) => {
     setPxPerMsState(v);
     try {
-      localStorage.setItem(RESOLUTION_STORAGE_KEY, String(v));
+      safeSetItem(RESOLUTION_STORAGE_KEY, String(v));
     } catch (error) {
       logger.warn("failed to save blocking resolution to localStorage", { error });
     }
