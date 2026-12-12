@@ -74,6 +74,24 @@ CREATE TABLE lines_contents (
     FOREIGN KEY (line_id, script_id) REFERENCES lines(id, script_id)
 );
 
+-- Inline script annotations (#310): attached to a line of a play's script,
+-- either to the whole line (start_char/end_char NULL) or to a word range
+-- (char offsets into the line's saved text). Read/write gated by the
+-- annotationsRead / annotationsWrite play-scoped permissions.
+CREATE TABLE script_annotations (
+    id                      uuid            PRIMARY KEY DEFAULT gen_random_uuid(),
+    script_id               integer         REFERENCES scripts(id) ON DELETE CASCADE NOT NULL,
+    line_id                 uuid            NOT NULL,
+    start_char              integer         , -- NULL = whole line
+    end_char                integer         ,
+    text                    varchar(4000)   NOT NULL,
+    author_id               integer         REFERENCES users(id) ON DELETE SET NULL NOT NULL,
+    created_date            timestamp(0)    NOT NULL DEFAULT now(),
+    FOREIGN KEY (line_id, script_id) REFERENCES lines(id, script_id)
+);
+
+CREATE INDEX script_annotations_line_idx ON script_annotations (line_id, script_id);
+
 CREATE TABLE theatrical_genres (
     key                      varchar(50)    PRIMARY KEY
                                             NOT NULL

@@ -16,7 +16,13 @@ export const scriptPanels = createSidePanels();
 export const useScriptPanels = scriptPanels.useSidePanels;
 
 /** Panels of the Script page (and of the import preview steps) (#253). */
-export const SCRIPT_PANEL_IDS = ["search", "navigate", "characters", "importSelection"] as const;
+export const SCRIPT_PANEL_IDS = [
+  "search",
+  "navigate",
+  "characters",
+  "annotations",
+  "importSelection",
+] as const;
 
 export type ScriptPanelId = (typeof SCRIPT_PANEL_IDS)[number];
 
@@ -29,6 +35,8 @@ interface ScriptTabToolbarContext {
   setShowNavigatePanel: Dispatch<SetStateAction<boolean>>;
   showCharactersPanel: boolean;
   setShowCharactersPanel: Dispatch<SetStateAction<boolean>>;
+  showAnnotationsPanel: boolean;
+  setShowAnnotationsPanel: Dispatch<SetStateAction<boolean>>;
   showImportSelectionPanel: boolean;
   setShowImportSelectionPanel: Dispatch<SetStateAction<boolean>>;
 }
@@ -40,6 +48,8 @@ const ScriptTabToolbarContext = createContext<ScriptTabToolbarContext>({
   setShowNavigatePanel: () => {},
   showCharactersPanel: false,
   setShowCharactersPanel: () => {},
+  showAnnotationsPanel: false,
+  setShowAnnotationsPanel: () => {},
   showImportSelectionPanel: false,
   setShowImportSelectionPanel: () => {},
 });
@@ -70,6 +80,7 @@ function ScriptTabToolbarContextInner(props: PropsWithChildren) {
   const search = bindPanel("search");
   const navigate = bindPanel("navigate");
   const characters = bindPanel("characters");
+  const annotations = bindPanel("annotations");
   const importSelection = bindPanel("importSelection");
   return (
     <ScriptTabToolbarContext.Provider
@@ -80,6 +91,8 @@ function ScriptTabToolbarContextInner(props: PropsWithChildren) {
         setShowNavigatePanel: navigate.setVisible,
         showCharactersPanel: characters.visible,
         setShowCharactersPanel: characters.setVisible,
+        showAnnotationsPanel: annotations.visible,
+        setShowAnnotationsPanel: annotations.setVisible,
         showImportSelectionPanel: importSelection.visible,
         setShowImportSelectionPanel: importSelection.setVisible,
       }}

@@ -1,6 +1,8 @@
 .container {
   display: flex;
   justify-content: center;
+  /* positioning context for annotation bubbles: they scroll with the script */
+  position: relative;
 }
 
 .modalContainer {
@@ -63,4 +65,86 @@
   right: 0;
   bottom: 0;
   pointer-events: none;
+}
+
+.annotationBubble {
+  position: absolute;
+  /* above the connector segments (z-index 900) so the segment tip tucks
+     under the bubble and the line visually ends at the border */
+  z-index: 901;
+  width: 240px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  border: 1px solid var(--color-info);
+  background: var(--color-info-bg);
+  box-shadow: var(--shadow-md);
+}
+
+.annotationBubbleText {
+  color: var(--color-text);
+  font-size: 0.9rem;
+  white-space: pre-wrap;
+}
+
+.annotationBubbleMeta {
+  margin-top: 4px;
+  font-size: 0.75rem;
+  color: var(--color-text-secondary);
+}
+
+.annotationBubbleAuthor {
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--color-info);
+}
+
+.annotationBubbleDelete {
+  position: absolute;
+  right: 4px;
+  bottom: 4px;
+  display: flex;
+  padding: 2px;
+  border: none;
+  background: transparent;
+  cursor: pointer;
+}
+
+/* the Icon colors itself via background-color (mask icon): secondary mode is
+   invisible on the info-tinted bubble, so force a visible color here */
+.annotationBubbleDelete .annotationBubbleDeleteIcon {
+  background-color: var(--color-text-secondary);
+}
+
+.annotationBubbleDelete:hover .annotationBubbleDeleteIcon {
+  background-color: var(--color-danger);
+}
+
+.dangerButton {
+  background-color: var(--color-danger);
+  border-color: var(--color-danger);
+}
+
+.selectionAnnotateBtn {
+  position: fixed;
+  z-index: 9500;
+}
+
+.annotationConnectors {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  /* bubbles sit beside the script sheet, outside the container — let the
+     segment draw past the svg viewport instead of shifting its origin */
+  overflow: visible;
+  /* below the bubbles (z-index 901): the segment ends slightly inside the
+     bubble and is covered by it, so it appears to stop at the border */
+  z-index: 900;
+  pointer-events: none;
+}
+
+.annotationConnectors line {
+  stroke: var(--color-info);
+  stroke-width: 2;
+  opacity: 0.6;
 }

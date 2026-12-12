@@ -6,6 +6,7 @@ import {
   type SupportedLanguage,
 } from "@marivo/utils";
 import i18n, { browserLanguages, LANGUAGE_STORAGE_KEY } from "../../i18n/i18n.ts";
+import { safeSetItem } from "../../lib/safe-storage";
 
 export function readStoredLanguage(): LanguageValue {
   try {
@@ -17,7 +18,7 @@ export function readStoredLanguage(): LanguageValue {
 
 export function storeLanguage(preference: LanguageValue): void {
   try {
-    window.localStorage.setItem(LANGUAGE_STORAGE_KEY, preference);
+    safeSetItem(LANGUAGE_STORAGE_KEY, preference);
   } catch {
     // storage unavailable (private mode etc.): the choice stays session-only
   }

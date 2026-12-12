@@ -5,6 +5,7 @@
     "search": "search",
     "navigate": "navigate",
     "characters": "characters",
+    "annotations": "Annotations",
     "importSelection": "import selection",
     "dockLeft": "Dock panels left",
     "dockRight": "Dock panels right",
@@ -15,6 +16,7 @@
     "navigate": "Navigate",
     "search": "Search",
     "characters": "Characters",
+    "annotations": "Annotations",
     "importSelection": "Import selection"
   },
   "importSelection": {
@@ -39,11 +41,16 @@
     "saveAsSharedDraft": "Save as shared draft",
     "discardChanges": "Discard changes",
     "showPreviousVersions": "Show previous versions",
-    "showSharedDrafts": "Show shared drafts"
+    "showSharedDrafts": "Show shared drafts",
+    "annotate": "Annotate"
   },
   "versions": {
     "title": "{{kind}} line versions",
-    "kind": { "heading": "Heading", "cue": "Cue", "freetext": "Freetext" },
+    "kind": {
+      "heading": "Heading",
+      "cue": "Cue",
+      "freetext": "Freetext"
+    },
     "someone": "Someone",
     "current": "Current version",
     "previous": "Previous versions",
@@ -65,5 +72,20 @@
   "charactersDialog": {
     "title": "Select cue line characters",
     "selectMultiple": "Select multiple"
+  },
+  "annotations": {
+    "dialogTitle": "New annotation",
+    "placeholder": "Write your annotation…",
+    "save": "Save",
+    "cancel": "Cancel",
+    "selectionHint": "This annotation is attached to the selected words.",
+    "showAll": "Show annotations",
+    "previous": "Previous",
+    "next": "Next",
+    "toggle": "Show annotations for this line",
+    "delete": "Delete annotation",
+    "deleteTitle": "Delete annotation",
+    "deleteConfirm": "Delete this annotation? This cannot be undone.",
+    "confirmDelete": "Delete"
   }
 }

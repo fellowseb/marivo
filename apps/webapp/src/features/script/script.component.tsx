@@ -5,6 +5,7 @@ import ScriptLine, { ScriptLineToBe } from "./script-line.component";
 import styles from "./script.module.css";
 import type { ScriptContext } from "./script.context";
 import type { LineContent, LineEditableContent } from "./script.models";
+import type { ScriptAnnotation } from "./script-annotations.lib";
 import type { ScriptEditionContext } from "./script-edition.context";
 import { findLineContentForDisplay, getLineContentForDisplayWithInfo } from "./script.utils";
 
@@ -26,6 +27,11 @@ interface ScriptProps {
   readProgress?: number | null;
   /** Blocking page: click on a line seeks the playhead to it. */
   onLineSeek?: (id: string) => void;
+  /** Inline annotations grouped by line id (#310). */
+  annotationsByLine?: Map<string, ScriptAnnotation[]>;
+  /** lines whose annotation bubbles are currently shown (#310) */
+  annotationsActiveLines?: Set<string>;
+  onToggleLineAnnotations?: (id: string) => void;
 }
 
 function Script(props: ScriptProps) {
@@ -130,6 +136,9 @@ function Script(props: ScriptProps) {
                   onDraftInit={props.onLineDraftInit}
                   onEdit={props.onLineEdit}
                   newlyInserted={props.scriptEditionContext?.insertedLineId === line.id}
+                  annotations={props.annotationsByLine?.get(line.id)}
+                  annotationsActive={props.annotationsActiveLines?.has(line.id)}
+                  onToggleAnnotations={props.onToggleLineAnnotations}
                   num={lineCount}
                   line={line}
                   characters={scriptContext.characters}

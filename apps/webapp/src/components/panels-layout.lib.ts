@@ -1,4 +1,5 @@
 import { logger } from "../lib/logger";
+import { safeSetItem } from "../lib/safe-storage";
 
 /** Where the side panels dock sits: left/right of the workspace, or floating over it. */
 export type PanelsDockMode = "left" | "right" | "float";
@@ -104,7 +105,8 @@ export function loadPanelsLayout(
 
 export function savePanelsLayout(storageKey: string, layout: PanelsLayout): void {
   try {
-    localStorage.setItem(storageKey, JSON.stringify(layout));
+    // safeSetItem evicts old script-state cache entries if the quota is full
+    safeSetItem(storageKey, JSON.stringify(layout));
   } catch (error) {
     logger.warn("failed to save panels layout to localStorage", { storageKey, error });
   }
