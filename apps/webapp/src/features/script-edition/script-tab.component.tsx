@@ -295,8 +295,8 @@ function ScriptTab() {
       }
       // connector: from the annotated text span (ranged) or the characters line
       // (whole-line annotation) to near the TOP of the bubble, not its center
-      // endpoint goes slightly INSIDE the bubble's border so the segment
-      // visibly touches it (svg paints above the bubble, z-index 901)
+      // endpoint goes slightly INSIDE the bubble's border so the segment has
+      // no sub-pixel gap; the bubble paints above the svg and covers the tip
       const bubbleEdgeX =
         side === "left"
           ? left + BUBBLE_W_PX - BUBBLE_CONNECTOR_OVERLAP_PX

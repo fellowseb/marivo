@@ -69,7 +69,9 @@
 
 .annotationBubble {
   position: absolute;
-  z-index: 900;
+  /* above the connector segments (z-index 900) so the segment tip tucks
+     under the bubble and the line visually ends at the border */
+  z-index: 901;
   width: 240px;
   padding: 8px 10px;
   border-radius: 8px;
@@ -103,8 +105,9 @@
   /* bubbles sit beside the script sheet, outside the container — let the
      segment draw past the svg viewport instead of shifting its origin */
   overflow: visible;
-  /* above the bubbles (z-index 900) so the segment visibly crosses the border */
-  z-index: 901;
+  /* below the bubbles (z-index 901): the segment ends slightly inside the
+     bubble and is covered by it, so it appears to stop at the border */
+  z-index: 900;
   pointer-events: none;
 }
 
