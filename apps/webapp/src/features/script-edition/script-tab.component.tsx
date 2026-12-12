@@ -703,6 +703,9 @@ function ScriptTab() {
         <div
           className={styles.selectionAnnotateBtn}
           style={{ left: selectionAnnotate.x, top: selectionAnnotate.y }}
+          // keep the container's onMouseDown (which clears the selection
+          // popup) from unmounting the button before its onClick fires
+          onMouseDown={(e) => e.stopPropagation()}
         >
           <Button
             icon="info"
