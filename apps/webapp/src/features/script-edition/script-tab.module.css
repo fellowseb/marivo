@@ -100,6 +100,9 @@
   inset: 0;
   width: 100%;
   height: 100%;
+  /* bubbles sit beside the script sheet, outside the container — let the
+     segment draw past the svg viewport instead of shifting its origin */
+  overflow: visible;
   /* above the bubbles (z-index 900) so the segment visibly crosses the border */
   z-index: 901;
   pointer-events: none;

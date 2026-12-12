@@ -221,7 +221,7 @@ function ScriptLine(props: ScriptLineProps) {
   const annRanges = isEditing
     ? []
     : lineRanges
-        .map((r) => ({ start: r.start - prefixShift, end: r.end - prefixShift }))
+        .map((r) => ({ ...r, start: r.start - prefixShift, end: r.end - prefixShift }))
         .filter((r) => r.end > 0 && r.start < textWithoutPrefix.length);
   // whole-line annotations (no word range) are signaled by a blue line
   // number instead of the far-right icon — when the line has a number (#310)
