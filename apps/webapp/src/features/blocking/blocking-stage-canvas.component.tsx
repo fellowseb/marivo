@@ -345,6 +345,37 @@ export function BlockingStageCanvas(props: StageCanvasProps) {
         );
       }
       if (g.kind === "path") {
+        // a wall drawn as an edge (polyline) by the floorplan editor (#308):
+        // open, thick, black like rect walls
+        if (el.semantics.type === "wall") {
+          return (
+            <Line
+              key={el.id}
+              points={g.points.flatMap((p) => [p.xMm, p.yMm])}
+              closed={false}
+              stroke={STAGE_COLORS.wallStroke}
+              strokeWidth={100}
+              lineCap="round"
+              lineJoin="round"
+              listening={false}
+            />
+          );
+        }
+        // room separator (#308): non-structural, dashed
+        if (el.style?.role === "roomSeparator") {
+          return (
+            <Line
+              key={el.id}
+              points={g.points.flatMap((p) => [p.xMm, p.yMm])}
+              closed={false}
+              stroke={STAGE_COLORS.backgroundStroke}
+              strokeWidth={50}
+              dash={[300, 150]}
+              lineCap="round"
+              listening={false}
+            />
+          );
+        }
         // the stage-front line delimits the downstage edge: open, thick, dark
         if (el.style?.role === "stageFront") {
           // non-wall delimitation: 5 cm thick line

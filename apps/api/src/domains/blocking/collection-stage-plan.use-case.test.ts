@@ -53,6 +53,9 @@ const samplePlan: CollectionStagePlan = {
   createdBy: 1,
   lastModifiedDate: new Date(0),
   createdDate: new Date(0),
+  widthMm: 12000,
+  heightMm: 8000,
+  seatCount: 0,
 };
 
 const sampleSummary: CollectionStagePlanSummary = {
@@ -68,6 +71,9 @@ const sampleSummary: CollectionStagePlanSummary = {
   createdBy: 1,
   lastModifiedDate: new Date(0),
   createdDate: new Date(0),
+  widthMm: 12000,
+  heightMm: 8000,
+  seatCount: 0,
 };
 
 function ctxWithRole(role?: string): UserContextService {

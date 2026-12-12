@@ -23,6 +23,7 @@ export const StageSemanticsSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("window") }),
   z.object({ type: z.literal("curtain"), open: z.boolean().optional() }),
   z.object({ type: z.literal("stairs"), steps: z.number().int().positive().optional() }),
+  z.object({ type: z.literal("seat"), row: z.string().optional() }),
   z.object({ type: z.literal("generic") }),
 ]);
 
@@ -244,6 +245,12 @@ export interface CollectionStagePlan extends CollectionStagePlanMeta {
   createdBy: number | null;
   lastModifiedDate: Date;
   createdDate: Date;
+  /** derived from state.plan (#307): stage width in mm */
+  widthMm: number;
+  /** derived from state.plan (#307): stage depth in mm */
+  heightMm: number;
+  /** derived from state.plan (#307): count of `seat` background elements */
+  seatCount: number;
 }
 
 export type CollectionStagePlanSummary = Omit<CollectionStagePlan, "state">;

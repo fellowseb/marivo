@@ -1,0 +1,143 @@
+.dialog {
+  width: min(720px, 90vw);
+}
+
+.body {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-height: 260px;
+}
+
+.filters {
+  display: flex;
+  flex-direction: row;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+}
+
+.query {
+  flex: 1 1 160px;
+  min-width: 120px;
+  padding: 4px 8px;
+  border: 1px solid var(--color-border-strong);
+  border-radius: 6px;
+  background: var(--color-panel);
+  color: var(--color-text);
+  font: inherit;
+}
+
+.columns {
+  display: flex;
+  flex-direction: row;
+  gap: 10px;
+  min-height: 0;
+}
+
+.list {
+  flex: 1 1 55%;
+  min-width: 0;
+  max-height: 320px;
+  overflow-y: auto;
+  list-style: none;
+  margin: 0;
+  padding: 4px;
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.row,
+.rowActive {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  width: 100%;
+  text-align: left;
+  padding: 6px 8px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: none;
+  color: var(--color-text);
+  font: inherit;
+  cursor: pointer;
+}
+
+.row:hover {
+  background: var(--color-surface-alt);
+}
+
+.rowActive {
+  border-color: var(--color-accent);
+  background: var(--color-accent-a13);
+}
+
+.rowName {
+  font-weight: 500;
+}
+
+.rowMeta {
+  color: var(--color-text-muted);
+  font-size: 0.85em;
+}
+
+.previewPane {
+  flex: 1 1 45%;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 8px;
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+}
+
+.previewName {
+  font-weight: 500;
+  align-self: flex-start;
+}
+
+.preview {
+  width: 100%;
+  max-width: 220px;
+  height: auto;
+}
+
+.previewStage {
+  fill: var(--color-panel);
+  stroke: var(--color-border-strong);
+}
+
+.previewWall {
+  fill: var(--color-text-secondary-a20);
+}
+
+.previewWallLine {
+  fill: none;
+  stroke: var(--color-text-secondary);
+  stroke-width: 2;
+}
+
+.previewGenericLine {
+  fill: none;
+  stroke: var(--color-border-strong);
+  stroke-width: 1;
+}
+
+.previewSeat {
+  fill: var(--color-accent);
+}
+
+.previewGeneric {
+  fill: var(--color-border);
+}
+
+.empty {
+  color: var(--color-text-muted);
+  font-size: 0.85em;
+  padding: 8px;
+}

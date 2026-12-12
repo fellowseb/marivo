@@ -18,6 +18,10 @@ import BlockingStageViewer from "./blocking-stage-viewer.component";
 import BlockingPlaybackPanel from "./blocking-playback-panel.component";
 import BlockingStageDirectionsPanel from "./blocking-stage-directions-panel.component";
 import BlockingViewerPanel from "./blocking-viewer-panel.component";
+import BlockingStagePanel from "./blocking-stage-panel.component";
+import StageLibraryDialog from "./blocking-stage-library-dialog.component";
+import FloorplanEditorDialog from "./blocking-floorplan-editor-dialog.component";
+import { buildStateWithLibraryPlan } from "./blocking-floorplan.lib";
 import BlockingCuesPanel from "./blocking-cues-panel.component";
 import {
   useOptionalStatusBar,
@@ -174,6 +178,18 @@ function BlockingTab() {
   );
 
   const stage = useStagePlan(playUri, scriptCharacters, canWriteStage);
+  // stage floorplan library dialog (#307)
+  const [libraryOpen, setLibraryOpen] = useState(false);
+  const [floorplanEditOpen, setFloorplanEditOpen] = useState(false);
+  const applyLibraryPlan = useCallback(
+    (plan: { id: number; state: StagePlanState }) => {
+      if (!stage.state) return;
+      const swap = buildStateWithLibraryPlan(stage.state, plan.state, plan.id);
+      stage.commit(swap.state);
+      setLibraryOpen(false);
+    },
+    [stage],
+  );
   const modifiers = useBlockingModifiers();
   // live range of the cue currently dragged on the canvas (mirrored in the
   // Cues panel while dragging)
@@ -1006,6 +1022,7 @@ function BlockingTab() {
     setShowPlaybackPanel,
     setShowStageDirectionsPanel,
     setShowViewerPanel,
+    setShowStagePanel,
     setShowCuesPanel,
     setShowNavigatePanel,
     dockMode,
@@ -1209,6 +1226,16 @@ function BlockingTab() {
               />
             ),
           },
+          {
+            id: "stage",
+            el: (
+              <BlockingStagePanel
+                onOpenFloorplanLibrary={canWriteStage ? () => setLibraryOpen(true) : undefined}
+                onOpenFloorplanEdit={canWriteStage ? () => setFloorplanEditOpen(true) : undefined}
+                onClose={() => setShowStagePanel(false)}
+              />
+            ),
+          },
           ...(stage.state
             ? [
                 {
@@ -1261,6 +1288,24 @@ function BlockingTab() {
           },
         ]}
       />
+      {libraryOpen && stage.state ? (
+        <StageLibraryDialog
+          currentPlanId={stage.state.plan.collectionStagePlanId ?? null}
+          canWrite={canWriteStage}
+          onClose={() => setLibraryOpen(false)}
+          onApply={applyLibraryPlan}
+        />
+      ) : null}
+      {floorplanEditOpen && stage.state ? (
+        <FloorplanEditorDialog
+          state={stage.state}
+          onClose={() => setFloorplanEditOpen(false)}
+          onSave={(next) => {
+            stage.commit(next);
+            setFloorplanEditOpen(false);
+          }}
+        />
+      ) : null}
     </div>
   );
 }

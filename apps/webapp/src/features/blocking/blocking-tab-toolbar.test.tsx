@@ -54,4 +54,14 @@ describe("BlockingToolbar dock modes (#253)", () => {
     fireEvent.click(screen.getByRole("button", { name: "Float panels" }));
     expect(screen.queryByRole("button", { name: "Cues" })).not.toBeNull();
   });
+
+  it("float mode: the Floorplan panel has its own icon-only toggle (#307)", () => {
+    renderToolbar();
+    fireEvent.click(screen.getByRole("button", { name: "Float panels" }));
+    const stageBtn = screen.getByRole("button", { name: "Floorplan" });
+    expect(stageBtn.textContent?.trim()).toBe(""); // icon-only
+    fireEvent.click(stageBtn);
+    const saved = JSON.parse(localStorage.getItem(PANELS_LAYOUT_STORAGE_KEY)!);
+    expect(saved.floatVisible.stage).toBe(false);
+  });
 });

@@ -152,6 +152,7 @@
     "playback": "Lecture",
     "stageDirections": "Éléments de scène",
     "viewer": "Viewer",
+    "stage": "Plan de scène",
     "cues": "Cues",
     "navigate": "Naviguer",
     "dockLeft": "Ancrer les panneaux à gauche",
@@ -163,6 +164,7 @@
     "playback": "Lecture",
     "stageDirections": "Éléments de scène",
     "viewer": "Viewer",
+    "stage": "Plan de scène",
     "cues": "Cues",
     "snapToGrid": "Aimanter à la grille",
     "details": "Détails",
@@ -175,7 +177,9 @@
     "closePanel": "Fermer le panneau",
     "navigate": "Naviguer",
     "collapsePanel": "Réduire le panneau",
-    "expandPanel": "Déplier le panneau"
+    "expandPanel": "Déplier le panneau",
+    "changeFloorplan": "Modifier…",
+    "editFloorplan": "Éditer"
   },
   "navigate": {
     "outline": "Plan"
@@ -189,5 +193,57 @@
     "movement-cue-selected": "Cue de mouvement sélectionnée",
     "playback": "Lecture",
     "escHint": "(Échap pour quitter)"
+  },
+  "floorplanLibrary": {
+    "title": "Bibliothèque de plans de scène",
+    "filter": "Filtrer…",
+    "kind": "Type",
+    "kinds": {
+      "all": "Tous",
+      "generic": "Configurations intégrées",
+      "venues": "Lieux réels"
+    },
+    "country": "Pays",
+    "seats": "Sièges",
+    "seatMin": "{{n}}+ sièges",
+    "seatCount": "{{count}} sièges",
+    "size": "Taille de scène",
+    "sizes": {
+      "any": "Toutes tailles",
+      "small": "Petite (< 8 m)",
+      "medium": "Moyenne (8–15 m)",
+      "large": "Grande (> 15 m)"
+    },
+    "any": "Tous",
+    "dims": "{{w}} × {{h}} m",
+    "current": "actuel",
+    "use": "Utiliser ce plan",
+    "cancel": "Annuler",
+    "empty": "Aucun plan ne correspond aux filtres",
+    "selectHint": "Sélectionnez un plan pour le prévisualiser",
+    "previewLabel": "Aperçu du plan",
+    "readOnlyHint": "Lecture seule : il faut les droits d'écriture pour changer de plan",
+    "layoutTypes": {
+      "proscenium": "Proscénium",
+      "thrust": "Théâtre en avant-scène",
+      "arena": "Arène",
+      "blackbox": "Boîte noire",
+      "traverse": "Traverse",
+      "generic": "Générique"
+    }
+  },
+  "floorplanEditor": {
+    "title": "Modifier le plan de scène",
+    "cancel": "Annuler",
+    "save": "Enregistrer",
+    "walls": "Murs",
+    "wall": "Mur",
+    "roomSeparator": "Séparation de salle",
+    "split": "Scinder",
+    "furniture": "Mobilier de théâtre",
+    "seat": "Siège",
+    "hintSelect": "Cliquez sur un élément pour le sélectionner ; faites-le glisser pour le déplacer, ou ses nœuds pour le déformer.",
+    "hintCreateEdge": "Cliquez sur le plan pour ajouter des nœuds ; double-clic ou Entrée pour terminer, Échap pour annuler.",
+    "hintPlaceSeat": "Cliquez sur le plan pour placer un siège."
   }
 }
