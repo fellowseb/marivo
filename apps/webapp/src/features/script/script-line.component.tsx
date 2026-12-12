@@ -216,12 +216,18 @@ function ScriptLine(props: ScriptLineProps) {
   // blue via display:contents spans (no box, layout/caret untouched). Ranges
   // are stored against the full line text; the rendered text may drop a
   // direction prefix, so shift them. Skipped while editing.
+  const lineRanges = rangesForLine(props.annotations);
   const prefixShift = lineContent.text.length - textWithoutPrefix.length;
   const annRanges = isEditing
     ? []
-    : rangesForLine(props.annotations)
+    : lineRanges
         .map((r) => ({ start: r.start - prefixShift, end: r.end - prefixShift }))
         .filter((r) => r.end > 0 && r.start < textWithoutPrefix.length);
+  // whole-line annotations (no word range) are signaled by a blue line
+  // number instead of the far-right icon — when the line has a number (#310)
+  const hasAnnotations = (props.annotations?.length ?? 0) > 0;
+  const wholeLineOnly = hasAnnotations && lineRanges.length === 0;
+  const showNumInstead = wholeLineOnly && line.type === "chartext" && props.num !== undefined;
   const textWithBRs = isEditable
     ? textWithoutPrefix
     : replaceBreaklines(
@@ -303,7 +309,23 @@ function ScriptLine(props: ScriptLineProps) {
           onClick={handleHandleClick}
         >
           {line.type === "chartext" && props.num !== undefined ? (
-            <div className={styles.repliqueNum}>{props.num}</div>
+            <div
+              className={classNames({
+                [styles.repliqueNum]: true,
+                [styles.repliqueNumAnnotated]: Boolean(showNumInstead),
+              })}
+              onClick={
+                showNumInstead
+                  ? (e) => {
+                      e.stopPropagation();
+                      props.onToggleAnnotations?.(props.line.id);
+                    }
+                  : undefined
+              }
+              title={showNumInstead ? t("annotations.toggle") : undefined}
+            >
+              {props.num}
+            </div>
           ) : null}
         </div>
         {lineContent.lineType === "chartext" && lineContent.characters.length ? (
@@ -341,7 +363,7 @@ function ScriptLine(props: ScriptLineProps) {
             dangerouslySetInnerHTML={dangerouslySetInnerHTML}
             suppressContentEditableWarning={true}
           ></div>
-          {props.annotations && props.annotations.length > 0 ? (
+          {hasAnnotations && !showNumInstead ? (
             <button
               type="button"
               className={classNames({

@@ -102,3 +102,11 @@
   position: fixed;
   z-index: 9500;
 }
+
+.annotationConnector {
+  position: absolute;
+  height: 2px;
+  background-color: var(--color-info);
+  opacity: 0.6;
+  pointer-events: none;
+}

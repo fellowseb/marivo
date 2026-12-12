@@ -139,3 +139,27 @@ export function rangesForLine(annotations: ScriptAnnotation[] | undefined): Char
     .filter((a) => a.startChar != null && a.endChar != null)
     .map((a) => ({ start: a.startChar as number, end: a.endChar as number }));
 }
+
+export interface BubbleLayoutItem {
+  id: string;
+  /** line top, container-relative (mm of the layout pass = px here) */
+  lineTop: number;
+  /** measured bubble height in px */
+  height: number;
+}
+
+/**
+ * Stack bubbles next to their line without overlapping: sorted by line top,
+ * each bubble is pushed down below the previous one when they would overlap.
+ */
+export function layoutBubbles(items: BubbleLayoutItem[], gap = 8): Map<string, number> {
+  const sorted = [...items].sort((a, b) => a.lineTop - b.lineTop);
+  const out = new Map<string, number>();
+  let prevBottom = -Infinity;
+  for (const item of sorted) {
+    const top = Math.max(item.lineTop, prevBottom + gap);
+    out.set(item.id, top);
+    prevBottom = top + item.height;
+  }
+  return out;
+}

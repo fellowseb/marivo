@@ -353,3 +353,9 @@
 .annotatedText {
   color: var(--color-info);
 }
+
+.repliqueNumAnnotated {
+  color: var(--color-info);
+  cursor: pointer;
+  font-weight: bold;
+}

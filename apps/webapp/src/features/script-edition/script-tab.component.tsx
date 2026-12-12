@@ -1,6 +1,6 @@
 import { useTranslation } from "react-i18next";
 import classNames from "classnames";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import Button from "../../components/button.component";
 import MenuDropdown from "../../components/menu-dropdown.component";
@@ -32,6 +32,7 @@ import {
 } from "../script/script.utils";
 import {
   annotationsByLine,
+  layoutBubbles,
   selectionToRange,
   sortAnnotationsByLineOrder,
 } from "../script/script-annotations.lib";
@@ -74,6 +75,9 @@ function ScriptTab() {
   const scriptPanels = useScriptPanels();
 
   // --- inline annotations (#310) ---
+  // keep in sync with .annotationBubble in script-tab.module.css
+  const BUBBLE_W_PX = 240;
+  const BUBBLE_EDGE_PX = 12;
   const playContext = usePlayContext();
   const playUri = playContext?.dataOr(undefined)?.details.uri ?? "";
   const playPermissions = playContext?.dataOr(undefined)?.permissions;
@@ -196,24 +200,69 @@ function ScriptTab() {
     if (showAllAnnotations) return new Set(annotations.map((a) => a.lineId));
     return openLineId ? new Set([openLineId]) : new Set<string>();
   }, [canReadAnnotations, showAllAnnotations, annotations, openLineId]);
-  const visibleAnnotations = useMemo(
+  // bubble geometry: line positions are container-relative (scroll-invariant),
+  // bubble heights are measured after render so the layout pass can stack
+  // bubbles next to their line without overlapping each other (#310)
+  const [mounted, setMounted] = useState(false);
+  useEffect(() => setMounted(true), []);
+  const bubbleRefs = useRef(new Map<string, HTMLDivElement>());
+  const [bubbleHeights, setBubbleHeights] = useState<Record<string, number>>({});
+  const bubbleItems = useMemo(
     () =>
       sortedAnnotations
         .filter((a) => activeLineIds.has(a.lineId))
         .map((a) => {
           const el = document.getElementById(`script-line-${a.lineId}`);
           const rect = el?.getBoundingClientRect();
-          const lineRight = rect?.right ?? window.innerWidth / 2;
+          const containerRect = containerRef.current?.getBoundingClientRect();
+          const lineRightPx = rect?.right ?? window.innerWidth / 2;
           return {
             annotation: a,
             // bubble on the right of the page, or on the left when the line is on the right half
-            side: lineRight > window.innerWidth / 2 ? "right" : "left",
-            top: rect?.top ?? 0,
+            side: (lineRightPx > window.innerWidth / 2 ? "right" : "left") as "right" | "left",
+            // relative to the tab container: scroll-invariant, the bubble follows the script
+            lineTop: rect && containerRect ? rect.top - containerRect.top : 0,
+            lineRight: rect && containerRect ? rect.right - containerRect.left : 0,
           };
         }),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [sortedAnnotations, activeLineIds],
+    [sortedAnnotations, activeLineIds, mounted],
   );
+  useLayoutEffect(() => {
+    const next: Record<string, number> = {};
+    for (const [id, el] of bubbleRefs.current) next[id] = el.offsetHeight;
+    setBubbleHeights((prev) => (JSON.stringify(prev) === JSON.stringify(next) ? prev : next));
+  }, [bubbleItems]);
+  const laidOutBubbles = useMemo(() => {
+    const containerW = containerRef.current?.getBoundingClientRect().width ?? 0;
+    const layout = layoutBubbles(
+      bubbleItems.map((b) => ({
+        id: b.annotation.id,
+        lineTop: b.lineTop,
+        height: bubbleHeights[b.annotation.id] ?? 60,
+      })),
+    );
+    return bubbleItems.map((b) => {
+      const top = layout.get(b.annotation.id) ?? b.lineTop;
+      const height = bubbleHeights[b.annotation.id] ?? 60;
+      // connector line between the line's right edge and its bubble
+      let connector: { left: number; width: number; top: number } | null = null;
+      if (containerW > 0) {
+        const bubbleY = top + height / 2;
+        if (b.side === "right") {
+          const bubbleLeft = containerW - BUBBLE_EDGE_PX - BUBBLE_W_PX;
+          if (bubbleLeft > b.lineRight) {
+            connector = { left: b.lineRight, width: bubbleLeft - b.lineRight, top: bubbleY };
+          }
+        } else {
+          const bubbleRight = BUBBLE_EDGE_PX + BUBBLE_W_PX;
+          if (b.lineRight > bubbleRight) {
+            connector = { left: bubbleRight, width: b.lineRight - bubbleRight, top: bubbleY };
+          }
+        }
+      }
+      return { ...b, top, height, connector };
+    });
+  }, [bubbleItems, bubbleHeights]);
   const menuLine = lineIdForMenu ? scriptContext?.lines.get(lineIdForMenu) : undefined;
   const [menuLineContent, menuLineInfo] =
     menuLine &&
@@ -555,21 +604,35 @@ function ScriptTab() {
         />
       ) : null}
       {canReadAnnotations
-        ? visibleAnnotations.map(({ annotation: a, side, top }) => (
-            <div
-              key={a.id}
-              className={classNames(
-                styles.annotationBubble,
-                side === "left" ? styles.annotationBubbleLeft : styles.annotationBubbleRight,
-              )}
-              style={{ top }}
-            >
-              <div className={styles.annotationBubbleText}>{a.text}</div>
-              <div className={styles.annotationBubbleMeta}>
-                {a.createdDate.toLocaleDateString()}{" "}
-                {a.createdDate.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
+        ? laidOutBubbles.map((b) => (
+            <Fragment key={b.annotation.id}>
+              {b.connector ? (
+                <div
+                  className={styles.annotationConnector}
+                  style={{ left: b.connector.left, width: b.connector.width, top: b.connector.top }}
+                />
+              ) : null}
+              <div
+                ref={(el) => {
+                  if (el) bubbleRefs.current.set(b.annotation.id, el);
+                  else bubbleRefs.current.delete(b.annotation.id);
+                }}
+                className={classNames(
+                  styles.annotationBubble,
+                  b.side === "left" ? styles.annotationBubbleLeft : styles.annotationBubbleRight,
+                )}
+                style={{ top: b.top }}
+              >
+                <div className={styles.annotationBubbleText}>{b.annotation.text}</div>
+                <div className={styles.annotationBubbleMeta}>
+                  {b.annotation.createdDate.toLocaleDateString()}{" "}
+                  {b.annotation.createdDate.toLocaleTimeString([], {
+                    hour: "2-digit",
+                    minute: "2-digit",
+                  })}
+                </div>
               </div>
-            </div>
+            </Fragment>
           ))
         : null}
       {selectionAnnotate ? (

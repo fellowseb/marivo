@@ -136,6 +136,27 @@ describe("ScriptLine annotations (#310)", () => {
     expect(span?.textContent).toBe("Bonjour");
   });
 
+  it("whole-line annotations color the line number blue instead of showing the icon", () => {
+    const onToggle = vi.fn();
+    const { container } = render(
+      <ScriptLine
+        line={line}
+        lineInfo={lineInfo}
+        content={content}
+        isEditable={false}
+        num={3}
+        characters={{ c1: "DORANTE" }}
+        annotations={[{ ...rangedAnnotation, startChar: null, endChar: null }]}
+        onToggleAnnotations={onToggle}
+      />,
+    );
+    expect(container.querySelector('[class*="annotationsIndicator"]')).toBeNull();
+    const num = container.querySelector('[class*="repliqueNum"]') as HTMLElement;
+    expect(num.className).toContain("repliqueNumAnnotated");
+    fireEvent.click(num);
+    expect(onToggle).toHaveBeenCalledWith("l1");
+  });
+
   it("shows no indicator when the line has no annotations", () => {
     const { container } = render(
       <ScriptLine

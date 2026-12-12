@@ -4,6 +4,7 @@ import {
   annotationsByLine,
   charOffsetIn,
   escapeHtml,
+  layoutBubbles,
   mergeRanges,
   rangesForLine,
   selectionToRange,
@@ -131,5 +132,39 @@ describe("script-annotations.lib (#310)", () => {
       rangesForLine([ann({ lineId: "l1" }), ann({ lineId: "l1", startChar: 2, endChar: 5 })]),
     ).toEqual([{ start: 2, end: 5 }]);
     expect(rangesForLine(undefined)).toEqual([]);
+  });
+});
+
+describe("layoutBubbles (#310)", () => {
+  it("keeps bubbles at their line top when they don't overlap", () => {
+    const layout = layoutBubbles([
+      { id: "a", lineTop: 100, height: 50 },
+      { id: "b", lineTop: 300, height: 50 },
+    ]);
+    expect(layout.get("a")).toBe(100);
+    expect(layout.get("b")).toBe(300);
+  });
+
+  it("pushes a bubble down when it would overlap the previous one", () => {
+    const layout = layoutBubbles(
+      [
+        { id: "a", lineTop: 100, height: 80 },
+        { id: "b", lineTop: 120, height: 40 },
+        { id: "c", lineTop: 150, height: 40 },
+      ],
+      8,
+    );
+    expect(layout.get("a")).toBe(100);
+    expect(layout.get("b")).toBe(188); // 100 + 80 + 8
+    expect(layout.get("c")).toBe(236); // 188 + 40 + 8
+  });
+
+  it("sorts by line top regardless of input order", () => {
+    const layout = layoutBubbles([
+      { id: "b", lineTop: 500, height: 40 },
+      { id: "a", lineTop: 100, height: 40 },
+    ]);
+    expect(layout.get("a")).toBe(100);
+    expect(layout.get("b")).toBe(500);
   });
 });
