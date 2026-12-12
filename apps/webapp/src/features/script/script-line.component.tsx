@@ -224,10 +224,13 @@ function ScriptLine(props: ScriptLineProps) {
         .map((r) => ({ ...r, start: r.start - prefixShift, end: r.end - prefixShift }))
         .filter((r) => r.end > 0 && r.start < textWithoutPrefix.length);
   // whole-line annotations (no word range) are signaled by a blue line
-  // number instead of the far-right icon — when the line has a number (#310)
+  // number instead of the far-right icon — when the line has a number, even
+  // if the line also has words-range annotations (their words stay blue) (#310)
   const hasAnnotations = (props.annotations?.length ?? 0) > 0;
-  const wholeLineOnly = hasAnnotations && lineRanges.length === 0;
-  const showNumInstead = wholeLineOnly && line.type === "chartext" && props.num !== undefined;
+  const hasWholeLine = (props.annotations ?? []).some(
+    (a) => a.startChar == null || a.endChar == null,
+  );
+  const showNumInstead = hasWholeLine && line.type === "chartext" && props.num !== undefined;
   // editable tab: annotated words stay blue via display:contents spans, but
   // only while the line is not being edited (plain text keeps caret offsets
   // stable while typing — annRanges is already emptied in that case, #310)

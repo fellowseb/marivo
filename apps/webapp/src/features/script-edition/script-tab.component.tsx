@@ -318,16 +318,20 @@ function ScriptTab() {
       };
       return { ...b, top, height, left, side, connector };
     });
-    // when several annotations target the same line, only the top-most bubble
-    // gets a link segment towards the line
-    const topByLine = new Map<string, number>();
+    // only the top-most bubble per (line, source) gets a link segment: several
+    // whole-line annotations share the characters line as source, and several
+    // annotations on the same word range share the words — their segments would
+    // overlap. A whole-line annotation and a words annotation on the same line
+    // have different sources, so each keeps its own segment.
+    const groupKey = (b: (typeof laid)[number]) =>
+      `${b.annotation.lineId}:${b.ranged ? `r${b.annotation.startChar}-${b.annotation.endChar}` : "line"}`;
+    const topByGroup = new Map<string, number>();
     for (const b of laid) {
-      const t = topByLine.get(b.annotation.lineId);
-      if (t === undefined || b.top < t) topByLine.set(b.annotation.lineId, b.top);
+      const key = groupKey(b);
+      const t = topByGroup.get(key);
+      if (t === undefined || b.top < t) topByGroup.set(key, b.top);
     }
-    return laid.map((b) =>
-      b.top === topByLine.get(b.annotation.lineId) ? b : { ...b, connector: null },
-    );
+    return laid.map((b) => (b.top === topByGroup.get(groupKey(b)) ? b : { ...b, connector: null }));
   }, [bubbleItems, bubbleHeights]);
   const menuLine = lineIdForMenu ? scriptContext?.lines.get(lineIdForMenu) : undefined;
   const [menuLineContent, menuLineInfo] =
