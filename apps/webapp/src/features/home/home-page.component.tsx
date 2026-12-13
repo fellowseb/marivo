@@ -1,7 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { NavLink } from "react-router";
-import Icon from "../../components/icon.component";
+import BigCard from "../../components/big-card.component";
 import { useTRPC } from "../../trpc";
 import { PLAY_ROUTE_BASE, PLAY_URI_PARAM } from "../play-admin/play-page.component";
 import logoFullUrl from "../../assets/marivo-app-logo-full-transparent.webp";
@@ -26,16 +26,10 @@ function HomePage() {
       <img src={logoFullUrl} width={400} className={styles.logo} alt="Marivo" />
       <div className={styles.columns}>
         <div className={styles.column}>
-          <NavLink to="/plays/new" className={styles.card}>
-            <Icon value="newPlay" size="large" mode="secondary" />
-            <span className={styles.cardTitle}>{t("newPlayCard")}</span>
-          </NavLink>
+          <BigCard to="/plays/new" icon="newPlay" title={t("newPlayCard")} />
         </div>
         <div className={styles.column}>
-          <NavLink to="/plays" className={styles.card}>
-            <Icon value="browseFiles" size="large" mode="secondary" />
-            <span className={styles.cardTitle}>{t("myPlaysCard")}</span>
-          </NavLink>
+          <BigCard to="/plays" icon="browseFiles" title={t("myPlaysCard")} />
           <div className={styles.recentPlays}>
             <h2 className={styles.recentPlaysTitle}>{t("recentPlays")}</h2>
             {query.data ? (
