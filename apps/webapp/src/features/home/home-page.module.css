@@ -73,17 +73,35 @@
 }
 
 .recentPlayLink {
+  position: relative;
   display: flex;
   flex-direction: column;
   gap: 2px;
-  padding: 4px 6px;
+  /* room for the hover arrow, reserved so the text does not shift */
+  padding: 4px 6px 4px 18px;
   border-radius: var(--radius-sm);
   text-decoration: none;
   color: var(--color-text);
 }
 
+/* triangle arrow on the left, only on hover */
+.recentPlayLink::before {
+  content: "▶";
+  position: absolute;
+  left: 4px;
+  top: 50%;
+  transform: translateY(-50%);
+  font-size: 0.7em;
+  color: var(--color-text-muted);
+  opacity: 0;
+}
+
 .recentPlayLink:hover {
   background-color: var(--color-surface);
+}
+
+.recentPlayLink:hover::before {
+  opacity: 1;
 }
 
 .recentPlayTitle {
