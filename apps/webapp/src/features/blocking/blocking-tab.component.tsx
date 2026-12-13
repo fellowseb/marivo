@@ -1066,177 +1066,175 @@ function BlockingTab() {
   };
 
   return (
-    <div className={styles.container}>
-      <div
-        className={[
-          styles.workspace,
-          dockMode === "left" ? styles.dockLeft : "",
-          dockMode === "float" ? styles.dockFloat : "",
-        ]
-          .filter(Boolean)
-          .join(" ")}
-      >
-        <div className={styles.main}>
-          <div className={styles.stageSection}>
-            <div className={styles.stageRow}>
-              <div className={styles.scriptColumnWrap}>
-                <div
-                  className={styles.scriptPageColumn}
-                  ref={scriptColumnRef}
-                  onScroll={handleScriptColumnScroll}
-                >
-                  <Script
-                    scriptContext={scriptContext}
-                    isEditable={false}
-                    currentLineId={currentLineId ?? null}
-                    readProgress={readProgress}
-                    onLineSeek={handleSeekLine}
-                  />
-                  {markerTop != null && (
-                    <div className={styles.scriptReadLine} style={{ top: markerTop }} aria-hidden />
-                  )}
-                </div>
-              </div>
-              <div className={styles.stageCanvas}>
-                {stage.selectedId && blockedMoveIds.has(stage.selectedId) ? (
-                  <div className={styles.movementHint}>{t("stage.insideMovementHint")}</div>
-                ) : null}
-                {stage.state ? (
-                  canWriteStage ? (
-                    <BlockingStageEditor
-                      state={stage.state}
-                      selectedId={stage.selectedId}
-                      onSelect={handleSelectStageItem}
-                      itemsMovable={itemsMovableIn(mode)}
-                      blockedMoveIds={blockedMoveIds}
-                      onPoseCommit={handlePoseCommit}
-                      onCommit={handleCommit}
-                      onLiveChange={(id, patch) => setLivePatch({ id, ...patch })}
-                      snapEnabled={stage.snapEnabled}
-                      gridMm={stage.gridMm}
-                      showGrid={stage.showGrid}
-                      focusMovementCue={focusMovementCue}
-                      poseByElement={poseByElement}
-                      speakingElementIds={speakingElementIds}
-                      onGhostMove={handleGhostMove}
-                    />
-                  ) : (
-                    <BlockingStageViewer state={stage.state} showGrid={stage.showGrid} />
-                  )
-                ) : (
-                  <DotLoader size="large" />
-                )}
-                <BlockingStageControls
-                  snapEnabled={stage.snapEnabled}
-                  onToggleSnap={stage.toggleSnap}
-                  showGrid={stage.showGrid}
-                  onToggleShowGrid={stage.toggleShowGrid}
-                  onChangeFloorplan={canWriteStage ? () => setLibraryOpen(true) : undefined}
-                  onEditFloorplan={canWriteStage ? () => setFloorplanEditOpen(true) : undefined}
+    <div
+      className={[
+        styles.container,
+        dockMode === "left" ? styles.dockLeft : "",
+        dockMode === "float" ? styles.dockFloat : "",
+      ]
+        .filter(Boolean)
+        .join(" ")}
+    >
+      <div className={styles.main}>
+        <div className={styles.stageSection}>
+          <div className={styles.stageRow}>
+            <div className={styles.scriptColumnWrap}>
+              <div
+                className={styles.scriptPageColumn}
+                ref={scriptColumnRef}
+                onScroll={handleScriptColumnScroll}
+              >
+                <Script
+                  scriptContext={scriptContext}
+                  isEditable={false}
+                  currentLineId={currentLineId ?? null}
+                  readProgress={readProgress}
+                  onLineSeek={handleSeekLine}
                 />
+                {markerTop != null && (
+                  <div className={styles.scriptReadLine} style={{ top: markerTop }} aria-hidden />
+                )}
               </div>
+            </div>
+            <div className={styles.stageCanvas}>
+              {stage.selectedId && blockedMoveIds.has(stage.selectedId) ? (
+                <div className={styles.movementHint}>{t("stage.insideMovementHint")}</div>
+              ) : null}
+              {stage.state ? (
+                canWriteStage ? (
+                  <BlockingStageEditor
+                    state={stage.state}
+                    selectedId={stage.selectedId}
+                    onSelect={handleSelectStageItem}
+                    itemsMovable={itemsMovableIn(mode)}
+                    blockedMoveIds={blockedMoveIds}
+                    onPoseCommit={handlePoseCommit}
+                    onCommit={handleCommit}
+                    onLiveChange={(id, patch) => setLivePatch({ id, ...patch })}
+                    snapEnabled={stage.snapEnabled}
+                    gridMm={stage.gridMm}
+                    showGrid={stage.showGrid}
+                    focusMovementCue={focusMovementCue}
+                    poseByElement={poseByElement}
+                    speakingElementIds={speakingElementIds}
+                    onGhostMove={handleGhostMove}
+                  />
+                ) : (
+                  <BlockingStageViewer state={stage.state} showGrid={stage.showGrid} />
+                )
+              ) : (
+                <DotLoader size="large" />
+              )}
+              <BlockingStageControls
+                snapEnabled={stage.snapEnabled}
+                onToggleSnap={stage.toggleSnap}
+                showGrid={stage.showGrid}
+                onToggleShowGrid={stage.toggleShowGrid}
+                onChangeFloorplan={canWriteStage ? () => setLibraryOpen(true) : undefined}
+                onEditFloorplan={canWriteStage ? () => setFloorplanEditOpen(true) : undefined}
+              />
             </div>
           </div>
         </div>
-        <SidePanels
-          panels={panels}
-          dockClassName={styles.panels}
-          overlayClassName={styles.panelsFloating}
-          slots={[
-            ...(stage.state
-              ? [
-                  {
-                    id: "stageDirections" as const,
-                    el: (
-                      <BlockingStageDirectionsPanel
-                        disabled={focusMovementCue !== null}
-                        state={stage.state}
-                        characters={scriptCharacters}
-                        selectedId={stage.selectedId}
-                        onSelect={handleSelectStageItem}
-                        onAddCharacter={handleAddCharacter}
-                        onCreateProp={handleCreateProp}
-                        onDeleteSelected={handleDeleteSelected}
-                        onSwitchConfiguration={handleSwitchConfiguration}
-                        onUpdateConfiguration={handleUpdateConfiguration}
-                        onAddConfiguration={handleAddConfiguration}
-                        onRemoveConfiguration={handleRemoveConfiguration}
-                        onMoveElement={handleMoveElement}
-                        onSetOnStage={handleSetOnStage}
-                        livePatch={livePatch}
-                        onClose={() => setShowStageDirectionsPanel(false)}
-                      />
-                    ),
-                  },
-                ]
-              : []),
-            {
-              id: "cues",
-              el: (
-                <BlockingCuesPanel
-                  movementTracks={movementTracks}
-                  lineTracks={lineTracks}
-                  playheadMs={playheadMs}
-                  gridMs={gridMs}
-                  stageElements={onStageElements}
-                  selectedCueId={selectedCueId}
-                  onSelectCue={handleSelectCue}
-                  disabled={mode === "playback"}
-                  onAddMovement={handleAddMovement}
-                  onCueRangeChange={handleCueRangeChange}
-                  onDeleteCue={handleDeleteCue}
-                  onRestoreTiming={handleRestoreTiming}
-                  dragPreview={dragPreview}
-                  pinFollowers={pinFollowers}
-                  onPinFollowersChange={setPinFollowers}
-                  onClose={() => setShowCuesPanel(false)}
-                />
-              ),
-            },
-          ]}
-        />
+        <div className={styles.timelineSection}>
+          {stage.loading ? (
+            <div className={styles.timelineSkeleton} role="status" aria-label={t("common:loading")}>
+              {[0, 1, 2, 3].map((i) => (
+                <div key={i} className={styles.skeletonRow}>
+                  <Skeleton variant="block" className={styles.skeletonLabel} />
+                  <Skeleton variant="block" className={styles.skeletonTrack} />
+                </div>
+              ))}
+            </div>
+          ) : (
+            <BlockingTimeline
+              tracks={tracks}
+              playheadMs={playheadMs}
+              selectedCueId={selectedCueId}
+              onSelectCue={handleSelectCue}
+              onCueResize={handleCueResize}
+              onSeek={handleSeek}
+              onScrub={handleScrub}
+              onAddMovementCue={handleAddMovementCueRange}
+              onDragPreview={(cueId, range) =>
+                setDragPreview(
+                  range ? { cueId, startMs: range.startMs, durationMs: range.durationMs } : null,
+                )
+              }
+              snapBypassModifier={modifiers.snapBypass}
+              pinModifier={modifiers.pinFollowers}
+              gridMs={gridMs}
+              windowStartMs={viewWindow.startMs}
+              windowEndMs={viewWindow.endMs}
+              scrollRef={tracksScrollRef}
+              playing={playing}
+              onPlayPause={handlePlayPause}
+              onStop={handleStop}
+              onPreviousLine={handlePreviousLine}
+              onNextLine={handleNextLine}
+              onOpenPlaybackSettings={() => setPlaybackSettingsOpen(true)}
+              playbackDisabled={focusMovementCue !== null}
+            />
+          )}
+        </div>
       </div>
-      <div className={styles.timelineSection}>
-        {stage.loading ? (
-          <div className={styles.timelineSkeleton} role="status" aria-label={t("common:loading")}>
-            {[0, 1, 2, 3].map((i) => (
-              <div key={i} className={styles.skeletonRow}>
-                <Skeleton variant="block" className={styles.skeletonLabel} />
-                <Skeleton variant="block" className={styles.skeletonTrack} />
-              </div>
-            ))}
-          </div>
-        ) : (
-          <BlockingTimeline
-            tracks={tracks}
-            playheadMs={playheadMs}
-            selectedCueId={selectedCueId}
-            onSelectCue={handleSelectCue}
-            onCueResize={handleCueResize}
-            onSeek={handleSeek}
-            onScrub={handleScrub}
-            onAddMovementCue={handleAddMovementCueRange}
-            onDragPreview={(cueId, range) =>
-              setDragPreview(
-                range ? { cueId, startMs: range.startMs, durationMs: range.durationMs } : null,
-              )
-            }
-            snapBypassModifier={modifiers.snapBypass}
-            pinModifier={modifiers.pinFollowers}
-            gridMs={gridMs}
-            windowStartMs={viewWindow.startMs}
-            windowEndMs={viewWindow.endMs}
-            scrollRef={tracksScrollRef}
-            playing={playing}
-            onPlayPause={handlePlayPause}
-            onStop={handleStop}
-            onPreviousLine={handlePreviousLine}
-            onNextLine={handleNextLine}
-            onOpenPlaybackSettings={() => setPlaybackSettingsOpen(true)}
-            playbackDisabled={focusMovementCue !== null}
-          />
-        )}
-      </div>
+      <SidePanels
+        panels={panels}
+        dockClassName={styles.panels}
+        overlayClassName={styles.panelsFloating}
+        slots={[
+          ...(stage.state
+            ? [
+                {
+                  id: "stageDirections" as const,
+                  el: (
+                    <BlockingStageDirectionsPanel
+                      disabled={focusMovementCue !== null}
+                      state={stage.state}
+                      characters={scriptCharacters}
+                      selectedId={stage.selectedId}
+                      onSelect={handleSelectStageItem}
+                      onAddCharacter={handleAddCharacter}
+                      onCreateProp={handleCreateProp}
+                      onDeleteSelected={handleDeleteSelected}
+                      onSwitchConfiguration={handleSwitchConfiguration}
+                      onUpdateConfiguration={handleUpdateConfiguration}
+                      onAddConfiguration={handleAddConfiguration}
+                      onRemoveConfiguration={handleRemoveConfiguration}
+                      onMoveElement={handleMoveElement}
+                      onSetOnStage={handleSetOnStage}
+                      livePatch={livePatch}
+                      onClose={() => setShowStageDirectionsPanel(false)}
+                    />
+                  ),
+                },
+              ]
+            : []),
+          {
+            id: "cues",
+            el: (
+              <BlockingCuesPanel
+                movementTracks={movementTracks}
+                lineTracks={lineTracks}
+                playheadMs={playheadMs}
+                gridMs={gridMs}
+                stageElements={onStageElements}
+                selectedCueId={selectedCueId}
+                onSelectCue={handleSelectCue}
+                disabled={mode === "playback"}
+                onAddMovement={handleAddMovement}
+                onCueRangeChange={handleCueRangeChange}
+                onDeleteCue={handleDeleteCue}
+                onRestoreTiming={handleRestoreTiming}
+                dragPreview={dragPreview}
+                pinFollowers={pinFollowers}
+                onPinFollowersChange={setPinFollowers}
+                onClose={() => setShowCuesPanel(false)}
+              />
+            ),
+          },
+        ]}
+      />
       {playbackSettingsOpen ? (
         <BlockingPlaybackSettingsDialog
           onClose={() => setPlaybackSettingsOpen(false)}
