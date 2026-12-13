@@ -13,7 +13,7 @@
 
 .pillWrap {
   pointer-events: auto;
-  max-width: 80%;
+  width: 100%;
 }
 
 /* pill-shaped bar (rounded ends) */
