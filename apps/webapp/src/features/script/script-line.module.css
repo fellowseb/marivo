@@ -305,12 +305,18 @@
   align-items: center;
   justify-content: center;
   pointer-events: none;
+  /* darker outline around the cross: the mask lives on the child icon, so
+     these drop-shadows trace the masked (plus) shape */
+  filter: drop-shadow(1px 0 0 var(--color-info)) drop-shadow(-1px 0 0 var(--color-info))
+    drop-shadow(0 1px 0 var(--color-info)) drop-shadow(0 -1px 0 var(--color-info))
+    drop-shadow(1px 1px 0 var(--color-info)) drop-shadow(-1px 1px 0 var(--color-info))
+    drop-shadow(1px -1px 0 var(--color-info)) drop-shadow(-1px -1px 0 var(--color-info));
 }
 
-/* darker blue than the dashed border: descendant selector wins over the
-   icon's mode class */
+/* same light cyan as the active placeholder background: descendant selector
+   wins over the icon's mode class */
 .plus .plusIcon {
-  background-color: var(--color-info);
+  background-color: lightcyan;
 }
 
 .lineToBeContainer:hover .plus,
