@@ -31,13 +31,13 @@ function HomePage() {
       <div className={styles.columns}>
         <div className={styles.column}>
           <NavLink to="/plays/new" className={styles.card}>
-            <Icon value="newPlay" size="large" mode="primary" />
+            <Icon value="newPlay" size="large" mode="secondary" />
             <span className={styles.cardTitle}>{t("newPlayCard")}</span>
           </NavLink>
         </div>
         <div className={styles.column}>
           <NavLink to="/plays" className={styles.card}>
-            <Icon value="browseFiles" size="large" mode="primary" />
+            <Icon value="browseFiles" size="large" mode="secondary" />
             <span className={styles.cardTitle}>{t("myPlaysCard")}</span>
           </NavLink>
           <div className={styles.recentPlays}>

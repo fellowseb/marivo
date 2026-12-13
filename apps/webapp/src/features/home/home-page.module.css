@@ -25,8 +25,8 @@
   gap: 16px;
 }
 
-/* large clickable card, same border/shadow language as the breadcrumb pill;
-   fixed height so both cards stay the same size */
+/* large clickable card: accent background, white text, fixed height so both
+   cards stay the same size */
 .card {
   height: 180px;
   display: flex;
@@ -35,16 +35,16 @@
   justify-content: center;
   gap: 12px;
   padding: 2rem;
-  background-color: var(--color-white);
-  border: 1px solid var(--color-bg);
+  background-color: var(--color-accent);
+  border: 1px solid var(--color-accent);
   border-radius: var(--radius-lg);
   box-shadow: var(--shadow-sm);
   text-decoration: none;
-  color: var(--color-text);
+  color: var(--color-white);
 }
 
 .card:hover {
-  background-color: var(--color-surface);
+  background-color: var(--color-accent-a80);
 }
 
 .cardTitle {
