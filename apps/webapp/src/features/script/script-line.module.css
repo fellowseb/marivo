@@ -280,18 +280,42 @@
 .lineToBeContainer {
   height: 3ch;
   width: 100%;
+  box-sizing: border-box;
   display: flex;
   justify-content: center;
   flex-direction: column;
   position: relative;
 }
 
-.lineToBeContainer:focus-visible,
-.lineToBeContainer:hover {
-  background-color: lightcyan;
+/* hover (and adjacent-line-editing): a dashed light-blue rectangle with a
+   centered "+" — the touchscreen-friendly affordance; pointer cursor */
+.lineToBeContainer:hover,
+.lineToBeContainer.adjacentEditing {
+  border: 1px dashed lightcyan;
+  cursor: pointer;
+}
+
+.plus {
+  visibility: hidden;
+  text-align: center;
+  color: lightcyan;
+  font-size: 1.2rem;
+  line-height: 3ch;
+  pointer-events: none;
+}
+
+.lineToBeContainer:hover .plus,
+.lineToBeContainer.adjacentEditing .plus {
   visibility: visible;
-  /* no border: kill the global :focus-visible outline for this placeholder */
+}
+
+/* active (click or TAB focus): the full instruction panel, light-blue fill,
+   no border (also kills the global :focus-visible outline) */
+.lineToBeContainer:focus {
+  background-color: lightcyan;
+  border: none;
   outline: none;
+  visibility: visible;
 }
 
 .lineToBeContainer .instructions {
@@ -304,9 +328,23 @@
   text-overflow: ellipsis;
 }
 
-.lineToBeContainer:focus-visible .instructions,
-.lineToBeContainer:hover .instructions {
+.lineToBeContainer:focus .instructions {
   visibility: visible;
+}
+
+.lineToBeContainer:focus .plus {
+  visibility: hidden;
+}
+
+/* clickable heading / cue line / free text actions inside the instructions */
+.inlineAction {
+  background: none;
+  border: none;
+  padding: 0;
+  font: inherit;
+  color: inherit;
+  text-decoration: underline;
+  cursor: pointer;
 }
 
 .headingsMenu {

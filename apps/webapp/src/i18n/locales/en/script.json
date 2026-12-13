@@ -92,5 +92,12 @@
   "breadcrumb": {
     "label": "Script position",
     "empty": "Top of script"
+  },
+  "placeholder": {
+    "prefix": "Type to insert a new",
+    "heading": "heading",
+    "cueLine": "cue line",
+    "freeText": "free text",
+    "or": "or"
   }
 }

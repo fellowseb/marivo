@@ -64,6 +64,8 @@ interface ScriptLineProps {
   /** true when this line's annotation bubbles are currently shown (#310) */
   annotationsActive?: boolean;
   onToggleAnnotations?: (id: string) => void;
+  /** reports edit-mode enter/leave so adjacent placeholders can react (#314) */
+  onEditingChange?: (editing: boolean) => void;
   characters: { [id: string]: string };
 }
 
@@ -112,6 +114,7 @@ function ScriptLine(props: ScriptLineProps) {
         setOffset(range.startOffset);
       }
       setIsEditing(true);
+      props.onEditingChange?.(true);
     }
   };
   const handleKeyUp: FormEventHandler = () => {
@@ -211,6 +214,7 @@ function ScriptLine(props: ScriptLineProps) {
       }
     }
     setIsEditing(false);
+    props.onEditingChange?.(false);
   };
   const { hasPreviousVersions, hasSharedDraft, hasDraft } = props.lineInfo;
   // const isEdited =
@@ -438,6 +442,8 @@ interface ScriptLineToBeProps {
   insertHeading?: (pos: number, level: number) => void;
   insertFreetextLine?: (pos: number, c: string) => void;
   insertCueLine?: (pos: number, charId: string) => void;
+  /** a neighbouring line is being edited: show the hover state (#314) */
+  adjacentEditing?: boolean;
 }
 
 function sortByCharacterName(lhs: [string, string], rhs: [string, string]) {
@@ -445,6 +451,7 @@ function sortByCharacterName(lhs: [string, string], rhs: [string, string]) {
 }
 
 export function ScriptLineToBe(props: PropsWithChildren<ScriptLineToBeProps>) {
+  const { t } = useTranslation("script");
   const elemRef = useRef<HTMLDivElement>(null);
   const sortedChars = Object.entries(props.characters).sort(sortByCharacterName);
   const handleKeyUp: KeyboardEventHandler = ({ key }) => {
@@ -482,17 +489,48 @@ export function ScriptLineToBe(props: PropsWithChildren<ScriptLineToBeProps>) {
   };
   const [showHeadingMenu, setShowHeadingMenu] = useState(false);
   const [showCharactersMenu, setShowCharactersMenu] = useState(false);
+  // clickable action inside the instructions; mousedown is prevented so the
+  // placeholder keeps focus (its blur handler would close the menus)
+  const actionButton = (label: string, onClick: () => void) => (
+    <button
+      type="button"
+      className={styles.inlineAction}
+      onMouseDown={(e) => e.preventDefault()}
+      onClick={(e) => {
+        e.stopPropagation();
+        onClick();
+      }}
+    >
+      {label}
+    </button>
+  );
   return (
     <div
-      className={styles.lineToBeContainer}
+      className={classNames({
+        [styles.lineToBeContainer]: true,
+        [styles.adjacentEditing]: Boolean(props.adjacentEditing),
+      })}
       tabIndex={0}
       onKeyUp={handleKeyUp}
       onBlur={handleBlur}
       ref={elemRef}
     >
+      <span className={styles.plus} aria-hidden>
+        +
+      </span>
       <span className={styles.instructions}>
-        Start typing to insert a new <kbd className="kbc-button no-container">#</kbd> heading,{" "}
-        <kbd className="kbc-button no-container">@</kbd> cue line or free text
+        {t("placeholder.prefix")}{" "}
+        {actionButton(t("placeholder.heading"), () => {
+          setShowCharactersMenu(false);
+          setShowHeadingMenu(true);
+        })}{" "}
+        (<kbd className="kbc-button no-container">#</kbd>),{" "}
+        {actionButton(t("placeholder.cueLine"), () => {
+          setShowHeadingMenu(false);
+          setShowCharactersMenu(true);
+        })}{" "}
+        (<kbd className="kbc-button no-container">@</kbd>) {t("placeholder.or")}{" "}
+        {actionButton(t("placeholder.freeText"), () => props.insertFreetextLine?.(props.pos, ""))}
       </span>
       <div
         className={classNames({

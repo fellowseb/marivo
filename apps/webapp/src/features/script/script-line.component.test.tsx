@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, afterEach } from "vitest";
-import { cleanup, fireEvent, render } from "@testing-library/react";
-import ScriptLine from "./script-line.component";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import ScriptLine, { ScriptLineToBe } from "./script-line.component";
 import type { Line, LineContent, LineInfo } from "./script.models";
 
 const line = {
@@ -270,5 +270,50 @@ describe("ScriptLine caret on edit start (#314)", () => {
     const sel = document.getSelection();
     expect(sel && sel.rangeCount > 0).toBe(true);
     expect(sel?.getRangeAt(0).startOffset).toBe(5);
+  });
+});
+
+describe("ScriptLineToBe placeholder states (#314)", () => {
+  afterEach(() => cleanup());
+
+  function renderToBe(overrides: Record<string, unknown> = {}) {
+    const props = {
+      characters: { c1: "DORANTE" },
+      pos: 2,
+      insertHeading: vi.fn(),
+      insertFreetextLine: vi.fn(),
+      insertCueLine: vi.fn(),
+      ...overrides,
+    };
+    const utils = render(<ScriptLineToBe {...props} />);
+    return { ...utils, props };
+  }
+
+  it("instructions start with 'Type to insert' and offer clickable heading / cue line / free text", () => {
+    renderToBe();
+    expect(screen.getByText(/Type to insert a new/)).toBeTruthy();
+    expect(screen.getByRole("button", { name: "heading" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "cue line" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "free text" })).toBeTruthy();
+  });
+
+  it("clicking 'free text' inserts an empty freetext line at pos; 'heading'/'cue line' open their menus", () => {
+    const { container, props } = renderToBe();
+    fireEvent.click(screen.getByRole("button", { name: "free text" }));
+    expect(props.insertFreetextLine).toHaveBeenCalledWith(2, "");
+    // both menus hidden initially
+    expect(container.querySelectorAll('[class*="hidden"]').length).toBe(2);
+    fireEvent.click(screen.getByRole("button", { name: "heading" }));
+    expect(container.querySelectorAll('[class*="hidden"]').length).toBe(1);
+    fireEvent.click(screen.getByRole("button", { name: "cue line" }));
+    expect(container.querySelectorAll('[class*="hidden"]').length).toBe(1); // one open, one closed
+  });
+
+  it("shows the hover state (adjacentEditing class) only when a neighbour line is edited", () => {
+    const { container, rerender } = renderToBe();
+    const el = container.firstElementChild as HTMLElement;
+    expect(el.className).not.toContain("adjacentEditing");
+    rerender(<ScriptLineToBe characters={{ c1: "DORANTE" }} pos={2} adjacentEditing />);
+    expect((container.firstElementChild as HTMLElement).className).toContain("adjacentEditing");
   });
 });
