@@ -17,31 +17,15 @@
   overflow-x: hidden;
 }
 
-.section {
-  padding: 2ch;
-  left: 0;
+/* the three creation cases side by side, equal width */
+.cardsRow {
+  display: flex;
+  gap: 16px;
+  align-items: stretch;
 }
 
-.desc {
-  font-weight: bold;
-  border: 1px solid var(--color-border-strong);
-  border-radius: var(--radius-sm);
-  padding: 10px;
-  background-color: var(--color-surface-deep);
-}
-
-.desc:hover {
-  background-color: var(--color-surface-dim);
-}
-
-.desc:before {
-  display: contents;
-  content: "▶ ";
-}
-
-.subdesc {
-  font-style: italic;
-  margin-top: 1ch;
+.cardsRow > * {
+  flex: 1;
 }
 
 .content {

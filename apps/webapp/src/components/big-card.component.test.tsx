@@ -32,4 +32,14 @@ describe("BigCard", () => {
     expect(screen.queryByRole("link")).toBeNull();
     expect(screen.queryByRole("button")).toBeNull();
   });
+
+  it("renders children as details under the title", () => {
+    renderCard(
+      <BigCard to="/x" title="With details">
+        Some description
+      </BigCard>,
+    );
+    const link = screen.getByRole("link", { name: /With details/ });
+    expect(link.textContent).toContain("Some description");
+  });
 });

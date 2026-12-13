@@ -2,6 +2,7 @@ import { NavLink } from "react-router";
 import { Trans, useTranslation } from "react-i18next";
 import { HeaderBreadcrumbs } from "../../layouts/header.component";
 import FlowStep from "../../components/flow-step.component";
+import BigCard from "../../components/big-card.component";
 import { OngoingImportsSection } from "./ongoing-imports-section.component";
 import styles from "./new-play-page.module.css";
 import { useCollectionMetadataContext } from "./collection-metadata.context";
@@ -30,64 +31,34 @@ export function NewPlayPage() {
   const { count } = useCollectionMetadataContext();
   return (
     <FlowStep title={t("title")}>
-      <Flex direction="column" grow={1} justify="stretch" align="stretch">
+      <Flex direction="column" grow={1} justify="stretch" align="stretch" gap={10}>
         {t("intro")}
-        <Flex className={styles.section} direction="column" grow={1} align="stretch" gap={10}>
-          <NavLink
-            to={{
-              pathname: "import",
-            }}
-            className={styles.desc}
+        <div className={styles.cardsRow}>
+          <BigCard to="import" icon="import" title={t("import.title")}>
+            {t("import.subtitle")}
+          </BigCard>
+          <BigCard
+            to="from-collection"
+            icon="browseFiles"
+            title={
+              <Trans
+                i18nKey="newPlay:collection.title"
+                count={count}
+                components={{ strong: <strong /> }}
+              />
+            }
           >
-            {t("import.title")}
-          </NavLink>
-          <div className={styles.subdesc}>{t("import.subtitle")}</div>
-          <OngoingImportsSection />
-        </Flex>
-        <Flex
-          className={styles.section}
-          direction="column"
-          grow={1}
-          justify="center"
-          align="stretch"
-        >
-          <NavLink
-            className={styles.desc}
-            to={{
-              pathname: "from-collection",
-            }}
-          >
-            <Trans
-              i18nKey="newPlay:collection.title"
-              count={count}
-              components={{ strong: <strong /> }}
-            />
-          </NavLink>
-          <div className={styles.subdesc}>
             {t("collection.subtitle.line1")}
             <br />
             {t("collection.subtitle.line2")}
             <br />
             {t("collection.subtitle.line3")}
-          </div>
-        </Flex>
-        <Flex
-          className={styles.section}
-          direction="column"
-          grow={1}
-          justify="center"
-          align="stretch"
-        >
-          <NavLink
-            className={styles.desc}
-            to={{
-              pathname: "empty",
-            }}
-          >
-            {t("empty.title")}
-          </NavLink>
-          <div className={styles.subdesc}>{t("empty.subtitle")}</div>
-        </Flex>
+          </BigCard>
+          <BigCard to="empty" icon="new" title={t("empty.title")}>
+            {t("empty.subtitle")}
+          </BigCard>
+        </div>
+        <OngoingImportsSection />
       </Flex>
     </FlowStep>
   );

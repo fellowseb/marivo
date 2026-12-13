@@ -1,7 +1,7 @@
 /* large clickable card: dark card background, white centered text, fixed
    height; works as a link, a button or a plain div */
 .card {
-  height: 180px;
+  min-height: 180px;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -28,4 +28,10 @@
 .cardTitle {
   font-size: var(--font-size-2xl);
   font-weight: bold;
+}
+
+.cardDetails {
+  font-size: var(--font-size-sm);
+  font-weight: normal;
+  color: var(--color-white-a60);
 }
