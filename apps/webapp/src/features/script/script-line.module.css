@@ -297,10 +297,15 @@
 
 .plus {
   visibility: hidden;
-  text-align: center;
-  color: lightcyan;
+  /* absolutely centered in the container, so the (hidden) instructions span
+     does not offset it */
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--color-info);
   font-size: 1.2rem;
-  line-height: 3ch;
   pointer-events: none;
 }
 
