@@ -154,8 +154,6 @@
     "redo": "Rétablir",
     "playback": "Lecture",
     "stageDirections": "Éléments de scène",
-    "viewer": "Viewer",
-    "stage": "Plan de scène",
     "cues": "Cues",
     "navigate": "Naviguer",
     "dockLeft": "Ancrer les panneaux à gauche",
@@ -166,8 +164,6 @@
   "panels": {
     "playback": "Lecture",
     "stageDirections": "Éléments de scène",
-    "viewer": "Viewer",
-    "stage": "Plan de scène",
     "cues": "Cues",
     "snapToGrid": "Aimanter à la grille",
     "details": "Détails",
@@ -180,9 +176,7 @@
     "closePanel": "Fermer le panneau",
     "navigate": "Naviguer",
     "collapsePanel": "Réduire le panneau",
-    "expandPanel": "Déplier le panneau",
-    "changeFloorplan": "Modifier…",
-    "editFloorplan": "Éditer"
+    "expandPanel": "Déplier le panneau"
   },
   "navigate": {
     "outline": "Plan"

@@ -154,8 +154,6 @@
     "redo": "Redo",
     "playback": "Playback",
     "stageDirections": "Stage items",
-    "viewer": "Viewer",
-    "stage": "Floorplan",
     "cues": "Cues",
     "navigate": "Navigate",
     "dockLeft": "Dock panels left",
@@ -166,8 +164,6 @@
   "panels": {
     "playback": "Playback",
     "stageDirections": "Stage items",
-    "viewer": "Viewer",
-    "stage": "Floorplan",
     "cues": "Cues",
     "snapToGrid": "Snap to grid",
     "details": "Details",
@@ -180,9 +176,7 @@
     "closePanel": "Close panel",
     "navigate": "Navigate",
     "collapsePanel": "Collapse panel",
-    "expandPanel": "Expand panel",
-    "changeFloorplan": "Change…",
-    "editFloorplan": "Edit"
+    "expandPanel": "Expand panel"
   },
   "navigate": {
     "outline": "Outline"

@@ -10,11 +10,8 @@ import {
 describe("blocking panels layout persistence (#253)", () => {
   afterEach(() => localStorage.clear());
 
-  it("default panel order: Viewer and Stage sit above Stage items (#296, #307)", () => {
-    const ids = [...BLOCKING_PANEL_IDS];
-    expect(ids.indexOf("viewer")).toBeLessThan(ids.indexOf("stageDirections"));
-    expect(ids.indexOf("stage")).toBeLessThan(ids.indexOf("stageDirections"));
-    expect(ids).toEqual(["playback", "navigate", "viewer", "stage", "stageDirections", "cues"]);
+  it("default panel ids (Viewer and Floorplan panels removed into the cog menu, #312)", () => {
+    expect([...BLOCKING_PANEL_IDS]).toEqual(["playback", "navigate", "stageDirections", "cues"]);
   });
 
   it("returns defaults when nothing is stored", () => {
@@ -29,13 +26,13 @@ describe("blocking panels layout persistence (#253)", () => {
     const layout = defaultPanelsLayout();
     layout.dockMode = "float";
     layout.floatVisible.cues = false;
-    layout.collapsed.viewer = true;
+    layout.collapsed.cues = true;
     layout.positions.playback = { x: 120, y: 48 };
     savePanelsLayout(layout);
     const loaded = loadPanelsLayout();
     expect(loaded.dockMode).toBe("float");
     expect(loaded.floatVisible.cues).toBe(false);
-    expect(loaded.collapsed.viewer).toBe(true);
+    expect(loaded.collapsed.cues).toBe(true);
     expect(loaded.positions.playback).toEqual({ x: 120, y: 48 });
   });
 

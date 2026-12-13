@@ -19,8 +19,7 @@ import BlockingStageEditor from "./blocking-stage-editor.component";
 import BlockingStageViewer from "./blocking-stage-viewer.component";
 import BlockingPlaybackPanel from "./blocking-playback-panel.component";
 import BlockingStageDirectionsPanel from "./blocking-stage-directions-panel.component";
-import BlockingViewerPanel from "./blocking-viewer-panel.component";
-import BlockingStagePanel from "./blocking-stage-panel.component";
+
 import StageLibraryDialog from "./blocking-stage-library-dialog.component";
 import FloorplanEditorDialog from "./blocking-floorplan-editor-dialog.component";
 import { buildStateWithLibraryPlan } from "./blocking-floorplan.lib";
@@ -1023,8 +1022,6 @@ function BlockingTab() {
     setUndoRedo,
     setShowPlaybackPanel,
     setShowStageDirectionsPanel,
-    setShowViewerPanel,
-    setShowStagePanel,
     setShowCuesPanel,
     setShowNavigatePanel,
     dockMode,
@@ -1221,26 +1218,6 @@ function BlockingTab() {
                 outline={outline}
                 onSelect={handleSeekLine}
                 onClose={() => setShowNavigatePanel(false)}
-              />
-            ),
-          },
-          {
-            id: "viewer",
-            el: (
-              <BlockingViewerPanel
-                snapEnabled={stage.snapEnabled}
-                onToggleSnap={stage.toggleSnap}
-                onClose={() => setShowViewerPanel(false)}
-              />
-            ),
-          },
-          {
-            id: "stage",
-            el: (
-              <BlockingStagePanel
-                onOpenFloorplanLibrary={canWriteStage ? () => setLibraryOpen(true) : undefined}
-                onOpenFloorplanEdit={canWriteStage ? () => setFloorplanEditOpen(true) : undefined}
-                onClose={() => setShowStagePanel(false)}
               />
             ),
           },
