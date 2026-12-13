@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
+import classNames from "classnames";
 import Icon from "../../components/icon.component";
 import styles from "./blocking-stage-controls.module.css";
 
@@ -85,7 +86,7 @@ export function BlockingStageControls(props: BlockingStageControlsProps) {
       ) : null}
       <button
         type="button"
-        className={styles.cog}
+        className={classNames({ [styles.cog]: true, [styles.cogOpen]: open })}
         aria-label={t("controls.stageMenu")}
         title={t("controls.stageMenu")}
         aria-expanded={open}

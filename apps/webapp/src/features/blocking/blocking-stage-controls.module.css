@@ -13,9 +13,20 @@
   padding: 6px;
   border: 1px solid var(--color-accent-a13);
   border-radius: var(--radius-sm);
+  /* plain white surface, no shadow while the menu is closed */
   background-color: var(--color-surface);
-  box-shadow: var(--shadow-md);
   cursor: pointer;
+}
+
+.cog:hover {
+  background-color: var(--color-accent-a07);
+}
+
+/* menu open: tinted background and the shadow appears only now */
+.cogOpen,
+.cogOpen:hover {
+  background-color: var(--color-accent-a07);
+  box-shadow: var(--shadow-md);
 }
 
 /* the menu expands upwards from the cog, towards the right */
