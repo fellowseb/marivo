@@ -67,6 +67,7 @@ const ICON_CLASSES = {
   skipBack: iconsStyles.skipBack,
   skipForward: iconsStyles.skipForward,
   staging: iconsStyles.staging,
+  timelinePosition: iconsStyles.timelinePosition,
   stop: iconsStyles.stop,
   triangleDown: iconsStyles.triangleDown,
   undo: iconsStyles.undo,

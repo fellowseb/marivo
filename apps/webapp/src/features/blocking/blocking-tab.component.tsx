@@ -1010,7 +1010,7 @@ function BlockingTab() {
   }, [movementTracks, playheadMs, stage.state?.elements]);
 
   // global undo/redo for the stage plan, exposed to the page toolbar
-  const { setUndoRedo, setShowStageDirectionsPanel, setShowCuesPanel, dockMode } =
+  const { setUndoRedo, setShowStageDirectionsPanel, setShowCuesPanel, dockMode, timelinePosition } =
     useBlockingTabToolbar();
   const panels = useBlockingPanels();
   useEffect(() => {
@@ -1136,7 +1136,13 @@ function BlockingTab() {
             </div>
           </div>
         </div>
-        <div className={styles.timelineSection}>
+        <div
+          className={
+            timelinePosition === "top"
+              ? `${styles.timelineSection} ${styles.timelineTop}`
+              : styles.timelineSection
+          }
+        >
           {stage.loading ? (
             <div className={styles.timelineSkeleton} role="status" aria-label={t("common:loading")}>
               {[0, 1, 2, 3].map((i) => (

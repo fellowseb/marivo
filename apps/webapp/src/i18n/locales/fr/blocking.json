@@ -159,7 +159,8 @@
     "dockLeft": "Ancrer les panneaux à gauche",
     "dockRight": "Ancrer les panneaux à droite",
     "dockFloat": "Panneaux flottants",
-    "panelsLayout": "Mise en page des panneaux"
+    "panelsLayout": "Mise en page des panneaux",
+    "timelinePosition": "Position de la timeline"
   },
   "panels": {
     "stageDirections": "Éléments de scène",

@@ -20,6 +20,8 @@ export function BlockingToolbar() {
     setShowCuesPanel,
     dockMode,
     setDockMode,
+    timelinePosition,
+    setTimelinePosition,
   } = useBlockingTabToolbar();
   const floating = dockMode === "float";
   return (
@@ -39,6 +41,14 @@ export function BlockingToolbar() {
             icon: "redo",
             disabled: !undoRedo.canRedo,
             onAction: undoRedo.redo,
+          },
+          {
+            id: "blocking-timeline-position",
+            label: t("toolbar.timelinePosition"),
+            icon: "timelinePosition",
+            active: timelinePosition === "bottom",
+            iconOnly: true,
+            onAction: () => setTimelinePosition(timelinePosition === "top" ? "bottom" : "top"),
           },
           panelsDockToolbarGroup({
             id: "blocking-panels-layout",

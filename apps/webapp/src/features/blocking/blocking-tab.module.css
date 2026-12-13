@@ -203,3 +203,9 @@
   font-size: 0.75em;
   pointer-events: none;
 }
+
+/* timeline position setting: "top" moves the timeline strip above
+   the script + 2D view (flex order within the workspace column) */
+.timelineTop {
+  order: -1;
+}

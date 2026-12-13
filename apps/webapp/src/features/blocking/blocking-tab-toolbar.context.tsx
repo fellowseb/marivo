@@ -17,6 +17,11 @@ export const blockingPanels = createSidePanels();
 export const useBlockingPanels = blockingPanels.useSidePanels;
 import type { BlockingPanelId } from "./blocking-panels-layout.lib";
 import { BLOCKING_PANEL_IDS, PANELS_LAYOUT_STORAGE_KEY } from "./blocking-panels-layout.lib";
+import {
+  loadTimelinePosition,
+  saveTimelinePosition,
+  type TimelinePosition,
+} from "./blocking-timeline-position.lib";
 import type { PanelPosition, PanelsDockMode } from "../../components/panels-layout.lib";
 
 export interface BlockingUndoRedo {
@@ -34,6 +39,9 @@ interface BlockingTabToolbarContextValue {
   setShowStageDirectionsPanel: Dispatch<SetStateAction<boolean>>;
   showCuesPanel: boolean;
   setShowCuesPanel: Dispatch<SetStateAction<boolean>>;
+  /** timeline position setting (#312): above or below the script + 2D view */
+  timelinePosition: TimelinePosition;
+  setTimelinePosition: (position: TimelinePosition) => void;
   /** dock mode of the side panels: left/right of the workspace, or floating over it (#253) */
   dockMode: PanelsDockMode;
   setDockMode: (mode: PanelsDockMode) => void;
@@ -59,6 +67,8 @@ const BlockingTabToolbarContext = createContext<BlockingTabToolbarContextValue>(
   setShowStageDirectionsPanel: () => {},
   showCuesPanel: true,
   setShowCuesPanel: () => {},
+  timelinePosition: "bottom",
+  setTimelinePosition: () => {},
   dockMode: "right",
   setDockMode: () => {},
   isPanelCollapsed: () => false,
@@ -81,6 +91,13 @@ export function BlockingTabToolbarContextProvider(props: PropsWithChildren) {
 function BlockingTabToolbarContextInner(props: PropsWithChildren) {
   const panels = blockingPanels.useSidePanels();
   const [undoRedo, setUndoRedo] = useState<BlockingUndoRedo>(noopUndoRedo);
+  const [timelinePosition, setTimelinePositionState] = useState<TimelinePosition>(() =>
+    loadTimelinePosition(),
+  );
+  const setTimelinePosition = (position: TimelinePosition) => {
+    setTimelinePositionState(position);
+    saveTimelinePosition(position);
+  };
 
   const bindPanel = (id: BlockingPanelId) => ({
     visible: panels.isPanelVisible(id),
@@ -99,6 +116,8 @@ function BlockingTabToolbarContextInner(props: PropsWithChildren) {
         setShowStageDirectionsPanel: stageDirections.setVisible,
         showCuesPanel: cues.visible,
         setShowCuesPanel: cues.setVisible,
+        timelinePosition,
+        setTimelinePosition,
         dockMode: panels.dockMode,
         setDockMode: panels.setDockMode,
         isPanelCollapsed: panels.isPanelCollapsed,
