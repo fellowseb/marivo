@@ -32,14 +32,19 @@
   flex-direction: column;
 }
 
-/* details shown as a tooltip below the card, on hover only */
+/* cards on this page stay narrow */
+.newPlayCard {
+  max-width: 250px;
+}
+
+/* details shown as a tooltip below the card, on hover only; as wide as the
+   card so it never overflows the container and makes it scrollable */
 .cardTooltip {
   position: absolute;
   top: calc(100% + 6px);
   left: 0;
   z-index: 10;
-  width: max-content;
-  max-width: 280px;
+  width: 100%;
   padding: 8px 10px;
   background-color: var(--color-white);
   color: var(--color-text);
