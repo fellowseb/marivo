@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import BlockingTimeline from "./blocking-timeline.component";
 import { movementTrackId } from "./blocking-timeline.lib";
 import type { Track } from "./blocking.models";
@@ -7,7 +7,8 @@ import { TIMELINE_HAIRLINE_COLOR } from "./blocking.config";
 
 // canvas 2D is unavailable in jsdom (the paint effect bails on getContext),
 // so geometry is stubbed to make hit-testing and the seek mapping behave
-// like in a browser: canvas 1000px wide, 110px label gutter, window 0..12000ms
+// like in a browser: canvas 1000px wide, 164px label gutter, window 0..12000ms
+// (time area = 1000-164 = 836px)
 function trackWithCue(): Track {
   const tid = movementTrackId("el-1");
   return {
@@ -81,7 +82,7 @@ describe("BlockingTimeline seek on click (#249)", () => {
   afterEach(() => cleanup());
 
   // first track row spans y 20..40 (directly below the 20px ruler).
-  // cue 9000..11000ms maps to x0 = 110 + 9000*890/12000 = 777.5, x1 = 925.8
+  // cue 9000..11000ms maps to x0 = 164 + 9000*836/12000 = 791, x1 = 930.3
   it("clicking a cue selects it but does NOT seek (only the ruler seeks, #211)", () => {
     const { canvas, props } = renderTimeline();
     fireEvent.pointerDown(canvas, { clientX: 850, clientY: 30, pointerId: 1 });
@@ -93,7 +94,7 @@ describe("BlockingTimeline seek on click (#249)", () => {
   it("clicking the ruler seeks the playhead", () => {
     const { canvas, props } = renderTimeline();
     fireEvent.pointerDown(canvas, { clientX: 300, clientY: 10, pointerId: 1 }); // y=10: ruler
-    expect(props.onSeek.mock.calls[0][0]).toBeCloseTo((190 / 890) * 12000, 5);
+    expect(props.onSeek.mock.calls[0][0]).toBeCloseTo((136 / 836) * 12000, 5);
   });
 
   it("clicking an empty part of a track row does NOT seek — it starts two-click creation (#211)", () => {
@@ -120,15 +121,15 @@ describe("BlockingTimeline seek on click (#249)", () => {
 
 describe("BlockingTimeline two-click movement-cue creation (#211)", () => {
   afterEach(() => cleanup());
-  // track row y 20..40; cue-1 at 9000..11000 (x 777..926); window 0..12000, 890px
-  // x=300 -> 2561.8ms -> snapped 2500; x=600 -> 6606.7ms -> snapped 6500
+  // track row y 20..40; cue-1 at 9000..11000 (x 791..930); window 0..12000, 836px
+  // x=300 -> 1951.7ms -> snapped 2000; x=600 -> 6258.9ms -> snapped 6500
   it("two clicks on the same track background create a cue spanning both snapped ends", () => {
     const onAddMovementCue = vi.fn();
     const { canvas } = renderTimeline({ onAddMovementCue });
     fireEvent.pointerDown(canvas, { clientX: 300, clientY: 30, pointerId: 1 });
     expect(onAddMovementCue).not.toHaveBeenCalled(); // first click only marks an end
     fireEvent.pointerDown(canvas, { clientX: 600, clientY: 30, pointerId: 1 });
-    expect(onAddMovementCue).toHaveBeenCalledWith("el-1", 2500, 6500);
+    expect(onAddMovementCue).toHaveBeenCalledWith("el-1", 2000, 6500);
   });
 
   it("second click BEFORE the first one creates the same range (order-independent)", () => {
@@ -136,7 +137,7 @@ describe("BlockingTimeline two-click movement-cue creation (#211)", () => {
     const { canvas } = renderTimeline({ onAddMovementCue });
     fireEvent.pointerDown(canvas, { clientX: 600, clientY: 30, pointerId: 1 });
     fireEvent.pointerDown(canvas, { clientX: 300, clientY: 30, pointerId: 1 });
-    expect(onAddMovementCue).toHaveBeenCalledWith("el-1", 2500, 6500);
+    expect(onAddMovementCue).toHaveBeenCalledWith("el-1", 2000, 6500);
   });
 
   it("ESC before the second click cancels the creation", () => {
@@ -213,13 +214,13 @@ describe("BlockingTimeline ruler hover (#211)", () => {
       expect(lastFill?.c.args[0]).toBe(TIMELINE_HAIRLINE_COLOR);
       // the live timestamp at the mouse position is painted next to the
       // hover hairline: clientX=300 on a 1000px canvas / 0..12000ms window
-      // => ms = (300-110)/890*12000 = 2561.8 -> "2.56s" at x = 300.5+4
-      const hoverLabel = calls.findLast((c) => c.method === "fillText" && c.args[0] === "2.56s");
+      // => ms = (300-164)/836*12000 = 1951.7 -> "1.95s" at x = 300.5+4
+      const hoverLabel = calls.findLast((c) => c.method === "fillText" && c.args[0] === "1.95s");
       expect(hoverLabel).toBeTruthy();
       expect(hoverLabel!.args[1]).toBeCloseTo(304.5, 5);
       expect(hoverLabel!.args[2]).toBe(10);
       // near the right edge the label flips to the left of the hairline:
-      // clientX=995 => ms = 11932 -> "11.93s" at x = 995.5-4-10 (mock width 10)
+      // clientX=995 => ms = (995-164)/836*12000 = 11928.2 -> "11.93s" at x = 995.5-4-10 (mock width 10)
       fireEvent.mouseMove(canvas, { clientX: 995, clientY: 10 });
       const edgeLabel = calls.findLast((c) => c.method === "fillText" && c.args[0] === "11.93s");
       expect(edgeLabel).toBeTruthy();
@@ -241,7 +242,7 @@ describe("BlockingTimeline HiDPI sharpness (#211)", () => {
       // backing store is 2x, the element stays 1000 CSS px wide
       expect(canvas.width).toBe(2000);
       expect(canvas.style.width).toBe("1000px");
-      // hit-testing still maps in CSS px: cue-1 spans 9000..11000ms => x 777.5..925.8
+      // hit-testing still maps in CSS px: cue-1 spans 9000..11000ms => x 791..930.3
       fireEvent.pointerDown(canvas, { clientX: 850, clientY: 30, pointerId: 1 });
       expect(props.onSelectCue).toHaveBeenCalledWith("cue-1");
     } finally {
@@ -305,31 +306,32 @@ describe("BlockingTimeline gutter names (#249)", () => {
 describe("BlockingTimeline playhead drag (#249)", () => {
   afterEach(() => cleanup());
 
-  // playheadMs=0 on window 0..12000, canvas 1000px, gutter 110 => playhead x=110
+  // playheadMs=0 on window 0..12000, canvas 1000px, gutter 164 => playhead x=164
   it("dragging the red playhead line seeks smoothly on every move, and stops after release", () => {
     const { canvas, props } = renderTimeline();
-    fireEvent.pointerDown(canvas, { clientX: 112, clientY: 10, pointerId: 1 }); // on the line (hit zone 8px)
+    fireEvent.pointerDown(canvas, { clientX: 166, clientY: 10, pointerId: 1 }); // on the line (hit zone 8px)
     expect(props.onSeek).toHaveBeenCalledTimes(1);
-    expect(props.onSeek.mock.calls[0][0]).toBeCloseTo((2 / 890) * 12000, 5);
+    expect(props.onSeek.mock.calls[0][0]).toBeCloseTo((2 / 836) * 12000, 5);
     fireEvent.pointerMove(canvas, { clientX: 600, clientY: 30, pointerId: 1 });
     expect(props.onSeek).toHaveBeenCalledTimes(2);
-    expect(props.onSeek.mock.calls[1][0]).toBeCloseTo((490 / 890) * 12000, 5);
+    expect(props.onSeek.mock.calls[1][0]).toBeCloseTo((436 / 836) * 12000, 5);
     fireEvent.pointerMove(canvas, { clientX: 300, clientY: 30, pointerId: 1 });
     expect(props.onSeek).toHaveBeenCalledTimes(3);
+    expect(props.onSeek.mock.calls[2][0]).toBeCloseTo((136 / 836) * 12000, 5);
     fireEvent.pointerUp(canvas, { clientX: 300, clientY: 30, pointerId: 1 });
     fireEvent.pointerMove(canvas, { clientX: 700, clientY: 30, pointerId: 1 });
     expect(props.onSeek).toHaveBeenCalledTimes(3); // released: no more dragging
   });
 
   it("grabbing the playhead over a cue body drags the playhead, not the cue", () => {
-    // playhead at 10000ms => x = 110 + 10000*890/12000 = 851.3, inside the cue body (777.5..925.8)
+    // playhead at 10000ms => x = 164 + 10000*836/12000 = 860.7, inside the cue body (791..930.3)
     const { canvas, props } = renderTimeline({ playheadMs: 10000 });
-    fireEvent.pointerDown(canvas, { clientX: 851, clientY: 30, pointerId: 1 });
+    fireEvent.pointerDown(canvas, { clientX: 858, clientY: 30, pointerId: 1 });
     // pointer-down on a track row no longer seeks (ruler-only seek, #211);
     // the drag scrubs on move
     fireEvent.pointerMove(canvas, { clientX: 400, clientY: 30, pointerId: 1 });
     expect(props.onSeek).toHaveBeenCalledTimes(1);
-    expect(props.onSeek.mock.calls[0][0]).toBeCloseTo((290 / 890) * 12000, 5);
+    expect(props.onSeek.mock.calls[0][0]).toBeCloseTo((236 / 836) * 12000, 5);
     fireEvent.pointerUp(canvas, { clientX: 400, clientY: 30, pointerId: 1 });
     expect(props.onCueResize).not.toHaveBeenCalled();
   });
@@ -349,9 +351,9 @@ describe("BlockingTimeline playhead drag (#249)", () => {
   });
 
   it("grabbing a cue handle does NOT seek (no timestamp change) and drags resize the cue", () => {
-    // playhead at 0 (x=110); left handle zone of cue 9000..11000ms: [773.5, 785.5]
+    // playhead at 0 (x=164); left handle zone of cue 9000..11000ms (x0=791): [787, 799]
     const { canvas, props } = renderTimeline();
-    fireEvent.pointerDown(canvas, { clientX: 780, clientY: 30, pointerId: 1 });
+    fireEvent.pointerDown(canvas, { clientX: 793, clientY: 30, pointerId: 1 });
     expect(props.onSeek).not.toHaveBeenCalled(); // handle grab must not move the playhead
     fireEvent.pointerMove(canvas, { clientX: 900, clientY: 30, pointerId: 1 });
     expect(props.onSeek).not.toHaveBeenCalled(); // no playhead drag while resizing
@@ -367,9 +369,9 @@ describe("BlockingTimeline wheel scrub (#211)", () => {
   it("horizontal wheel scrubs the playhead by deltaPx / pxPerMs", () => {
     const onScrub = vi.fn();
     const { canvas } = renderTimeline({ onScrub, windowStartMs: 0, windowEndMs: 12000 });
-    // canvas 1000px wide, gutter 110 -> (1000-110)/12000 px per ms
+    // canvas 1000px wide, gutter 164 -> (1000-164)/12000 px per ms
     fireEvent.wheel(canvas, { deltaX: 89, deltaY: 0 });
-    expect(onScrub).toHaveBeenCalledWith(89 / (890 / 12000));
+    expect(onScrub).toHaveBeenCalledWith(89 / (836 / 12000));
   });
 
   it("vertical wheel also scrubs (dominant axis wins) and is preventDefaulted", () => {
@@ -382,7 +384,7 @@ describe("BlockingTimeline wheel scrub (#211)", () => {
       cancelable: true,
     });
     canvas.dispatchEvent(ev);
-    expect(onScrub).toHaveBeenCalledWith(120 / (890 / 12000));
+    expect(onScrub).toHaveBeenCalledWith(120 / (836 / 12000));
     expect(ev.defaultPrevented).toBe(true);
   });
 
@@ -390,7 +392,7 @@ describe("BlockingTimeline wheel scrub (#211)", () => {
     const onScrub = vi.fn();
     const { canvas } = renderTimeline({ onScrub, windowStartMs: 0, windowEndMs: 12000 });
     fireEvent.wheel(canvas, { deltaX: 0, deltaY: 3, deltaMode: 1 });
-    expect(onScrub).toHaveBeenCalledWith((3 * 16) / (890 / 12000));
+    expect(onScrub).toHaveBeenCalledWith((3 * 16) / (836 / 12000));
   });
 });
 
@@ -400,9 +402,9 @@ describe("BlockingTimeline drag preview + pin modifier (#211)", () => {
     const onDragPreview = vi.fn();
     const onCueResize = vi.fn();
     const { canvas } = renderTimeline({ onDragPreview, onCueResize, pinModifier: "alt" });
-    // cue-1 spans 9000..11000ms; canvas 1000px, gutter 110, window 0..12000 -> 890px/12000ms
-    const xRight = 110 + 11000 * (890 / 12000); // ~926: right handle zone
-    const xEnd = 110 + 12000 * (890 / 12000); // 1000: 12000ms
+    // cue-1 spans 9000..11000ms; canvas 1000px, gutter 164, window 0..12000 -> 836px/12000ms
+    const xRight = 164 + 11000 * (836 / 12000); // ~930: right handle zone
+    const xEnd = 164 + 12000 * (836 / 12000); // 1000: 12000ms
     fireEvent.pointerDown(canvas, { clientX: xRight, clientY: 30, pointerId: 1, altKey: true });
     fireEvent.pointerMove(canvas, { clientX: xEnd, pointerId: 1, altKey: true });
     // preview emitted with the range that pointer-up will commit: end 12000 -> duration 3000
@@ -414,5 +416,64 @@ describe("BlockingTimeline drag preview + pin modifier (#211)", () => {
     expect(onCueResize.mock.calls[0][3]).toBe(false);
     expect(onCueResize.mock.calls[0][4]).toBe(true);
     expect(onDragPreview).toHaveBeenLastCalledWith("cue-1", null);
+  });
+});
+
+describe("BlockingTimeline playback + time overlay (#312)", () => {
+  afterEach(() => cleanup());
+
+  it("renders no playback overlay when no onPlayPause is given", () => {
+    renderTimeline();
+    expect(screen.queryByRole("button", { name: "Play" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Stop" })).toBeNull();
+  });
+
+  it("renders play/pause, stop, prev/next line buttons that call their handlers", () => {
+    const onPlayPause = vi.fn();
+    const onStop = vi.fn();
+    const onPreviousLine = vi.fn();
+    const onNextLine = vi.fn();
+    renderTimeline({ onPlayPause, onStop, onPreviousLine, onNextLine, playing: false });
+    fireEvent.click(screen.getByRole("button", { name: "Play" }));
+    expect(onPlayPause).toHaveBeenCalledTimes(1);
+    fireEvent.click(screen.getByRole("button", { name: "Stop" }));
+    expect(onStop).toHaveBeenCalledTimes(1);
+    fireEvent.click(screen.getByRole("button", { name: "Previous line" }));
+    expect(onPreviousLine).toHaveBeenCalledTimes(1);
+    fireEvent.click(screen.getByRole("button", { name: "Next line" }));
+    expect(onNextLine).toHaveBeenCalledTimes(1);
+  });
+
+  it("play button shows the pushed state while playing and all buttons are disabled in edit mode", () => {
+    renderTimeline({ onPlayPause: vi.fn(), playing: true, playbackDisabled: true });
+    const play = screen.getByRole("button", { name: "Pause" });
+    expect(play.getAttribute("aria-pressed")).toBe("true");
+    expect((play as HTMLButtonElement).disabled).toBe(true);
+    expect((screen.getByRole("button", { name: "Stop" }) as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  it("shows the current time in seconds next to the playhead and seeks on edit (blur / Enter)", () => {
+    const onSeek = vi.fn();
+    renderTimeline({ playheadMs: 12345, onSeek });
+    const input = screen.getByLabelText("Current timestamp in seconds") as HTMLInputElement;
+    expect(input.value).toBe("12.35"); // 12345ms -> 12.35s at centisecond precision
+    fireEvent.focus(input);
+    fireEvent.change(input, { target: { value: "1.23" } });
+    fireEvent.blur(input);
+    expect(onSeek).toHaveBeenCalledWith(1230); // 1.23s -> 1230ms
+    fireEvent.focus(input);
+    fireEvent.change(input, { target: { value: "0.10" } });
+    fireEvent.keyDown(input, { key: "Enter" });
+    expect(onSeek).toHaveBeenCalledWith(100);
+  });
+
+  it("clamps a negative typed time to 0", () => {
+    const onSeek = vi.fn();
+    renderTimeline({ playheadMs: 0, onSeek });
+    const input = screen.getByLabelText("Current timestamp in seconds");
+    fireEvent.focus(input);
+    fireEvent.change(input, { target: { value: "-5" } });
+    fireEvent.blur(input);
+    expect(onSeek).toHaveBeenCalledWith(0);
   });
 });

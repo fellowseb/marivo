@@ -34,3 +34,33 @@
 .tracksScroll::-webkit-scrollbar {
   display: none;
 }
+
+/* playback controls overlay at the top of the label gutter — the
+   buttons are shrunk to stay within the 20px ruler strip */
+.playbackOverlay {
+  position: absolute;
+  top: 1px;
+  left: 2px;
+  display: flex;
+  flex-direction: row;
+  gap: 2px;
+  z-index: 5;
+}
+
+.playbackOverlay button {
+  height: 18px;
+  padding: 0 1px;
+}
+
+/* current-time input overlay, placed right of the playhead */
+.timeOverlay {
+  position: absolute;
+  top: 1px;
+  z-index: 5;
+  width: 64px;
+  padding: 1px 4px;
+  font-size: 0.75rem;
+  border: 1px solid var(--color-bg);
+  border-radius: var(--radius-xs);
+  background-color: var(--color-white);
+}

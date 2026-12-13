@@ -1121,6 +1121,12 @@ function BlockingTab() {
               windowStartMs={viewWindow.startMs}
               windowEndMs={viewWindow.endMs}
               scrollRef={tracksScrollRef}
+              playing={playing}
+              onPlayPause={handlePlayPause}
+              onStop={handleStop}
+              onPreviousLine={handlePreviousLine}
+              onNextLine={handleNextLine}
+              playbackDisabled={focusMovementCue !== null}
             />
           )}
         </div>
@@ -1194,13 +1200,6 @@ function BlockingTab() {
             id: "playback",
             el: (
               <BlockingPlaybackPanel
-                playing={playing}
-                playheadMs={playheadMs}
-                onPlayPause={handlePlayPause}
-                onStop={handleStop}
-                onPreviousLine={handlePreviousLine}
-                onNextLine={handleNextLine}
-                onSeek={handleSeek}
                 pxPerMs={pxPerMs}
                 zoomLevels={TIMELINE_ZOOM_LEVELS}
                 onZoomChange={setPxPerMs}

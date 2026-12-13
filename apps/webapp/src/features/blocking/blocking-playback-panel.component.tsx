@@ -1,20 +1,9 @@
 import { useState, type Ref } from "react";
 import { useTranslation } from "react-i18next";
-import Button from "../../components/button.component";
 import Panel from "../../components/panel.component";
-import { formatMsAsSeconds } from "./blocking-timeline.lib";
 import styles from "./blocking-playback-panel.module.css";
 
 interface BlockingPlaybackPanelProps {
-  playing: boolean;
-  /** current playhead position in ms */
-  playheadMs: number;
-  onPlayPause: () => void;
-  onStop: () => void;
-  onPreviousLine: () => void;
-  onNextLine: () => void;
-  /** seek to an exact timestamp (ms) — used by the editable timestamp field */
-  onSeek?: (ms: number) => void;
   /** current timeline resolution, in px per ms */
   pxPerMs: number;
   /** selectable resolutions (px per ms), zoomed out -> zoomed in */
@@ -38,27 +27,13 @@ interface BlockingPlaybackPanelProps {
 }
 
 /**
- * Playback panel: one row of icon-only controls (tooltipped), play/pause shows
- * a pushed state; below, the timestamp at centisecond precision, editable to
- * seek super precisely; and the timeline resolution (zoom) selector (#249).
+ * Playback panel: timeline resolution (zoom) selector plus a collapsible
+ * details section (wpm, playback speed) (#249). Transport controls and the
+ * editable timestamp live in the timeline overlay (#312).
  */
 export function BlockingPlaybackPanel(props: BlockingPlaybackPanelProps) {
   const { t } = useTranslation("blocking");
-  const playLabel = props.playing ? t("controls.pause") : t("controls.play");
-  const stopLabel = t("controls.stop");
-  const previousLineLabel = t("controls.previousLine");
-  const nextLineLabel = t("controls.nextLine");
-  // timestamp at centisecond (1/100th of a second) precision; while editing,
-  // the raw typed text is shown and committed (as ms) on blur / Enter
-  const [editing, setEditing] = useState<string | null>(null);
   const [detailsCollapsed, setDetailsCollapsed] = useState(true);
-  const secondsDisplay = formatMsAsSeconds(props.playheadMs);
-  const commitSeek = (raw: string) => {
-    const v = parseFloat(raw);
-    if (!Number.isNaN(v) && props.onSeek) {
-      props.onSeek(Math.max(0, Math.round(v * 1000)));
-    }
-  };
   const msPerPx = (px: number) => {
     const ms = 1 / px;
     return Number.isInteger(ms) ? String(ms) : ms.toFixed(2);
@@ -75,66 +50,6 @@ export function BlockingPlaybackPanel(props: BlockingPlaybackPanelProps) {
       collapseLabel={t("panels.collapsePanel")}
       expandLabel={t("panels.expandPanel")}
     >
-      <div className={styles.controls}>
-        <Button
-          icon="play"
-          ariaLabel={playLabel}
-          title={playLabel}
-          active={props.playing}
-          disabled={props.disabled}
-          onClick={props.onPlayPause}
-        />
-        <Button
-          icon="stop"
-          ariaLabel={stopLabel}
-          title={stopLabel}
-          disabled={props.disabled}
-          onClick={props.onStop}
-        />
-        <Button
-          icon="skipBack"
-          ariaLabel={previousLineLabel}
-          title={previousLineLabel}
-          disabled={props.disabled}
-          onClick={props.onPreviousLine}
-        />
-        <Button
-          icon="skipForward"
-          ariaLabel={nextLineLabel}
-          title={nextLineLabel}
-          disabled={props.disabled}
-          onClick={props.onNextLine}
-        />
-      </div>
-      <div className={styles.timestamp}>
-        <label className={styles.timestampLabel} htmlFor="playback-timestamp">
-          {t("controls.timestamp")}
-        </label>
-        <input
-          id="playback-timestamp"
-          className={styles.timestampInput}
-          type="number"
-          step="0.01"
-          min={0}
-          disabled={props.disabled}
-          aria-label={t("controls.timestampInput")}
-          value={editing ?? secondsDisplay}
-          onFocus={() => setEditing(secondsDisplay)}
-          onChange={(e) => setEditing(e.target.value)}
-          onBlur={() => {
-            if (editing !== null) commitSeek(editing);
-            setEditing(null);
-          }}
-          onKeyDown={(e) => {
-            if (e.key === "Enter") {
-              commitSeek(editing ?? secondsDisplay);
-              setEditing(null);
-              (e.target as HTMLInputElement).blur();
-            }
-          }}
-        />
-        <span className={styles.timestampUnit}>s</span>
-      </div>
       <div className={styles.detailsSection}>
         <button
           type="button"

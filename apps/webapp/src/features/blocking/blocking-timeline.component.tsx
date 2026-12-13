@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { modifierActive, type Modifier } from "./blocking-modifiers.lib";
 import { useTranslation } from "react-i18next";
+import Button from "../../components/button.component";
 import type { Cue, Track } from "./blocking.models";
 import { MAX_CANVAS_WIDTH_PX, TIMELINE_GRID_MS, TIMELINE_HAIRLINE_COLOR } from "./blocking.config";
 import { currentLineColors } from "./blocking-colors.lib";
@@ -22,8 +23,11 @@ import styles from "./blocking-timeline.module.css";
 
 const TRACK_HEIGHT_PX = 20;
 const RULER_HEIGHT_PX = 20;
-/** left gutter with track labels, in px */
-const LABEL_GUTTER_PX = 110;
+/**
+ * left gutter with track labels, in px — wide enough for the playback-controls
+ * overlay (play/pause, stop, prev/next line) at its top (#312)
+ */
+const LABEL_GUTTER_PX = 164;
 /** half-width of the grab zone around the red playhead line, in px */
 const PLAYHEAD_HIT_PX = 8;
 
@@ -59,6 +63,14 @@ interface BlockingTimelineProps {
   /** ref to the horizontal scroller, synced with the script strip */
   scrollRef?: React.RefObject<HTMLDivElement | null>;
   onScroll?: (scrollLeft: number, clientWidth: number) => void;
+  /** playback controls overlay at the top-left of the gutter (#312) */
+  playing?: boolean;
+  onPlayPause?: () => void;
+  onStop?: () => void;
+  onPreviousLine?: () => void;
+  onNextLine?: () => void;
+  /** disabled in movement-cue edit mode (#249) */
+  playbackDisabled?: boolean;
 }
 
 interface DragState {
@@ -98,6 +110,10 @@ export function BlockingTimeline(props: BlockingTimelineProps) {
   const pendingAddRef = useRef(pendingAdd);
   pendingAddRef.current = pendingAdd;
   const [hover, setHover] = useState<{ x: number; y: number } | null>(null);
+  // horizontal scroll of the tracks area, to place the time overlay relative to the playhead
+  const [scrollLeft, setScrollLeft] = useState(0);
+  // raw text being edited in the time overlay input; null = show the live value
+  const [timeEdit, setTimeEdit] = useState<string | null>(null);
 
   // order the tracks: Lines (lineAudio) first, then Movements — no group
   // header lines, rows sit directly below the ruler
@@ -638,12 +654,33 @@ export function BlockingTimeline(props: BlockingTimelineProps) {
               : "default";
   };
 
+  // overlay positions, computed at render: the playhead's viewport x (canvas x
+  // minus the horizontal scroll) drives the time input placement (#312)
+  const startMs = props.windowStartMs;
+  const endMs = Math.max(props.windowEndMs, startMs + 1);
+  const pxPerMs = (viewSizeRef.current.width - LABEL_GUTTER_PX) / (endMs - startMs);
+  const playheadViewportX = LABEL_GUTTER_PX + (props.playheadMs - startMs) * pxPerMs - scrollLeft;
+  const timeOverlayLeft = Math.min(
+    Math.max(LABEL_GUTTER_PX + 4, playheadViewportX + 8),
+    Math.max(LABEL_GUTTER_PX + 4, viewSizeRef.current.width - 76),
+  );
+  const secondsDisplay = formatMsAsSeconds(props.playheadMs);
+  const commitTimeEdit = (raw: string) => {
+    const v = parseFloat(raw);
+    if (!Number.isNaN(v) && props.onSeek) {
+      props.onSeek(Math.max(0, Math.round(v * 1000)));
+    }
+  };
+
   return (
     <div ref={containerRef} className={styles.container} aria-label={t("timeline.label")}>
       <div
         ref={props.scrollRef}
         className={styles.tracksScroll}
-        onScroll={(e) => props.onScroll?.(e.currentTarget.scrollLeft, e.currentTarget.clientWidth)}
+        onScroll={(e) => {
+          setScrollLeft(e.currentTarget.scrollLeft);
+          props.onScroll?.(e.currentTarget.scrollLeft, e.currentTarget.clientWidth);
+        }}
       >
         <canvas
           ref={canvasRef}
@@ -655,6 +692,68 @@ export function BlockingTimeline(props: BlockingTimelineProps) {
           onMouseLeave={() => setHover(null)}
         />
       </div>
+      {props.onPlayPause ? (
+        <div className={styles.playbackOverlay}>
+          <Button
+            icon="play"
+            size="small"
+            ariaLabel={props.playing ? t("controls.pause") : t("controls.play")}
+            title={props.playing ? t("controls.pause") : t("controls.play")}
+            active={props.playing}
+            disabled={props.playbackDisabled}
+            onClick={props.onPlayPause}
+          />
+          <Button
+            icon="stop"
+            size="small"
+            ariaLabel={t("controls.stop")}
+            title={t("controls.stop")}
+            disabled={props.playbackDisabled}
+            onClick={props.onStop}
+          />
+          <Button
+            icon="skipBack"
+            size="small"
+            ariaLabel={t("controls.previousLine")}
+            title={t("controls.previousLine")}
+            disabled={props.playbackDisabled}
+            onClick={props.onPreviousLine}
+          />
+          <Button
+            icon="skipForward"
+            size="small"
+            ariaLabel={t("controls.nextLine")}
+            title={t("controls.nextLine")}
+            disabled={props.playbackDisabled}
+            onClick={props.onNextLine}
+          />
+        </div>
+      ) : null}
+      {props.onSeek ? (
+        <input
+          className={styles.timeOverlay}
+          style={{ left: timeOverlayLeft }}
+          type="number"
+          step="0.01"
+          min={0}
+          aria-label={t("controls.timestampInput")}
+          title={`${t("controls.timestamp")} ${t("controls.timestampInput")}`}
+          value={timeEdit ?? secondsDisplay}
+          onFocus={() => setTimeEdit(secondsDisplay)}
+          onChange={(e) => setTimeEdit(e.target.value)}
+          onBlur={() => {
+            if (timeEdit !== null) commitTimeEdit(timeEdit);
+            setTimeEdit(null);
+          }}
+          onKeyDown={(e) => {
+            if (e.key === "Enter") {
+              commitTimeEdit(timeEdit ?? secondsDisplay);
+              setTimeEdit(null);
+              (e.target as HTMLInputElement).blur();
+            }
+          }}
+        />
+      ) : null}
     </div>
   );
 }
