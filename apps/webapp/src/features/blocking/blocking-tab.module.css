@@ -122,6 +122,8 @@
   min-height: 0;
   overflow-y: auto;
   overflow-x: hidden;
+  /* room for the breadcrumb overlay pinned at the top of the wrap */
+  padding-top: 26px;
   /* block (not flex row) so the page grows in height with its text instead
      of being stretched/clipped to the column height */
   display: block;

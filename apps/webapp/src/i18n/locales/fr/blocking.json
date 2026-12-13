@@ -242,5 +242,9 @@
     "hintSelect": "Cliquez sur un élément pour le sélectionner ; faites-le glisser pour le déplacer, ou ses nœuds pour le déformer.",
     "hintCreateEdge": "Cliquez sur le plan pour ajouter des nœuds ; double-clic ou Entrée pour terminer, Échap pour annuler.",
     "hintPlaceSeat": "Cliquez sur le plan pour placer un siège."
+  },
+  "breadcrumb": {
+    "label": "Position dans le script",
+    "empty": "Début du script"
   }
 }

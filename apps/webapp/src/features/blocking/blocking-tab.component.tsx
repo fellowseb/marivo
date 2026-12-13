@@ -18,6 +18,7 @@ import BlockingStageControls from "./blocking-stage-controls.component";
 import BlockingStageEditor from "./blocking-stage-editor.component";
 import BlockingStageViewer from "./blocking-stage-viewer.component";
 import BlockingPlaybackSettingsDialog from "./blocking-playback-settings-dialog.component";
+import BlockingScriptBreadcrumb from "./blocking-script-breadcrumb.component";
 import BlockingStageDirectionsPanel from "./blocking-stage-directions-panel.component";
 
 import StageLibraryDialog from "./blocking-stage-library-dialog.component";
@@ -1151,6 +1152,12 @@ function BlockingTab() {
                   <div className={styles.scriptReadLine} style={{ top: markerTop }} aria-hidden />
                 )}
               </div>
+              <BlockingScriptBreadcrumb
+                outline={outline}
+                linesOrder={scriptContext.linesOrder}
+                currentLineId={currentLineId ?? null}
+                onSelect={handleSeekLine}
+              />
             </div>
             <div className={styles.stageCanvas}>
               {stage.selectedId && blockedMoveIds.has(stage.selectedId) ? (

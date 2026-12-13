@@ -1,0 +1,61 @@
+/* breadcrumb overlay pinned at the top of the script column */
+.overlay {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 6;
+}
+
+.bar {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  padding: 3px 8px;
+  font: inherit;
+  font-size: 0.8rem;
+  color: var(--color-text);
+  background-color: var(--color-white);
+  border: none;
+  border-bottom: 1px solid var(--color-bg);
+  cursor: pointer;
+  text-align: left;
+}
+
+.bar:hover {
+  background-color: var(--color-surface);
+}
+
+.crumb {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.chevron {
+  flex: none;
+  color: var(--color-text-muted);
+  font-size: 0.85em;
+}
+
+.dropdown {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  width: 300px;
+  max-width: 100%;
+  background-color: var(--color-white);
+  border: 1px solid var(--color-bg);
+  border-radius: var(--radius-xs);
+  box-shadow: var(--shadow-sm);
+  padding: 4px;
+}
+
+.dropdownTitle {
+  font-size: 0.75rem;
+  color: var(--color-text-muted);
+  padding: 0 4px 4px;
+}

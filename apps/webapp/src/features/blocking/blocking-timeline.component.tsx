@@ -731,7 +731,8 @@ export function BlockingTimeline(props: BlockingTimelineProps) {
           {props.onOpenPlaybackSettings ? (
             <Button
               icon="settings"
-              variant="discrete"
+              size="small"
+              customClassNames={[styles.settingsButton]}
               ariaLabel={t("controls.playbackSettings")}
               title={t("controls.playbackSettings")}
               disabled={props.playbackDisabled}
