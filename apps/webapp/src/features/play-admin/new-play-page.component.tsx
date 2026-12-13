@@ -36,11 +36,11 @@ export function NewPlayPage() {
         <div className={styles.cardsRow}>
           <div className={styles.cardColumn}>
             <BigCard to="import" icon="import" title={t("import.cardTitle")} />
-            <div className={styles.cardDetails}>{t("import.subtitle")}</div>
+            <div className={styles.cardTooltip}>{t("import.subtitle")}</div>
           </div>
           <div className={styles.cardColumn}>
             <BigCard to="from-collection" icon="browseFiles" title={t("collection.cardTitle")} />
-            <div className={styles.cardDetails}>
+            <div className={styles.cardTooltip}>
               <Trans
                 i18nKey="newPlay:collection.title"
                 count={count}
@@ -56,7 +56,7 @@ export function NewPlayPage() {
           </div>
           <div className={styles.cardColumn}>
             <BigCard to="empty" icon="new" title={t("empty.cardTitle")} />
-            <div className={styles.cardDetails}>{t("empty.subtitle")}</div>
+            <div className={styles.cardTooltip}>{t("empty.subtitle")}</div>
           </div>
         </div>
         <OngoingImportsSection />

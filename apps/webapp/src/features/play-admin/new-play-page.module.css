@@ -17,25 +17,46 @@
   overflow-x: hidden;
 }
 
-/* the three creation cases side by side, equal width; details sit outside
-   the cards as plain text, like the Recent plays block on the home page */
+/* the three creation cases side by side, centered and sized to their
+   content (no flex grow) so the cards stay narrow */
 .cardsRow {
   display: flex;
   gap: 16px;
-  align-items: stretch;
+  justify-content: center;
+  align-items: flex-start;
 }
 
 .cardColumn {
-  flex: 1;
+  position: relative;
   display: flex;
   flex-direction: column;
-  gap: 8px;
 }
 
-.cardDetails {
-  padding: 0 4px;
-  color: var(--color-text-muted);
+/* details shown as a tooltip below the card, on hover only */
+.cardTooltip {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  z-index: 10;
+  width: max-content;
+  max-width: 280px;
+  padding: 8px 10px;
+  background-color: var(--color-white);
+  color: var(--color-text);
+  border: 1px solid var(--color-bg);
+  border-radius: var(--radius-sm);
+  box-shadow: var(--shadow-md);
   font-size: var(--font-size-sm);
+  text-align: left;
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transition: opacity 0.15s ease-in-out;
+}
+
+.cardColumn:hover .cardTooltip {
+  opacity: 1;
+  visibility: visible;
 }
 
 .content {
