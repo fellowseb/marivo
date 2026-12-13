@@ -72,8 +72,12 @@ describe("HomePage (#316)", () => {
     const logo = screen.getByRole("img", { name: "Marivo" });
     expect(logo.getAttribute("src")).toContain("marivo-app-logo-full-transparent.webp");
     expect(Number(logo.getAttribute("width"))).toBeGreaterThan(250);
-    expect(screen.getByRole("link", { name: /New Play/ }).getAttribute("href")).toBe("/plays/new");
-    expect(screen.getByRole("link", { name: /My Plays/ }).getAttribute("href")).toBe("/plays");
+    const newPlayCard = screen.getByRole("link", { name: /New Play/ });
+    const myPlaysCard = screen.getByRole("link", { name: /My Plays/ });
+    expect(newPlayCard.getAttribute("href")).toBe("/plays/new");
+    expect(myPlaysCard.getAttribute("href")).toBe("/plays");
+    // same card class => same size
+    expect(newPlayCard.className).toBe(myPlaysCard.className);
   });
 
   it("lists the 3 most recently modified plays as quick links, newest first", async () => {

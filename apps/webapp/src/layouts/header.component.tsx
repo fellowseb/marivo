@@ -45,7 +45,7 @@ function Header(props: HeaderProps) {
     <header className={styles.header}>
       <div className={styles.headerInner}>
         <div className={styles.logoContainer}>
-          <NavLink to="/plays" className={styles.logo} />
+          <NavLink to="/" className={styles.logo} />
         </div>
         <div className={styles.breadcrumbs}>{props.pageBreadcrumbs}</div>
         <NavLink className={styles.user} to="/my-account">
