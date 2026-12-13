@@ -64,10 +64,11 @@ describe("BlockingScriptBreadcrumb (#312)", () => {
     expect(bar.getAttribute("aria-expanded")).toBe("false");
     fireEvent.click(bar);
     expect(bar.getAttribute("aria-expanded")).toBe("true");
-    // dropdown lists every heading, each in its level's heading font class
+    // dropdown lists every non-title heading, each in its level's heading font
+    // class (the root title heading is skipped)
     const list = screen.getByRole("list", { name: "Outline" });
-    expect(list.textContent).toContain("Othello");
-    expect(screen.getByRole("button", { name: "Othello" }).className).toContain("depth0");
+    expect(list.textContent).not.toContain("Othello");
+    expect(screen.queryByRole("button", { name: "Othello" })).toBeNull();
     expect(screen.getByRole("button", { name: "Act I" }).className).toContain("depth1");
     expect(screen.getByRole("button", { name: "Scene 3" }).className).toContain("depth2");
     // the current heading (Scene 1) is marked selected

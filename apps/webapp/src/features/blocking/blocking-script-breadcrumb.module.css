@@ -74,12 +74,6 @@
   margin: 0;
 }
 
-.dropdownTitle {
-  font-size: 0.75rem;
-  color: var(--color-text-muted);
-  padding: 0 6px 4px;
-}
-
 .item {
   display: block;
   width: 100%;

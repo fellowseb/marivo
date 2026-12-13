@@ -89,25 +89,29 @@ export function BlockingScriptBreadcrumb(props: BlockingScriptBreadcrumbProps) {
         </button>
         {open ? (
           <ul className={styles.dropdown} aria-label={t("navigate.outline")}>
-            <li className={styles.dropdownTitle}>{t("navigate.outline")}</li>
-            {props.outline.map(({ heading, headingLevel, lineId }) => (
-              <li key={lineId}>
-                <button
-                  type="button"
-                  className={classNames(styles.item, styles.headingFont, depthClass(headingLevel), {
-                    [styles.itemActive]: lineId === currentHeadingId,
-                  })}
-                  style={{ paddingLeft: `${6 + headingLevel * 14}px` } as CSSProperties}
-                  aria-pressed={lineId === currentHeadingId}
-                  onClick={() => {
-                    setOpen(false);
-                    props.onSelect(lineId);
-                  }}
-                >
-                  {heading}
-                </button>
-              </li>
-            ))}
+            {props.outline
+              .filter(({ headingLevel }) => headingLevel > 0) // skip the root title heading
+              .map(({ heading, headingLevel, lineId }) => (
+                <li key={lineId}>
+                  <button
+                    type="button"
+                    className={classNames(
+                      styles.item,
+                      styles.headingFont,
+                      depthClass(headingLevel),
+                      { [styles.itemActive]: lineId === currentHeadingId },
+                    )}
+                    style={{ paddingLeft: `${6 + headingLevel * 14}px` } as CSSProperties}
+                    aria-pressed={lineId === currentHeadingId}
+                    onClick={() => {
+                      setOpen(false);
+                      props.onSelect(lineId);
+                    }}
+                  >
+                    {heading}
+                  </button>
+                </li>
+              ))}
           </ul>
         ) : null}
       </div>
