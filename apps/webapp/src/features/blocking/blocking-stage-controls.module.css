@@ -11,18 +11,19 @@
 .cog {
   display: flex;
   padding: 6px;
-  border: 1px solid var(--color-accent-a13);
+  /* same border color as the viewer container */
+  border: 1px solid var(--color-bg);
   border-radius: var(--radius-sm);
-  /* plain white surface, no shadow while the menu is closed */
-  background-color: var(--color-surface);
+  /* plain white, no shadow while the menu is closed */
+  background-color: var(--color-white);
   cursor: pointer;
 }
 
-/* hovered or menu open: same surface background, but the shadow appears */
+/* hovered or menu open: same white background, but the small shadow appears */
 .cog:hover,
 .cogOpen,
 .cogOpen:hover {
-  box-shadow: var(--shadow-md);
+  box-shadow: var(--shadow-sm);
 }
 
 /* the menu expands upwards from the cog, towards the right */
@@ -35,10 +36,10 @@
   gap: 2px;
   min-width: 180px;
   padding: 6px;
-  border: 1px solid var(--color-accent-a13);
+  border: 1px solid var(--color-bg);
   border-radius: var(--radius-md);
-  background-color: var(--color-surface);
-  box-shadow: var(--shadow-md);
+  background-color: var(--color-white);
+  box-shadow: var(--shadow-sm);
 }
 
 .menuItem {
