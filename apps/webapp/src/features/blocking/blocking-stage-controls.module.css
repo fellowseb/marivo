@@ -18,15 +18,10 @@
   cursor: pointer;
 }
 
-/* hovered: same surface background, but the shadow appears */
-.cog:hover {
-  box-shadow: var(--shadow-md);
-}
-
-/* menu open: tinted background, shadow stays */
+/* hovered or menu open: same surface background, but the shadow appears */
+.cog:hover,
 .cogOpen,
 .cogOpen:hover {
-  background-color: var(--color-accent-a07);
   box-shadow: var(--shadow-md);
 }
 
