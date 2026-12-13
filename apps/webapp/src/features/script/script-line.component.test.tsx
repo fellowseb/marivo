@@ -232,3 +232,43 @@ describe("ScriptLine annotations (#310)", () => {
     expect(container.querySelector('[class*="annotationsIndicator"]')).toBeNull();
   });
 });
+
+describe("ScriptLine caret on edit start (#314)", () => {
+  afterEach(() => cleanup());
+
+  it("restores the caret where the user clicked when entering edit mode, not at the start", () => {
+    const { container } = render(
+      <ScriptLine
+        line={line}
+        lineInfo={lineInfo}
+        content={content}
+        isEditable={true}
+        characters={{ c1: "DORANTE" }}
+      />,
+    );
+    const text = container.querySelector('[class*="repliqueText"]') as HTMLElement;
+    const textNode = text.childNodes[0] as Node;
+    // pretend the user clicked at offset 5 ("Bonjour| monsieur."); the mock
+    // delegates everything else to the real selection (the layout effect
+    // calls removeAllRanges/addRange on it)
+    const fakeRange = { startContainer: textNode, startOffset: 5 } as Range;
+    const real = document.getSelection()!;
+    const fake = new Proxy(real, {
+      get(target, prop) {
+        if (prop === "rangeCount") return 1;
+        if (prop === "getRangeAt") return () => fakeRange;
+        const v = Reflect.get(target, prop);
+        // jsdom validates `this` on Selection methods: bind to the real target
+        return typeof v === "function" ? v.bind(target) : v;
+      },
+    });
+    const spy = vi.spyOn(document, "getSelection").mockImplementation(() => fake);
+    fireEvent.focus(text);
+    spy.mockRestore();
+    // the layout effect re-applied the caret at the click offset after the
+    // edit-mode innerHTML swap
+    const sel = document.getSelection();
+    expect(sel && sel.rangeCount > 0).toBe(true);
+    expect(sel?.getRangeAt(0).startOffset).toBe(5);
+  });
+});

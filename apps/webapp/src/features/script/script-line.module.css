@@ -286,18 +286,26 @@
   position: relative;
 }
 
-.lineToBeContainer:focus-visible {
+.lineToBeContainer:focus-visible,
+.lineToBeContainer:hover {
   background-color: lightcyan;
   visibility: visible;
+  /* no border: kill the global :focus-visible outline for this placeholder */
+  outline: none;
 }
 
 .lineToBeContainer .instructions {
   visibility: hidden;
   text-align: center;
   color: var(--color-black);
+  /* the instruction text always fits on a single line */
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
-.lineToBeContainer:focus-visible .instructions {
+.lineToBeContainer:focus-visible .instructions,
+.lineToBeContainer:hover .instructions {
   visibility: visible;
 }
 

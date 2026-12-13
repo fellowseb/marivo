@@ -146,7 +146,11 @@ function Script(props: ScriptProps) {
                     characters={scriptContext.characters}
                     pos={i}
                   />
-                ) : null}
+                ) : (
+                  // keep the placeholder's 3ch gap between lines on
+                  // non-editable views (Blocking page, import preview)
+                  <div className={styles.lineToBeSpacer} aria-hidden />
+                )}
                 <ScriptLine
                   selected={selected}
                   // the "current line" highlight (accent outline) is a
@@ -193,7 +197,9 @@ function Script(props: ScriptProps) {
               characters={scriptContext.characters}
               pos={scriptContext.linesOrder.length}
             />
-          ) : null}
+          ) : (
+            <div className={styles.lineToBeSpacer} aria-hidden />
+          )}
         </>
       ) : (
         <div className={styles.skeletonContainer}>

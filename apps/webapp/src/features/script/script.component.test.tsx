@@ -127,3 +127,20 @@ describe("Script current-line / seek props (blocking page)", () => {
     ).toHaveLength(0);
   });
 });
+
+describe("Script placeholder gap (#314)", () => {
+  afterEach(() => cleanup());
+
+  it("editable mode renders a placeholder between lines and at the end (3 for 2 lines)", () => {
+    const { container } = render(<Script scriptContext={mockContext()} isEditable={true} />);
+    expect(container.querySelectorAll('[class*="lineToBeContainer"]')).toHaveLength(3);
+    expect(container.querySelectorAll('[class*="lineToBeSpacer"]')).toHaveLength(0);
+  });
+
+  it("non-editable views (Blocking page) keep the placeholder gap as spacers", () => {
+    const { container } = render(<Script scriptContext={mockContext()} isEditable={false} />);
+    expect(container.querySelectorAll('[class*="lineToBeContainer"]')).toHaveLength(0);
+    // same positions as in edit mode: before each of the 2 lines + at the end
+    expect(container.querySelectorAll('[class*="lineToBeSpacer"]')).toHaveLength(3);
+  });
+});

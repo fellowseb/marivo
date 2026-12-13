@@ -102,6 +102,15 @@ function ScriptLine(props: ScriptLineProps) {
 
   const handleLineFocus = () => {
     if (isEditable) {
+      // capture the caret before entering edit mode: the edit-mode re-render
+      // swaps innerHTML to plain text, which resets the selection to the start
+      // of the line; the layout effect above restores it from `offset` (#314)
+      const selection = document.getSelection();
+      const range = selection && selection.rangeCount > 0 ? selection.getRangeAt(0) : null;
+      const curr = lineEditableContentRef.current;
+      if (range && curr && curr.contains(range.startContainer)) {
+        setOffset(range.startOffset);
+      }
       setIsEditing(true);
     }
   };

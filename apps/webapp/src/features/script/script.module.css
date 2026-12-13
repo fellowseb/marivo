@@ -1,3 +1,10 @@
+/* the 3ch gap the edit-mode placeholder (ScriptLineToBe) creates between
+   lines is kept on non-editable script views (Blocking page, import preview) */
+.lineToBeSpacer {
+  height: 3ch;
+  width: 100%;
+}
+
 .scriptContent {
   width: 21cm;
   min-width: 21cm;
