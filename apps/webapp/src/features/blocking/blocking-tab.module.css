@@ -1,6 +1,6 @@
 .container {
   display: flex;
-  flex-direction: row;
+  flex-direction: column;
   width: 100%;
   /* fill the viewport below the header/menubar (40px + 40px + 1px border),
      the 10px gap below the toolbar and the fixed status bar at the bottom
@@ -64,6 +64,17 @@
   min-height: 0;
   display: flex;
   flex-direction: column;
+}
+
+/* row holding the workspace (script + 2D view) and the side-panels dock;
+   the timeline sits below it, full width */
+.workspace {
+  display: flex;
+  flex-direction: row;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  width: 100%;
 }
 
 .main {
@@ -163,12 +174,12 @@
 }
 
 /* dock the panels column on the left of the workspace */
-.container.dockLeft {
+.workspace.dockLeft {
   flex-direction: row-reverse;
 }
 
-/* floating mode: the panels overlay the whole workspace */
-.container.dockFloat {
+/* floating mode: the panels overlay the whole workspace row */
+.workspace.dockFloat {
   position: relative;
 }
 
