@@ -35,11 +35,21 @@ export function NewPlayPage() {
         {t("intro")}
         <div className={styles.cardsRow}>
           <div className={styles.cardColumn}>
-            <BigCard to="import" icon="import" title={t("import.cardTitle")} />
+            <BigCard
+              to="import"
+              icon="import"
+              title={t("import.cardTitle")}
+              className={styles.newPlayCard}
+            />
             <div className={styles.cardTooltip}>{t("import.subtitle")}</div>
           </div>
           <div className={styles.cardColumn}>
-            <BigCard to="from-collection" icon="browseFiles" title={t("collection.cardTitle")} />
+            <BigCard
+              to="from-collection"
+              icon="browseFiles"
+              title={t("collection.cardTitle")}
+              className={styles.newPlayCard}
+            />
             <div className={styles.cardTooltip}>
               <Trans
                 i18nKey="newPlay:collection.title"
@@ -55,7 +65,12 @@ export function NewPlayPage() {
             </div>
           </div>
           <div className={styles.cardColumn}>
-            <BigCard to="empty" icon="new" title={t("empty.cardTitle")} />
+            <BigCard
+              to="empty"
+              icon="new"
+              title={t("empty.cardTitle")}
+              className={styles.newPlayCard}
+            />
             <div className={styles.cardTooltip}>{t("empty.subtitle")}</div>
           </div>
         </div>
