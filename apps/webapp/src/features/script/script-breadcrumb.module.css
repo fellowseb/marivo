@@ -1,11 +1,17 @@
-/* the pill is centered by the sticky wrapper in script.module.css; the
-   overlay box itself is just a pass-through for pointer events */
+/* the overlay spans the full script content width (the sticky wrapper in
+   script.module.css); pointer events pass through except on the pill and
+   the dropdown */
 .overlay {
+  position: relative;
   pointer-events: none;
 }
 
+.barRow {
+  display: flex;
+  justify-content: center;
+}
+
 .pillWrap {
-  position: relative;
   pointer-events: auto;
   max-width: 80%;
 }
@@ -48,12 +54,14 @@
   font-size: 1.2rem;
 }
 
-/* custom dropdown under the pill, exactly as wide as the pill */
+/* custom dropdown under the pill, as wide as the script page content
+   (the overlay spans the page width minus its side margins) */
 .dropdown {
   position: absolute;
   top: calc(100% + 6px);
   left: 0;
-  width: 100%;
+  right: 0;
+  pointer-events: auto;
   max-height: 50vh;
   overflow-y: auto;
   background-color: var(--color-white);

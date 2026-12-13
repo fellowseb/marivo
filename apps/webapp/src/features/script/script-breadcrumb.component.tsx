@@ -62,64 +62,63 @@ export function BlockingScriptBreadcrumb(props: BlockingScriptBreadcrumbProps) {
   }, [open]);
 
   return (
-    <div className={styles.overlay}>
-      <div
-        ref={rootRef}
-        className={styles.pillWrap}
-        onClick={(e) => e.stopPropagation()}
-        onMouseDown={(e) => e.stopPropagation()}
-      >
-        <button
-          type="button"
-          className={styles.bar}
-          aria-expanded={open}
-          aria-haspopup="listbox"
-          aria-label={t("breadcrumb.label")}
-          title={t("breadcrumb.label")}
-          onClick={() => setOpen((o) => !o)}
-        >
-          <span className={styles.crumb}>
-            {chain.length > 0
-              ? chain.map((h, i) => (
-                  <span key={h.lineId}>
-                    {i > 0 ? <span className={styles.separator}> › </span> : null}
-                    <span className={classNames(styles.headingFont, depthClass(h.headingLevel))}>
-                      {h.heading}
+    <div
+      ref={rootRef}
+      className={styles.overlay}
+      onClick={(e) => e.stopPropagation()}
+      onMouseDown={(e) => e.stopPropagation()}
+    >
+      <div className={styles.barRow}>
+        <div className={styles.pillWrap}>
+          <button
+            type="button"
+            className={styles.bar}
+            aria-expanded={open}
+            aria-haspopup="listbox"
+            aria-label={t("breadcrumb.label")}
+            title={t("breadcrumb.label")}
+            onClick={() => setOpen((o) => !o)}
+          >
+            <span className={styles.crumb}>
+              {chain.length > 0
+                ? chain.map((h, i) => (
+                    <span key={h.lineId}>
+                      {i > 0 ? <span className={styles.separator}> › </span> : null}
+                      <span className={classNames(styles.headingFont, depthClass(h.headingLevel))}>
+                        {h.heading}
+                      </span>
                     </span>
-                  </span>
-                ))
-              : t("breadcrumb.empty")}
-          </span>
-          <span className={styles.chevron}>{open ? "▴" : "▾"}</span>
-        </button>
-        {open ? (
-          <ul className={styles.dropdown} aria-label={t("navigate.outline")}>
-            {props.outline
-              .filter(({ headingLevel }) => headingLevel > 0) // skip the root title heading
-              .map(({ heading, headingLevel, lineId }) => (
-                <li key={lineId}>
-                  <button
-                    type="button"
-                    className={classNames(
-                      styles.item,
-                      styles.headingFont,
-                      depthClass(headingLevel),
-                      { [styles.itemActive]: lineId === currentHeadingId },
-                    )}
-                    style={{ paddingLeft: `${6 + headingLevel * 14}px` } as CSSProperties}
-                    aria-pressed={lineId === currentHeadingId}
-                    onClick={() => {
-                      setOpen(false);
-                      props.onSelect(lineId);
-                    }}
-                  >
-                    {heading}
-                  </button>
-                </li>
-              ))}
-          </ul>
-        ) : null}
+                  ))
+                : t("breadcrumb.empty")}
+            </span>
+            <span className={styles.chevron}>{open ? "▴" : "▾"}</span>
+          </button>
+        </div>
       </div>
+      {open ? (
+        <ul className={styles.dropdown} aria-label={t("navigate.outline")}>
+          {props.outline
+            .filter(({ headingLevel }) => headingLevel > 0) // skip the root title heading
+            .map(({ heading, headingLevel, lineId }) => (
+              <li key={lineId}>
+                <button
+                  type="button"
+                  className={classNames(styles.item, styles.headingFont, depthClass(headingLevel), {
+                    [styles.itemActive]: lineId === currentHeadingId,
+                  })}
+                  style={{ paddingLeft: `${6 + headingLevel * 14}px` } as CSSProperties}
+                  aria-pressed={lineId === currentHeadingId}
+                  onClick={() => {
+                    setOpen(false);
+                    props.onSelect(lineId);
+                  }}
+                >
+                  {heading}
+                </button>
+              </li>
+            ))}
+        </ul>
+      ) : null}
     </div>
   );
 }
