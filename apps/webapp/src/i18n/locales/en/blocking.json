@@ -16,7 +16,8 @@
     "stageMenu": "Stage controls",
     "changeFloorplan": "Change floorplan",
     "editFloorplan": "Edit floorplan",
-    "showGrid": "Show grid"
+    "showGrid": "Show grid",
+    "playbackSettings": "Playback settings"
   },
   "tracks": {
     "lineAudio": "Line audio",
@@ -153,7 +154,6 @@
   "toolbar": {
     "undo": "Undo",
     "redo": "Redo",
-    "playback": "Playback",
     "stageDirections": "Stage items",
     "cues": "Cues",
     "navigate": "Navigate",
@@ -163,7 +163,6 @@
     "panelsLayout": "Panels layout"
   },
   "panels": {
-    "playback": "Playback",
     "stageDirections": "Stage items",
     "cues": "Cues",
     "snapToGrid": "Snap to grid",

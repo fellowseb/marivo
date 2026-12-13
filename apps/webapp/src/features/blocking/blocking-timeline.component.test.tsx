@@ -486,4 +486,17 @@ describe("BlockingTimeline playback + time overlay (#312)", () => {
     // input is 64px wide -> left = 582 - 64 = 518, so its right border lands on the playhead
     expect(input.style.left).toBe("518px");
   });
+
+  it("renders a settings cog next to Next line when onOpenPlaybackSettings is given, and calls it", () => {
+    const onOpenPlaybackSettings = vi.fn();
+    renderTimeline({ onPlayPause: vi.fn(), onOpenPlaybackSettings });
+    const cog = screen.getByRole("button", { name: "Playback settings" });
+    fireEvent.click(cog);
+    expect(onOpenPlaybackSettings).toHaveBeenCalledTimes(1);
+  });
+
+  it("hides the settings cog when no onOpenPlaybackSettings is given", () => {
+    renderTimeline({ onPlayPause: vi.fn() });
+    expect(screen.queryByRole("button", { name: "Playback settings" })).toBeNull();
+  });
 });

@@ -17,7 +17,7 @@ import BlockingTimeline from "./blocking-timeline.component";
 import BlockingStageControls from "./blocking-stage-controls.component";
 import BlockingStageEditor from "./blocking-stage-editor.component";
 import BlockingStageViewer from "./blocking-stage-viewer.component";
-import BlockingPlaybackPanel from "./blocking-playback-panel.component";
+import BlockingPlaybackSettingsDialog from "./blocking-playback-settings-dialog.component";
 import BlockingStageDirectionsPanel from "./blocking-stage-directions-panel.component";
 
 import StageLibraryDialog from "./blocking-stage-library-dialog.component";
@@ -182,6 +182,8 @@ function BlockingTab() {
   // stage floorplan library dialog (#307)
   const [libraryOpen, setLibraryOpen] = useState(false);
   const [floorplanEditOpen, setFloorplanEditOpen] = useState(false);
+  // playback settings modal, opened from the timeline overlay cog (#312)
+  const [playbackSettingsOpen, setPlaybackSettingsOpen] = useState(false);
   const applyLibraryPlan = useCallback(
     (plan: { id: number; state: StagePlanState }) => {
       if (!stage.state) return;
@@ -1020,7 +1022,6 @@ function BlockingTab() {
   // global undo/redo for the stage plan, exposed to the page toolbar
   const {
     setUndoRedo,
-    setShowPlaybackPanel,
     setShowStageDirectionsPanel,
     setShowCuesPanel,
     setShowNavigatePanel,
@@ -1126,6 +1127,7 @@ function BlockingTab() {
               onStop={handleStop}
               onPreviousLine={handlePreviousLine}
               onNextLine={handleNextLine}
+              onOpenPlaybackSettings={() => setPlaybackSettingsOpen(true)}
               playbackDisabled={focusMovementCue !== null}
             />
           )}
@@ -1197,23 +1199,6 @@ function BlockingTab() {
         overlayClassName={styles.panelsFloating}
         slots={[
           {
-            id: "playback",
-            el: (
-              <BlockingPlaybackPanel
-                pxPerMs={pxPerMs}
-                zoomLevels={TIMELINE_ZOOM_LEVELS}
-                onZoomChange={setPxPerMs}
-                wpm={wpm}
-                onWpmChange={setWpm}
-                playbackSpeed={playbackSpeed}
-                playbackSpeeds={PLAYBACK_SPEEDS}
-                onPlaybackSpeedChange={setPlaybackSpeed}
-                disabled={focusMovementCue !== null}
-                onClose={() => setShowPlaybackPanel(false)}
-              />
-            ),
-          },
-          {
             id: "navigate",
             el: (
               <BlockingNavigatePanel
@@ -1275,6 +1260,20 @@ function BlockingTab() {
           },
         ]}
       />
+      {playbackSettingsOpen ? (
+        <BlockingPlaybackSettingsDialog
+          onClose={() => setPlaybackSettingsOpen(false)}
+          pxPerMs={pxPerMs}
+          zoomLevels={TIMELINE_ZOOM_LEVELS}
+          onZoomChange={setPxPerMs}
+          wpm={wpm}
+          onWpmChange={setWpm}
+          playbackSpeed={playbackSpeed}
+          playbackSpeeds={PLAYBACK_SPEEDS}
+          onPlaybackSpeedChange={setPlaybackSpeed}
+          disabled={focusMovementCue !== null}
+        />
+      ) : null}
       {libraryOpen && stage.state ? (
         <StageLibraryDialog
           currentPlanId={stage.state.plan.collectionStagePlanId ?? null}

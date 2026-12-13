@@ -14,8 +14,6 @@ export function BlockingToolbar() {
   const { t } = useTranslation("blocking");
   const {
     undoRedo,
-    showPlaybackPanel,
-    setShowPlaybackPanel,
     showStageDirectionsPanel,
     setShowStageDirectionsPanel,
     showCuesPanel,
@@ -58,15 +56,6 @@ export function BlockingToolbar() {
           // per-panel show/hide only makes sense in floating mode, icon-only
           ...(floating
             ? ([
-                {
-                  id: "blocking-playback",
-                  label: t("toolbar.playback"),
-                  icon: "voiceRecording" as const,
-                  disabled: false,
-                  active: showPlaybackPanel,
-                  iconOnly: true,
-                  onAction: () => setShowPlaybackPanel((prev) => !prev),
-                },
                 {
                   id: "blocking-navigate",
                   label: t("toolbar.navigate"),

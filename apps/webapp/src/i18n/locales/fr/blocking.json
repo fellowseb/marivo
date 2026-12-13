@@ -16,7 +16,8 @@
     "stageMenu": "Contrôles de la scène",
     "changeFloorplan": "Changer de plan",
     "editFloorplan": "Éditer le plan",
-    "showGrid": "Afficher la grille"
+    "showGrid": "Afficher la grille",
+    "playbackSettings": "Réglages de lecture"
   },
   "tracks": {
     "lineAudio": "Audio des répliques",
@@ -153,7 +154,6 @@
   "toolbar": {
     "undo": "Annuler",
     "redo": "Rétablir",
-    "playback": "Lecture",
     "stageDirections": "Éléments de scène",
     "cues": "Cues",
     "navigate": "Naviguer",
@@ -163,7 +163,6 @@
     "panelsLayout": "Mise en page des panneaux"
   },
   "panels": {
-    "playback": "Lecture",
     "stageDirections": "Éléments de scène",
     "cues": "Cues",
     "snapToGrid": "Aimanter à la grille",

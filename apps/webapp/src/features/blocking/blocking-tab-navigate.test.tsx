@@ -101,13 +101,13 @@ function renderTab() {
 describe("Blocking navigate panel (#251)", () => {
   afterEach(() => cleanup());
 
-  it("Navigate panel is shown by default, right below the Playback panel", () => {
+  it("Navigate panel is shown by default at the top of the panels column", () => {
     renderTab();
     const column = document.querySelector('[class*="panels"]');
     const titles = Array.from(column?.children ?? []).map((p) => p.textContent ?? "");
-    // first two panels in the column: Playback, then Navigate
-    expect(titles[0]).toContain("Playback");
-    expect(titles[1]).toContain("Navigate");
+    // first panel in the column: Navigate (the Playback panel became the
+    // timeline playback-settings dialog, #312)
+    expect(titles[0]).toContain("Navigate");
   });
 
   it("selecting a heading in the Navigate panel seeks the playhead (timestamp input)", () => {

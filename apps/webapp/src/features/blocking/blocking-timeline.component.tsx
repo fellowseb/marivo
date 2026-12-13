@@ -69,6 +69,8 @@ interface BlockingTimelineProps {
   onStop?: () => void;
   onPreviousLine?: () => void;
   onNextLine?: () => void;
+  /** cog button opening the playback settings dialog (#312) */
+  onOpenPlaybackSettings?: () => void;
   /** disabled in movement-cue edit mode (#249) */
   playbackDisabled?: boolean;
 }
@@ -726,6 +728,16 @@ export function BlockingTimeline(props: BlockingTimelineProps) {
             disabled={props.playbackDisabled}
             onClick={props.onNextLine}
           />
+          {props.onOpenPlaybackSettings ? (
+            <Button
+              icon="settings"
+              variant="discrete"
+              ariaLabel={t("controls.playbackSettings")}
+              title={t("controls.playbackSettings")}
+              disabled={props.playbackDisabled}
+              onClick={props.onOpenPlaybackSettings}
+            />
+          ) : null}
         </div>
       ) : null}
       {props.onSeek ? (

@@ -30,8 +30,6 @@ interface BlockingTabToolbarContextValue {
   /** registered by the Blocking tab: global undo/redo for the stage plan */
   undoRedo: BlockingUndoRedo;
   setUndoRedo: Dispatch<SetStateAction<BlockingUndoRedo>>;
-  showPlaybackPanel: boolean;
-  setShowPlaybackPanel: Dispatch<SetStateAction<boolean>>;
   showStageDirectionsPanel: boolean;
   setShowStageDirectionsPanel: Dispatch<SetStateAction<boolean>>;
   showCuesPanel: boolean;
@@ -59,8 +57,6 @@ const noopUndoRedo: BlockingUndoRedo = {
 const BlockingTabToolbarContext = createContext<BlockingTabToolbarContextValue>({
   undoRedo: noopUndoRedo,
   setUndoRedo: () => {},
-  showPlaybackPanel: true,
-  setShowPlaybackPanel: () => {},
   showStageDirectionsPanel: true,
   setShowStageDirectionsPanel: () => {},
   showCuesPanel: true,
@@ -95,7 +91,6 @@ function BlockingTabToolbarContextInner(props: PropsWithChildren) {
     setVisible: (v: SetStateAction<boolean>) =>
       panels.setPanelVisible(id, resolvePanelVisible(v, panels.isPanelVisible(id))),
   });
-  const playback = bindPanel("playback");
   const stageDirections = bindPanel("stageDirections");
   const cues = bindPanel("cues");
   const navigate = bindPanel("navigate");
@@ -105,8 +100,6 @@ function BlockingTabToolbarContextInner(props: PropsWithChildren) {
       value={{
         undoRedo,
         setUndoRedo,
-        showPlaybackPanel: playback.visible,
-        setShowPlaybackPanel: playback.setVisible,
         showStageDirectionsPanel: stageDirections.visible,
         setShowStageDirectionsPanel: stageDirections.setVisible,
         showCuesPanel: cues.visible,
