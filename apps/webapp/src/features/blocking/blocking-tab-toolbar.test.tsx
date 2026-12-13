@@ -3,6 +3,7 @@ import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { BlockingToolbar } from "./blocking-tab-toolbar";
 import { BlockingTabToolbarContextProvider } from "./blocking-tab-toolbar.context";
 import { PANELS_LAYOUT_STORAGE_KEY } from "./blocking-panels-layout.lib";
+import { TIMELINE_POSITION_STORAGE_KEY } from "./blocking-timeline-position.lib";
 
 function renderToolbar() {
   return render(
@@ -54,14 +55,31 @@ describe("BlockingToolbar dock modes (#253)", () => {
     fireEvent.click(screen.getByRole("button", { name: "Float panels" }));
     expect(screen.queryByRole("button", { name: "Cues" })).not.toBeNull();
   });
+});
 
-  it("float mode: the Floorplan panel has its own icon-only toggle (#307)", () => {
+describe("BlockingToolbar timeline position setting (#312)", () => {
+  afterEach(() => {
+    cleanup();
+    localStorage.clear();
+  });
+
+  it("toggles the timeline between bottom (default, pressed) and top, persisted", () => {
     renderToolbar();
-    fireEvent.click(screen.getByRole("button", { name: "Float panels" }));
-    const stageBtn = screen.getByRole("button", { name: "Floorplan" });
-    expect(stageBtn.textContent?.trim()).toBe(""); // icon-only
-    fireEvent.click(stageBtn);
-    const saved = JSON.parse(localStorage.getItem(PANELS_LAYOUT_STORAGE_KEY)!);
-    expect(saved.floatVisible.stage).toBe(false);
+    const btn = screen.getByRole("button", { name: "Timeline position" });
+    expect(btn.getAttribute("aria-pressed")).toBe("true"); // bottom = active
+    fireEvent.click(btn);
+    expect(localStorage.getItem(TIMELINE_POSITION_STORAGE_KEY)).toBe("top");
+    expect(btn.getAttribute("aria-pressed")).toBe("false");
+    fireEvent.click(btn);
+    expect(localStorage.getItem(TIMELINE_POSITION_STORAGE_KEY)).toBe("bottom");
+    expect(btn.getAttribute("aria-pressed")).toBe("true");
+  });
+
+  it("restores a stored position on mount", () => {
+    localStorage.setItem(TIMELINE_POSITION_STORAGE_KEY, "top");
+    renderToolbar();
+    expect(
+      screen.getByRole("button", { name: "Timeline position" }).getAttribute("aria-pressed"),
+    ).toBe("false");
   });
 });

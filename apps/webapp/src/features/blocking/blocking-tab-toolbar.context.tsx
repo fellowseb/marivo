@@ -17,6 +17,11 @@ export const blockingPanels = createSidePanels();
 export const useBlockingPanels = blockingPanels.useSidePanels;
 import type { BlockingPanelId } from "./blocking-panels-layout.lib";
 import { BLOCKING_PANEL_IDS, PANELS_LAYOUT_STORAGE_KEY } from "./blocking-panels-layout.lib";
+import {
+  loadTimelinePosition,
+  saveTimelinePosition,
+  type TimelinePosition,
+} from "./blocking-timeline-position.lib";
 import type { PanelPosition, PanelsDockMode } from "../../components/panels-layout.lib";
 
 export interface BlockingUndoRedo {
@@ -30,18 +35,13 @@ interface BlockingTabToolbarContextValue {
   /** registered by the Blocking tab: global undo/redo for the stage plan */
   undoRedo: BlockingUndoRedo;
   setUndoRedo: Dispatch<SetStateAction<BlockingUndoRedo>>;
-  showPlaybackPanel: boolean;
-  setShowPlaybackPanel: Dispatch<SetStateAction<boolean>>;
   showStageDirectionsPanel: boolean;
   setShowStageDirectionsPanel: Dispatch<SetStateAction<boolean>>;
-  showViewerPanel: boolean;
-  setShowViewerPanel: Dispatch<SetStateAction<boolean>>;
-  showStagePanel: boolean;
-  setShowStagePanel: Dispatch<SetStateAction<boolean>>;
   showCuesPanel: boolean;
   setShowCuesPanel: Dispatch<SetStateAction<boolean>>;
-  showNavigatePanel: boolean;
-  setShowNavigatePanel: Dispatch<SetStateAction<boolean>>;
+  /** timeline position setting (#312): above or below the script + 2D view */
+  timelinePosition: TimelinePosition;
+  setTimelinePosition: (position: TimelinePosition) => void;
   /** dock mode of the side panels: left/right of the workspace, or floating over it (#253) */
   dockMode: PanelsDockMode;
   setDockMode: (mode: PanelsDockMode) => void;
@@ -63,18 +63,12 @@ const noopUndoRedo: BlockingUndoRedo = {
 const BlockingTabToolbarContext = createContext<BlockingTabToolbarContextValue>({
   undoRedo: noopUndoRedo,
   setUndoRedo: () => {},
-  showPlaybackPanel: true,
-  setShowPlaybackPanel: () => {},
   showStageDirectionsPanel: true,
   setShowStageDirectionsPanel: () => {},
-  showViewerPanel: true,
-  setShowViewerPanel: () => {},
-  showStagePanel: true,
-  setShowStagePanel: () => {},
   showCuesPanel: true,
   setShowCuesPanel: () => {},
-  showNavigatePanel: true,
-  setShowNavigatePanel: () => {},
+  timelinePosition: "bottom",
+  setTimelinePosition: () => {},
   dockMode: "right",
   setDockMode: () => {},
   isPanelCollapsed: () => false,
@@ -97,36 +91,33 @@ export function BlockingTabToolbarContextProvider(props: PropsWithChildren) {
 function BlockingTabToolbarContextInner(props: PropsWithChildren) {
   const panels = blockingPanels.useSidePanels();
   const [undoRedo, setUndoRedo] = useState<BlockingUndoRedo>(noopUndoRedo);
+  const [timelinePosition, setTimelinePositionState] = useState<TimelinePosition>(() =>
+    loadTimelinePosition(),
+  );
+  const setTimelinePosition = (position: TimelinePosition) => {
+    setTimelinePositionState(position);
+    saveTimelinePosition(position);
+  };
 
   const bindPanel = (id: BlockingPanelId) => ({
     visible: panels.isPanelVisible(id),
     setVisible: (v: SetStateAction<boolean>) =>
       panels.setPanelVisible(id, resolvePanelVisible(v, panels.isPanelVisible(id))),
   });
-  const playback = bindPanel("playback");
   const stageDirections = bindPanel("stageDirections");
-  const viewer = bindPanel("viewer");
-  const stage = bindPanel("stage");
   const cues = bindPanel("cues");
-  const navigate = bindPanel("navigate");
 
   return (
     <BlockingTabToolbarContext.Provider
       value={{
         undoRedo,
         setUndoRedo,
-        showPlaybackPanel: playback.visible,
-        setShowPlaybackPanel: playback.setVisible,
         showStageDirectionsPanel: stageDirections.visible,
         setShowStageDirectionsPanel: stageDirections.setVisible,
-        showViewerPanel: viewer.visible,
-        setShowViewerPanel: viewer.setVisible,
-        showStagePanel: stage.visible,
-        setShowStagePanel: stage.setVisible,
         showCuesPanel: cues.visible,
         setShowCuesPanel: cues.setVisible,
-        showNavigatePanel: navigate.visible,
-        setShowNavigatePanel: navigate.setVisible,
+        timelinePosition,
+        setTimelinePosition,
         dockMode: panels.dockMode,
         setDockMode: panels.setDockMode,
         isPanelCollapsed: panels.isPanelCollapsed,

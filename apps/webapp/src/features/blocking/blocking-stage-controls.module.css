@@ -1,0 +1,65 @@
+.root {
+  position: absolute;
+  left: 12px;
+  bottom: 12px;
+  z-index: 40;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+}
+
+.cog {
+  display: flex;
+  padding: 6px;
+  /* same border color as the viewer container */
+  border: 1px solid var(--color-bg);
+  border-radius: var(--radius-sm);
+  /* plain white, no shadow while the menu is closed */
+  background-color: var(--color-white);
+  cursor: pointer;
+}
+
+/* hovered or menu open: same white background, but the small shadow appears */
+.cog:hover,
+.cogOpen,
+.cogOpen:hover {
+  box-shadow: var(--shadow-sm);
+}
+
+/* the menu expands upwards from the cog, towards the right */
+.menu {
+  position: absolute;
+  bottom: calc(100% + 6px);
+  left: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 180px;
+  padding: 6px;
+  border: 1px solid var(--color-bg);
+  border-radius: var(--radius-md);
+  background-color: var(--color-white);
+  box-shadow: var(--shadow-sm);
+}
+
+.menuItem {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 8px;
+  border: none;
+  border-radius: var(--radius-xs);
+  background: transparent;
+  cursor: pointer;
+  text-align: left;
+  white-space: nowrap;
+}
+
+.menuItem:hover {
+  background-color: var(--color-accent-a07);
+}
+
+.check {
+  display: inline-flex;
+  width: 1rem;
+}

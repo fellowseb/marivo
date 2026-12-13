@@ -8,6 +8,7 @@ import type { LineContent, LineEditableContent } from "./script.models";
 import type { ScriptAnnotation } from "./script-annotations.lib";
 import type { ScriptEditionContext } from "./script-edition.context";
 import { findLineContentForDisplay, getLineContentForDisplayWithInfo } from "./script.utils";
+import ScriptBreadcrumb from "./script-breadcrumb.component";
 
 interface ScriptProps {
   scriptContext: ScriptContext | null;
@@ -80,10 +81,36 @@ function Script(props: ScriptProps) {
     });
   };
   let lineCount = 0;
+  // breadcrumb select: blocking page seeks the playhead via onLineSeek; the
+  // Script page scrolls the window to the heading's line (as the old Navigate
+  // panel did)
+  const handleBreadcrumbSelect = (lineId: string) => {
+    if (props.onLineSeek) {
+      props.onLineSeek(lineId);
+      return;
+    }
+    const elem = document.getElementById(`script-line-${lineId}`);
+    if (elem) {
+      window.scrollBy({ top: elem.offsetTop - window.pageYOffset, left: 0, behavior: "instant" });
+    }
+  };
+  // outline entries carry the heading's lineId at runtime, even though the
+  // context type omits it
+  const outline = scriptContext?.outline as
+    | { lineId: string; heading: string; headingLevel: number }[]
+    | undefined;
   return (
     <div className={styles.scriptContent} onClick={handleClick}>
       {scriptContext ? (
         <>
+          <div className={styles.breadcrumbSticky}>
+            <ScriptBreadcrumb
+              outline={outline ?? []}
+              linesOrder={scriptContext.linesOrder}
+              currentLineId={props.currentLineId ?? null}
+              onSelect={handleBreadcrumbSelect}
+            />
+          </div>
           {scriptContext.linesOrder.map((lineId, i) => {
             const line = scriptContext.lines.get(lineId);
             if (!line) {
@@ -122,7 +149,15 @@ function Script(props: ScriptProps) {
                 ) : null}
                 <ScriptLine
                   selected={selected}
-                  current={props.currentLineId != null && line.id === props.currentLineId}
+                  // the "current line" highlight (accent outline) is a
+                  // blocking-playback concept: only apply it when onLineSeek
+                  // is wired (Blocking page), not on the Script page where
+                  // currentLineId only drives the breadcrumb overlay
+                  current={
+                    props.onLineSeek != null &&
+                    props.currentLineId != null &&
+                    line.id === props.currentLineId
+                  }
                   readProgress={
                     props.currentLineId != null && line.id === props.currentLineId
                       ? (props.readProgress ?? null)

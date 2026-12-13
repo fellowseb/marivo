@@ -17,8 +17,6 @@ export function ImportScriptPreviewToolbar() {
   const {
     showSearchPanel,
     setShowSearchPanel,
-    showNavigatePanel,
-    setShowNavigatePanel,
     showCharactersPanel,
     setShowCharactersPanel,
     showImportSelectionPanel,
@@ -54,17 +52,6 @@ export function ImportScriptPreviewToolbar() {
                   iconOnly: true,
                   onAction: () => {
                     setShowSearchPanel((prev) => !prev);
-                  },
-                },
-                {
-                  id: "script-navigate",
-                  label: t("toolbar.navigate"),
-                  icon: "navigate" as const,
-                  disabled: false,
-                  active: showNavigatePanel,
-                  iconOnly: true,
-                  onAction: () => {
-                    setShowNavigatePanel((prev) => !prev);
                   },
                 },
                 {

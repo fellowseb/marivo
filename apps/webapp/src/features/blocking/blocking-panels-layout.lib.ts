@@ -7,15 +7,11 @@ import {
   type PanelsLayout,
 } from "../../components/panels-layout.lib";
 
-/** Panels of the Blocking page's side dock (#253). */
-export const BLOCKING_PANEL_IDS = [
-  "playback",
-  "navigate",
-  "viewer",
-  "stage",
-  "stageDirections",
-  "cues",
-] as const;
+/** Panels of the Blocking page's side dock (#253). The former Viewer and
+ * Floorplan panels moved into the 2D view cog menu, the Playback panel into
+ * the timeline playback-settings dialog, and the Navigate panel into the
+ * script breadcrumb overlay (#312). */
+export const BLOCKING_PANEL_IDS = ["stageDirections", "cues"] as const;
 
 export type BlockingPanelId = (typeof BLOCKING_PANEL_IDS)[number];
 

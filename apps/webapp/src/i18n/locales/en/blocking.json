@@ -12,7 +12,12 @@
     "wpm": "Speech rate",
     "wpmInput": "Speech rate in words per minute",
     "wpmUnit": "wpm",
-    "speed": "Speed"
+    "speed": "Speed",
+    "stageMenu": "Stage controls",
+    "changeFloorplan": "Change floorplan",
+    "editFloorplan": "Edit floorplan",
+    "showGrid": "Show grid",
+    "playbackSettings": "Playback settings"
   },
   "tracks": {
     "lineAudio": "Line audio",
@@ -149,22 +154,16 @@
   "toolbar": {
     "undo": "Undo",
     "redo": "Redo",
-    "playback": "Playback",
     "stageDirections": "Stage items",
-    "viewer": "Viewer",
-    "stage": "Floorplan",
     "cues": "Cues",
-    "navigate": "Navigate",
     "dockLeft": "Dock panels left",
     "dockRight": "Dock panels right",
     "dockFloat": "Float panels",
-    "panelsLayout": "Panels layout"
+    "panelsLayout": "Panels layout",
+    "timelinePosition": "Timeline position"
   },
   "panels": {
-    "playback": "Playback",
     "stageDirections": "Stage items",
-    "viewer": "Viewer",
-    "stage": "Floorplan",
     "cues": "Cues",
     "snapToGrid": "Snap to grid",
     "details": "Details",
@@ -175,14 +174,8 @@
     "orientation": "Orientation",
     "orientationValue": "{{deg}}°",
     "closePanel": "Close panel",
-    "navigate": "Navigate",
     "collapsePanel": "Collapse panel",
-    "expandPanel": "Expand panel",
-    "changeFloorplan": "Change…",
-    "editFloorplan": "Edit"
-  },
-  "navigate": {
-    "outline": "Outline"
+    "expandPanel": "Expand panel"
   },
   "scriptView": {
     "label": "Script"

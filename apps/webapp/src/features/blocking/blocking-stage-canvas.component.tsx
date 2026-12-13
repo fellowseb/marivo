@@ -4,7 +4,12 @@ import Konva from "konva";
 import DotsLoader from "../../components/dots-loader.component";
 import { STAGE_COLORS, STAGE_VIEW_MARGIN_PX, stageDevicePixelRatio } from "./blocking.config";
 import { currentLineColors } from "./blocking-colors.lib";
-import { activeConfiguration, fitScalePxPerMm, snapMmToGrid } from "./stage-state.lib";
+import {
+  activeConfiguration,
+  fitScalePxPerMm,
+  gridLinePoints,
+  snapMmToGrid,
+} from "./stage-state.lib";
 import { findVisual } from "./blocking-visuals.lib";
 import { CharacterMarkerNodes, PropShapeNodes } from "./blocking-visual-render";
 import type { Pose } from "./blocking.models";
@@ -90,6 +95,8 @@ export interface StageCanvasProps {
   /** live snap-to-grid while dragging (editor only) */
   snapEnabled: boolean;
   gridMm: number;
+  /** show the snap-grid overlay on the plan (#312) */
+  showGrid?: boolean;
   /** edit mode: drag & drop, selection, transformer */
   editable: boolean;
   /** items are draggable only in stage-item-selected mode (#293) */
@@ -765,6 +772,19 @@ export function BlockingStageCanvas(props: StageCanvasProps) {
                 fill={STAGE_COLORS.stageFloorFill}
                 listening={false}
               />
+              {/* snap-grid overlay, toggled from the 2D view cog menu (#312) */}
+              {props.showGrid && props.gridMm > 0
+                ? gridLinePoints(planW, planH, props.gridMm).map((pts, i) => (
+                    <Line
+                      key={i}
+                      points={pts}
+                      stroke={STAGE_COLORS.grid}
+                      strokeWidth={10}
+                      opacity={0.35}
+                      listening={false}
+                    />
+                  ))
+                : null}
               {renderBackground()}
               {propsLayer.map(renderElement)}
               {charactersLayer.map(renderElement)}

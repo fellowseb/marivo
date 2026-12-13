@@ -14,20 +14,14 @@ export function BlockingToolbar() {
   const { t } = useTranslation("blocking");
   const {
     undoRedo,
-    showPlaybackPanel,
-    setShowPlaybackPanel,
     showStageDirectionsPanel,
     setShowStageDirectionsPanel,
-    showViewerPanel,
-    setShowViewerPanel,
-    showStagePanel,
-    setShowStagePanel,
     showCuesPanel,
     setShowCuesPanel,
-    showNavigatePanel,
-    setShowNavigatePanel,
     dockMode,
     setDockMode,
+    timelinePosition,
+    setTimelinePosition,
   } = useBlockingTabToolbar();
   const floating = dockMode === "float";
   return (
@@ -48,6 +42,14 @@ export function BlockingToolbar() {
             disabled: !undoRedo.canRedo,
             onAction: undoRedo.redo,
           },
+          {
+            id: "blocking-timeline-position",
+            label: t("toolbar.timelinePosition"),
+            icon: "timelinePosition",
+            active: timelinePosition === "bottom",
+            iconOnly: true,
+            onAction: () => setTimelinePosition(timelinePosition === "top" ? "bottom" : "top"),
+          },
           panelsDockToolbarGroup({
             id: "blocking-panels-layout",
             labels: {
@@ -63,24 +65,6 @@ export function BlockingToolbar() {
           ...(floating
             ? ([
                 {
-                  id: "blocking-playback",
-                  label: t("toolbar.playback"),
-                  icon: "voiceRecording" as const,
-                  disabled: false,
-                  active: showPlaybackPanel,
-                  iconOnly: true,
-                  onAction: () => setShowPlaybackPanel((prev) => !prev),
-                },
-                {
-                  id: "blocking-navigate",
-                  label: t("toolbar.navigate"),
-                  icon: "navigate" as const,
-                  disabled: false,
-                  active: showNavigatePanel,
-                  iconOnly: true,
-                  onAction: () => setShowNavigatePanel((prev) => !prev),
-                },
-                {
                   id: "blocking-stage-directions",
                   label: t("toolbar.stageDirections"),
                   icon: "staging" as const,
@@ -88,24 +72,6 @@ export function BlockingToolbar() {
                   active: showStageDirectionsPanel,
                   iconOnly: true,
                   onAction: () => setShowStageDirectionsPanel((prev) => !prev),
-                },
-                {
-                  id: "blocking-viewer",
-                  label: t("toolbar.viewer"),
-                  icon: "web" as const,
-                  disabled: false,
-                  active: showViewerPanel,
-                  iconOnly: true,
-                  onAction: () => setShowViewerPanel((prev) => !prev),
-                },
-                {
-                  id: "blocking-stage",
-                  label: t("toolbar.stage"),
-                  icon: "layerSingle" as const,
-                  disabled: false,
-                  active: showStagePanel,
-                  iconOnly: true,
-                  onAction: () => setShowStagePanel((prev) => !prev),
                 },
                 {
                   id: "blocking-cues",

@@ -14,12 +14,12 @@ import { usePlayContext } from "../play-admin/play.context";
 import Skeleton from "../../components/skeleton.component";
 import DotLoader from "../../components/dot-loader.component";
 import BlockingTimeline from "./blocking-timeline.component";
+import BlockingStageControls from "./blocking-stage-controls.component";
 import BlockingStageEditor from "./blocking-stage-editor.component";
 import BlockingStageViewer from "./blocking-stage-viewer.component";
-import BlockingPlaybackPanel from "./blocking-playback-panel.component";
+import BlockingPlaybackSettingsDialog from "./blocking-playback-settings-dialog.component";
 import BlockingStageDirectionsPanel from "./blocking-stage-directions-panel.component";
-import BlockingViewerPanel from "./blocking-viewer-panel.component";
-import BlockingStagePanel from "./blocking-stage-panel.component";
+
 import StageLibraryDialog from "./blocking-stage-library-dialog.component";
 import FloorplanEditorDialog from "./blocking-floorplan-editor-dialog.component";
 import { buildStateWithLibraryPlan } from "./blocking-floorplan.lib";
@@ -30,7 +30,6 @@ import {
 } from "../../components/status-bar.context";
 import { deriveBlockingMode, itemsMovableIn, selectionAllowedIn } from "./blocking-mode.lib";
 import Script from "../script/script.component";
-import BlockingNavigatePanel from "./blocking-navigate-panel.component";
 import { SidePanels } from "../../components/side-panels.component";
 import { useBlockingPanels, useBlockingTabToolbar } from "./blocking-tab-toolbar.context";
 import {
@@ -182,6 +181,8 @@ function BlockingTab() {
   // stage floorplan library dialog (#307)
   const [libraryOpen, setLibraryOpen] = useState(false);
   const [floorplanEditOpen, setFloorplanEditOpen] = useState(false);
+  // playback settings modal, opened from the timeline overlay cog (#312)
+  const [playbackSettingsOpen, setPlaybackSettingsOpen] = useState(false);
   const applyLibraryPlan = useCallback(
     (plan: { id: number; state: StagePlanState }) => {
       if (!stage.state) return;
@@ -488,15 +489,6 @@ function BlockingTab() {
         .map((el) => el.id),
     );
   }, [lines, currentLineId, stage.state?.elements]);
-
-  // left script view + Navigate panel (#251): outline entries carry the
-  // heading's lineId at runtime (ScriptState), even though the context type
-  // omits it
-  const outline = scriptContext.outline as {
-    lineId: string;
-    heading: string;
-    headingLevel: number;
-  }[];
   // start timestamp of each speaking line's audio cue, for line->time mapping
   const cueStartByLineId = useMemo(() => lineStartMsByLineId(lineTracks), [lineTracks]);
   // seek the playhead to a script line: its own cue start when speaking, the
@@ -1018,16 +1010,8 @@ function BlockingTab() {
   }, [movementTracks, playheadMs, stage.state?.elements]);
 
   // global undo/redo for the stage plan, exposed to the page toolbar
-  const {
-    setUndoRedo,
-    setShowPlaybackPanel,
-    setShowStageDirectionsPanel,
-    setShowViewerPanel,
-    setShowStagePanel,
-    setShowCuesPanel,
-    setShowNavigatePanel,
-    dockMode,
-  } = useBlockingTabToolbar();
+  const { setUndoRedo, setShowStageDirectionsPanel, setShowCuesPanel, dockMode, timelinePosition } =
+    useBlockingTabToolbar();
   const panels = useBlockingPanels();
   useEffect(() => {
     setUndoRedo({
@@ -1092,40 +1076,6 @@ function BlockingTab() {
         .join(" ")}
     >
       <div className={styles.main}>
-        <div className={styles.timelineSection}>
-          {stage.loading ? (
-            <div className={styles.timelineSkeleton} role="status" aria-label={t("common:loading")}>
-              {[0, 1, 2, 3].map((i) => (
-                <div key={i} className={styles.skeletonRow}>
-                  <Skeleton variant="block" className={styles.skeletonLabel} />
-                  <Skeleton variant="block" className={styles.skeletonTrack} />
-                </div>
-              ))}
-            </div>
-          ) : (
-            <BlockingTimeline
-              tracks={tracks}
-              playheadMs={playheadMs}
-              selectedCueId={selectedCueId}
-              onSelectCue={handleSelectCue}
-              onCueResize={handleCueResize}
-              onSeek={handleSeek}
-              onScrub={handleScrub}
-              onAddMovementCue={handleAddMovementCueRange}
-              onDragPreview={(cueId, range) =>
-                setDragPreview(
-                  range ? { cueId, startMs: range.startMs, durationMs: range.durationMs } : null,
-                )
-              }
-              snapBypassModifier={modifiers.snapBypass}
-              pinModifier={modifiers.pinFollowers}
-              gridMs={gridMs}
-              windowStartMs={viewWindow.startMs}
-              windowEndMs={viewWindow.endMs}
-              scrollRef={tracksScrollRef}
-            />
-          )}
-        </div>
         <div className={styles.stageSection}>
           <div className={styles.stageRow}>
             <div className={styles.scriptColumnWrap}>
@@ -1163,19 +1113,75 @@ function BlockingTab() {
                     onLiveChange={(id, patch) => setLivePatch({ id, ...patch })}
                     snapEnabled={stage.snapEnabled}
                     gridMm={stage.gridMm}
+                    showGrid={stage.showGrid}
                     focusMovementCue={focusMovementCue}
                     poseByElement={poseByElement}
                     speakingElementIds={speakingElementIds}
                     onGhostMove={handleGhostMove}
                   />
                 ) : (
-                  <BlockingStageViewer state={stage.state} />
+                  <BlockingStageViewer state={stage.state} showGrid={stage.showGrid} />
                 )
               ) : (
                 <DotLoader size="large" />
               )}
+              <BlockingStageControls
+                snapEnabled={stage.snapEnabled}
+                onToggleSnap={stage.toggleSnap}
+                showGrid={stage.showGrid}
+                onToggleShowGrid={stage.toggleShowGrid}
+                onChangeFloorplan={canWriteStage ? () => setLibraryOpen(true) : undefined}
+                onEditFloorplan={canWriteStage ? () => setFloorplanEditOpen(true) : undefined}
+              />
             </div>
           </div>
+        </div>
+        <div
+          className={
+            timelinePosition === "top"
+              ? `${styles.timelineSection} ${styles.timelineTop}`
+              : styles.timelineSection
+          }
+        >
+          {stage.loading ? (
+            <div className={styles.timelineSkeleton} role="status" aria-label={t("common:loading")}>
+              {[0, 1, 2, 3].map((i) => (
+                <div key={i} className={styles.skeletonRow}>
+                  <Skeleton variant="block" className={styles.skeletonLabel} />
+                  <Skeleton variant="block" className={styles.skeletonTrack} />
+                </div>
+              ))}
+            </div>
+          ) : (
+            <BlockingTimeline
+              tracks={tracks}
+              playheadMs={playheadMs}
+              selectedCueId={selectedCueId}
+              onSelectCue={handleSelectCue}
+              onCueResize={handleCueResize}
+              onSeek={handleSeek}
+              onScrub={handleScrub}
+              onAddMovementCue={handleAddMovementCueRange}
+              onDragPreview={(cueId, range) =>
+                setDragPreview(
+                  range ? { cueId, startMs: range.startMs, durationMs: range.durationMs } : null,
+                )
+              }
+              snapBypassModifier={modifiers.snapBypass}
+              pinModifier={modifiers.pinFollowers}
+              gridMs={gridMs}
+              windowStartMs={viewWindow.startMs}
+              windowEndMs={viewWindow.endMs}
+              scrollRef={tracksScrollRef}
+              playing={playing}
+              onPlayPause={handlePlayPause}
+              onStop={handleStop}
+              onPreviousLine={handlePreviousLine}
+              onNextLine={handleNextLine}
+              onOpenPlaybackSettings={() => setPlaybackSettingsOpen(true)}
+              playbackDisabled={focusMovementCue !== null}
+            />
+          )}
         </div>
       </div>
       <SidePanels
@@ -1183,60 +1189,6 @@ function BlockingTab() {
         dockClassName={styles.panels}
         overlayClassName={styles.panelsFloating}
         slots={[
-          {
-            id: "playback",
-            el: (
-              <BlockingPlaybackPanel
-                playing={playing}
-                playheadMs={playheadMs}
-                onPlayPause={handlePlayPause}
-                onStop={handleStop}
-                onPreviousLine={handlePreviousLine}
-                onNextLine={handleNextLine}
-                onSeek={handleSeek}
-                pxPerMs={pxPerMs}
-                zoomLevels={TIMELINE_ZOOM_LEVELS}
-                onZoomChange={setPxPerMs}
-                wpm={wpm}
-                onWpmChange={setWpm}
-                playbackSpeed={playbackSpeed}
-                playbackSpeeds={PLAYBACK_SPEEDS}
-                onPlaybackSpeedChange={setPlaybackSpeed}
-                disabled={focusMovementCue !== null}
-                onClose={() => setShowPlaybackPanel(false)}
-              />
-            ),
-          },
-          {
-            id: "navigate",
-            el: (
-              <BlockingNavigatePanel
-                outline={outline}
-                onSelect={handleSeekLine}
-                onClose={() => setShowNavigatePanel(false)}
-              />
-            ),
-          },
-          {
-            id: "viewer",
-            el: (
-              <BlockingViewerPanel
-                snapEnabled={stage.snapEnabled}
-                onToggleSnap={stage.toggleSnap}
-                onClose={() => setShowViewerPanel(false)}
-              />
-            ),
-          },
-          {
-            id: "stage",
-            el: (
-              <BlockingStagePanel
-                onOpenFloorplanLibrary={canWriteStage ? () => setLibraryOpen(true) : undefined}
-                onOpenFloorplanEdit={canWriteStage ? () => setFloorplanEditOpen(true) : undefined}
-                onClose={() => setShowStagePanel(false)}
-              />
-            ),
-          },
           ...(stage.state
             ? [
                 {
@@ -1289,6 +1241,20 @@ function BlockingTab() {
           },
         ]}
       />
+      {playbackSettingsOpen ? (
+        <BlockingPlaybackSettingsDialog
+          onClose={() => setPlaybackSettingsOpen(false)}
+          pxPerMs={pxPerMs}
+          zoomLevels={TIMELINE_ZOOM_LEVELS}
+          onZoomChange={setPxPerMs}
+          wpm={wpm}
+          onWpmChange={setWpm}
+          playbackSpeed={playbackSpeed}
+          playbackSpeeds={PLAYBACK_SPEEDS}
+          onPlaybackSpeedChange={setPlaybackSpeed}
+          disabled={focusMovementCue !== null}
+        />
+      ) : null}
       {libraryOpen && stage.state ? (
         <StageLibraryDialog
           currentPlanId={stage.state.plan.collectionStagePlanId ?? null}

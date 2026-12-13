@@ -9,8 +9,10 @@
   overflow: hidden;
 }
 
+/* the timeline sits BELOW the script + 2D view as a compact strip whose
+   height is its content (ruler + track rows), not a share of the page */
 .timelineSection {
-  flex: 1 1;
+  flex: 0 0 auto;
   min-height: 0;
   display: flex;
   flex-direction: column;
@@ -18,7 +20,7 @@
 
 /* shimmer skeleton shown on the timeline while the plan loads: mimics the
    real timeline (20px track rows with a wide label block on the left, like
-   the 110px label gutter). Vertically centered like the real canvas and
+   the 164px label gutter). Vertically centered like the real canvas and
    never taller than the section, so it cannot collide with the Script
    viewer below. White-ish tone: near-white base with a soft gray shimmer */
 .timelineSkeleton {
@@ -58,18 +60,22 @@
 }
 
 .stageSection {
-  flex: 1 1 55%;
+  flex: 1;
   min-height: 0;
   display: flex;
   flex-direction: column;
 }
 
+/* column workspace on the left of the side-panels dock: script + 2D view
+   on top, timeline strip at the bottom of the workspace */
 .main {
   display: flex;
   flex-direction: column;
   flex: 1;
   min-width: 0;
   min-height: 0;
+  /* vertical gap between the timeline strip and the script + 2D view */
+  gap: 4px;
 }
 
 .panels {
@@ -100,6 +106,8 @@
   min-height: 0;
   display: flex;
   flex-direction: column;
+  /* positioning context for the bottom-left cog controls */
+  position: relative;
 }
 
 /* left column hosting the shared read-only Script component; it shrink-wraps
@@ -196,4 +204,10 @@
   color: var(--color-text-muted);
   font-size: 0.75em;
   pointer-events: none;
+}
+
+/* timeline position setting: "top" moves the timeline strip above
+   the script + 2D view (flex order within the workspace column) */
+.timelineTop {
+  order: -1;
 }

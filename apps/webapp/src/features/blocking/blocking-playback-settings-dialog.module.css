@@ -1,0 +1,47 @@
+.body {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 280px;
+}
+
+.row {
+  display: flex;
+  flex-direction: row;
+  align-items: baseline;
+  gap: 4px;
+  font-size: 0.85em;
+  color: var(--color-text-muted);
+}
+
+/* labels in a fixed-width right-aligned column, so every input starts at the same left edge */
+.rowLabel {
+  width: 7.5em;
+  flex: none;
+  text-align: right;
+}
+
+.input {
+  width: 5.5em;
+  text-align: right;
+  font: inherit;
+  font-variant-numeric: tabular-nums;
+  color: var(--color-text);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: 4px;
+  padding: 1px 4px;
+}
+
+.select {
+  font: inherit;
+  color: var(--color-text);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: 4px;
+  padding: 1px 4px;
+}
+
+.unit {
+  color: var(--color-text-muted);
+}

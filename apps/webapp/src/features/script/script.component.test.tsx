@@ -57,6 +57,16 @@ describe("Script current-line / seek props (blocking page)", () => {
     expect(onLineSeek).toHaveBeenCalledWith("l1");
   });
 
+  it("does NOT highlight currentLineId on the Script page (no onLineSeek): the accent outline is blocking-only (#312)", () => {
+    const { container } = render(
+      <Script scriptContext={mockContext()} isEditable={false} currentLineId="l1" />,
+    );
+    // currentLineId still drives the breadcrumb overlay, but the line itself
+    // must not get the .current outline on the Script page
+    expect(container.querySelector("#script-line-l1")?.className).not.toContain("current");
+    expect(screen.getByRole("button", { name: "Script position" })).toBeTruthy();
+  });
+
   it("renders without throwing when a line has no resolvable content (#275)", () => {
     const ctx = mockContext();
     // orphan line: in linesOrder/lines but with no draft and no version content

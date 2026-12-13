@@ -1,0 +1,116 @@
+import { useEffect, useRef, useState } from "react";
+import { useTranslation } from "react-i18next";
+import classNames from "classnames";
+import Icon from "../../components/icon.component";
+import styles from "./blocking-stage-controls.module.css";
+
+export interface BlockingStageControlsProps {
+  snapEnabled: boolean;
+  onToggleSnap: () => void;
+  /** show the snap-grid overlay on the 2D view */
+  showGrid: boolean;
+  onToggleShowGrid: () => void;
+  /** opens the floorplan library; menu item hidden when not provided (read-only) */
+  onChangeFloorplan?: () => void;
+  /** opens the floorplan editor; menu item hidden when not provided (read-only) */
+  onEditFloorplan?: () => void;
+}
+
+/**
+ * Icon-only cog at the bottom-left of the 2D stage view. Clicking it expands a
+ * menu upwards (and to the right) with the stage options: snap to grid,
+ * change floorplan, edit floorplan (#312).
+ */
+export function BlockingStageControls(props: BlockingStageControlsProps) {
+  const { t } = useTranslation("blocking");
+  const [open, setOpen] = useState(false);
+  const rootRef = useRef<HTMLDivElement>(null);
+
+  // close on outside click / Escape while the menu is open
+  useEffect(() => {
+    if (!open) return;
+    const onMouseDown = (e: MouseEvent) => {
+      if (rootRef.current && !rootRef.current.contains(e.target as Node)) setOpen(false);
+    };
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setOpen(false);
+    };
+    document.addEventListener("mousedown", onMouseDown);
+    document.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.removeEventListener("mousedown", onMouseDown);
+      document.removeEventListener("keydown", onKeyDown);
+    };
+  }, [open]);
+
+  return (
+    <div className={styles.root} ref={rootRef}>
+      {open ? (
+        <div className={styles.menu} role="menu" aria-label={t("controls.stageMenu")}>
+          <button
+            type="button"
+            role="menuitemcheckbox"
+            aria-checked={props.showGrid}
+            className={styles.menuItem}
+            onClick={() => props.onToggleShowGrid()}
+          >
+            <span className={styles.check}>
+              {props.showGrid ? <Icon value="accept" size="small" mode="primary" /> : null}
+            </span>
+            {t("controls.showGrid")}
+          </button>
+          <button
+            type="button"
+            role="menuitemcheckbox"
+            aria-checked={props.snapEnabled}
+            className={styles.menuItem}
+            onClick={() => props.onToggleSnap()}
+          >
+            <span className={styles.check}>
+              {props.snapEnabled ? <Icon value="accept" size="small" mode="primary" /> : null}
+            </span>
+            {t("panels.snapToGrid")}
+          </button>
+          {props.onChangeFloorplan ? (
+            <button
+              type="button"
+              role="menuitem"
+              className={styles.menuItem}
+              onClick={() => {
+                setOpen(false);
+                props.onChangeFloorplan?.();
+              }}
+            >
+              {t("controls.changeFloorplan")}
+            </button>
+          ) : null}
+          {props.onEditFloorplan ? (
+            <button
+              type="button"
+              role="menuitem"
+              className={styles.menuItem}
+              onClick={() => {
+                setOpen(false);
+                props.onEditFloorplan?.();
+              }}
+            >
+              {t("controls.editFloorplan")}
+            </button>
+          ) : null}
+        </div>
+      ) : null}
+      <button
+        type="button"
+        className={classNames({ [styles.cog]: true, [styles.cogOpen]: open })}
+        aria-label={t("controls.stageMenu")}
+        title={t("controls.stageMenu")}
+        aria-expanded={open}
+        onClick={() => setOpen((v) => !v)}
+      >
+        <Icon value="settings" size="medium" mode="primary" />
+      </button>
+    </div>
+  );
+}
+
+export default BlockingStageControls;

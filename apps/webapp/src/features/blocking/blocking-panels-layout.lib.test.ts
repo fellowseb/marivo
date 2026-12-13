@@ -10,18 +10,15 @@ import {
 describe("blocking panels layout persistence (#253)", () => {
   afterEach(() => localStorage.clear());
 
-  it("default panel order: Viewer and Stage sit above Stage items (#296, #307)", () => {
-    const ids = [...BLOCKING_PANEL_IDS];
-    expect(ids.indexOf("viewer")).toBeLessThan(ids.indexOf("stageDirections"));
-    expect(ids.indexOf("stage")).toBeLessThan(ids.indexOf("stageDirections"));
-    expect(ids).toEqual(["playback", "navigate", "viewer", "stage", "stageDirections", "cues"]);
+  it("default panel ids (Viewer/Floorplan in the cog menu, Playback in the timeline dialog, Navigate in the breadcrumb, #312)", () => {
+    expect([...BLOCKING_PANEL_IDS]).toEqual(["stageDirections", "cues"]);
   });
 
   it("returns defaults when nothing is stored", () => {
     const layout = loadPanelsLayout();
     expect(layout.dockMode).toBe("right");
     expect(layout.floatVisible.cues).toBe(true);
-    expect(layout.collapsed.playback).toBe(false);
+    expect(layout.collapsed.cues).toBe(false);
     expect(layout.positions).toEqual({});
   });
 
@@ -29,14 +26,14 @@ describe("blocking panels layout persistence (#253)", () => {
     const layout = defaultPanelsLayout();
     layout.dockMode = "float";
     layout.floatVisible.cues = false;
-    layout.collapsed.viewer = true;
-    layout.positions.playback = { x: 120, y: 48 };
+    layout.collapsed.cues = true;
+    layout.positions.cues = { x: 120, y: 48 };
     savePanelsLayout(layout);
     const loaded = loadPanelsLayout();
     expect(loaded.dockMode).toBe("float");
     expect(loaded.floatVisible.cues).toBe(false);
-    expect(loaded.collapsed.viewer).toBe(true);
-    expect(loaded.positions.playback).toEqual({ x: 120, y: 48 });
+    expect(loaded.collapsed.cues).toBe(true);
+    expect(loaded.positions.cues).toEqual({ x: 120, y: 48 });
   });
 
   it("falls back to defaults on corrupt or partial data", () => {
@@ -53,7 +50,7 @@ describe("blocking panels layout persistence (#253)", () => {
     const loaded = loadPanelsLayout();
     expect(loaded.dockMode).toBe("right"); // invalid mode rejected
     expect(loaded.floatVisible.cues).toBe(false); // valid entry kept
-    expect(loaded.floatVisible.playback).toBe(true); // missing entries defaulted
+    expect(loaded.floatVisible.stageDirections).toBe(true); // missing entries defaulted
     expect(loaded.positions.cues).toBeUndefined(); // incomplete position rejected
   });
 });

@@ -1,0 +1,131 @@
+/* the overlay spans the full script content width (the sticky wrapper in
+   script.module.css); pointer events pass through except on the pill and
+   the dropdown */
+.overlay {
+  position: relative;
+  pointer-events: none;
+}
+
+.barRow {
+  display: flex;
+  justify-content: center;
+}
+
+.pillWrap {
+  pointer-events: auto;
+  width: 100%;
+}
+
+/* pill-shaped bar (rounded ends) */
+.bar {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 18px;
+  font: inherit;
+  color: var(--color-text);
+  background-color: var(--color-white);
+  border: 1px solid var(--color-bg);
+  border-radius: var(--radius-pill);
+  box-shadow: var(--shadow-sm);
+  cursor: pointer;
+  width: 100%;
+  max-width: 100%;
+}
+
+.bar:hover {
+  background-color: var(--color-surface);
+}
+
+.crumb {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.separator {
+  color: var(--color-text-muted);
+  font-size: 1.3em;
+}
+
+.chevron {
+  flex: none;
+  color: var(--color-text-muted);
+  font-size: 1.2rem;
+}
+
+/* custom dropdown under the pill, as wide as the script page content
+   (the overlay spans the page width minus its side margins) */
+.dropdown {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  right: 0;
+  pointer-events: auto;
+  max-height: 50vh;
+  overflow-y: auto;
+  background-color: var(--color-white);
+  border: 1px solid var(--color-bg);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-md);
+  padding: 6px;
+  list-style: none;
+  margin: 0;
+}
+
+.item {
+  display: block;
+  width: 100%;
+  text-align: left;
+  font: inherit;
+  color: var(--color-text);
+  background: none;
+  border: none;
+  border-radius: var(--radius-sm);
+  padding: 4px 6px;
+  cursor: pointer;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.item:hover {
+  background-color: var(--color-surface);
+}
+
+.itemActive {
+  background-color: var(--color-accent-a13);
+}
+
+/* heading fonts, same as the script itself: Cutive Mono with the per-level
+   size of the script's partNameDepth* classes */
+.headingFont {
+  font-family: "Cutive Mono", monospace;
+  font-optical-sizing: auto;
+}
+
+.depth0 {
+  font-size: var(--font-size-hero);
+}
+
+.depth1 {
+  font-size: var(--font-size-3xl);
+}
+
+.depth2 {
+  font-size: var(--font-size-2xl);
+}
+
+.depth3 {
+  font-size: var(--font-size-xl);
+}
+
+.depth4 {
+  font-size: 1.15rem;
+}
+
+.depth5 {
+  font-size: var(--font-size-lg);
+}

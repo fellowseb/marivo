@@ -12,7 +12,12 @@
     "wpm": "Débit de parole",
     "wpmInput": "Débit de parole en mots par minute",
     "wpmUnit": "mpm",
-    "speed": "Vitesse"
+    "speed": "Vitesse",
+    "stageMenu": "Contrôles de la scène",
+    "changeFloorplan": "Changer de plan",
+    "editFloorplan": "Éditer le plan",
+    "showGrid": "Afficher la grille",
+    "playbackSettings": "Réglages de lecture"
   },
   "tracks": {
     "lineAudio": "Audio des répliques",
@@ -149,22 +154,16 @@
   "toolbar": {
     "undo": "Annuler",
     "redo": "Rétablir",
-    "playback": "Lecture",
     "stageDirections": "Éléments de scène",
-    "viewer": "Viewer",
-    "stage": "Plan de scène",
     "cues": "Cues",
-    "navigate": "Naviguer",
     "dockLeft": "Ancrer les panneaux à gauche",
     "dockRight": "Ancrer les panneaux à droite",
     "dockFloat": "Panneaux flottants",
-    "panelsLayout": "Mise en page des panneaux"
+    "panelsLayout": "Mise en page des panneaux",
+    "timelinePosition": "Position de la timeline"
   },
   "panels": {
-    "playback": "Lecture",
     "stageDirections": "Éléments de scène",
-    "viewer": "Viewer",
-    "stage": "Plan de scène",
     "cues": "Cues",
     "snapToGrid": "Aimanter à la grille",
     "details": "Détails",
@@ -175,14 +174,8 @@
     "orientation": "Orientation",
     "orientationValue": "{{deg}}°",
     "closePanel": "Fermer le panneau",
-    "navigate": "Naviguer",
     "collapsePanel": "Réduire le panneau",
-    "expandPanel": "Déplier le panneau",
-    "changeFloorplan": "Modifier…",
-    "editFloorplan": "Éditer"
-  },
-  "navigate": {
-    "outline": "Plan"
+    "expandPanel": "Déplier le panneau"
   },
   "scriptView": {
     "label": "Script"

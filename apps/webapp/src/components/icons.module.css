@@ -300,3 +300,7 @@
 .keyboard {
   mask-image: url("/src/assets/icons/keyboard-02.svg");
 }
+
+.timelinePosition {
+  mask-image: url("/src/assets/icons/timeline-position.svg");
+}

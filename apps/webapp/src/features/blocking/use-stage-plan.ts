@@ -37,6 +37,9 @@ export interface StagePlanController {
   snapEnabled: boolean;
   toggleSnap: () => void;
   gridMm: number;
+  /** show the snap-grid overlay on the 2D view (#312) */
+  showGrid: boolean;
+  toggleShowGrid: () => void;
   /** apply a new state: pushed onto the undo stack + autosaved */
   commit: (next: StagePlanState) => void;
   undo: () => void;
@@ -61,6 +64,7 @@ export function useStagePlan(
   const [history, setHistory] = useState<StageHistory | null>(null);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [snapEnabled, setSnapEnabled] = useState(true);
+  const [showGrid, setShowGrid] = useState(true);
   const [saveError, setSaveError] = useState<string | null>(null);
   const [lastSavedAt, setLastSavedAt] = useState<Date | null>(null);
   // last state known to be persisted (server or initial load)
@@ -160,6 +164,7 @@ export function useStagePlan(
   const undo = useCallback(() => setHistory((h) => (h ? undoHistory(h) : h)), []);
   const redo = useCallback(() => setHistory((h) => (h ? redoHistory(h) : h)), []);
   const toggleSnap = useCallback(() => setSnapEnabled((v) => !v), []);
+  const toggleShowGrid = useCallback(() => setShowGrid((v) => !v), []);
 
   return useMemo(
     () => ({
@@ -177,6 +182,8 @@ export function useStagePlan(
       snapEnabled,
       toggleSnap,
       gridMm: DEFAULT_STAGE_GRID_MM,
+      showGrid,
+      toggleShowGrid,
       commit,
       undo,
       redo,
@@ -193,6 +200,8 @@ export function useStagePlan(
       selectedId,
       snapEnabled,
       toggleSnap,
+      showGrid,
+      toggleShowGrid,
       commit,
       undo,
       redo,

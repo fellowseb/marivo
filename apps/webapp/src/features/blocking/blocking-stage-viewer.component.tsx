@@ -1,10 +1,13 @@
 import { useTranslation } from "react-i18next";
 import BlockingStageCanvas from "./blocking-stage-canvas.component";
 import type { StagePlanState } from "./stage-plan.models";
+import { DEFAULT_STAGE_GRID_MM } from "./stage-state.lib";
 import styles from "./blocking-stage-viewer.module.css";
 
 interface BlockingStageViewerProps {
   state: StagePlanState;
+  /** show the snap-grid overlay on the plan (#312) */
+  showGrid?: boolean;
 }
 
 /**
@@ -21,7 +24,8 @@ export function BlockingStageViewer(props: BlockingStageViewerProps) {
         label={t("stage.label")}
         editable={false}
         snapEnabled={false}
-        gridMm={0}
+        gridMm={DEFAULT_STAGE_GRID_MM}
+        showGrid={props.showGrid}
         selectedId={null}
         onSelect={() => undefined}
         onMove={() => undefined}

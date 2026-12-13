@@ -3,7 +3,6 @@
     "undo": "annuler",
     "redo": "rétablir",
     "search": "rechercher",
-    "navigate": "naviguer",
     "characters": "personnages",
     "annotations": "Annotations",
     "importSelection": "sélection d'import",
@@ -13,7 +12,6 @@
     "panelsLayout": "Mise en page des panneaux"
   },
   "panels": {
-    "navigate": "Navigation",
     "search": "Recherche",
     "characters": "Personnages",
     "annotations": "Annotations",
@@ -87,5 +85,12 @@
     "deleteTitle": "Supprimer l'annotation",
     "deleteConfirm": "Supprimer cette annotation ? Cette action est irréversible.",
     "confirmDelete": "Supprimer"
+  },
+  "navigate": {
+    "outline": "Plan"
+  },
+  "breadcrumb": {
+    "label": "Position dans le script",
+    "empty": "Début du script"
   }
 }

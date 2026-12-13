@@ -121,6 +121,18 @@ export function snapMmToGrid(valueMm: number, gridMm: number): number {
   return Math.max(0, Math.round(valueMm / gridMm) * gridMm);
 }
 
+/**
+ * Snap-grid overlay lines (in mm, as [x1, y1, x2, y2] point arrays) covering a
+ * plan rect, for the 2D view's "Show grid" toggle (#312).
+ */
+export function gridLinePoints(widthMm: number, heightMm: number, gridMm: number): number[][] {
+  if (gridMm <= 0 || widthMm <= 0 || heightMm <= 0) return [];
+  const lines: number[][] = [];
+  for (let x = 0; x <= widthMm; x += gridMm) lines.push([x, 0, x, heightMm]);
+  for (let y = 0; y <= heightMm; y += gridMm) lines.push([0, y, widthMm, y]);
+  return lines;
+}
+
 /** Fit scale (px per mm) so the plan fits a CSS box, preserving aspect ratio. */
 export function fitScalePxPerMm(
   dims: { width: number; height: number },

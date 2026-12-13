@@ -29,6 +29,7 @@ import {
   setActiveConfiguration,
   setOnStage,
   setRotation,
+  gridLinePoints,
   snapMmToGrid,
   undoHistory,
   updateConfiguration,
@@ -103,6 +104,20 @@ describe("stage-state lib (#210)", () => {
     expect(snapMmToGrid(375, 250)).toBe(500);
     expect(snapMmToGrid(-50, 250)).toBe(0);
     expect(snapMmToGrid(123, 0)).toBe(123); // grid disabled: plain rounding
+  });
+
+  it("gridLinePoints covers the plan rect with lines every gridMm (#312)", () => {
+    // 500x500 plan, 250mm grid: 3 vertical + 3 horizontal lines (incl. borders)
+    expect(gridLinePoints(500, 500, 250)).toEqual([
+      [0, 0, 0, 500],
+      [250, 0, 250, 500],
+      [500, 0, 500, 500],
+      [0, 0, 500, 0],
+      [0, 250, 500, 250],
+      [0, 500, 500, 500],
+    ]);
+    expect(gridLinePoints(100, 100, 0)).toEqual([]); // grid disabled
+    expect(gridLinePoints(0, 100, 250)).toEqual([]); // empty plan
   });
 
   it("fitScalePxPerMm preserves aspect ratio and fits the box", () => {
