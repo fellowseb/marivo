@@ -476,4 +476,14 @@ describe("BlockingTimeline playback + time overlay (#312)", () => {
     fireEvent.blur(input);
     expect(onSeek).toHaveBeenCalledWith(0);
   });
+
+  it("places the time input so its right border sits exactly on the playhead", () => {
+    renderTimeline({ playheadMs: 6000 });
+    const input = screen.getByLabelText("Current timestamp in seconds") as HTMLInputElement;
+    // force a re-render after the paint effect has pinned the canvas width to 1000px
+    fireEvent.focus(input);
+    // canvas 1000px, gutter 164, window 0..12000 -> playhead x = 164 + 6000*836/12000 = 582
+    // input is 64px wide -> left = 582 - 64 = 518, so its right border lands on the playhead
+    expect(input.style.left).toBe("518px");
+  });
 });

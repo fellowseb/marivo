@@ -43,11 +43,12 @@
   z-index: 5;
 }
 
-/* current-time input overlay, placed at the left side of the playhead,
-   red border and text like the playhead line */
+/* current-time input overlay, placed at the left side of the playhead with
+   its right border on the playhead line, red border and text like the
+   playhead */
 .timeOverlay {
   position: absolute;
-  top: 16px;
+  top: 12px;
   z-index: 5;
   width: 64px;
   padding: 1px 4px;
