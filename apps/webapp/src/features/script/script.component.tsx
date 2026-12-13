@@ -149,7 +149,15 @@ function Script(props: ScriptProps) {
                 ) : null}
                 <ScriptLine
                   selected={selected}
-                  current={props.currentLineId != null && line.id === props.currentLineId}
+                  // the "current line" highlight (accent outline) is a
+                  // blocking-playback concept: only apply it when onLineSeek
+                  // is wired (Blocking page), not on the Script page where
+                  // currentLineId only drives the breadcrumb overlay
+                  current={
+                    props.onLineSeek != null &&
+                    props.currentLineId != null &&
+                    line.id === props.currentLineId
+                  }
                   readProgress={
                     props.currentLineId != null && line.id === props.currentLineId
                       ? (props.readProgress ?? null)
