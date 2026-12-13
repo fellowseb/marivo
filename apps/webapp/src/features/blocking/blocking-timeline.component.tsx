@@ -655,14 +655,16 @@ export function BlockingTimeline(props: BlockingTimelineProps) {
   };
 
   // overlay positions, computed at render: the playhead's viewport x (canvas x
-  // minus the horizontal scroll) drives the time input placement (#312)
+  // minus the horizontal scroll) drives the time input placement (#312) — the
+  // input sits at the LEFT side of the playhead (8px gap, 64px wide input)
+  const timeOverlayWidthPx = 64;
   const startMs = props.windowStartMs;
   const endMs = Math.max(props.windowEndMs, startMs + 1);
   const pxPerMs = (viewSizeRef.current.width - LABEL_GUTTER_PX) / (endMs - startMs);
   const playheadViewportX = LABEL_GUTTER_PX + (props.playheadMs - startMs) * pxPerMs - scrollLeft;
   const timeOverlayLeft = Math.min(
-    Math.max(LABEL_GUTTER_PX + 4, playheadViewportX + 8),
-    Math.max(LABEL_GUTTER_PX + 4, viewSizeRef.current.width - 76),
+    Math.max(LABEL_GUTTER_PX + 4, playheadViewportX - 8 - timeOverlayWidthPx),
+    Math.max(LABEL_GUTTER_PX + 4, viewSizeRef.current.width - timeOverlayWidthPx - 4),
   );
   const secondsDisplay = formatMsAsSeconds(props.playheadMs);
   const commitTimeEdit = (raw: string) => {
