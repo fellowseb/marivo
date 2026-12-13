@@ -1,13 +1,6 @@
-/* breadcrumb overlay centered above the script column: the overlay spans the
-   wrap but only centers a fit-content pill, it does not take the whole width */
+/* the pill is centered by the sticky wrapper in script.module.css; the
+   overlay box itself is just a pass-through for pointer events */
 .overlay {
-  position: absolute;
-  top: 8px;
-  left: 0;
-  right: 0;
-  z-index: 6;
-  display: flex;
-  justify-content: center;
   pointer-events: none;
 }
 

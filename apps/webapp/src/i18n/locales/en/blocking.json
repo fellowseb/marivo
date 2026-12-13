@@ -176,9 +176,6 @@
     "collapsePanel": "Collapse panel",
     "expandPanel": "Expand panel"
   },
-  "navigate": {
-    "outline": "Outline"
-  },
   "scriptView": {
     "label": "Script"
   },
@@ -240,9 +237,5 @@
     "hintSelect": "Click an element to select it; drag it to move it, drag its nodes to reshape it.",
     "hintCreateEdge": "Click on the plan to add edge nodes; double-click or Enter to finish, ESC to cancel.",
     "hintPlaceSeat": "Click on the plan to place a seat."
-  },
-  "breadcrumb": {
-    "label": "Script position",
-    "empty": "Top of script"
   }
 }

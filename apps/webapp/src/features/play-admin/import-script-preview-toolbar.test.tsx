@@ -29,7 +29,7 @@ describe("ImportScriptPreviewToolbar dock modes (#253)", () => {
       expect(btn.textContent?.trim()).toBe("");
     }
     // floating mode: per-panel toggles are shown, icon-only
-    for (const name of ["search", "navigate", "characters", "import selection"]) {
+    for (const name of ["search", "characters", "import selection"]) {
       const btn = screen.getByRole("button", { name });
       expect(btn.textContent?.trim()).toBe("");
     }

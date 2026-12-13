@@ -19,6 +19,18 @@
   font-optical-sizing: auto;
 }
 
+/* sticky wrapper for the breadcrumb pill: stays visible at the top of the
+   script at scroll=0 and while scrolling (nearest scroll ancestor) */
+.breadcrumbSticky {
+  position: sticky;
+  top: 8px;
+  z-index: 20;
+  display: flex;
+  justify-content: center;
+  pointer-events: none;
+  margin-bottom: 8px;
+}
+
 .skeletonContainer {
   width: 100%;
   display: flex;

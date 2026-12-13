@@ -16,8 +16,6 @@ export function ScriptToolbar() {
   const {
     showSearchPanel,
     setShowSearchPanel,
-    showNavigatePanel,
-    setShowNavigatePanel,
     showCharactersPanel,
     setShowCharactersPanel,
     showAnnotationsPanel,
@@ -71,17 +69,6 @@ export function ScriptToolbar() {
                   iconOnly: true,
                   onAction: () => {
                     setShowSearchPanel((prev) => !prev);
-                  },
-                },
-                {
-                  id: "script-navigate",
-                  label: t("toolbar.navigate"),
-                  icon: "navigate" as const,
-                  disabled: false,
-                  active: showNavigatePanel,
-                  iconOnly: true,
-                  onAction: () => {
-                    setShowNavigatePanel((prev) => !prev);
                   },
                 },
                 {

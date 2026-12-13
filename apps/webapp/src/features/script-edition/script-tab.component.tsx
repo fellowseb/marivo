@@ -21,7 +21,6 @@ import ScriptSearchPanel from "./script-search-panel.component";
 import { useScriptPanels, useScriptTabToolbarContext } from "./script-tab-toolbar.context";
 import { SidePanels } from "../../components/side-panels.component";
 import styles from "./script-tab.module.css";
-import ScriptNavigatePanel from "./script-navigate-panel.component";
 import ScriptCharactersPanel from "./script-characters-panel.component.tsx";
 import {
   findLineContentForDisplay,
@@ -69,12 +68,8 @@ function ScriptTab() {
   const [showChangeCharactersDialog, setShowChangeCharactersDialog] = useState(false);
   const [showPreviousVersionsDialog, setShowPreviousVersionsDialog] = useState(false);
   const [showSharedDraftsDialog, setShowSharedDraftsDialog] = useState(false);
-  const {
-    setShowSearchPanel,
-    setShowNavigatePanel,
-    setShowCharactersPanel,
-    setShowAnnotationsPanel,
-  } = useScriptTabToolbarContext();
+  const { setShowSearchPanel, setShowCharactersPanel, setShowAnnotationsPanel } =
+    useScriptTabToolbarContext();
   const scriptPanels = useScriptPanels();
 
   // --- inline annotations (#310) ---
@@ -160,6 +155,7 @@ function ScriptTab() {
   // "current line" of the script, kept in memory only (no special display):
   // the line closest to the viewport center, refreshed on scroll (#310)
   const currentLineIdRef = useRef<string | null>(null);
+  const [currentLineId, setCurrentLineId] = useState<string | null>(null);
   const lineIndexOf = (lineId: string | null | undefined) => {
     if (!lineId) return -1;
     return (scriptContext?.linesOrder ?? []).indexOf(lineId);
@@ -262,7 +258,10 @@ function ScriptTab() {
         }
       }
       const id = best?.id.replace("script-line-", "") ?? null;
-      if (id !== currentLineIdRef.current) currentLineIdRef.current = id;
+      if (id !== currentLineIdRef.current) {
+        currentLineIdRef.current = id;
+        setCurrentLineId(id);
+      }
     };
     update();
     // capture phase: scroll events don't bubble, but a capturing window
@@ -555,9 +554,6 @@ function ScriptTab() {
   const handleCloseSearchPanel = () => {
     setShowSearchPanel(false);
   };
-  const handleCloseNavigatePanel = () => {
-    setShowNavigatePanel(false);
-  };
   const handleCloseCharactersPanel = () => {
     setShowCharactersPanel(false);
   };
@@ -594,6 +590,7 @@ function ScriptTab() {
         scriptContext={scriptContext}
         scriptEditionContext={scriptEditionContext}
         isEditable={true}
+        currentLineId={currentLineId}
         onLineMenuClicked={handleShowLineMenu}
         onLineEdit={handleEdit}
         onLineDraftInit={handleInitDraft}
@@ -681,15 +678,6 @@ function ScriptTab() {
           {
             id: "search",
             el: <ScriptSearchPanel onClose={handleCloseSearchPanel} />,
-          },
-          {
-            id: "navigate",
-            el: (
-              <ScriptNavigatePanel
-                onClose={handleCloseNavigatePanel}
-                outline={scriptContext?.outline ?? []}
-              />
-            ),
           },
           {
             id: "characters",

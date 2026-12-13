@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { useTranslation } from "react-i18next";
 import classNames from "classnames";
-import { breadcrumbForLine, type BreadcrumbOutlineEntry } from "./blocking-script-breadcrumb.lib";
-import styles from "./blocking-script-breadcrumb.module.css";
+import { breadcrumbForLine, type BreadcrumbOutlineEntry } from "./script-breadcrumb.lib";
+import styles from "./script-breadcrumb.module.css";
 
 interface BlockingScriptBreadcrumbProps {
   outline: BreadcrumbOutlineEntry[];
@@ -34,7 +34,7 @@ function depthClass(headingLevel: number): string {
  * entry in its own level's heading font — to jump to any header.
  */
 export function BlockingScriptBreadcrumb(props: BlockingScriptBreadcrumbProps) {
-  const { t } = useTranslation("blocking");
+  const { t } = useTranslation("script");
   const [open, setOpen] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
 
@@ -63,7 +63,12 @@ export function BlockingScriptBreadcrumb(props: BlockingScriptBreadcrumbProps) {
 
   return (
     <div className={styles.overlay}>
-      <div ref={rootRef} className={styles.pillWrap}>
+      <div
+        ref={rootRef}
+        className={styles.pillWrap}
+        onClick={(e) => e.stopPropagation()}
+        onMouseDown={(e) => e.stopPropagation()}
+      >
         <button
           type="button"
           className={styles.bar}

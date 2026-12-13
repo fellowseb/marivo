@@ -13,7 +13,6 @@ import {
   useScriptTabToolbarContext,
 } from "../script-edition/script-tab-toolbar.context";
 import ScriptSearchPanel from "../script-edition/script-search-panel.component";
-import ScriptNavigatePanel from "../script-edition/script-navigate-panel.component";
 import ScriptCharactersPanel from "../script-edition/script-characters-panel.component";
 import { ImportSelectionPanel } from "./import-selection-panel.component";
 import MenuDropdown from "../../components/menu-dropdown.component";
@@ -94,12 +93,8 @@ function PreviewStepInner(props: {
     // undefined = keep everything (server default)
     props.onReviewDone(keptLineIds.length === allLineIds.length ? undefined : keptLineIds);
   };
-  const {
-    setShowSearchPanel,
-    setShowNavigatePanel,
-    setShowCharactersPanel,
-    setShowImportSelectionPanel,
-  } = useScriptTabToolbarContext();
+  const { setShowSearchPanel, setShowCharactersPanel, setShowImportSelectionPanel } =
+    useScriptTabToolbarContext();
   const scriptPanels = useScriptPanels();
   // the import-selection panel is open by default (unlike the other panels)
   useEffect(() => {
@@ -107,9 +102,6 @@ function PreviewStepInner(props: {
   }, [setShowImportSelectionPanel]);
   const handleCloseSearchPanel = () => {
     setShowSearchPanel(false);
-  };
-  const handleCloseNavigatePanel = () => {
-    setShowNavigatePanel(false);
   };
   const handleCloseCharactersPanel = () => {
     setShowCharactersPanel(false);
@@ -182,15 +174,6 @@ function PreviewStepInner(props: {
           {
             id: "search",
             el: <ScriptSearchPanel onClose={handleCloseSearchPanel} />,
-          },
-          {
-            id: "navigate",
-            el: (
-              <ScriptNavigatePanel
-                onClose={handleCloseNavigatePanel}
-                outline={previewScriptContext?.outline ?? []}
-              />
-            ),
           },
           {
             id: "characters",

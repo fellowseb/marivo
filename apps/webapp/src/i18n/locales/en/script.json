@@ -3,7 +3,6 @@
     "undo": "undo",
     "redo": "redo",
     "search": "search",
-    "navigate": "navigate",
     "characters": "characters",
     "annotations": "Annotations",
     "importSelection": "import selection",
@@ -13,7 +12,6 @@
     "panelsLayout": "Panels layout"
   },
   "panels": {
-    "navigate": "Navigate",
     "search": "Search",
     "characters": "Characters",
     "annotations": "Annotations",
@@ -87,5 +85,12 @@
     "deleteTitle": "Delete annotation",
     "deleteConfirm": "Delete this annotation? This cannot be undone.",
     "confirmDelete": "Delete"
+  },
+  "navigate": {
+    "outline": "Outline"
+  },
+  "breadcrumb": {
+    "label": "Script position",
+    "empty": "Top of script"
   }
 }

@@ -16,13 +16,7 @@ export const scriptPanels = createSidePanels();
 export const useScriptPanels = scriptPanels.useSidePanels;
 
 /** Panels of the Script page (and of the import preview steps) (#253). */
-export const SCRIPT_PANEL_IDS = [
-  "search",
-  "navigate",
-  "characters",
-  "annotations",
-  "importSelection",
-] as const;
+export const SCRIPT_PANEL_IDS = ["search", "characters", "annotations", "importSelection"] as const;
 
 export type ScriptPanelId = (typeof SCRIPT_PANEL_IDS)[number];
 
@@ -31,8 +25,6 @@ export const SCRIPT_PANELS_LAYOUT_STORAGE_KEY = "marivo:script-panels-layout";
 interface ScriptTabToolbarContext {
   showSearchPanel: boolean;
   setShowSearchPanel: Dispatch<SetStateAction<boolean>>;
-  showNavigatePanel: boolean;
-  setShowNavigatePanel: Dispatch<SetStateAction<boolean>>;
   showCharactersPanel: boolean;
   setShowCharactersPanel: Dispatch<SetStateAction<boolean>>;
   showAnnotationsPanel: boolean;
@@ -44,8 +36,6 @@ interface ScriptTabToolbarContext {
 const ScriptTabToolbarContext = createContext<ScriptTabToolbarContext>({
   showSearchPanel: false,
   setShowSearchPanel: () => {},
-  showNavigatePanel: false,
-  setShowNavigatePanel: () => {},
   showCharactersPanel: false,
   setShowCharactersPanel: () => {},
   showAnnotationsPanel: false,
@@ -78,7 +68,6 @@ function ScriptTabToolbarContextInner(props: PropsWithChildren) {
       panels.setPanelVisible(id, resolvePanelVisible(v, panels.isPanelVisible(id))),
   });
   const search = bindPanel("search");
-  const navigate = bindPanel("navigate");
   const characters = bindPanel("characters");
   const annotations = bindPanel("annotations");
   const importSelection = bindPanel("importSelection");
@@ -87,8 +76,6 @@ function ScriptTabToolbarContextInner(props: PropsWithChildren) {
       value={{
         showSearchPanel: search.visible,
         setShowSearchPanel: search.setVisible,
-        showNavigatePanel: navigate.visible,
-        setShowNavigatePanel: navigate.setVisible,
         showCharactersPanel: characters.visible,
         setShowCharactersPanel: characters.setVisible,
         showAnnotationsPanel: annotations.visible,
