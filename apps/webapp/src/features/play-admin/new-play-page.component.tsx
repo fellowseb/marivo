@@ -34,29 +34,30 @@ export function NewPlayPage() {
       <Flex direction="column" grow={1} justify="stretch" align="stretch" gap={10}>
         {t("intro")}
         <div className={styles.cardsRow}>
-          <BigCard to="import" icon="import" title={t("import.title")}>
-            {t("import.subtitle")}
-          </BigCard>
-          <BigCard
-            to="from-collection"
-            icon="browseFiles"
-            title={
+          <div className={styles.cardColumn}>
+            <BigCard to="import" icon="import" title={t("import.cardTitle")} />
+            <div className={styles.cardDetails}>{t("import.subtitle")}</div>
+          </div>
+          <div className={styles.cardColumn}>
+            <BigCard to="from-collection" icon="browseFiles" title={t("collection.cardTitle")} />
+            <div className={styles.cardDetails}>
               <Trans
                 i18nKey="newPlay:collection.title"
                 count={count}
                 components={{ strong: <strong /> }}
               />
-            }
-          >
-            {t("collection.subtitle.line1")}
-            <br />
-            {t("collection.subtitle.line2")}
-            <br />
-            {t("collection.subtitle.line3")}
-          </BigCard>
-          <BigCard to="empty" icon="new" title={t("empty.title")}>
-            {t("empty.subtitle")}
-          </BigCard>
+              <br />
+              {t("collection.subtitle.line1")}
+              <br />
+              {t("collection.subtitle.line2")}
+              <br />
+              {t("collection.subtitle.line3")}
+            </div>
+          </div>
+          <div className={styles.cardColumn}>
+            <BigCard to="empty" icon="new" title={t("empty.cardTitle")} />
+            <div className={styles.cardDetails}>{t("empty.subtitle")}</div>
+          </div>
         </div>
         <OngoingImportsSection />
       </Flex>

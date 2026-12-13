@@ -4,7 +4,8 @@
   "import": {
     "breadcrumb": "Import script",
     "title": "Import script from an external source",
-    "subtitle": "Supported file formats: PDF, TXT."
+    "subtitle": "Supported file formats: PDF, TXT.",
+    "cardTitle": "Import a script"
   },
   "importStep": {
     "title": "Create from an external source ▶  Import script",
@@ -30,12 +31,14 @@
       "line1": "A large selection of the most famous playwrights for FREE !",
       "line2": "Available languages: French and English. (Soon: Spanish, German)",
       "line3": "You'll be able to modify the script once the project created."
-    }
+    },
+    "cardTitle": "Public domain collection"
   },
   "empty": {
     "breadcrumb": "Empty script",
     "title": "Create ▶  Name your play",
-    "subtitle": "Ideal for playwrights !"
+    "subtitle": "Ideal for playwrights !",
+    "cardTitle": "Empty script"
   },
   "ongoingImports": {
     "header": "Ongoing imports ({{n}})",

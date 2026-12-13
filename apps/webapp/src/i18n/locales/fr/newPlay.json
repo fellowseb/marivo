@@ -4,7 +4,8 @@
   "import": {
     "breadcrumb": "Importer un script",
     "title": "Importer un script depuis une source externe",
-    "subtitle": "Formats de fichiers pris en charge : PDF, TXT."
+    "subtitle": "Formats de fichiers pris en charge : PDF, TXT.",
+    "cardTitle": "Importer un script"
   },
   "importStep": {
     "title": "Créer depuis une source externe ▶  Importer le script",
@@ -30,12 +31,14 @@
       "line1": "Une grande sélection des dramaturges les plus célèbres, GRATUITEMENT !",
       "line2": "Langues disponibles : français et anglais. (Bientôt : espagnol, allemand)",
       "line3": "Vous pourrez modifier le script une fois le projet créé."
-    }
+    },
+    "cardTitle": "Collection du domaine public"
   },
   "empty": {
     "breadcrumb": "Script vierge",
     "title": "Créer ▶  Nommez votre pièce",
-    "subtitle": "Idéal pour les dramaturges !"
+    "subtitle": "Idéal pour les dramaturges !",
+    "cardTitle": "Script vierge"
   },
   "ongoingImports": {
     "header": "Imports en cours ({{n}})",

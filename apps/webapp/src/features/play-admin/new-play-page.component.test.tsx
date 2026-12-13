@@ -24,20 +24,21 @@ function renderNewPlay() {
 describe("NewPlayPage (#316)", () => {
   afterEach(() => cleanup());
 
-  it("shows the 3 creation cases as cards in one row, each with its details", () => {
+  it("shows the 3 creation cases as short-labeled cards in one row, details outside the cards", () => {
     renderNewPlay();
-    const importCard = screen.getByRole("link", { name: /Import script from an external source/ });
-    const collectionCard = screen.getByRole("link", { name: /Pick from a collection of/ });
-    const emptyCard = screen.getByRole("link", { name: /Name your play/ });
+    const importCard = screen.getByRole("link", { name: "Import a script" });
+    const collectionCard = screen.getByRole("link", { name: "Public domain collection" });
+    const emptyCard = screen.getByRole("link", { name: "Empty script" });
     // relative links resolve under /plays/new
     expect(importCard.getAttribute("href")).toBe("/plays/new/import");
     expect(collectionCard.getAttribute("href")).toBe("/plays/new/from-collection");
     expect(emptyCard.getAttribute("href")).toBe("/plays/new/empty");
-    // all three in the same row container
-    const row = importCard.parentElement as HTMLElement;
+    // all three cards in the same row container (card > column > row)
+    const row = importCard.parentElement?.parentElement as HTMLElement;
     expect(row.contains(collectionCard)).toBe(true);
     expect(row.contains(emptyCard)).toBe(true);
-    // details inside the cards
+    // details are outside the cards, as plain text below them
+    expect(importCard.textContent).not.toContain("Supported file formats");
     expect(screen.getByText("Supported file formats: PDF, TXT.")).toBeTruthy();
     expect(screen.getByText(/most famous playwrights/i)).toBeTruthy();
     expect(screen.getByText("Ideal for playwrights !")).toBeTruthy();
@@ -45,7 +46,8 @@ describe("NewPlayPage (#316)", () => {
 
   it("renders the ongoing imports section below the cards row", () => {
     renderNewPlay();
-    const row = screen.getByRole("link", { name: /Import script/ }).parentElement as HTMLElement;
+    const row = screen.getByRole("link", { name: "Import a script" }).parentElement
+      ?.parentElement as HTMLElement;
     const ongoing = screen.getByTestId("ongoing-imports");
     // ongoing imports comes after the cards row in document order
     expect(row.compareDocumentPosition(ongoing) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();

@@ -17,15 +17,25 @@
   overflow-x: hidden;
 }
 
-/* the three creation cases side by side, equal width */
+/* the three creation cases side by side, equal width; details sit outside
+   the cards as plain text, like the Recent plays block on the home page */
 .cardsRow {
   display: flex;
   gap: 16px;
   align-items: stretch;
 }
 
-.cardsRow > * {
+.cardColumn {
   flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.cardDetails {
+  padding: 0 4px;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
 }
 
 .content {
