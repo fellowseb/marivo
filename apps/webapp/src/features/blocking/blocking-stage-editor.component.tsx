@@ -22,6 +22,8 @@ export interface BlockingStageEditorProps {
   onLiveChange?: (id: string, patch: { xMm?: number; yMm?: number; rotationDeg?: number }) => void;
   snapEnabled: boolean;
   gridMm: number;
+  /** show the snap-grid overlay on the plan (#312) */
+  showGrid?: boolean;
   /** selected movement cue: other objects dimmed, from/to ghosts drawn (#249) */
   focusMovementCue?: { elementId: string; from: Pose; to: Pose } | null;
   /**
@@ -153,6 +155,7 @@ export function BlockingStageEditor(props: BlockingStageEditorProps) {
         editable
         snapEnabled={props.snapEnabled}
         gridMm={props.gridMm}
+        showGrid={props.showGrid}
         selectedId={props.selectedId}
         onSelect={props.onSelect}
         itemsMovable={props.itemsMovable ?? true}

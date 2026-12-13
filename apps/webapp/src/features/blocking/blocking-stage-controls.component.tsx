@@ -7,6 +7,9 @@ import styles from "./blocking-stage-controls.module.css";
 export interface BlockingStageControlsProps {
   snapEnabled: boolean;
   onToggleSnap: () => void;
+  /** show the snap-grid overlay on the 2D view */
+  showGrid: boolean;
+  onToggleShowGrid: () => void;
   /** opens the floorplan library; menu item hidden when not provided (read-only) */
   onChangeFloorplan?: () => void;
   /** opens the floorplan editor; menu item hidden when not provided (read-only) */
@@ -44,6 +47,18 @@ export function BlockingStageControls(props: BlockingStageControlsProps) {
     <div className={styles.root} ref={rootRef}>
       {open ? (
         <div className={styles.menu} role="menu" aria-label={t("controls.stageMenu")}>
+          <button
+            type="button"
+            role="menuitemcheckbox"
+            aria-checked={props.showGrid}
+            className={styles.menuItem}
+            onClick={() => props.onToggleShowGrid()}
+          >
+            <span className={styles.check}>
+              {props.showGrid ? <Icon value="accept" size="small" mode="primary" /> : null}
+            </span>
+            {t("controls.showGrid")}
+          </button>
           <button
             type="button"
             role="menuitemcheckbox"

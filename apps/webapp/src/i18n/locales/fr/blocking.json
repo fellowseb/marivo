@@ -15,7 +15,8 @@
     "speed": "Vitesse",
     "stageMenu": "Contrôles de la scène",
     "changeFloorplan": "Changer de plan",
-    "editFloorplan": "Éditer le plan"
+    "editFloorplan": "Éditer le plan",
+    "showGrid": "Afficher la grille"
   },
   "tracks": {
     "lineAudio": "Audio des répliques",

@@ -55,6 +55,7 @@ export const STAGE_COLORS = {
   floorFill: "#f7f3ea", // audience area
   stageFloorFill: "#f4e7d9", // stage playing area, between the walls
   floorStroke: "#9ca3af",
+  grid: "#9ca3af", // snap-grid overlay lines on the 2D view (#312)
   wallFill: "#000000",
   wallStroke: "#000000",
   backgroundStroke: "#6b7280",

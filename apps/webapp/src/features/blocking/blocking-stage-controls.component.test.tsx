@@ -9,6 +9,8 @@ describe("BlockingStageControls (#312)", () => {
     const props = {
       snapEnabled: true,
       onToggleSnap: vi.fn(),
+      showGrid: true,
+      onToggleShowGrid: vi.fn(),
       onChangeFloorplan: vi.fn(),
       onEditFloorplan: vi.fn(),
       ...overrides,
@@ -28,9 +30,20 @@ describe("BlockingStageControls (#312)", () => {
     // shadow/tint state class only while the menu is open
     expect(cog.className).toContain("cogOpen");
     expect(screen.getByRole("menu")).toBeTruthy();
+    expect(screen.getByRole("menuitemcheckbox", { name: "Show grid" })).toBeTruthy();
     expect(screen.getByRole("menuitemcheckbox", { name: /Snap to grid/ })).toBeTruthy();
     expect(screen.getByRole("menuitem", { name: "Change floorplan" })).toBeTruthy();
     expect(screen.getByRole("menuitem", { name: "Edit floorplan" })).toBeTruthy();
+  });
+
+  it("the Show grid item reflects and toggles the grid visibility", () => {
+    const props = renderControls({ showGrid: true });
+    fireEvent.click(screen.getByRole("button", { name: "Stage controls" }));
+    const showGrid = screen.getByRole("menuitemcheckbox", { name: "Show grid" });
+    expect(showGrid.getAttribute("aria-checked")).toBe("true");
+    fireEvent.click(showGrid);
+    expect(props.onToggleShowGrid).toHaveBeenCalledTimes(1);
+    expect(screen.getByRole("menu")).toBeTruthy();
   });
 
   it("the snap item reflects and toggles the snap state without closing the menu", () => {

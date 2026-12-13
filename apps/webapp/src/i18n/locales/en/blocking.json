@@ -15,7 +15,8 @@
     "speed": "Speed",
     "stageMenu": "Stage controls",
     "changeFloorplan": "Change floorplan",
-    "editFloorplan": "Edit floorplan"
+    "editFloorplan": "Edit floorplan",
+    "showGrid": "Show grid"
   },
   "tracks": {
     "lineAudio": "Line audio",
