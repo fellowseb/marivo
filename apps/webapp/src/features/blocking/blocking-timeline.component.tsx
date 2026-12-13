@@ -696,7 +696,6 @@ export function BlockingTimeline(props: BlockingTimelineProps) {
         <div className={styles.playbackOverlay}>
           <Button
             icon="play"
-            size="small"
             ariaLabel={props.playing ? t("controls.pause") : t("controls.play")}
             title={props.playing ? t("controls.pause") : t("controls.play")}
             active={props.playing}
@@ -705,7 +704,6 @@ export function BlockingTimeline(props: BlockingTimelineProps) {
           />
           <Button
             icon="stop"
-            size="small"
             ariaLabel={t("controls.stop")}
             title={t("controls.stop")}
             disabled={props.playbackDisabled}
@@ -713,7 +711,6 @@ export function BlockingTimeline(props: BlockingTimelineProps) {
           />
           <Button
             icon="skipBack"
-            size="small"
             ariaLabel={t("controls.previousLine")}
             title={t("controls.previousLine")}
             disabled={props.playbackDisabled}
@@ -721,7 +718,6 @@ export function BlockingTimeline(props: BlockingTimelineProps) {
           />
           <Button
             icon="skipForward"
-            size="small"
             ariaLabel={t("controls.nextLine")}
             title={t("controls.nextLine")}
             disabled={props.playbackDisabled}

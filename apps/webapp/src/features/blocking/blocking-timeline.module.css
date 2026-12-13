@@ -30,21 +30,16 @@
   display: none;
 }
 
-/* playback controls overlay at the top of the label gutter — the
-   buttons are shrunk to stay within the 20px ruler strip */
+/* playback controls overlay at the top-left of the timeline, over the
+   label gutter */
 .playbackOverlay {
   position: absolute;
-  top: 1px;
+  top: 2px;
   left: 2px;
   display: flex;
   flex-direction: row;
   gap: 2px;
   z-index: 5;
-}
-
-.playbackOverlay button {
-  height: 18px;
-  padding: 0 1px;
 }
 
 /* current-time input overlay, placed right of the playhead */
