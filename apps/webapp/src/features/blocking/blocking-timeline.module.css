@@ -4,6 +4,7 @@
   flex-direction: column;
   min-height: 0;
   flex: 1;
+  margin-top: 4px;
 }
 
 /* internal scrollbars live here only — the page itself never scrolls.
