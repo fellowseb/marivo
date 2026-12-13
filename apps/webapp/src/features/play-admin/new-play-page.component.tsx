@@ -37,7 +37,7 @@ export function NewPlayPage() {
           <div className={styles.cardColumn}>
             <BigCard
               to="import"
-              icon="import"
+              icon="downloadCloud"
               title={t("import.cardTitle")}
               className={styles.newPlayCard}
             />
