@@ -14,6 +14,23 @@
   min-height: 0;
   overflow: auto;
   padding: 0;
+  /* the top and bottom few pixels fade progressively into the background
+     (gradient mask); the top band is the canvas margin, so the ruler labels
+     and the overlay controls stay crisp */
+  -webkit-mask-image: linear-gradient(
+    to bottom,
+    transparent 0,
+    black 5px,
+    black calc(100% - 5px),
+    transparent 100%
+  );
+  mask-image: linear-gradient(
+    to bottom,
+    transparent 0,
+    black 5px,
+    black calc(100% - 5px),
+    transparent 100%
+  );
 }
 
 /* 15px top margin: leaves room above the ruler so the playback overlay
