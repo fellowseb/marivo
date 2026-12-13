@@ -4,6 +4,7 @@ import { NavLink } from "react-router";
 import Icon from "../../components/icon.component";
 import { useTRPC } from "../../trpc";
 import { PLAY_ROUTE_BASE, PLAY_URI_PARAM } from "../play-admin/play-page.component";
+import logoFullUrl from "../../assets/marivo-app-logo-full-transparent.webp";
 import styles from "./home-page.module.css";
 
 const RECENT_PLAYS_COUNT = 3;
@@ -22,12 +23,7 @@ function HomePage() {
     .slice(0, RECENT_PLAYS_COUNT);
   return (
     <div className={styles.container}>
-      <img
-        src="/src/assets/marivo-app-logo-full-transparent.webp"
-        width={400}
-        className={styles.logo}
-        alt="Marivo"
-      />
+      <img src={logoFullUrl} width={400} className={styles.logo} alt="Marivo" />
       <div className={styles.columns}>
         <div className={styles.column}>
           <NavLink to="/plays/new" className={styles.card}>
