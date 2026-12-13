@@ -1076,47 +1076,6 @@ function BlockingTab() {
         .join(" ")}
     >
       <div className={styles.main}>
-        <div className={styles.timelineSection}>
-          {stage.loading ? (
-            <div className={styles.timelineSkeleton} role="status" aria-label={t("common:loading")}>
-              {[0, 1, 2, 3].map((i) => (
-                <div key={i} className={styles.skeletonRow}>
-                  <Skeleton variant="block" className={styles.skeletonLabel} />
-                  <Skeleton variant="block" className={styles.skeletonTrack} />
-                </div>
-              ))}
-            </div>
-          ) : (
-            <BlockingTimeline
-              tracks={tracks}
-              playheadMs={playheadMs}
-              selectedCueId={selectedCueId}
-              onSelectCue={handleSelectCue}
-              onCueResize={handleCueResize}
-              onSeek={handleSeek}
-              onScrub={handleScrub}
-              onAddMovementCue={handleAddMovementCueRange}
-              onDragPreview={(cueId, range) =>
-                setDragPreview(
-                  range ? { cueId, startMs: range.startMs, durationMs: range.durationMs } : null,
-                )
-              }
-              snapBypassModifier={modifiers.snapBypass}
-              pinModifier={modifiers.pinFollowers}
-              gridMs={gridMs}
-              windowStartMs={viewWindow.startMs}
-              windowEndMs={viewWindow.endMs}
-              scrollRef={tracksScrollRef}
-              playing={playing}
-              onPlayPause={handlePlayPause}
-              onStop={handleStop}
-              onPreviousLine={handlePreviousLine}
-              onNextLine={handleNextLine}
-              onOpenPlaybackSettings={() => setPlaybackSettingsOpen(true)}
-              playbackDisabled={focusMovementCue !== null}
-            />
-          )}
-        </div>
         <div className={styles.stageSection}>
           <div className={styles.stageRow}>
             <div className={styles.scriptColumnWrap}>
@@ -1177,6 +1136,47 @@ function BlockingTab() {
             </div>
           </div>
         </div>
+      </div>
+      <div className={styles.timelineSection}>
+        {stage.loading ? (
+          <div className={styles.timelineSkeleton} role="status" aria-label={t("common:loading")}>
+            {[0, 1, 2, 3].map((i) => (
+              <div key={i} className={styles.skeletonRow}>
+                <Skeleton variant="block" className={styles.skeletonLabel} />
+                <Skeleton variant="block" className={styles.skeletonTrack} />
+              </div>
+            ))}
+          </div>
+        ) : (
+          <BlockingTimeline
+            tracks={tracks}
+            playheadMs={playheadMs}
+            selectedCueId={selectedCueId}
+            onSelectCue={handleSelectCue}
+            onCueResize={handleCueResize}
+            onSeek={handleSeek}
+            onScrub={handleScrub}
+            onAddMovementCue={handleAddMovementCueRange}
+            onDragPreview={(cueId, range) =>
+              setDragPreview(
+                range ? { cueId, startMs: range.startMs, durationMs: range.durationMs } : null,
+              )
+            }
+            snapBypassModifier={modifiers.snapBypass}
+            pinModifier={modifiers.pinFollowers}
+            gridMs={gridMs}
+            windowStartMs={viewWindow.startMs}
+            windowEndMs={viewWindow.endMs}
+            scrollRef={tracksScrollRef}
+            playing={playing}
+            onPlayPause={handlePlayPause}
+            onStop={handleStop}
+            onPreviousLine={handlePreviousLine}
+            onNextLine={handleNextLine}
+            onOpenPlaybackSettings={() => setPlaybackSettingsOpen(true)}
+            playbackDisabled={focusMovementCue !== null}
+          />
+        )}
       </div>
       <SidePanels
         panels={panels}
