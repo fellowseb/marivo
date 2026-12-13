@@ -516,7 +516,7 @@ export function ScriptLineToBe(props: PropsWithChildren<ScriptLineToBeProps>) {
       ref={elemRef}
     >
       <span className={styles.plus} aria-hidden>
-        +
+        <Icon value="add" size="large" mode="secondary" customClassNames={[styles.plusIcon]} />
       </span>
       <span className={styles.instructions}>
         {t("placeholder.prefix")}{" "}

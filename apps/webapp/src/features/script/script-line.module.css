@@ -304,9 +304,13 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  color: var(--color-info);
-  font-size: 1.2rem;
   pointer-events: none;
+}
+
+/* darker blue than the dashed border: descendant selector wins over the
+   icon's mode class */
+.plus .plusIcon {
+  background-color: var(--color-info);
 }
 
 .lineToBeContainer:hover .plus,
