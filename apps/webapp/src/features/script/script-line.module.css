@@ -305,19 +305,12 @@
   align-items: center;
   justify-content: center;
   pointer-events: none;
-  /* darker outline around the cross, same color as the breadcrumb pill's
-     border/shadow: the mask lives on the child icon, so these drop-shadows
-     trace the masked (plus) shape */
-  filter: drop-shadow(1px 0 0 var(--color-bg)) drop-shadow(-1px 0 0 var(--color-bg))
-    drop-shadow(0 1px 0 var(--color-bg)) drop-shadow(0 -1px 0 var(--color-bg))
-    drop-shadow(1px 1px 0 var(--color-bg)) drop-shadow(-1px 1px 0 var(--color-bg))
-    drop-shadow(1px -1px 0 var(--color-bg)) drop-shadow(-1px -1px 0 var(--color-bg));
 }
 
-/* same light cyan as the active placeholder background: descendant selector
-   wins over the icon's mode class */
+/* same color as the breadcrumb pill's border: descendant selector wins over
+   the icon's mode class */
 .plus .plusIcon {
-  background-color: lightcyan;
+  background-color: var(--color-bg);
 }
 
 .lineToBeContainer:hover .plus,
