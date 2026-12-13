@@ -37,14 +37,17 @@
   max-width: 250px;
 }
 
-/* details shown as a tooltip below the card, on hover only; as wide as the
-   card so it never overflows the container and makes it scrollable */
+/* details shown as a tooltip below the card, on hover only; wider than the
+   card and centered under it (horizontal overflow is clipped, not scrolled,
+   since the flow-step container uses overflow-x: clip) */
 .cardTooltip {
   position: absolute;
-  top: calc(100% + 6px);
-  left: 0;
+  top: calc(100% + 8px);
+  left: 50%;
+  transform: translateX(-50%);
   z-index: 10;
-  width: 100%;
+  width: max-content;
+  max-width: 340px;
   padding: 8px 10px;
   background-color: var(--color-white);
   color: var(--color-text);
@@ -57,6 +60,30 @@
   visibility: hidden;
   pointer-events: none;
   transition: opacity 0.15s ease-in-out;
+}
+
+/* arrow on the top edge pointing up to the card: a border-colored triangle
+   with a white one 1px lower so it merges with the bubble */
+.cardTooltip::before {
+  content: "";
+  position: absolute;
+  top: -7px;
+  left: 50%;
+  transform: translateX(-50%);
+  border-left: 7px solid transparent;
+  border-right: 7px solid transparent;
+  border-bottom: 7px solid var(--color-bg);
+}
+
+.cardTooltip::after {
+  content: "";
+  position: absolute;
+  top: -6px;
+  left: 50%;
+  transform: translateX(-50%);
+  border-left: 6px solid transparent;
+  border-right: 6px solid transparent;
+  border-bottom: 6px solid var(--color-white);
 }
 
 .cardColumn:hover .cardTooltip {
