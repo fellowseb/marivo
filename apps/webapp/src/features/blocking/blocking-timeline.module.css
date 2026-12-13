@@ -43,6 +43,13 @@
   z-index: 5;
 }
 
+/* the small settings cog sits apart from the transport buttons and is
+   vertically centered against them */
+.settingsButton {
+  margin-left: 14px;
+  align-self: center;
+}
+
 /* current-time input overlay, placed at the left side of the playhead with
    its right border on the playhead line, red border and text like the
    playhead */
