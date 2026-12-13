@@ -1,0 +1,7 @@
+{
+  "newPlayCard": "New Play",
+  "myPlaysCard": "My Plays",
+  "recentPlays": "Recent plays",
+  "noRecentPlays": "No plays yet — create your first one!",
+  "lastModifiedOn": "Last modified on {{date}}"
+}
