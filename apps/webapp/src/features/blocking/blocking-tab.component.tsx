@@ -221,7 +221,9 @@ function BlockingTab() {
               line.type === "chartext" && content && content.lineType === "chartext"
                 ? content.characters
                 : undefined,
-            deleted: content.deleted,
+            // content can be null for orphan lines — keep them as empty,
+            // non-deleted lines instead of crashing (#275)
+            deleted: content?.deleted ?? false,
           };
         })
         .filter((line) => !line.deleted),
