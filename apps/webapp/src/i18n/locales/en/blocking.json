@@ -156,7 +156,6 @@
     "redo": "Redo",
     "stageDirections": "Stage items",
     "cues": "Cues",
-    "navigate": "Navigate",
     "dockLeft": "Dock panels left",
     "dockRight": "Dock panels right",
     "dockFloat": "Float panels",
@@ -174,7 +173,6 @@
     "orientation": "Orientation",
     "orientationValue": "{{deg}}°",
     "closePanel": "Close panel",
-    "navigate": "Navigate",
     "collapsePanel": "Collapse panel",
     "expandPanel": "Expand panel"
   },

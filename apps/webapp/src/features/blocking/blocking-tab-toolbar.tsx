@@ -18,8 +18,6 @@ export function BlockingToolbar() {
     setShowStageDirectionsPanel,
     showCuesPanel,
     setShowCuesPanel,
-    showNavigatePanel,
-    setShowNavigatePanel,
     dockMode,
     setDockMode,
   } = useBlockingTabToolbar();
@@ -56,15 +54,6 @@ export function BlockingToolbar() {
           // per-panel show/hide only makes sense in floating mode, icon-only
           ...(floating
             ? ([
-                {
-                  id: "blocking-navigate",
-                  label: t("toolbar.navigate"),
-                  icon: "navigate" as const,
-                  disabled: false,
-                  active: showNavigatePanel,
-                  iconOnly: true,
-                  onAction: () => setShowNavigatePanel((prev) => !prev),
-                },
                 {
                   id: "blocking-stage-directions",
                   label: t("toolbar.stageDirections"),

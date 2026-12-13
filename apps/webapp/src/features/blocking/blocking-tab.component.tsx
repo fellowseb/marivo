@@ -31,7 +31,6 @@ import {
 } from "../../components/status-bar.context";
 import { deriveBlockingMode, itemsMovableIn, selectionAllowedIn } from "./blocking-mode.lib";
 import Script from "../script/script.component";
-import BlockingNavigatePanel from "./blocking-navigate-panel.component";
 import { SidePanels } from "../../components/side-panels.component";
 import { useBlockingPanels, useBlockingTabToolbar } from "./blocking-tab-toolbar.context";
 import {
@@ -1021,13 +1020,8 @@ function BlockingTab() {
   }, [movementTracks, playheadMs, stage.state?.elements]);
 
   // global undo/redo for the stage plan, exposed to the page toolbar
-  const {
-    setUndoRedo,
-    setShowStageDirectionsPanel,
-    setShowCuesPanel,
-    setShowNavigatePanel,
-    dockMode,
-  } = useBlockingTabToolbar();
+  const { setUndoRedo, setShowStageDirectionsPanel, setShowCuesPanel, dockMode } =
+    useBlockingTabToolbar();
   const panels = useBlockingPanels();
   useEffect(() => {
     setUndoRedo({
@@ -1205,16 +1199,6 @@ function BlockingTab() {
         dockClassName={styles.panels}
         overlayClassName={styles.panelsFloating}
         slots={[
-          {
-            id: "navigate",
-            el: (
-              <BlockingNavigatePanel
-                outline={outline}
-                onSelect={handleSeekLine}
-                onClose={() => setShowNavigatePanel(false)}
-              />
-            ),
-          },
           ...(stage.state
             ? [
                 {

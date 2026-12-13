@@ -156,7 +156,6 @@
     "redo": "Rétablir",
     "stageDirections": "Éléments de scène",
     "cues": "Cues",
-    "navigate": "Naviguer",
     "dockLeft": "Ancrer les panneaux à gauche",
     "dockRight": "Ancrer les panneaux à droite",
     "dockFloat": "Panneaux flottants",
@@ -174,7 +173,6 @@
     "orientation": "Orientation",
     "orientationValue": "{{deg}}°",
     "closePanel": "Fermer le panneau",
-    "navigate": "Naviguer",
     "collapsePanel": "Réduire le panneau",
     "expandPanel": "Déplier le panneau"
   },

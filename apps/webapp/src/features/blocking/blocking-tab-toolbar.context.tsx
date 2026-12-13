@@ -34,8 +34,6 @@ interface BlockingTabToolbarContextValue {
   setShowStageDirectionsPanel: Dispatch<SetStateAction<boolean>>;
   showCuesPanel: boolean;
   setShowCuesPanel: Dispatch<SetStateAction<boolean>>;
-  showNavigatePanel: boolean;
-  setShowNavigatePanel: Dispatch<SetStateAction<boolean>>;
   /** dock mode of the side panels: left/right of the workspace, or floating over it (#253) */
   dockMode: PanelsDockMode;
   setDockMode: (mode: PanelsDockMode) => void;
@@ -61,8 +59,6 @@ const BlockingTabToolbarContext = createContext<BlockingTabToolbarContextValue>(
   setShowStageDirectionsPanel: () => {},
   showCuesPanel: true,
   setShowCuesPanel: () => {},
-  showNavigatePanel: true,
-  setShowNavigatePanel: () => {},
   dockMode: "right",
   setDockMode: () => {},
   isPanelCollapsed: () => false,
@@ -93,7 +89,6 @@ function BlockingTabToolbarContextInner(props: PropsWithChildren) {
   });
   const stageDirections = bindPanel("stageDirections");
   const cues = bindPanel("cues");
-  const navigate = bindPanel("navigate");
 
   return (
     <BlockingTabToolbarContext.Provider
@@ -104,8 +99,6 @@ function BlockingTabToolbarContextInner(props: PropsWithChildren) {
         setShowStageDirectionsPanel: stageDirections.setVisible,
         showCuesPanel: cues.visible,
         setShowCuesPanel: cues.setVisible,
-        showNavigatePanel: navigate.visible,
-        setShowNavigatePanel: navigate.setVisible,
         dockMode: panels.dockMode,
         setDockMode: panels.setDockMode,
         isPanelCollapsed: panels.isPanelCollapsed,
