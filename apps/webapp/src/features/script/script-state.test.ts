@@ -394,3 +394,33 @@ describe("getLineContentForDisplayWithInfo", () => {
     expect(typeof displayContent.text).toBe("string");
   });
 });
+
+describe("reducer INSERT_CUE_LINE", () => {
+  it("registers the new character name when newCharacterName is provided", () => {
+    const state = makeState();
+    const next = reducer(state, {
+      type: "INSERT_CUE_LINE",
+      id: "line-2",
+      lastModifiedDate: new Date("2026-01-01T12:00:00Z"),
+      pos: 1,
+      characterId: "char-1",
+      newCharacterName: "New character 1",
+    });
+    expect(next.characters["char-1"]).toBe("New character 1");
+    expect(next.linesOrder).toEqual(["line-1", "line-2"]);
+    const content = next.lineContents.get("line-2");
+    expect(content && "characters" in content ? content.characters : []).toEqual(["char-1"]);
+  });
+
+  it("leaves characters untouched for an existing character", () => {
+    const state = { ...makeState(), characters: { "char-1": "DORANTE" } };
+    const next = reducer(state, {
+      type: "INSERT_CUE_LINE",
+      id: "line-2",
+      lastModifiedDate: new Date("2026-01-01T12:00:00Z"),
+      pos: 0,
+      characterId: "char-1",
+    });
+    expect(next.characters).toEqual({ "char-1": "DORANTE" });
+  });
+});

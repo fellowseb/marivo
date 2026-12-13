@@ -51,6 +51,8 @@ export type ScriptAction =
       lastModifiedDate: Date;
       pos: number;
       characterId?: string;
+      /** set when the cue line references a newly created character */
+      newCharacterName?: string;
     }
   | {
       type: "INSERT_FREETEXT_LINE";
@@ -349,6 +351,9 @@ export function reducer(state: ScriptState, action: ScriptAction): ScriptState {
         lineContents,
         lineToContents,
         linesOrder,
+        ...(action.characterId !== undefined && action.newCharacterName !== undefined
+          ? { characters: { ...state.characters, [action.characterId]: action.newCharacterName } }
+          : {}),
       };
     }
     case "INSERT_FREETEXT_LINE": {

@@ -127,3 +127,36 @@ describe("Script current-line / seek props (blocking page)", () => {
     ).toHaveLength(0);
   });
 });
+
+describe("Script placeholder gap (#314)", () => {
+  afterEach(() => cleanup());
+
+  it("editable mode renders a placeholder between lines and at the end (3 for 2 lines)", () => {
+    const { container } = render(<Script scriptContext={mockContext()} isEditable={true} />);
+    expect(container.querySelectorAll('[class*="lineToBeContainer"]')).toHaveLength(3);
+    expect(container.querySelectorAll('[class*="lineToBeSpacer"]')).toHaveLength(0);
+  });
+
+  it("non-editable views (Blocking page) keep the placeholder gap as spacers", () => {
+    const { container } = render(<Script scriptContext={mockContext()} isEditable={false} />);
+    expect(container.querySelectorAll('[class*="lineToBeContainer"]')).toHaveLength(0);
+    // same positions as in edit mode: before each of the 2 lines + at the end
+    expect(container.querySelectorAll('[class*="lineToBeSpacer"]')).toHaveLength(3);
+  });
+});
+
+describe("Script adjacent placeholders while editing (#314)", () => {
+  afterEach(() => cleanup());
+
+  it("focusing a line puts the adjacent placeholders in the hover state", () => {
+    const { container } = render(<Script scriptContext={mockContext()} isEditable={true} />);
+    const placeholders = () =>
+      Array.from(container.querySelectorAll('[class*="lineToBeContainer"]')) as HTMLElement[];
+    expect(placeholders().every((p) => !p.className.includes("adjacentEditing"))).toBe(true);
+    // focus line l1 -> placeholders at pos 0 (before l1) and pos 1 (before l2) react
+    const text = container.querySelector("#script-line-l1 [class*='repliqueText']") as HTMLElement;
+    fireEvent.focus(text);
+    const states = placeholders().map((p) => p.className.includes("adjacentEditing"));
+    expect(states).toEqual([true, true, false]);
+  });
+});

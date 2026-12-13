@@ -92,5 +92,13 @@
   "breadcrumb": {
     "label": "Position dans le script",
     "empty": "Début du script"
+  },
+  "placeholder": {
+    "prefix": "Tapez pour insérer un nouveau",
+    "heading": "titre",
+    "cueLine": "réplique",
+    "freeText": "texte libre",
+    "or": "ou",
+    "newCharacter": "Nouveau personnage {{n}}"
   }
 }

@@ -280,25 +280,81 @@
 .lineToBeContainer {
   height: 3ch;
   width: 100%;
+  box-sizing: border-box;
   display: flex;
   justify-content: center;
   flex-direction: column;
   position: relative;
 }
 
-.lineToBeContainer:focus-visible {
-  background-color: lightcyan;
+/* hover (and adjacent-line-editing): a dashed light-blue rectangle with a
+   centered "+" — the touchscreen-friendly affordance; pointer cursor */
+.lineToBeContainer:hover,
+.lineToBeContainer.adjacentEditing {
+  border: 1px dashed lightcyan;
+  cursor: pointer;
+}
+
+.plus {
+  visibility: hidden;
+  /* absolutely centered in the container, so the (hidden) instructions span
+     does not offset it */
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+}
+
+/* same color as the breadcrumb pill's border: descendant selector wins over
+   the icon's mode class */
+.plus .plusIcon {
+  background-color: var(--color-bg);
+}
+
+.lineToBeContainer:hover .plus,
+.lineToBeContainer.adjacentEditing .plus {
   visibility: visible;
+}
+
+/* active (click or TAB focus): the full instruction panel, light-blue fill,
+   no border (also kills the global :focus-visible outline) */
+.lineToBeContainer:focus {
+  background-color: lightcyan;
+  border: none;
+  outline: none;
+  visibility: visible;
+  box-shadow: var(--shadow-sm);
 }
 
 .lineToBeContainer .instructions {
   visibility: hidden;
   text-align: center;
   color: var(--color-black);
+  /* the instruction text always fits on a single line */
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
-.lineToBeContainer:focus-visible .instructions {
+.lineToBeContainer:focus .instructions {
   visibility: visible;
+}
+
+.lineToBeContainer:focus .plus {
+  visibility: hidden;
+}
+
+/* clickable heading / cue line / free text actions inside the instructions */
+.inlineAction {
+  background: none;
+  border: none;
+  padding: 0;
+  font: inherit;
+  color: inherit;
+  text-decoration: underline;
+  cursor: pointer;
 }
 
 .headingsMenu {
@@ -306,6 +362,7 @@
   position: absolute;
   top: 3ch;
   background-color: lightcyan;
+  box-shadow: var(--shadow-sm);
   width: 100%;
   z-index: 1;
   display: flex;
@@ -317,11 +374,24 @@
   display: none;
 }
 
-.headingsMenu div {
+/* clickable row inside a menu */
+.menuItem {
   margin: 0;
   display: flex;
   align-items: center;
   gap: 4px;
+  width: 100%;
+  padding: 0;
+  background: none;
+  border: none;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.menuItem:hover {
+  background-color: var(--color-white);
 }
 
 .annotationsIndicator {

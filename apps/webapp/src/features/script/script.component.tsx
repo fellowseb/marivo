@@ -38,6 +38,9 @@ interface ScriptProps {
 function Script(props: ScriptProps) {
   const { scriptContext, scriptEditionContext } = props;
   const [selectedLines, setSelectedLines] = useState(new Set<string>());
+  // id of the line currently in edit mode, so the adjacent placeholders can
+  // show their hover state (#314)
+  const [editingLineId, setEditingLineId] = useState<string | null>(null);
   const reportSelection = (ids: Set<string>) => {
     props.onSelectedLinesChange?.(ids);
   };
@@ -145,9 +148,19 @@ function Script(props: ScriptProps) {
                     insertHeading={scriptEditionContext?.insertHeading}
                     characters={scriptContext.characters}
                     pos={i}
+                    adjacentEditing={
+                      editingLineId != null &&
+                      (editingLineId === scriptContext.linesOrder[i - 1] ||
+                        editingLineId === lineId)
+                    }
                   />
-                ) : null}
+                ) : (
+                  // keep the placeholder's 3ch gap between lines on
+                  // non-editable views (Blocking page, import preview)
+                  <div className={styles.lineToBeSpacer} aria-hidden />
+                )}
                 <ScriptLine
+                  onEditingChange={(editing) => setEditingLineId(editing ? line.id : null)}
                   selected={selected}
                   // the "current line" highlight (accent outline) is a
                   // blocking-playback concept: only apply it when onLineSeek
@@ -192,8 +205,13 @@ function Script(props: ScriptProps) {
               insertHeading={scriptEditionContext?.insertHeading}
               characters={scriptContext.characters}
               pos={scriptContext.linesOrder.length}
+              adjacentEditing={
+                editingLineId === scriptContext.linesOrder[scriptContext.linesOrder.length - 1]
+              }
             />
-          ) : null}
+          ) : (
+            <div className={styles.lineToBeSpacer} aria-hidden />
+          )}
         </>
       ) : (
         <div className={styles.skeletonContainer}>
