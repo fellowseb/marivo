@@ -98,6 +98,7 @@
     "heading": "heading",
     "cueLine": "cue line",
     "freeText": "free text",
-    "or": "or"
+    "or": "or",
+    "newCharacter": "New character {{n}}"
   }
 }

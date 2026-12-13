@@ -9,9 +9,11 @@ import {
   type KeyboardEventHandler,
   type MouseEventHandler,
   type PropsWithChildren,
+  type ReactNode,
 } from "react";
 import classNames from "classnames";
 import { useTranslation } from "react-i18next";
+import { v4 as uuidV4 } from "uuid";
 import Icon from "../../components/icon.component";
 import {
   annotateRangesToHtml,
@@ -454,13 +456,24 @@ export function ScriptLineToBe(props: PropsWithChildren<ScriptLineToBeProps>) {
   const { t } = useTranslation("script");
   const elemRef = useRef<HTMLDivElement>(null);
   const sortedChars = Object.entries(props.characters).sort(sortByCharacterName);
+  const newCharacterName = t("placeholder.newCharacter", { n: sortedChars.length + 1 });
+  const insertNewCharacter = () => {
+    props.insertCueLine?.(props.pos, uuidV4(), newCharacterName);
+  };
   const handleKeyUp: KeyboardEventHandler = ({ key }) => {
     if (key.length == 1 && /[0-9]/.test(key)) {
       const digit = parseInt(key, 10);
       if (Number.isInteger(digit) && showHeadingMenu) {
         props.insertHeading?.(props.pos, digit);
       } else if (Number.isInteger(digit) && showCharactersMenu) {
-        props.insertCueLine?.(props.pos, sortedChars[digit - 1][0]);
+        if (digit === 0) {
+          insertNewCharacter();
+        } else {
+          const entry = sortedChars[digit - 1];
+          if (entry) {
+            props.insertCueLine?.(props.pos, entry[0]);
+          }
+        }
       }
     } else if (key === "#") {
       setShowHeadingMenu((prev) => !prev);
@@ -504,6 +517,23 @@ export function ScriptLineToBe(props: PropsWithChildren<ScriptLineToBeProps>) {
       {label}
     </button>
   );
+  // clickable row inside a menu; mousedown is prevented so the placeholder
+  // keeps focus (its blur handler would close the menus)
+  const menuItem = (key: string, kbd: string, label: ReactNode, onClick: () => void) => (
+    <button
+      key={key}
+      type="button"
+      className={styles.menuItem}
+      onMouseDown={(e) => e.preventDefault()}
+      onClick={(e) => {
+        e.stopPropagation();
+        onClick();
+      }}
+    >
+      <kbd className="kbc-button no-container">{kbd}</kbd>
+      {label}
+    </button>
+  );
   return (
     <div
       className={classNames({
@@ -538,34 +568,44 @@ export function ScriptLineToBe(props: PropsWithChildren<ScriptLineToBeProps>) {
           [styles.hidden]: !showHeadingMenu,
         })}
       >
-        <div>
-          <kbd className="kbc-button no-container">0</kbd>
-          <div className={classNames([styles.partName, styles.partNameDepth0])}>Title</div>
-        </div>
-        <div>
-          <kbd className="kbc-button no-container">1</kbd>
-          <div className={classNames([styles.partName, styles.partNameDepth1])}>
+        {menuItem(
+          "heading-0",
+          "0",
+          <span className={classNames([styles.partName, styles.partNameDepth0])}>Title</span>,
+          () => props.insertHeading?.(props.pos, 0),
+        )}
+        {menuItem(
+          "heading-1",
+          "1",
+          <span className={classNames([styles.partName, styles.partNameDepth1])}>
             Acte / Heading level 1
-          </div>
-        </div>
-        <div>
-          <kbd className="kbc-button no-container">2</kbd>
-          <div className={classNames([styles.partName, styles.partNameDepth2])}>
+          </span>,
+          () => props.insertHeading?.(props.pos, 1),
+        )}
+        {menuItem(
+          "heading-2",
+          "2",
+          <span className={classNames([styles.partName, styles.partNameDepth2])}>
             Scène / Heading level 2
-          </div>
-        </div>
-        <div>
-          <kbd className="kbc-button no-container">3</kbd>
-          <div className={classNames([styles.partName, styles.partNameDepth3])}>
+          </span>,
+          () => props.insertHeading?.(props.pos, 2),
+        )}
+        {menuItem(
+          "heading-3",
+          "3",
+          <span className={classNames([styles.partName, styles.partNameDepth3])}>
             Heading level 3
-          </div>
-        </div>
-        <div>
-          <kbd className="kbc-button no-container">4</kbd>
-          <div className={classNames([styles.partName, styles.partNameDepth4])}>
+          </span>,
+          () => props.insertHeading?.(props.pos, 3),
+        )}
+        {menuItem(
+          "heading-4",
+          "4",
+          <span className={classNames([styles.partName, styles.partNameDepth4])}>
             Heading level 4
-          </div>
-        </div>
+          </span>,
+          () => props.insertHeading?.(props.pos, 4),
+        )}
       </div>
       <div
         className={classNames({
@@ -573,18 +613,12 @@ export function ScriptLineToBe(props: PropsWithChildren<ScriptLineToBeProps>) {
           [styles.hidden]: !showCharactersMenu,
         })}
       >
-        <div>
-          <kbd className="kbc-button no-container">0</kbd>
-          <div>[New character]</div>
-        </div>
-        {sortedChars.map(([id, name], idx) => {
-          return (
-            <div key={id}>
-              <kbd className="kbc-button no-container">{idx + 1}</kbd>
-              <div>{name}</div>
-            </div>
-          );
-        })}
+        {menuItem("new-character", "0", <span>{newCharacterName}</span>, insertNewCharacter)}
+        {sortedChars.map(([id, name], idx) =>
+          menuItem(id, `${idx + 1}`, <span>{name}</span>, () =>
+            props.insertCueLine?.(props.pos, id),
+          ),
+        )}
       </div>
     </div>
   );

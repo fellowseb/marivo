@@ -98,6 +98,7 @@
     "heading": "titre",
     "cueLine": "réplique",
     "freeText": "texte libre",
-    "or": "ou"
+    "or": "ou",
+    "newCharacter": "Nouveau personnage {{n}}"
   }
 }

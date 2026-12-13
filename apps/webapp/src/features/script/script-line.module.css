@@ -325,6 +325,7 @@
   border: none;
   outline: none;
   visibility: visible;
+  box-shadow: var(--shadow-sm);
 }
 
 .lineToBeContainer .instructions {
@@ -361,6 +362,7 @@
   position: absolute;
   top: 3ch;
   background-color: lightcyan;
+  box-shadow: var(--shadow-sm);
   width: 100%;
   z-index: 1;
   display: flex;
@@ -372,11 +374,24 @@
   display: none;
 }
 
-.headingsMenu div {
+/* clickable row inside a menu */
+.menuItem {
   margin: 0;
   display: flex;
   align-items: center;
   gap: 4px;
+  width: 100%;
+  padding: 0;
+  background: none;
+  border: none;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.menuItem:hover {
+  background-color: var(--color-white);
 }
 
 .annotationsIndicator {

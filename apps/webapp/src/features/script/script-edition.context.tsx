@@ -19,7 +19,7 @@ import { logger } from "../../lib/logger";
 export interface ScriptEditionContext {
   insertedLineId: string | null;
   insertHeading: (pos: number, level: number) => void;
-  insertCueLine: (pos: number, characterId: string) => void;
+  insertCueLine: (pos: number, characterId: string, newCharacterName?: string) => void;
   insertFreetextLine: (pos: number, char: string) => void;
   editLineText: (id: string, text: string) => void;
   editLine: (id: string, content: LineEditableContent) => void;
@@ -120,7 +120,7 @@ export function ScriptEditionContextProvider(
     [context?.lastModifiedDate, props.uri, createLineMutation],
   );
   const insertCueLine = useCallback(
-    (pos: number, characterId: string) => {
+    (pos: number, characterId: string, newCharacterName?: string) => {
       if (!context) {
         const error = new Error("Unexpected undefined script context");
         logger.warn("unexpected error in script edition", { error });
@@ -134,6 +134,7 @@ export function ScriptEditionContextProvider(
         lastModifiedDate,
         pos,
         characterId,
+        ...(newCharacterName !== undefined ? { newCharacterName } : {}),
       } as const satisfies ScriptAction;
       context.dispatch(action);
       createLineMutation.mutate({
@@ -152,7 +153,7 @@ export function ScriptEditionContextProvider(
         dispatch: context.dispatch,
         redoAction: action,
         undoAction,
-        label: `Insert cue line (${context.characters[characterId]})`,
+        label: `Insert cue line (${newCharacterName ?? context.characters[characterId]})`,
       });
       setInsertedLineId(id);
     },

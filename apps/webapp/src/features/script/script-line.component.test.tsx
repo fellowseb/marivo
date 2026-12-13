@@ -316,4 +316,45 @@ describe("ScriptLineToBe placeholder states (#314)", () => {
     rerender(<ScriptLineToBe characters={{ c1: "DORANTE" }} pos={2} adjacentEditing />);
     expect((container.firstElementChild as HTMLElement).className).toContain("adjacentEditing");
   });
+
+  it("each heading level row is clickable and inserts a heading at pos with that level", () => {
+    const { props } = renderToBe();
+    fireEvent.click(screen.getByRole("button", { name: "heading" }));
+    fireEvent.click(screen.getByRole("button", { name: /Heading level 2/ }));
+    expect(props.insertHeading).toHaveBeenCalledWith(2, 2);
+    fireEvent.click(screen.getByRole("button", { name: /^0Title/ }));
+    expect(props.insertHeading).toHaveBeenCalledWith(2, 0);
+  });
+
+  it("each character row is clickable and inserts a cue line for that character", () => {
+    const { props } = renderToBe();
+    fireEvent.click(screen.getByRole("button", { name: "cue line" }));
+    fireEvent.click(screen.getByRole("button", { name: /DORANTE/ }));
+    expect(props.insertCueLine).toHaveBeenCalledWith(2, "c1");
+  });
+
+  it("the 'New character' row inserts a cue line with a fresh id and a generated name", () => {
+    const { props } = renderToBe();
+    fireEvent.click(screen.getByRole("button", { name: "cue line" }));
+    fireEvent.click(screen.getByRole("button", { name: /New character 2/ }));
+    expect(props.insertCueLine).toHaveBeenCalledTimes(1);
+    const [pos, charId, name] = props.insertCueLine.mock.calls[0];
+    expect(pos).toBe(2);
+    expect(charId).toMatch(/^[0-9a-f-]{36}$/);
+    expect(name).toBe("New character 2");
+  });
+
+  it("keyboard digits pick menu rows too: 0 creates a new character, 1 picks the first character", () => {
+    const { container, props } = renderToBe();
+    const el = container.firstElementChild as HTMLElement;
+    fireEvent.click(screen.getByRole("button", { name: "cue line" }));
+    fireEvent.keyUp(el, { key: "1" });
+    expect(props.insertCueLine).toHaveBeenCalledWith(2, "c1");
+    fireEvent.keyUp(el, { key: "0" });
+    expect(props.insertCueLine).toHaveBeenCalledTimes(2);
+    expect(props.insertCueLine.mock.calls[1][2]).toBe("New character 2");
+    fireEvent.click(screen.getByRole("button", { name: "heading" }));
+    fireEvent.keyUp(el, { key: "3" });
+    expect(props.insertHeading).toHaveBeenCalledWith(2, 3);
+  });
 });
