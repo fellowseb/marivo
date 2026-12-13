@@ -56,8 +56,17 @@
   top: 2px;
 }
 
+/* no focus border/outline on the logo; instead the wordmark turns gold
+   (the webp has an alpha channel, so it can be used as a mask over a
+   gold background) */
 .logo:focus-visible {
-  background-color: inherit;
+  background-color: var(--color-gold);
+  background-image: none;
+  mask-image: url("/src/assets/marivo-app-text-logo.webp");
+  mask-size: 90%;
+  mask-position: 10px 0;
+  mask-repeat: no-repeat;
+  outline: none;
 }
 
 .user {

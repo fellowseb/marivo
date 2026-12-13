@@ -36,6 +36,7 @@
   --color-focus: var(--t-accent);
   --color-focus-a13: color-mix(in oklch, var(--t-accent) 13%, transparent);
   --color-focus-a60: color-mix(in oklch, var(--t-accent) 60%, transparent);
+  --color-gold: var(--t-accent); /* wordmark (logo text) gold */
 
   /* ---- Derived: page-background ramp (warm base, darkened toward accent) ---- */
   --color-bg: var(--t-warm);
