@@ -46,7 +46,7 @@
 /* the small settings cog sits apart from the transport buttons and is
    vertically centered against them */
 .settingsButton {
-  margin-left: 14px;
+  margin-left: 18px;
   align-self: center;
 }
 
