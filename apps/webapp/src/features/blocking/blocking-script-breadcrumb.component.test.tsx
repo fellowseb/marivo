@@ -47,22 +47,34 @@ describe("BlockingScriptBreadcrumb (#312)", () => {
     );
   });
 
-  it("opens a dropdown with the full outline on click and seeks on select", () => {
+  it("renders each breadcrumb segment in its heading level's font class", () => {
+    renderBreadcrumb({ currentLineId: "l2" });
+    const bar = screen.getByRole("button", { name: "Script position" });
+    // Act I is level 1, Scene 1 is level 2
+    const act = bar.textContent?.includes("Act I") ? screen.getByText("Act I") : null;
+    expect(act?.className).toContain("depth1");
+    expect(screen.getByText("Scene 1").className).toContain("depth2");
+    // both use the heading font class
+    expect(act?.className).toContain("headingFont");
+  });
+
+  it("opens a custom dropdown with the full outline on click and seeks on select", () => {
     const props = renderBreadcrumb({ currentLineId: "l2" });
     const bar = screen.getByRole("button", { name: "Script position" });
     expect(bar.getAttribute("aria-expanded")).toBe("false");
     fireEvent.click(bar);
     expect(bar.getAttribute("aria-expanded")).toBe("true");
-    // dropdown lists every heading with the navigate tree prefixes
+    // dropdown lists every heading, each in its level's heading font class
     const list = screen.getByRole("list", { name: "Outline" });
     expect(list.textContent).toContain("Othello");
-    expect(list.textContent).toContain("├─ Act I");
-    expect(list.textContent).toContain("└── Scene 3");
+    expect(screen.getByRole("button", { name: "Othello" }).className).toContain("depth0");
+    expect(screen.getByRole("button", { name: "Act I" }).className).toContain("depth1");
+    expect(screen.getByRole("button", { name: "Scene 3" }).className).toContain("depth2");
     // the current heading (Scene 1) is marked selected
-    const selected = screen.getByRole("button", { name: /Scene 1/ });
+    const selected = screen.getByRole("button", { name: "Scene 1" });
     expect(selected.getAttribute("aria-pressed")).toBe("true");
     // selecting another header seeks to it and closes the dropdown
-    fireEvent.click(screen.getByRole("button", { name: /Act II/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Act II" }));
     expect(props.onSelect).toHaveBeenCalledWith("a2");
     expect(bar.getAttribute("aria-expanded")).toBe("false");
   });

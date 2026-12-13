@@ -1,9 +1,5 @@
 import { describe, expect, it } from "vitest";
-import {
-  breadcrumbForLine,
-  outlineItemPrefix,
-  type BreadcrumbOutlineEntry,
-} from "./blocking-script-breadcrumb.lib";
+import { breadcrumbForLine, type BreadcrumbOutlineEntry } from "./blocking-script-breadcrumb.lib";
 
 // Title(0) > Act I(1) > Scene 1(2) > Scene 2(2) > Act II(1) > Scene 3(2)
 const linesOrder = ["t", "a1", "s1", "l1", "l2", "s2", "l3", "a2", "s3", "l4"];
@@ -60,13 +56,5 @@ describe("breadcrumbForLine (#312)", () => {
       "Act I",
       "Scene 1",
     ]);
-  });
-});
-
-describe("outlineItemPrefix", () => {
-  it("matches the Navigate panel tree glyphs", () => {
-    expect(outlineItemPrefix(0, false)).toBe("");
-    expect(outlineItemPrefix(1, false)).toBe("├─ ");
-    expect(outlineItemPrefix(2, true)).toBe("└── ");
   });
 });

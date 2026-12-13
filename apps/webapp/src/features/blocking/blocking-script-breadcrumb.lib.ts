@@ -38,12 +38,3 @@ export function breadcrumbForLine(
   // skip the root title heading (level 0)
   return chain.filter((h) => h.headingLevel > 0);
 }
-
-/**
- * Tree glyph prefix for an outline row, as in the Navigate panel: level 0
- * (title) has none, other levels get a branch glyph plus one dash per level.
- */
-export function outlineItemPrefix(headingLevel: number, isLast: boolean): string {
-  if (headingLevel === 0) return "";
-  return (isLast ? "└" : "├") + "─".repeat(headingLevel) + " ";
-}
