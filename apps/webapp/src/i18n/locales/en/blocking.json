@@ -12,7 +12,10 @@
     "wpm": "Speech rate",
     "wpmInput": "Speech rate in words per minute",
     "wpmUnit": "wpm",
-    "speed": "Speed"
+    "speed": "Speed",
+    "stageMenu": "Stage controls",
+    "changeFloorplan": "Change floorplan",
+    "editFloorplan": "Edit floorplan"
   },
   "tracks": {
     "lineAudio": "Line audio",

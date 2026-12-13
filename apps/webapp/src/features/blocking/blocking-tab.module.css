@@ -100,6 +100,8 @@
   min-height: 0;
   display: flex;
   flex-direction: column;
+  /* positioning context for the bottom-left cog controls */
+  position: relative;
 }
 
 /* left column hosting the shared read-only Script component; it shrink-wraps

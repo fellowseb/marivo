@@ -12,7 +12,10 @@
     "wpm": "Débit de parole",
     "wpmInput": "Débit de parole en mots par minute",
     "wpmUnit": "mpm",
-    "speed": "Vitesse"
+    "speed": "Vitesse",
+    "stageMenu": "Contrôles de la scène",
+    "changeFloorplan": "Changer de plan",
+    "editFloorplan": "Éditer le plan"
   },
   "tracks": {
     "lineAudio": "Audio des répliques",

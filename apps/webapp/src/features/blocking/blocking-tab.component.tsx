@@ -14,6 +14,7 @@ import { usePlayContext } from "../play-admin/play.context";
 import Skeleton from "../../components/skeleton.component";
 import DotLoader from "../../components/dot-loader.component";
 import BlockingTimeline from "./blocking-timeline.component";
+import BlockingStageControls from "./blocking-stage-controls.component";
 import BlockingStageEditor from "./blocking-stage-editor.component";
 import BlockingStageViewer from "./blocking-stage-viewer.component";
 import BlockingPlaybackPanel from "./blocking-playback-panel.component";
@@ -1174,6 +1175,12 @@ function BlockingTab() {
               ) : (
                 <DotLoader size="large" />
               )}
+              <BlockingStageControls
+                snapEnabled={stage.snapEnabled}
+                onToggleSnap={stage.toggleSnap}
+                onChangeFloorplan={canWriteStage ? () => setLibraryOpen(true) : undefined}
+                onEditFloorplan={canWriteStage ? () => setFloorplanEditOpen(true) : undefined}
+              />
             </div>
           </div>
         </div>
