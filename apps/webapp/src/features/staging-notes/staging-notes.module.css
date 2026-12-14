@@ -170,7 +170,8 @@
   background-color: var(--color-white);
   border: 1px solid var(--color-bg);
   border-radius: var(--radius-sm);
-  padding: var(--paper-margin);
+  /* top margin is half the side margins */
+  padding: calc(var(--paper-margin) / 2) var(--paper-margin) var(--paper-margin);
   /* images (and any wide block) must not overflow the white page container */
   overflow-wrap: break-word;
   overflow-x: clip;
@@ -200,6 +201,16 @@
 /* Editor.js caps blocks at 650px and centers them; let them use the full
    width of the (wider) white page */
 .editorHolder :global(.ce-block__content) {
+  max-width: 100%;
+}
+
+/* larger bullets for unordered list items */
+.editorHolder :global(.cdx-list-unordered) :global(.cdx-list__item)::marker {
+  font-size: 1.4em;
+}
+
+/* tables must not overflow the white page either */
+.editorHolder :global(.tc-table) {
   max-width: 100%;
 }
 

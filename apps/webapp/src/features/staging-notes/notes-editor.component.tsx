@@ -4,8 +4,11 @@ import EditorJS from "@editorjs/editorjs";
 import Header from "@editorjs/header";
 import List from "@editorjs/list";
 import ImageTool from "@editorjs/image";
+import Table from "@editorjs/table";
+import DragDrop from "editorjs-drag-drop";
 import { useNotesToolbar } from "./staging-notes-toolbar.context";
 import { uploadNotesImage } from "./upload-notes-image";
+import { dashListItemText } from "./notes-shortcuts";
 import type { EditorJsDocument } from "./staging-notes.models.ts";
 import styles from "./staging-notes.module.css";
 
@@ -72,13 +75,41 @@ export function NotesEditor(props: NotesEditorProps) {
     const container = document.createElement("div");
     parent.appendChild(container);
     let cancelled = false;
+    /** "- " at the start of a paragraph becomes an unordered list item */
+    const convertDashList = async () => {
+      await editor.isReady.catch(() => {});
+      if (cancelled || tokenRef.current !== token) return;
+      const index = editor.blocks.getCurrentBlockIndex();
+      const block = editor.blocks.getBlockByIndex(index);
+      if (!block || block.name !== "paragraph") return;
+      const item = dashListItemText(block.holder.textContent ?? "");
+      if (item === null) return;
+      editor.blocks.insert(
+        "list",
+        { style: "unordered", items: [item] },
+        undefined,
+        index,
+        true,
+        true,
+      );
+      editor.caret.setToBlock(index, item.length > 0 ? "end" : "default");
+    };
+    const onInput = () => {
+      void convertDashList();
+    };
     const editor = new EditorJS({
       holder: container,
       data: props.initialContent as never,
       readOnly: props.readOnly,
+      onReady: () => {
+        // drag blocks by the toolbar's settings handle (⋮⋮); only the live
+        // instance may attach (StrictMode double-mount guard)
+        if (!props.readOnly && tokenRef.current === token) new DragDrop(editor);
+      },
       tools: {
         header: { class: Header, config: { levels: [1, 2, 3], defaultLevel: 2 } },
         list: List,
+        table: Table,
         image: {
           class: ImageTool,
           config: {
@@ -117,8 +148,10 @@ export function NotesEditor(props: NotesEditorProps) {
       },
     });
     editorRef.current = editor;
+    if (!props.readOnly) container.addEventListener("input", onInput);
     return () => {
       cancelled = true;
+      container.removeEventListener("input", onInput);
       if (saveTimerRef.current) clearTimeout(saveTimerRef.current);
       if (metaTimerRef.current) clearTimeout(metaTimerRef.current);
       container.remove();
