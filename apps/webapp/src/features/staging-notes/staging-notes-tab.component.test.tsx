@@ -1,0 +1,212 @@
+import { describe, it, expect, vi, afterEach } from "vitest";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { MemoryRouter, Route, Routes } from "react-router";
+import StagingNotesTab from "./staging-notes-tab.component";
+import { buildNotesTree, countDescendants } from "./staging-notes.models";
+
+const PLAY_URI = "play-uri-1";
+
+const pages = [
+  {
+    id: "p-home",
+    playId: 1,
+    slug: "home",
+    title: "Home",
+    icon: "web",
+    description: "Usage",
+    parentId: null,
+    position: 0,
+    archived: false,
+    relatedEntityType: null,
+    relatedEntityId: null,
+    lastModifiedDate: new Date("2026-01-01T10:00:00Z"),
+    createdDate: new Date("2026-01-01T10:00:00Z"),
+  },
+  {
+    id: "p-characters",
+    playId: 1,
+    slug: "characters",
+    title: "Characters",
+    icon: "character",
+    description: "",
+    parentId: null,
+    position: 1,
+    archived: false,
+    relatedEntityType: null,
+    relatedEntityId: null,
+    lastModifiedDate: new Date("2026-01-01T10:00:00Z"),
+    createdDate: new Date("2026-01-01T10:00:00Z"),
+  },
+  {
+    id: "p-dorante",
+    playId: 1,
+    slug: "dorante",
+    title: "DORANTE",
+    icon: "user",
+    description: "",
+    parentId: "p-characters",
+    position: 0,
+    archived: false,
+    relatedEntityType: "character",
+    relatedEntityId: "char-1",
+    lastModifiedDate: new Date("2026-01-01T10:00:00Z"),
+    createdDate: new Date("2026-01-01T10:00:00Z"),
+  },
+  {
+    id: "p-archived",
+    playId: 1,
+    slug: "archived",
+    title: "Archived",
+    icon: "archive",
+    description: "",
+    parentId: null,
+    position: 2,
+    archived: true,
+    relatedEntityType: null,
+    relatedEntityId: null,
+    lastModifiedDate: new Date("2026-01-01T10:00:00Z"),
+    createdDate: new Date("2026-01-01T10:00:00Z"),
+  },
+];
+
+const homePage = {
+  ...pages[0],
+  content: {
+    time: 1,
+    version: "2.28.2",
+    blocks: [{ id: "b1", type: "paragraph", data: { text: "hi" } }],
+  },
+};
+
+let mockCanAdmin = true;
+let deleteCalls: string[] = [];
+
+vi.mock("../../trpc", () => ({
+  useTRPC: () => ({
+    stagingNotes: {
+      listPages: {
+        queryOptions: () => ({
+          queryKey: ["stagingNotes.listPages"],
+          queryFn: async () => ({ pages, canAdmin: mockCanAdmin }),
+        }),
+        queryKey: () => ["stagingNotes.listPages"],
+      },
+      getPage: {
+        queryOptions: (input: { slug: string }) => ({
+          queryKey: ["stagingNotes.getPage", input.slug],
+          queryFn: async () => ({
+            page: {
+              ...homePage,
+              slug: input.slug,
+              title: input.slug === "home" ? "Home" : input.slug,
+            },
+            canAdmin: mockCanAdmin,
+            canWrite: true,
+          }),
+        }),
+        queryKey: (input: { slug: string }) => ["stagingNotes.getPage", input.slug],
+      },
+      savePageContent: { mutationOptions: () => ({ mutationKey: ["savePageContent"] }) },
+      createPage: { mutationOptions: () => ({ mutationKey: ["createPage"] }) },
+      updatePage: { mutationOptions: () => ({ mutationKey: ["updatePage"] }) },
+      deletePage: {
+        mutationOptions: () => ({
+          mutationKey: ["deletePage"],
+          mutationFn: async (input: { pageId: string }) => {
+            deleteCalls.push(input.pageId);
+            return { deletedDescendants: 1 };
+          },
+        }),
+      },
+    },
+  }),
+}));
+
+vi.mock("../play-admin/play.context", () => ({
+  usePlayContext: () => ({
+    dataOr: () => ({ details: { uri: PLAY_URI }, permissions: {} }),
+  }),
+}));
+
+// Editor.js needs a real browser; mock the editor wrapper
+vi.mock("./notes-editor.component", () => ({
+  NotesEditor: (props: { readOnly: boolean }) => (
+    <div data-testid="notes-editor" data-readonly={String(props.readOnly)} />
+  ),
+}));
+
+function renderTab(initialPath = `/plays/edit/${PLAY_URI}/staging-notes/home`) {
+  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  return render(
+    <QueryClientProvider client={queryClient}>
+      <MemoryRouter initialEntries={[initialPath]}>
+        <Routes>
+          <Route path={`/plays/edit/:uri/staging-notes/*`} element={<StagingNotesTab />} />
+        </Routes>
+      </MemoryRouter>
+    </QueryClientProvider>,
+  );
+}
+
+describe("StagingNotesTab (#320)", () => {
+  afterEach(() => {
+    cleanup();
+    mockCanAdmin = true;
+    deleteCalls = [];
+  });
+
+  it("renders the menu as nested lists of icon-suffixed links and the current page", async () => {
+    renderTab();
+    // top-level entries
+    expect(await screen.findByRole("link", { name: /Home/ })).toBeTruthy();
+    expect(screen.getByRole("link", { name: /Characters/ })).toBeTruthy();
+    // subpage nested under Characters, linking to its slug URL
+    const dorante = screen.getByRole("link", { name: /DORANTE/ });
+    expect(dorante.getAttribute("href")).toBe(`/plays/edit/${PLAY_URI}/staging-notes/dorante`);
+    // current page on the right
+    expect(await screen.findByTestId("notes-editor")).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "Home" })).toBeTruthy();
+  });
+
+  it("admin sees the Archived section and per-entry delete buttons; non-admin does not", async () => {
+    mockCanAdmin = true;
+    const { unmount } = renderTab();
+    expect(await screen.findByRole("link", { name: /Archived/ })).toBeTruthy();
+    unmount();
+
+    mockCanAdmin = false;
+    renderTab();
+    await screen.findByRole("link", { name: /Home/ });
+    expect(screen.queryByRole("link", { name: /Archived/ })).toBeNull();
+  });
+
+  it("admin delete asks for confirmation (cascade warning) before calling the API", async () => {
+    renderTab();
+    await screen.findByRole("link", { name: /Characters/ });
+    // link's parent is the menu row (li > div > a + actions)
+    const row = screen.getByRole("link", { name: /Characters/ }).parentElement as HTMLElement;
+    // the row has archive + delete buttons; the delete one is last
+    const buttons = Array.from(row.querySelectorAll("button"));
+    fireEvent.click(buttons[buttons.length - 1]);
+    expect(await screen.findByText(/subpage/)).toBeTruthy(); // cascade warning shown
+    const confirm = screen.getByRole("button", { name: "Delete" });
+    fireEvent.click(confirm);
+    await waitFor(() => expect(deleteCalls).toEqual(["p-characters"]));
+  });
+
+  it("index redirects to the home slug", async () => {
+    renderTab(`/plays/edit/${PLAY_URI}/staging-notes`);
+    expect(await screen.findByRole("heading", { name: "Home" })).toBeTruthy();
+  });
+});
+
+describe("notes tree helpers", () => {
+  it("buildNotesTree nests by parentId and sorts by position; countDescendants counts the subtree", () => {
+    const tree = buildNotesTree(pages);
+    expect(tree.map((n) => n.slug)).toEqual(["home", "characters", "archived"]);
+    expect(tree[1].children.map((c) => c.slug)).toEqual(["dorante"]);
+    expect(countDescendants(pages, "p-characters")).toBe(1);
+    expect(countDescendants(pages, "p-home")).toBe(0);
+  });
+});

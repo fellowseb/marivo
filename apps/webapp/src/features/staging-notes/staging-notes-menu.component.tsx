@@ -1,0 +1,132 @@
+import { useState } from "react";
+import { useTranslation } from "react-i18next";
+import { NavLink, useNavigate } from "react-router";
+import Icon, { type IconValue } from "../../components/icon.component";
+import Button from "../../components/button.component";
+import { Dialog } from "../../components/dialog.component";
+import { usePlayContext } from "../play-admin/play.context";
+import { useStagingNotes } from "./staging-notes.context";
+import { countDescendants, type NotesTreeNode } from "./staging-notes.models.ts";
+import styles from "./staging-notes.module.css";
+
+function MenuNode(props: { node: NotesTreeNode; depth: number }) {
+  const { t } = useTranslation("stagingNotes");
+  const { uri, pages, canAdmin, deletePage, updatePage } = useStagingNotes();
+  const navigate = useNavigate();
+  const [confirmingDelete, setConfirmingDelete] = useState(false);
+  const descendants = countDescendants(pages, props.node.id);
+  const base = `/plays/edit/${uri}/staging-notes`;
+
+  const handleDelete = async () => {
+    await deletePage(props.node.id);
+    setConfirmingDelete(false);
+    navigate(base);
+  };
+
+  return (
+    <li className={styles.menuItem}>
+      <div className={styles.menuRow}>
+        <NavLink
+          to={`${base}/${props.node.slug}`}
+          className={({ isActive }) =>
+            isActive ? `${styles.menuLink} ${styles.menuLinkActive}` : styles.menuLink
+          }
+          style={{ paddingLeft: `${props.depth * 16 + 4}px` }}
+          title={props.node.description}
+        >
+          <Icon value={props.node.icon as IconValue} size="small" mode="secondary" />
+          <span className={styles.menuTitle}>{props.node.title}</span>
+        </NavLink>
+        {canAdmin ? (
+          <span className={styles.menuActions}>
+            <Button
+              icon={props.node.archived ? "undo" : "archive"}
+              onClick={() => updatePage(props.node.id, { archived: !props.node.archived })}
+            />
+            <Button icon="delete" onClick={() => setConfirmingDelete(true)} />
+          </span>
+        ) : null}
+      </div>
+      {props.node.children.length > 0 ? (
+        <ol className={styles.menuList}>
+          {props.node.children.map((child) => (
+            <MenuNode key={child.id} node={child} depth={props.depth + 1} />
+          ))}
+        </ol>
+      ) : null}
+      {confirmingDelete ? (
+        <Dialog
+          title={t("menu.deleteTitle", { title: props.node.title })}
+          icon="delete"
+          onBackdropClick={() => setConfirmingDelete(false)}
+          actions={
+            <>
+              <Button onClick={() => setConfirmingDelete(false)}>{t("menu.deleteCancel")}</Button>
+              <Button customClassNames={[styles.dangerButton]} onClick={() => void handleDelete()}>
+                {t("menu.deleteConfirm")}
+              </Button>
+            </>
+          }
+        >
+          <p>
+            {descendants > 0
+              ? t("menu.deleteWarningWithChildren", { count: descendants })
+              : t("menu.deleteWarning")}
+          </p>
+        </Dialog>
+      ) : null}
+    </li>
+  );
+}
+
+export function StagingNotesMenu() {
+  const { t } = useTranslation("stagingNotes");
+  const { tree, canAdmin, createPage } = useStagingNotes();
+  const navigate = useNavigate();
+  const playContext = usePlayContext();
+  const uri = playContext?.dataOr(undefined)?.details.uri ?? "";
+  const [creating, setCreating] = useState(false);
+  const [newTitle, setNewTitle] = useState("");
+
+  const handleCreate = async () => {
+    if (!newTitle.trim()) return;
+    const slug = await createPage({ title: newTitle.trim() });
+    setCreating(false);
+    setNewTitle("");
+    if (slug) navigate(`/plays/edit/${uri}/staging-notes/${slug}`);
+  };
+
+  // the Archived section is only part of the menu for admins (the server
+  // already filters archived pages out for non-admins)
+  const visibleTree = canAdmin ? tree : tree.filter((n) => !n.archived);
+
+  return (
+    <nav className={styles.menu} aria-label={t("menu.ariaLabel")}>
+      <div className={styles.menuHeader}>
+        <span className={styles.menuHeaderTitle}>{t("menu.title")}</span>
+        {canAdmin ? <Button icon="new" onClick={() => setCreating((v) => !v)} /> : null}
+      </div>
+      {creating ? (
+        <div className={styles.createRow}>
+          <input
+            className={styles.createInput}
+            value={newTitle}
+            placeholder={t("menu.newPagePlaceholder")}
+            onChange={(e) => setNewTitle(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") void handleCreate();
+              if (e.key === "Escape") setCreating(false);
+            }}
+            autoFocus
+          />
+          <Button onClick={() => void handleCreate()}>{t("menu.create")}</Button>
+        </div>
+      ) : null}
+      <ol className={styles.menuList}>
+        {visibleTree.map((node) => (
+          <MenuNode key={node.id} node={node} depth={0} />
+        ))}
+      </ol>
+    </nav>
+  );
+}

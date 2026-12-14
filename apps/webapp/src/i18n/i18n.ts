@@ -12,6 +12,7 @@ import enAccount from "./locales/en/account.json";
 import enNotifications from "./locales/en/notifications.json";
 import enErrors from "./locales/en/errors.json";
 import enBlocking from "./locales/en/blocking.json";
+import enStagingNotes from "./locales/en/stagingNotes.json";
 import enHome from "./locales/en/home.json";
 import frCommon from "./locales/fr/common.json";
 import frLayout from "./locales/fr/layout.json";
@@ -24,6 +25,7 @@ import frAccount from "./locales/fr/account.json";
 import frNotifications from "./locales/fr/notifications.json";
 import frErrors from "./locales/fr/errors.json";
 import frBlocking from "./locales/fr/blocking.json";
+import frStagingNotes from "./locales/fr/stagingNotes.json";
 import frHome from "./locales/fr/home.json";
 
 export const LANGUAGE_STORAGE_KEY = "marivo-language";
@@ -41,6 +43,7 @@ export const NAMESPACES = [
   "errors",
   "blocking",
   "home",
+  "stagingNotes",
 ] as const;
 
 export type Namespace = (typeof NAMESPACES)[number];
@@ -59,6 +62,7 @@ export const resources = {
     errors: enErrors,
     blocking: enBlocking,
     home: enHome,
+    stagingNotes: enStagingNotes,
   },
   fr: {
     common: frCommon,
@@ -73,6 +77,7 @@ export const resources = {
     errors: frErrors,
     blocking: frBlocking,
     home: frHome,
+    stagingNotes: frStagingNotes,
   },
 } as const;
 

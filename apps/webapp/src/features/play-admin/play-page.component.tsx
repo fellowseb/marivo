@@ -12,7 +12,7 @@ import MemorizeTab from "../lines-memorization/memorize-tab.component";
 import PlaySettingsTab from "../play-settings/play-settings-tab.component";
 import PlanningTab from "../planning/planning-tab.component";
 import BlockingTab from "../blocking/blocking-tab.component";
-import StagingDirectionsTab from "../staging-directions/staging-directions-tab.component";
+import StagingNotesTab from "../staging-notes/staging-notes-tab.component";
 import { ScriptContextProvider } from "../script/script.context.tsx";
 import { ScriptEditionContextProvider } from "../script/script-edition.context.tsx";
 import { ScriptUndoRedoContextProvider } from "../script/script-undo-redo.context.tsx";
@@ -152,10 +152,10 @@ function PlayPage() {
                       }
                     />
                     <Route
-                      path={PLAY_SUB_ROUTES_PATHS.stagingNotes}
+                      path={`${PLAY_SUB_ROUTES_PATHS.stagingNotes}/*`}
                       element={
                         <PermissionProtected>
-                          <StagingDirectionsTab />
+                          <StagingNotesTab />
                         </PermissionProtected>
                       }
                     />
