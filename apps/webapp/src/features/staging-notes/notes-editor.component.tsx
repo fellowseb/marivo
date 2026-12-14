@@ -32,6 +32,7 @@ export function NotesEditor(props: NotesEditorProps) {
 
   useEffect(() => {
     if (!holderRef.current) return;
+    let cancelled = false;
     const editor = new EditorJS({
       holder: holderRef.current,
       data: props.initialContent as never,
@@ -40,33 +41,42 @@ export function NotesEditor(props: NotesEditorProps) {
         header: { class: Header, config: { levels: [2, 3], defaultLevel: 2 } },
         list: List,
       },
-      onChange: async () => {
-        if (!editorRef.current) return;
-        const doc = (await editorRef.current.save()) as unknown as EditorJsDocument;
-        // push the previous snapshot for undo
-        pastRef.current.push(currentRef.current);
-        if (pastRef.current.length > 100) pastRef.current.shift();
-        futureRef.current = [];
-        currentRef.current = doc;
-        setCanUndo(pastRef.current.length > 0);
-        setCanRedo(false);
-        // debounced autosave
-        if (saveTimerRef.current) clearTimeout(saveTimerRef.current);
-        saveTimerRef.current = setTimeout(() => props.onSave(doc), 800);
+      onChange: () => {
+        // Editor.js 2.31 exports its API (save/render/destroy) only once
+        // isReady resolves
+        void editor.isReady.then(async () => {
+          if (cancelled || !editorRef.current) return;
+          const doc = (await editorRef.current.save()) as unknown as EditorJsDocument;
+          // push the previous snapshot for undo
+          pastRef.current.push(currentRef.current);
+          if (pastRef.current.length > 100) pastRef.current.shift();
+          futureRef.current = [];
+          currentRef.current = doc;
+          setCanUndo(pastRef.current.length > 0);
+          setCanRedo(false);
+          // debounced autosave
+          if (saveTimerRef.current) clearTimeout(saveTimerRef.current);
+          saveTimerRef.current = setTimeout(() => props.onSave(doc), 800);
+        });
       },
     });
     editorRef.current = editor;
     return () => {
+      cancelled = true;
       if (saveTimerRef.current) clearTimeout(saveTimerRef.current);
-      editor.destroy();
+      // destroy is only available after isReady
+      void editor.isReady.then(() => editor.destroy()).catch(() => {});
       editorRef.current = null;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [props.readOnly]);
 
   const renderDoc = async (doc: EditorJsDocument) => {
+    const editor = editorRef.current;
+    if (!editor) return;
     currentRef.current = doc;
-    await editorRef.current?.render(doc as never);
+    await editor.isReady;
+    await editor.render(doc as never);
     setCanUndo(pastRef.current.length > 0);
     setCanRedo(futureRef.current.length > 0);
   };

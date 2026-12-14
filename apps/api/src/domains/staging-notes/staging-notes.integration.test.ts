@@ -132,6 +132,12 @@ describe("staging notes pages (real Postgres)", () => {
     const created = await owner.create.execute({ uri: playUri, title: "My new page!" });
     expect(created.isOk()).toBe(true);
     expect(created.dataOrThrow().page.slug).toBe("my-new-page");
+    // content must be stored as a real jsonb object, not a JSON string
+    const [typeRow] = await sql<{ t: string }[]>`
+      SELECT jsonb_typeof(content) AS t FROM staging_notes_pages
+      WHERE id = ${created.dataOrThrow().page.id}
+    `;
+    expect(typeRow.t).toBe("object");
 
     const editor = makeUseCases(editorId);
     const viewer = makeUseCases(viewerId);

@@ -41,8 +41,12 @@ function toMenuEntry(row: StagingNotePageRow): StagingNoteMenuEntry {
 }
 
 function parseJsonb(raw: unknown): unknown {
-  // postgres.js may return jsonb either parsed or as a raw string
-  return typeof raw === "string" ? JSON.parse(raw) : raw;
+  // postgres.js may return jsonb either parsed or as a (possibly
+  // double-encoded) raw string
+  while (typeof raw === "string") {
+    raw = JSON.parse(raw);
+  }
+  return raw;
 }
 
 function toPage(row: StagingNotePageRow): StagingNotePage {
@@ -172,7 +176,7 @@ export class StagingNotesRepository extends UserRepositoryBase {
         ${params.archived ?? false},
         ${params.relatedEntityType ?? null},
         ${params.relatedEntityId ?? null},
-        ${JSON.stringify(params.content ?? { time: 0, version: "2.28.2", blocks: [] })}::jsonb
+        ${this.sql.json((params.content ?? { time: 0, version: "2.28.2", blocks: [] }) as object)}
       ) RETURNING id, play_id, slug, title, icon, description, parent_id, position,
                   archived, content, related_entity_type, related_entity_id,
                   last_modified_date, created_date
@@ -189,7 +193,7 @@ export class StagingNotesRepository extends UserRepositoryBase {
   }): Promise<Result<Date, PlayNotFound>> {
     const [row] = await this.sql<{ last_modified_date: Date }[]>`
       UPDATE staging_notes_pages
-      SET content = ${JSON.stringify(params.content)}::jsonb,
+      SET content = ${this.sql.json(params.content as object)},
           last_modified_date = now()
       WHERE play_id = ${params.playId} AND id = ${params.pageId}
       RETURNING last_modified_date
