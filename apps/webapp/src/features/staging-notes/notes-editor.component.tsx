@@ -55,13 +55,17 @@ export function NotesEditor(props: NotesEditorProps) {
   const readyEditor = () => editorRef.current?.isReady.then(() => editorRef.current ?? null);
 
   useEffect(() => {
-    if (!holderRef.current) return;
+    const parent = holderRef.current;
+    if (!parent) return;
     const token = ++tokenRef.current;
-    // drop any DOM left behind by an orphaned editor instance
-    holderRef.current.innerHTML = "";
+    // dedicated container per editor instance: a stale instance (StrictMode
+    // double-mount) can only ever render into its own node, which the cleanup
+    // removes from the DOM synchronously
+    const container = document.createElement("div");
+    parent.appendChild(container);
     let cancelled = false;
     const editor = new EditorJS({
-      holder: holderRef.current,
+      holder: container,
       data: props.initialContent as never,
       readOnly: props.readOnly,
       tools: {
@@ -99,10 +103,11 @@ export function NotesEditor(props: NotesEditorProps) {
       cancelled = true;
       if (saveTimerRef.current) clearTimeout(saveTimerRef.current);
       if (metaTimerRef.current) clearTimeout(metaTimerRef.current);
+      container.remove();
       const stale = editor;
       void stale.isReady
         .then(() => {
-          // only the latest editor instance may touch the holder DOM
+          // only the latest editor instance may be destroyed
           if (tokenRef.current === token) stale.destroy();
         })
         .catch(() => {});
