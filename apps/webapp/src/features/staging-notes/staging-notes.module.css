@@ -180,3 +180,19 @@
   height: auto;
   display: block;
 }
+
+/* Editor.js switches to "narrow" mode when the editor is < 651px wide and
+   moves the block actions (⋮⋮) to the right edge. Keep the controls on the
+   LEFT like in wide mode: reserve room on the left of the redactor and put
+   the actions back left of the content. */
+.editorHolder :global(.codex-editor--narrow) :global(.codex-editor__redactor) {
+  margin-left: 50px;
+  margin-right: 0;
+}
+
+.editorHolder :global(.codex-editor--narrow) :global(.ce-toolbar__actions) {
+  right: 100%;
+  left: auto;
+  padding-right: 0;
+  padding-left: 5px;
+}
