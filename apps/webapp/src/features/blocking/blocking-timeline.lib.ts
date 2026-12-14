@@ -57,7 +57,6 @@ function splitLineSegments(text: string): { wordOffset: number; words: number }[
  */
 export function generateKeyframes(lines: LineLike[]): Keyframe[] {
   const keyframes: Keyframe[] = [];
-  let seq = 0;
   for (const line of lines) {
     if (line.type !== "chartext") continue;
     const segments = splitLineSegments(line.text);
@@ -72,7 +71,6 @@ export function generateKeyframes(lines: LineLike[]): Keyframe[] {
         startMs: 0,
         durationMs: 0,
       });
-      seq += 1;
     });
   }
   return keyframes;
