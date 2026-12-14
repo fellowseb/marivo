@@ -62,21 +62,31 @@
   color: var(--color-text);
 }
 
-/* Notion-like document: nested numbered lists */
+/* Notion-like document: nested lists with hierarchical x.y.z numbering */
 .menuList {
-  list-style: decimal;
+  list-style: none;
+  counter-reset: item;
   margin: 0;
   padding-left: 20px;
 }
 
 .menuItem {
   margin: 0;
+  counter-increment: item;
 }
 
 .menuRow {
   display: flex;
   align-items: center;
-  gap: 2px;
+  gap: 4px;
+}
+
+.menuRow::before {
+  content: counters(item, ".") ".";
+  flex: none;
+  min-width: 2em;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
 }
 
 .menuLink {

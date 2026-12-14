@@ -9,7 +9,7 @@ import { useStagingNotes } from "./staging-notes.context";
 import { countDescendants, type NotesTreeNode } from "./staging-notes.models.ts";
 import styles from "./staging-notes.module.css";
 
-function MenuNode(props: { node: NotesTreeNode; depth: number }) {
+function MenuNode(props: { node: NotesTreeNode }) {
   const { t } = useTranslation("stagingNotes");
   const { uri, pages, canAdmin, deletePage, updatePage } = useStagingNotes();
   const navigate = useNavigate();
@@ -57,7 +57,6 @@ function MenuNode(props: { node: NotesTreeNode; depth: number }) {
           className={({ isActive }) =>
             isActive ? `${styles.menuLink} ${styles.menuLinkActive}` : styles.menuLink
           }
-          style={{ paddingLeft: `${props.depth * 16 + 4}px` }}
           title={props.node.description}
         >
           <Icon value={props.node.icon as IconValue} size="small" mode="primary" />
@@ -77,7 +76,7 @@ function MenuNode(props: { node: NotesTreeNode; depth: number }) {
       {props.node.children.length > 0 ? (
         <ol className={styles.menuList}>
           {props.node.children.map((child) => (
-            <MenuNode key={child.id} node={child} depth={props.depth + 1} />
+            <MenuNode key={child.id} node={child} />
           ))}
         </ol>
       ) : null}
@@ -159,7 +158,7 @@ export function StagingNotesMenu() {
       ) : null}
       <ol className={styles.menuList}>
         {visibleTree.map((node) => (
-          <MenuNode key={node.id} node={node} depth={0} />
+          <MenuNode key={node.id} node={node} />
         ))}
       </ol>
       {archivedRoot ? (
@@ -169,7 +168,7 @@ export function StagingNotesMenu() {
           </div>
           <ol className={styles.menuList}>
             {archivedRoot.children.map((child) => (
-              <MenuNode key={child.id} node={child} depth={0} />
+              <MenuNode key={child.id} node={child} />
             ))}
           </ol>
         </>
