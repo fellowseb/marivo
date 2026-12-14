@@ -162,15 +162,24 @@
 
 /* ---- editor ---- */
 .editorHolder {
+  /* sheet-of-paper side margins: the content keeps clear of the page edges,
+     and the block controls (+ / ⋮⋮) live in the left margin (see below) */
+  --paper-margin: 96px;
   flex: 1;
   min-height: 60vh;
   background-color: var(--color-white);
   border: 1px solid var(--color-bg);
   border-radius: var(--radius-sm);
-  padding: 8px 12px;
+  padding: 8px var(--paper-margin);
   /* images (and any wide block) must not overflow the white page container */
   overflow-wrap: break-word;
   overflow-x: clip;
+}
+
+@media (max-width: 1100px) {
+  .editorHolder {
+    --paper-margin: 32px;
+  }
 }
 
 /* @editorjs/image 2.x renders .image-tool > .image-tool__image >
@@ -194,14 +203,49 @@
   max-width: 100%;
 }
 
+/* Block controls (+ and ⋮⋮) live in the LEFT paper margin of the white page,
+   not over the content: shift the toolbar left into the padding and lay the
+   two buttons out inside it (8px from the page edge). */
+.editorHolder :global(.ce-toolbar) {
+  left: calc(-1 * var(--paper-margin) + 8px);
+}
+
+/* the toolbar content is capped at 650px and centered like the blocks were;
+   let it span the shifted toolbar so the buttons land in the left margin */
+.editorHolder :global(.ce-toolbar__content) {
+  max-width: none;
+  margin: 0;
+}
+
+.editorHolder :global(.ce-toolbar__plus) {
+  position: absolute;
+  left: 0;
+  right: auto;
+}
+
+.editorHolder :global(.ce-toolbar__actions) {
+  right: auto;
+  left: 32px;
+  padding: 0;
+}
+
 /* Editor.js switches to "narrow" mode when the editor is < 651px wide and
    moves the block actions (⋮⋮) to the right edge. Keep the controls on the
    LEFT like in wide mode: reserve room on the left of the redactor and put
-   the actions back left of the content. The compound selector outranks
-   Editor.js's own injected styles regardless of injection order. */
+   the toolbar/actions back at the left of the content. The compound
+   selectors outrank Editor.js's own injected styles regardless of order. */
 .editorHolder :global(.codex-editor.codex-editor--narrow) :global(.codex-editor__redactor) {
   margin-left: 50px;
   margin-right: 0;
+}
+
+.editorHolder :global(.codex-editor.codex-editor--narrow) :global(.ce-toolbar) {
+  left: 0;
+}
+
+.editorHolder :global(.codex-editor.codex-editor--narrow) :global(.ce-toolbar__plus) {
+  left: 5px;
+  right: auto;
 }
 
 .editorHolder :global(.codex-editor.codex-editor--narrow) :global(.ce-toolbar__actions) {
