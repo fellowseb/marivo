@@ -168,10 +168,15 @@
   padding: 8px 12px;
   /* images (and any wide block) must not overflow the white page container */
   overflow-wrap: break-word;
+  overflow-x: clip;
 }
 
-.editorHolder :global(.ce-image),
-.editorHolder :global(.ce-image__picture),
+/* @editorjs/image 2.x renders .image-tool > .image-tool__image >
+   .image-tool__image-picture > img; cap every level so a wide image is
+   shrunk to the block width instead of bleeding past the white container */
+.editorHolder :global(.image-tool),
+.editorHolder :global(.image-tool__image),
+.editorHolder :global(.image-tool__image-picture),
 .editorHolder :global(img) {
   max-width: 100%;
 }
@@ -184,13 +189,14 @@
 /* Editor.js switches to "narrow" mode when the editor is < 651px wide and
    moves the block actions (⋮⋮) to the right edge. Keep the controls on the
    LEFT like in wide mode: reserve room on the left of the redactor and put
-   the actions back left of the content. */
-.editorHolder :global(.codex-editor--narrow) :global(.codex-editor__redactor) {
+   the actions back left of the content. The compound selector outranks
+   Editor.js's own injected styles regardless of injection order. */
+.editorHolder :global(.codex-editor.codex-editor--narrow) :global(.codex-editor__redactor) {
   margin-left: 50px;
   margin-right: 0;
 }
 
-.editorHolder :global(.codex-editor--narrow) :global(.ce-toolbar__actions) {
+.editorHolder :global(.codex-editor.codex-editor--narrow) :global(.ce-toolbar__actions) {
   right: 100%;
   left: auto;
   padding-right: 0;
