@@ -25,7 +25,6 @@ function MenuNode(props: { node: NotesTreeNode; depth: number }) {
 
   // the builtin Archived section (root page with the reserved slug)
   const archivedRoot = pages.find((p) => p.slug === "archived" && !p.parentId);
-  const isArchivedRoot = props.node.slug === "archived" && !props.node.parentId;
 
   const nextPosition = (parentId: string | null) =>
     pages
@@ -66,13 +65,11 @@ function MenuNode(props: { node: NotesTreeNode; depth: number }) {
         </NavLink>
         {canAdmin ? (
           <span className={styles.menuActions}>
-            {isArchivedRoot ? null : (
-              <Button
-                size="small"
-                icon={props.node.archived ? "undo" : "archive"}
-                onClick={handleArchiveToggle}
-              />
-            )}
+            <Button
+              size="small"
+              icon={props.node.archived ? "undo" : "archive"}
+              onClick={handleArchiveToggle}
+            />
             <Button size="small" icon="delete" onClick={() => setConfirmingDelete(true)} />
           </span>
         ) : null}
@@ -126,9 +123,13 @@ export function StagingNotesMenu() {
     if (slug) navigate(`/plays/edit/${uri}/staging-notes/${slug}`);
   };
 
-  // the Archived section is only part of the menu for admins (the server
-  // already filters archived pages out for non-admins)
-  const visibleTree = canAdmin ? tree : tree.filter((n) => !n.archived);
+  // the Archived page is not a normal menu entry: it is rendered as a
+  // separate section header (like "Pages") holding the archived pages.
+  // Only admins see it (the server already filters the subtree for others).
+  const archivedRoot = canAdmin
+    ? tree.find((n) => n.slug === "archived" && !n.parentId && n.archived)
+    : undefined;
+  const visibleTree = tree.filter((n) => n !== archivedRoot);
 
   return (
     <nav className={styles.menu} aria-label={t("menu.ariaLabel")}>
@@ -161,6 +162,18 @@ export function StagingNotesMenu() {
           <MenuNode key={node.id} node={node} depth={0} />
         ))}
       </ol>
+      {archivedRoot ? (
+        <>
+          <div className={styles.menuSectionHeader}>
+            <span className={styles.menuHeaderTitle}>{t("menu.archivedSection")}</span>
+          </div>
+          <ol className={styles.menuList}>
+            {archivedRoot.children.map((child) => (
+              <MenuNode key={child.id} node={child} depth={0} />
+            ))}
+          </ol>
+        </>
+      ) : null}
     </nav>
   );
 }

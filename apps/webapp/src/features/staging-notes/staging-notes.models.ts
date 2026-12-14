@@ -27,6 +27,36 @@ export function buildNotesTree(pages: NotesMenuEntry[]): NotesTreeNode[] {
   return roots;
 }
 
+/**
+ * Ids of archived pages plus all their descendants — the whole subtree is
+ * hidden from non-admins (mirrors the server-side filter, defense in depth).
+ */
+export function archivedSubtreeIds(
+  pages: { id: string; parentId: string | null; archived: boolean }[],
+): Set<string> {
+  const hidden = new Set<string>();
+  const byParent = new Map<string, string[]>();
+  for (const p of pages) {
+    if (p.archived) hidden.add(p.id);
+    if (p.parentId) {
+      const arr = byParent.get(p.parentId) ?? [];
+      arr.push(p.id);
+      byParent.set(p.parentId, arr);
+    }
+  }
+  const queue = [...hidden];
+  while (queue.length > 0) {
+    const id = queue.pop()!;
+    for (const childId of byParent.get(id) ?? []) {
+      if (!hidden.has(childId)) {
+        hidden.add(childId);
+        queue.push(childId);
+      }
+    }
+  }
+  return hidden;
+}
+
 /** Count descendants of a page (for the cascade-delete warning). */
 export function countDescendants(pages: NotesMenuEntry[], pageId: string): number {
   let count = 0;

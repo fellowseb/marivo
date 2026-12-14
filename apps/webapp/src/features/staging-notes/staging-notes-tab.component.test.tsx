@@ -3,7 +3,7 @@ import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/re
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter, Route, Routes } from "react-router";
 import StagingNotesTab from "./staging-notes-tab.component";
-import { buildNotesTree, countDescendants } from "./staging-notes.models";
+import { archivedSubtreeIds, buildNotesTree, countDescendants } from "./staging-notes.models";
 
 const PLAY_URI = "play-uri-1";
 
@@ -178,16 +178,17 @@ describe("StagingNotesTab (#320)", () => {
     expect(await screen.findByTestId("notes-editor")).toBeTruthy();
   });
 
-  it("admin sees the Archived section and per-entry delete buttons; non-admin does not", async () => {
+  it("admin sees the Archived section (as a section header, not a page link); non-admin does not", async () => {
     mockCanAdmin = true;
     const { unmount } = renderTab();
-    expect(await screen.findByRole("link", { name: /Archived/ })).toBeTruthy();
+    expect(await screen.findByText("Archived")).toBeTruthy();
+    expect(screen.queryByRole("link", { name: "Archived" })).toBeNull();
     unmount();
 
     mockCanAdmin = false;
     renderTab();
     await screen.findByRole("link", { name: /Home/ });
-    expect(screen.queryByRole("link", { name: /Archived/ })).toBeNull();
+    expect(screen.queryByText("Archived")).toBeNull();
   });
 
   it("admin delete asks for confirmation (cascade warning) before calling the API", async () => {
@@ -204,12 +205,12 @@ describe("StagingNotesTab (#320)", () => {
     await waitFor(() => expect(deleteCalls).toEqual(["p-characters"]));
   });
 
-  it("archiving a page moves it under the Archived section; the Archived root has no archive button", async () => {
+  it("archiving a page moves it under the Archived section", async () => {
     renderTab();
     await screen.findByRole("link", { name: /Characters/ });
-    // the Archived root row only has the delete button
-    const archivedRow = screen.getByRole("link", { name: /Archived/ }).parentElement as HTMLElement;
-    expect(archivedRow.querySelectorAll("button").length).toBe(1);
+    // Archived is a section header, not a page link
+    expect(screen.getByText("Archived")).toBeTruthy();
+    expect(screen.queryByRole("link", { name: "Archived" })).toBeNull();
     // archive "Characters": first action button of its row
     const row = screen.getByRole("link", { name: /Characters/ }).parentElement as HTMLElement;
     const buttons = Array.from(row.querySelectorAll("button"));
@@ -236,5 +237,14 @@ describe("notes tree helpers", () => {
     expect(tree[1].children.map((c) => c.slug)).toEqual(["dorante"]);
     expect(countDescendants(pages, "p-characters")).toBe(1);
     expect(countDescendants(pages, "p-home")).toBe(0);
+  });
+
+  it("archivedSubtreeIds includes archived pages and their descendants", () => {
+    const hidden = archivedSubtreeIds(pages);
+    expect(hidden.has("p-archived")).toBe(true);
+    expect(hidden.has("p-home")).toBe(false);
+    // a non-archived child of an archived page is hidden too
+    const withChild = [...pages, { ...pages[0], id: "p-under-archived", parentId: "p-archived" }];
+    expect(archivedSubtreeIds(withChild).has("p-under-archived")).toBe(true);
   });
 });

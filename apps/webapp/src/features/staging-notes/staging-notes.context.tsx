@@ -2,7 +2,7 @@ import { createContext, useContext, useMemo, type PropsWithChildren } from "reac
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTRPC } from "../../trpc";
 import type { NotesMenuEntry } from "./staging-notes.models.ts";
-import { buildNotesTree, type NotesTreeNode } from "./staging-notes.models.ts";
+import { archivedSubtreeIds, buildNotesTree, type NotesTreeNode } from "./staging-notes.models.ts";
 
 interface StagingNotesContextValue {
   uri: string;
@@ -30,9 +30,16 @@ export function StagingNotesProvider(props: PropsWithChildren<{ uri: string }>) 
   const trpc = useTRPC();
   const queryClient = useQueryClient();
   const query = useQuery(trpc.stagingNotes.listPages.queryOptions({ uri: props.uri }));
-  const pages = useMemo(() => query.data?.pages ?? [], [query.data]);
-  const tree = useMemo(() => buildNotesTree(pages), [pages]);
   const canAdmin = query.data?.canAdmin ?? false;
+  // non-admins never see the Archived section nor anything under it
+  // (the server already filters it; this is defense in depth)
+  const pages = useMemo(() => {
+    const all = query.data?.pages ?? [];
+    if (canAdmin) return all;
+    const hidden = archivedSubtreeIds(all);
+    return all.filter((p) => !hidden.has(p.id));
+  }, [query.data, canAdmin]);
+  const tree = useMemo(() => buildNotesTree(pages), [pages]);
 
   const invalidate = () =>
     queryClient.invalidateQueries({

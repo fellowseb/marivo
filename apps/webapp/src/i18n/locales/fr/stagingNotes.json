@@ -11,7 +11,8 @@
     "deleteConfirm": "Supprimer",
     "deleteCancel": "Annuler",
     "deleteWarning": "Cette page sera supprimée définitivement. Son slug pourra être réutilisé.",
-    "deleteWarningWithChildren": "Cette page et ses {{count}} sous-page(s) seront supprimées définitivement. Leurs slugs pourront être réutilisés."
+    "deleteWarningWithChildren": "Cette page et ses {{count}} sous-page(s) seront supprimées définitivement. Leurs slugs pourront être réutilisés.",
+    "archivedSection": "Archivé"
   },
   "page": {
     "notFound": "Cette page n'existe pas (ou est archivée).",
