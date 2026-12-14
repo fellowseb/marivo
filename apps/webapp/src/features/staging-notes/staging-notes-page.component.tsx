@@ -90,7 +90,7 @@ export function StagingNotesPage() {
 
   return (
     <div className={styles.page}>
-      <p className={styles.pageMeta}>
+      <div className={styles.pageMeta}>
         {menuEntry ? (
           <Icon value={menuEntry.icon as IconValue} size="small" mode="primary" />
         ) : null}
@@ -100,7 +100,7 @@ export function StagingNotesPage() {
           })}
           {menuEntry?.archived ? ` · ${t("page.archivedBadge")}` : ""}
         </span>
-      </p>
+      </div>
       <NotesEditor
         key={page.id}
         initialContent={editorContent}

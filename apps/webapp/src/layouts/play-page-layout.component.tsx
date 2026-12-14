@@ -36,7 +36,8 @@ function CenteredLoader() {
 function PlayPageLayout(props: PropsWithChildren) {
   const playContext = usePlayContext();
   const { t } = useTranslation("layout");
-  const menuDefinition = makePlayMenuDefinition(t);
+  const playUri = playContext?.dataOr(undefined)?.details.uri ?? "";
+  const menuDefinition = makePlayMenuDefinition(t, playUri);
   return (
     <StatusBarProvider>
       {/* wraps both the Toolbar slot and the page content so the staging-notes
