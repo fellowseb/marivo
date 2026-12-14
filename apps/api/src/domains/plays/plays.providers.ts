@@ -17,6 +17,7 @@ import { ScriptImportsRepository } from "./script-imports.repository.ts";
 import { getStorage } from "../../infra/storage.ts";
 import { getMessageBroker } from "../../infra/message-broker.ts";
 import { ScriptRepository } from "../script/script.repository.ts";
+import { StagingNotesRepository } from "../staging-notes/staging-notes.repository.ts";
 import { SetScriptImportResultUseCase } from "./set-script-import-result.use-case.ts";
 import { SetScriptImportProgressUseCase } from "./set-script-import-progress.use-case.ts";
 import CreatePlayFromImportUseCase from "./create-play-from-import.use-case.ts";
@@ -111,7 +112,13 @@ export const providers = {
       const userContextService = new UserContextService(req);
       const scriptRepository = new ScriptRepository(sql, userContextService);
       const playsRepository = new UserPlaysRepository(sql, userContextService);
-      return new CreatePlayUseCase(scriptRepository, playsRepository, userContextService);
+      const notesRepository = new StagingNotesRepository(sql, userContextService);
+      return new CreatePlayUseCase(
+        scriptRepository,
+        playsRepository,
+        notesRepository,
+        userContextService,
+      );
     },
   } as Provider<CreatePlayUseCase>,
   DeletePlayUseCase: {
@@ -228,6 +235,7 @@ export const providers = {
         playsRepository,
         scriptImportsRepository,
         scriptRepository,
+        new StagingNotesRepository(sql, userContextService),
         userContextService,
       );
     },
@@ -242,6 +250,7 @@ export const providers = {
         playsRepository,
         collectionRepository,
         scriptRepository,
+        new StagingNotesRepository(sql, userContextService),
         userContextService,
       );
     },

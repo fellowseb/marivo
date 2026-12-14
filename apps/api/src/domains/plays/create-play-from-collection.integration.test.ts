@@ -4,6 +4,7 @@ import { setupTestDatabase, teardownTestDatabase } from "../../test-utils/db.ts"
 import { UserPlaysRepository } from "./user-plays.repository.ts";
 import { PlaysCollectionRepository } from "./plays-collection.repository.ts";
 import { ScriptRepository } from "../script/script.repository.ts";
+import { StagingNotesRepository } from "../staging-notes/staging-notes.repository.ts";
 import CreatePlayFromCollectionUseCase from "./create-play-from-collection.use-case.ts";
 import type { UserContextService } from "../../shared/use-case.ts";
 
@@ -88,6 +89,7 @@ describe("plays createPlayFromCollection (integration with real Postgres)", () =
       new UserPlaysRepository(sql, ctx),
       new PlaysCollectionRepository(sql, ctx),
       new ScriptRepository(sql, ctx),
+      new StagingNotesRepository(sql, ctx),
       ctx,
     );
 
@@ -139,6 +141,7 @@ describe("plays createPlayFromCollection (integration with real Postgres)", () =
       new UserPlaysRepository(sql, ctx),
       new PlaysCollectionRepository(sql, ctx),
       new ScriptRepository(sql, ctx),
+      new StagingNotesRepository(sql, ctx),
       ctx,
     );
 

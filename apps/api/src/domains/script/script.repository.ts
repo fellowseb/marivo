@@ -285,6 +285,14 @@ export class ScriptRepository extends UserRepositoryBase {
     return scriptId;
   }
 
+  /** The characters map ({ id: name }) of a script, for seeding (#320). */
+  async getScriptCharacters(scriptId: number): Promise<{ [id: string]: string }> {
+    const [row] = await this.sql<{ characters: { [id: string]: string } | null }[]>`
+      SELECT characters FROM scripts WHERE id = ${scriptId}
+    `;
+    return row?.characters ?? {};
+  }
+
   async createScript() {
     // Insert script
     const [scriptRow] = await this.sql<{ id: number }[]>`

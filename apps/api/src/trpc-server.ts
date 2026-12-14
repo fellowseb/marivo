@@ -19,6 +19,7 @@ import annotationsRoutes from "./domains/script/annotations.trpc-routes.ts";
 import userPreferencesRoutes from "./domains/user-preferences/user-preferences.trpc-routes.ts";
 import blockingRoutes from "./domains/blocking/blocking.trpc-routes.ts";
 import blockingCollectionRoutes from "./domains/blocking/blocking-collection.trpc-routes.ts";
+import stagingNotesRoutes from "./domains/staging-notes/staging-notes.trpc-routes.ts";
 import type { inferRouterInputs, inferRouterOutputs } from "@trpc/server";
 
 const appRouter = router({
@@ -29,6 +30,7 @@ const appRouter = router({
   userPreferences: userPreferencesRoutes,
   blocking: blockingRoutes,
   blockingCollection: blockingCollectionRoutes,
+  stagingNotes: stagingNotesRoutes,
 });
 
 const workerRouter = router({

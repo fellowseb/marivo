@@ -8,6 +8,8 @@ import {
   type PlaysCollectionRepository,
 } from "./plays-collection.repository.ts";
 import type { ScriptRepository } from "../script/script.repository.ts";
+import type { StagingNotesRepository } from "../staging-notes/staging-notes.repository.ts";
+import { seedBuiltinNotesPages } from "../staging-notes/seed-builtin-notes.ts";
 
 export const CreatePlayFromCollectionUseCaseInputSchema = z.object({
   title: z.string().max(100),
@@ -36,12 +38,14 @@ class CreatePlayFromCollectionUseCase extends AuthenticatedUseCase<{
     playsRepository: UserPlaysRepository,
     collectionRepository: PlaysCollectionRepository,
     scriptRepository: ScriptRepository,
+    notesRepository: StagingNotesRepository,
     userContextService: UserContextService,
   ) {
     super(userContextService);
     this.playsRepository = playsRepository;
     this.collectionRepository = collectionRepository;
     this.scriptRepository = scriptRepository;
+    this.notesRepository = notesRepository;
   }
 
   async execute(input: CreatePlayFromCollectionUseCaseInput) {
@@ -61,13 +65,21 @@ class CreatePlayFromCollectionUseCase extends AuthenticatedUseCase<{
       return Result.failure(copyResult.errorOrThrow());
     }
     const uri = uuidv7();
-    await this.playsRepository.createPlay({ title, uri, scriptId: copyResult.dataOrThrow() });
+    const newScriptId = copyResult.dataOrThrow();
+    const playId = await this.playsRepository.createPlay({ title, uri, scriptId: newScriptId });
+    const characters = await this.scriptRepository.getScriptCharacters(newScriptId);
+    await seedBuiltinNotesPages(
+      this.notesRepository,
+      playId,
+      Object.entries(characters).map(([id, name]) => ({ id, name })),
+    );
     return Result.ok({ uri });
   }
 
   private playsRepository: UserPlaysRepository;
   private collectionRepository: PlaysCollectionRepository;
   private scriptRepository: ScriptRepository;
+  private notesRepository: StagingNotesRepository;
 }
 
 export default CreatePlayFromCollectionUseCase;

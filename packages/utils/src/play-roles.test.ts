@@ -42,6 +42,17 @@ describe("play roles", () => {
     expect(editor.settingsRead).toBe(true);
   });
 
+  it("stagingNotesAdmin is granted to owner/admin only (#320)", () => {
+    expect(playRolePermissions("owner").stagingNotesAdmin).toBe(true);
+    expect(playRolePermissions("admin").stagingNotesAdmin).toBe(true);
+    expect(playRolePermissions("editor").stagingNotesAdmin).toBe(false);
+    expect(playRolePermissions("viewer").stagingNotesAdmin).toBe(false);
+    expect(playRolePermissions("guest").stagingNotesAdmin).toBe(false);
+    // writers can still edit notes content, just not administer them
+    expect(playRolePermissions("editor").stagingNotesWrite).toBe(true);
+    expect(playRolePermissions("viewer").stagingNotesRead).toBe(true);
+  });
+
   it("isPlayRole / isAssignablePlayRole", () => {
     expect(isPlayRole("owner")).toBe(true);
     expect(isPlayRole("Comedian")).toBe(false);

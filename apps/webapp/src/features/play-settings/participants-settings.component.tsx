@@ -15,6 +15,7 @@ const PERMISSION_LABELS: Record<PlayPermission, string> = {
   scriptWrite: "edit",
   stagingNotesRead: "view",
   stagingNotesWrite: "edit",
+  stagingNotesAdmin: "manage",
   annotationsRead: "view",
   annotationsWrite: "edit",
   annotationsDelete: "delete",
@@ -34,7 +35,7 @@ const PERMISSION_GROUPS: { labelKey: string; keys: PlayPermission[] }[] = [
   },
   {
     labelKey: "participants.stagingDirections",
-    keys: ["stagingNotesRead", "stagingNotesWrite"],
+    keys: ["stagingNotesRead", "stagingNotesWrite", "stagingNotesAdmin"],
   },
   {
     labelKey: "participants.annotations",
