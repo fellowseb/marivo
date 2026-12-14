@@ -80,6 +80,7 @@ const homePage = {
 };
 
 let mockCanAdmin = true;
+let getPageHangs = false;
 let deleteCalls: string[] = [];
 let updateCalls: Record<string, unknown>[] = [];
 
@@ -96,15 +97,18 @@ vi.mock("../../trpc", () => ({
       getPage: {
         queryOptions: (input: { slug: string }) => ({
           queryKey: ["stagingNotes.getPage", input.slug],
-          queryFn: async () => ({
-            page: {
-              ...homePage,
-              slug: input.slug,
-              title: input.slug === "home" ? "Home" : input.slug,
-            },
-            canAdmin: mockCanAdmin,
-            canWrite: true,
-          }),
+          queryFn: () => {
+            if (getPageHangs) return new Promise(() => {}); // never resolves
+            return Promise.resolve({
+              page: {
+                ...homePage,
+                slug: input.slug,
+                title: input.slug === "home" ? "Home" : input.slug,
+              },
+              canAdmin: mockCanAdmin,
+              canWrite: true,
+            });
+          },
         }),
         queryKey: (input: { slug: string }) => ["stagingNotes.getPage", input.slug],
       },
@@ -162,6 +166,7 @@ describe("StagingNotesTab (#320)", () => {
   afterEach(() => {
     cleanup();
     mockCanAdmin = true;
+    getPageHangs = false;
     deleteCalls = [];
     updateCalls = [];
   });
@@ -227,6 +232,17 @@ describe("StagingNotesTab (#320)", () => {
   it("index redirects to the home slug", async () => {
     renderTab(`/plays/edit/${PLAY_URI}/staging-notes`);
     expect(await screen.findByTestId("notes-editor")).toBeTruthy();
+  });
+
+  it("shows the big dots loader on the white page while the content is loading", async () => {
+    getPageHangs = true;
+    renderTab();
+    // menu loads fine, but the page content never resolves: loader instead of editor
+    expect(await screen.findByRole("link", { name: /Home/ })).toBeTruthy();
+    const status = screen.getByRole("status");
+    expect(status.getAttribute("aria-label")).toBeTruthy();
+    expect(screen.queryByTestId("notes-editor")).toBeNull();
+    getPageHangs = false;
   });
 });
 

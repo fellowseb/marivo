@@ -2,8 +2,10 @@ import { useMemo, useRef } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { NavLink, useParams } from "react-router";
+import classNames from "classnames";
 import { useTRPC } from "../../trpc";
 import { useRegisterStatusBarSaveState } from "../../components/status-bar.context";
+import DotsLoader from "../../components/dots-loader.component";
 import { PLAY_URI_PARAM } from "../play-admin/play-page.component";
 import { useStagingNotes } from "./staging-notes.context";
 import { NotesEditor } from "./notes-editor.component";
@@ -69,7 +71,19 @@ export function StagingNotesPage() {
     return withMetaBlocks(page.content, page.title, page.description);
   }, [page]);
 
-  if (query.isLoading) return <div className={styles.page} />;
+  if (query.isLoading) {
+    return (
+      <div className={styles.page}>
+        <div
+          className={classNames(styles.editorHolder, styles.loading)}
+          role="status"
+          aria-label={t("page.loading")}
+        >
+          <DotsLoader size="xlarge" />
+        </div>
+      </div>
+    );
+  }
   if (query.isError || !page || !editorContent) {
     return (
       <div className={styles.page}>

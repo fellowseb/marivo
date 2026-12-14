@@ -16,7 +16,8 @@
   },
   "page": {
     "notFound": "This page does not exist (or is archived).",
-    "backToMenu": "Back to the pages menu"
+    "backToMenu": "Back to the pages menu",
+    "loading": "Loading…"
   },
   "toolbar": {
     "undo": "Undo",

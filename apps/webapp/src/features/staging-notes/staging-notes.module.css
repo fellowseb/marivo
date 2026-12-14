@@ -214,6 +214,13 @@
   max-width: 100%;
 }
 
+/* while the page content loads, the white sheet shows a centered loader */
+.loading {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
 /* Block controls (+ and ⋮⋮) live in the LEFT paper margin of the white page,
    not over the content: shift the toolbar left into the padding and lay the
    two buttons out inside it (8px from the page edge). */

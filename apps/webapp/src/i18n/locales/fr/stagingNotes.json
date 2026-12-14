@@ -16,7 +16,8 @@
   },
   "page": {
     "notFound": "Cette page n'existe pas (ou est archivée).",
-    "backToMenu": "Retour au menu des pages"
+    "backToMenu": "Retour au menu des pages",
+    "loading": "Chargement…"
   },
   "toolbar": {
     "undo": "Annuler",
