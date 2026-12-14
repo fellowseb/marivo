@@ -49,7 +49,7 @@ metrics_token = "${randomBytes(32).toString("hex")}"
     container = await new GenericContainer("dxflrs/garage:v2.5.0")
       .withCopyFilesToContainer([{ source: join(dir, "garage.toml"), target: "/etc/garage.toml" }])
       .withCommand(["/garage", "server", "--single-node"])
-      .withExposedPorts(3900, 3903)
+      .withExposedPorts(3900, 3902, 3903)
       // host-port probing proved flaky here; wait on the startup log instead
       .withWaitStrategy(Wait.forLogMessage("Admin API server listening", 1))
       .start();
@@ -80,6 +80,7 @@ metrics_token = "${randomBytes(32).toString("hex")}"
         GARAGE_ENDPOINT: `http://localhost:${container.getMappedPort(3900)}`,
         GARAGE_ADMIN_URL: adminUrl,
         GARAGE_ADMIN_TOKEN: adminToken,
+        GARAGE_WEB_ENDPOINT: `http://localhost:${container.getMappedPort(3902)}`,
         // no GARAGE_ACCESS_KEY / GARAGE_SECRET_KEY -> auto-provision
       },
       nodeEnv: "test",

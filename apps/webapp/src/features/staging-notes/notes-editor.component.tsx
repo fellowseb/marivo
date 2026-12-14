@@ -2,11 +2,15 @@ import { useEffect, useRef, useState } from "react";
 import EditorJS from "@editorjs/editorjs";
 import Header from "@editorjs/header";
 import List from "@editorjs/list";
+import ImageTool from "@editorjs/image";
+import { useTRPCClient } from "../../trpc";
 import { useNotesToolbar } from "./staging-notes-toolbar.context";
+import { uploadNotesImage } from "./upload-notes-image";
 import type { EditorJsDocument } from "./staging-notes.models.ts";
 import styles from "./staging-notes.module.css";
 
 interface NotesEditorProps {
+  uri: string;
   initialContent: EditorJsDocument;
   readOnly: boolean;
   /** debounced by the caller; receives the saved document */
@@ -38,6 +42,9 @@ export function NotesEditor(props: NotesEditorProps) {
   const [canUndo, setCanUndo] = useState(false);
   const [canRedo, setCanRedo] = useState(false);
   const { setHandlers } = useNotesToolbar();
+  const trpcClient = useTRPCClient();
+  const uriRef = useRef(props.uri);
+  uriRef.current = props.uri;
   // snapshot stacks + current doc, kept in refs so callbacks stay stable
   const pastRef = useRef<EditorJsDocument[]>([]);
   const futureRef = useRef<EditorJsDocument[]>([]);
@@ -71,6 +78,16 @@ export function NotesEditor(props: NotesEditorProps) {
       tools: {
         header: { class: Header, config: { levels: [1, 2, 3], defaultLevel: 2 } },
         list: List,
+        image: {
+          class: ImageTool,
+          config: {
+            uploader: {
+              // paste / drag & drop of image files: presigned PUT to Garage
+              uploadByFile: (file: File) => uploadNotesImage(trpcClient, uriRef.current, file),
+              uploadByUrl: async (url: string) => ({ success: 1 as const, file: { url } }),
+            },
+          },
+        },
       },
       onChange: () => {
         void editor.isReady.then(async () => {

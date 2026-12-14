@@ -98,6 +98,7 @@ export function StagingNotesPage() {
     <div className={styles.page}>
       <NotesEditor
         key={page.id}
+        uri={uri}
         initialContent={editorContent}
         readOnly={!canWrite}
         onSave={handleSave}

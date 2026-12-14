@@ -35,6 +35,10 @@ rpc_secret = "${randomBytes(32).toString("hex")}"
 [s3_api]
 s3_region = "garage"
 api_bind_addr = "0.0.0.0:3900"
+[s3_web]
+bind_addr = "0.0.0.0:3902"
+root_domain = ".web.garage.localhost"
+index = "index.html"
 [admin]
 api_bind_addr = "0.0.0.0:3903"
 admin_token = "${adminToken}"
@@ -44,7 +48,7 @@ metrics_token = "${randomBytes(32).toString("hex")}"
     container = await new GenericContainer("dxflrs/garage:v2.5.0")
       .withCopyFilesToContainer([{ source: join(dir, "garage.toml"), target: "/etc/garage.toml" }])
       .withCommand(["/garage", "server", "--single-node"])
-      .withExposedPorts(3900, 3903)
+      .withExposedPorts(3900, 3902, 3903)
       .withWaitStrategy(Wait.forLogMessage("Admin API server listening", 1))
       .start();
 
@@ -87,6 +91,9 @@ metrics_token = "${randomBytes(32).toString("hex")}"
     process.env.GARAGE_ENDPOINT = s3Endpoint;
     process.env.GARAGE_ACCESS_KEY = key.accessKeyId;
     process.env.GARAGE_SECRET_KEY = key.secretAccessKey;
+    process.env.GARAGE_ADMIN_URL = adminUrl;
+    process.env.GARAGE_ADMIN_TOKEN = adminToken;
+    process.env.GARAGE_WEB_ENDPOINT = `http://localhost:${container.getMappedPort(3902)}`;
     await initStorage();
   }, 180_000);
 

@@ -331,6 +331,9 @@ importers:
       '@editorjs/header':
         specifier: ^2.8.9
         version: 2.8.9
+      '@editorjs/image':
+        specifier: ^2.10.3
+        version: 2.10.3
       '@editorjs/list':
         specifier: ^2.0.9
         version: 2.0.9
@@ -655,6 +658,9 @@ packages:
 
   '@editorjs/helpers@1.2.3':
     resolution: {integrity: sha512-8NnWyZhVqfkaDSRTOpayd8oaGkppw00XvOvUIxPB6SZFd9LKgQo31o9v6eDK4XFsbTed8LQt2xmvZFFK9wNTSg==}
+
+  '@editorjs/image@2.10.3':
+    resolution: {integrity: sha512-ekCsGICZOIdghF/U2T34H7CItqaWAoJDXbkRD+x8l/LIo/7Ozf7KovYm21qz+CluArgV4RurVFHqwlz+O0vfJA==}
 
   '@editorjs/list@2.0.9':
     resolution: {integrity: sha512-rUTgDSt5wygD3Dp24bNyp6vvye/Xf4UWju0ZuvWeP13Z4cu2z1Jb5JFSTEhCou72XUGuf4xVhtsd8cm/bwUS1g==}
@@ -3820,6 +3826,10 @@ snapshots:
   '@editorjs/helpers@1.2.3':
     dependencies:
       codex-tooltip: 1.1.0
+
+  '@editorjs/image@2.10.3':
+    dependencies:
+      '@codexteam/icons': 0.3.3
 
   '@editorjs/list@2.0.9':
     dependencies:

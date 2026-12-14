@@ -8,6 +8,8 @@ import { SaveNotesPageContentUseCase } from "./save-notes-page-content.use-case.
 import { CreateNotesPageUseCase } from "./create-notes-page.use-case.ts";
 import { UpdateNotesPageUseCase } from "./update-notes-page.use-case.ts";
 import { DeleteNotesPageUseCase } from "./delete-notes-page.use-case.ts";
+import { GetNotesImageUploadUrlUseCase } from "./get-notes-image-upload-url.use-case.ts";
+import { getStorage } from "../../infra/storage.ts";
 
 export const providers = {
   ListNotesPagesUseCase: {
@@ -70,4 +72,15 @@ export const providers = {
       );
     },
   } as Provider<DeleteNotesPageUseCase>,
+  GetNotesImageUploadUrlUseCase: {
+    instantiate({ req, sql }) {
+      const userService = new UserContextService(req);
+      return new GetNotesImageUploadUrlUseCase(
+        new StagingNotesRepository(sql, userService),
+        new UserPlaysRepository(sql, userService),
+        getStorage(),
+        userService,
+      );
+    },
+  } as Provider<GetNotesImageUploadUrlUseCase>,
 };
