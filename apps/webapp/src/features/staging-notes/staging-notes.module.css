@@ -140,7 +140,7 @@
 .main {
   flex: 0 1 auto;
   width: 100%;
-  max-width: 760px;
+  max-width: 960px;
   min-width: 0;
   min-height: 0;
   overflow-y: auto;
@@ -186,6 +186,12 @@
 .editorHolder :global(img) {
   height: auto;
   display: block;
+}
+
+/* Editor.js caps blocks at 650px and centers them; let them use the full
+   width of the (wider) white page */
+.editorHolder :global(.ce-block__content) {
+  max-width: 100%;
 }
 
 /* Editor.js switches to "narrow" mode when the editor is < 651px wide and
