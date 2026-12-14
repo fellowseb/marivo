@@ -2,8 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import EditorJS from "@editorjs/editorjs";
 import Header from "@editorjs/header";
 import List from "@editorjs/list";
-import { useTranslation } from "react-i18next";
-import Button from "../../components/button.component";
+import { useNotesToolbar } from "./staging-notes-toolbar.context";
 import type { EditorJsDocument } from "./staging-notes.models.ts";
 import styles from "./staging-notes.module.css";
 
@@ -12,42 +11,68 @@ interface NotesEditorProps {
   readOnly: boolean;
   /** debounced by the caller; receives the saved document */
   onSave: (doc: EditorJsDocument) => void;
+  /** admin-only: sync the title (first header block) / description (second block) to the page metadata */
+  onMetaChange?: (title: string, description: string) => void;
 }
 
+type Block = { id?: string; type: string; data: Record<string, unknown> };
+
+/** doc equality ignoring generated block ids (Editor.js fires onChange once on init) */
+const docSignature = (doc: EditorJsDocument) =>
+  JSON.stringify({
+    ...doc,
+    blocks: (doc.blocks as Block[]).map(({ id: _id, ...rest }) => rest),
+  });
+
 /**
- * Editor.js wrapper for a staging-notes page with a small toolbar holding
- * undo/redo (snapshot-based, local to the page) and autosave on change.
+ * Editor.js wrapper for a staging-notes page. Autosave on change (debounced
+ * by the caller) and snapshot-based undo/redo, exposed to the play-page
+ * toolbar through NotesToolbarProvider.
+ *
+ * The first block is the page title (level-1 header) and the second the
+ * description — they are part of the editable content.
  */
 export function NotesEditor(props: NotesEditorProps) {
-  const { t } = useTranslation("stagingNotes");
   const holderRef = useRef<HTMLDivElement>(null);
   const editorRef = useRef<EditorJS | null>(null);
   const [canUndo, setCanUndo] = useState(false);
   const [canRedo, setCanRedo] = useState(false);
-  // snapshot stacks + current doc, kept in refs so onChange stays stable
+  const { setHandlers } = useNotesToolbar();
+  // snapshot stacks + current doc, kept in refs so callbacks stay stable
   const pastRef = useRef<EditorJsDocument[]>([]);
   const futureRef = useRef<EditorJsDocument[]>([]);
   const currentRef = useRef<EditorJsDocument>(props.initialContent);
+  // effect token: a stale editor (StrictMode double-mount) must never destroy
+  // the DOM of the editor that replaced it
+  const tokenRef = useRef(0);
   const saveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const metaTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  // editor.render() fires onChange; suppress stack bookkeeping while restoring a snapshot
+  const suppressOnChangeRef = useRef(false);
+
+  // Editor.js 2.31 exports its API (save/render/destroy) only once isReady
+  // resolves
+  const readyEditor = () => editorRef.current?.isReady.then(() => editorRef.current ?? null);
 
   useEffect(() => {
     if (!holderRef.current) return;
+    const token = ++tokenRef.current;
+    // drop any DOM left behind by an orphaned editor instance
+    holderRef.current.innerHTML = "";
     let cancelled = false;
     const editor = new EditorJS({
       holder: holderRef.current,
       data: props.initialContent as never,
       readOnly: props.readOnly,
       tools: {
-        header: { class: Header, config: { levels: [2, 3], defaultLevel: 2 } },
+        header: { class: Header, config: { levels: [1, 2, 3], defaultLevel: 2 } },
         list: List,
       },
       onChange: () => {
-        // Editor.js 2.31 exports its API (save/render/destroy) only once
-        // isReady resolves
         void editor.isReady.then(async () => {
-          if (cancelled || !editorRef.current) return;
+          if (cancelled || suppressOnChangeRef.current || !editorRef.current) return;
           const doc = (await editorRef.current.save()) as unknown as EditorJsDocument;
-          // push the previous snapshot for undo
+          if (docSignature(doc) === docSignature(currentRef.current)) return; // phantom change (init)
           pastRef.current.push(currentRef.current);
           if (pastRef.current.length > 100) pastRef.current.shift();
           futureRef.current = [];
@@ -57,6 +82,15 @@ export function NotesEditor(props: NotesEditorProps) {
           // debounced autosave
           if (saveTimerRef.current) clearTimeout(saveTimerRef.current);
           saveTimerRef.current = setTimeout(() => props.onSave(doc), 800);
+          // debounced metadata sync (title = first header block, description = second block)
+          if (props.onMetaChange) {
+            const blocks = doc.blocks as Block[];
+            const title = blocks[0]?.type === "header" ? String(blocks[0].data.text ?? "") : "";
+            const description =
+              blocks[1]?.type === "paragraph" ? String(blocks[1].data.text ?? "") : "";
+            if (metaTimerRef.current) clearTimeout(metaTimerRef.current);
+            metaTimerRef.current = setTimeout(() => props.onMetaChange?.(title, description), 800);
+          }
         });
       },
     });
@@ -64,50 +98,59 @@ export function NotesEditor(props: NotesEditorProps) {
     return () => {
       cancelled = true;
       if (saveTimerRef.current) clearTimeout(saveTimerRef.current);
-      // destroy is only available after isReady
-      void editor.isReady.then(() => editor.destroy()).catch(() => {});
-      editorRef.current = null;
+      if (metaTimerRef.current) clearTimeout(metaTimerRef.current);
+      const stale = editor;
+      void stale.isReady
+        .then(() => {
+          // only the latest editor instance may touch the holder DOM
+          if (tokenRef.current === token) stale.destroy();
+        })
+        .catch(() => {});
+      if (tokenRef.current === token) editorRef.current = null;
+      setHandlers(null);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [props.readOnly]);
 
+  // publish undo/redo handlers to the play-page toolbar
+  useEffect(() => {
+    if (props.readOnly) return;
+    setHandlers({
+      undo: () => void handleUndo(),
+      redo: () => void handleRedo(),
+      canUndo,
+      canRedo,
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [canUndo, canRedo, props.readOnly]);
+
   const renderDoc = async (doc: EditorJsDocument) => {
-    const editor = editorRef.current;
+    const editor = await readyEditor();
     if (!editor) return;
     currentRef.current = doc;
-    await editor.isReady;
-    await editor.render(doc as never);
+    suppressOnChangeRef.current = true;
+    try {
+      await editor.render(doc as never);
+    } finally {
+      suppressOnChangeRef.current = false;
+    }
     setCanUndo(pastRef.current.length > 0);
     setCanRedo(futureRef.current.length > 0);
   };
 
   const handleUndo = async () => {
     const prev = pastRef.current.pop();
-    if (!prev || !editorRef.current) return;
+    if (!prev) return;
     futureRef.current.push(currentRef.current);
     await renderDoc(prev);
   };
 
   const handleRedo = async () => {
     const next = futureRef.current.pop();
-    if (!next || !editorRef.current) return;
+    if (!next) return;
     pastRef.current.push(currentRef.current);
     await renderDoc(next);
   };
 
-  return (
-    <div className={styles.editorWrap}>
-      {!props.readOnly ? (
-        <div className={styles.editorToolbar}>
-          <Button icon="undo" onClick={() => void handleUndo()} disabled={!canUndo}>
-            {t("editor.undo")}
-          </Button>
-          <Button icon="redo" onClick={() => void handleRedo()} disabled={!canRedo}>
-            {t("editor.redo")}
-          </Button>
-        </div>
-      ) : null}
-      <div ref={holderRef} className={styles.editorHolder} />
-    </div>
-  );
+  return <div ref={holderRef} className={styles.editorHolder} />;
 }

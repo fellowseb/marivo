@@ -19,7 +19,7 @@
     "lastModified": "Modifiée le {{date}}",
     "archivedBadge": "Archivée"
   },
-  "editor": {
+  "toolbar": {
     "undo": "Annuler",
     "redo": "Rétablir"
   }

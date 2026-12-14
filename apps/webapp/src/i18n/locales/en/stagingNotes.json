@@ -19,7 +19,7 @@
     "lastModified": "Last modified on {{date}}",
     "archivedBadge": "Archived"
   },
-  "editor": {
+  "toolbar": {
     "undo": "Undo",
     "redo": "Redo"
   }

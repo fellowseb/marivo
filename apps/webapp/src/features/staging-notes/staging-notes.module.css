@@ -116,39 +116,18 @@
   margin: 0 auto;
 }
 
-.pageHeader {
-  margin-bottom: 12px;
-}
-
-.pageTitle {
-  margin: 0 0 4px;
-  font-size: var(--font-size-3xl);
-}
-
-.pageDescription {
-  margin: 0 0 4px;
-  color: var(--color-text-muted);
-}
-
 .pageMeta {
-  margin: 0;
+  margin: 0 0 8px;
   color: var(--color-text-faint);
   font-size: var(--font-size-sm);
+  display: flex;
+  align-items: center;
+  gap: 6px;
 }
 
 /* ---- editor ---- */
-.editorWrap {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-
-.editorToolbar {
-  display: flex;
-  gap: 4px;
-}
-
 .editorHolder {
+  min-height: 60vh;
   background-color: var(--color-white);
   border: 1px solid var(--color-bg);
   border-radius: var(--radius-sm);

@@ -119,12 +119,20 @@ describe("staging notes pages (real Postgres)", () => {
     expect(dorante?.relatedEntityId).toBe("char-1");
     // Archived is seeded archived
     expect(bySlug.get("archived")?.archived).toBe(true);
-    // character subpage content has the Personality / Costumes sections
+    // character subpage content starts with the title (level-1 header) +
+    // description, then has the Personality / Costumes sections
     const page = await owner.get.execute({ uri: playUri, slug: "dorante" });
     expect(page.isOk()).toBe(true);
-    const blocks = page.dataOrThrow().page.content.blocks as { data: { text: string } }[];
-    const headings = blocks.filter((b) => b.type === "header").map((b) => b.data.text);
-    expect(headings).toEqual(["Personality", "Costumes"]);
+    const blocks = page.dataOrThrow().page.content.blocks as {
+      type: string;
+      data: { text: string; level?: number };
+    }[];
+    expect(blocks[0]).toMatchObject({ type: "header", data: { text: "DORANTE", level: 1 } });
+    expect(blocks[1]?.type).toBe("paragraph");
+    const sectionHeadings = blocks
+      .filter((b) => b.type === "header" && b.data.level === 2)
+      .map((b) => b.data.text);
+    expect(sectionHeadings).toEqual(["Personality", "Costumes"]);
   });
 
   it("admin can create a page (slug derived from title), writer and reader cannot", async () => {

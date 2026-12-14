@@ -164,9 +164,8 @@ describe("StagingNotesTab (#320)", () => {
     // subpage nested under Characters, linking to its slug URL
     const dorante = screen.getByRole("link", { name: /DORANTE/ });
     expect(dorante.getAttribute("href")).toBe(`/plays/edit/${PLAY_URI}/staging-notes/dorante`);
-    // current page on the right
+    // current page on the right (title/description live inside the editable content)
     expect(await screen.findByTestId("notes-editor")).toBeTruthy();
-    expect(screen.getByRole("heading", { name: "Home" })).toBeTruthy();
   });
 
   it("admin sees the Archived section and per-entry delete buttons; non-admin does not", async () => {
@@ -197,7 +196,7 @@ describe("StagingNotesTab (#320)", () => {
 
   it("index redirects to the home slug", async () => {
     renderTab(`/plays/edit/${PLAY_URI}/staging-notes`);
-    expect(await screen.findByRole("heading", { name: "Home" })).toBeTruthy();
+    expect(await screen.findByTestId("notes-editor")).toBeTruthy();
   });
 });
 

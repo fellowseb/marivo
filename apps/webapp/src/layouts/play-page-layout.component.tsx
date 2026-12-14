@@ -10,6 +10,8 @@ import { PlayPageBreadcrumbs } from "../features/play-admin/play-page.component"
 import { ScriptToolbar } from "../features/script-edition/script-tab-toolbar";
 import { BlockingToolbar } from "../features/blocking/blocking-tab-toolbar";
 import { MEMORIZE_TOOLBAR } from "../features/lines-memorization/memorize-tab-toolbar";
+import { StagingNotesToolbar } from "../features/staging-notes/staging-notes-toolbar";
+import { NotesToolbarProvider } from "../features/staging-notes/staging-notes-toolbar.context";
 import DotsLoader from "../components/dots-loader.component";
 import PageNotFound from "../components/page-not-found.component";
 import StatusBar from "../components/status-bar.component";
@@ -37,41 +39,46 @@ function PlayPageLayout(props: PropsWithChildren) {
   const menuDefinition = makePlayMenuDefinition(t);
   return (
     <StatusBarProvider>
-      <MainLayoutBase
-        StatusBar={<StatusBar />}
-        breadcrumbs={
-          <Routes>
-            <Route path={`*`} element={<PlayPageBreadcrumbs />} />
-          </Routes>
-        }
-        Menu={
-          playContext?.isOk() ? (
+      {/* wraps both the Toolbar slot and the page content so the staging-notes
+        toolbar can drive the current page editor's undo/redo */}
+      <NotesToolbarProvider>
+        <MainLayoutBase
+          StatusBar={<StatusBar />}
+          breadcrumbs={
             <Routes>
-              <Route path={`*`} element={<MenuBar definition={menuDefinition} />} />
+              <Route path={`*`} element={<PlayPageBreadcrumbs />} />
             </Routes>
-          ) : null
-        }
-        Toolbar={
-          playContext?.isOk() ? (
-            <Routes>
-              <Route path={`script`} element={<ScriptToolbar />} />
-              <Route path={`blocking`} element={<BlockingToolbar />} />
-              <Route path={`memorize`} element={<Toolbar definition={MEMORIZE_TOOLBAR} />} />
-            </Routes>
-          ) : null
-        }
-      >
-        {/* the header stays mounted: only the main area is replaced while
+          }
+          Menu={
+            playContext?.isOk() ? (
+              <Routes>
+                <Route path={`*`} element={<MenuBar definition={menuDefinition} />} />
+              </Routes>
+            ) : null
+          }
+          Toolbar={
+            playContext?.isOk() ? (
+              <Routes>
+                <Route path={`script`} element={<ScriptToolbar />} />
+                <Route path={`blocking`} element={<BlockingToolbar />} />
+                <Route path={`memorize`} element={<Toolbar definition={MEMORIZE_TOOLBAR} />} />
+                <Route path={`staging-notes/*`} element={<StagingNotesToolbar />} />
+              </Routes>
+            ) : null
+          }
+        >
+          {/* the header stays mounted: only the main area is replaced while
           play details or the script are loading */}
-        {playContext?.match({
-          success() {
-            return <Suspense fallback={<CenteredLoader />}>{props.children}</Suspense>;
-          },
-          failure() {
-            return <PageNotFound />;
-          },
-        }) ?? <CenteredLoader />}
-      </MainLayoutBase>
+          {playContext?.match({
+            success() {
+              return <Suspense fallback={<CenteredLoader />}>{props.children}</Suspense>;
+            },
+            failure() {
+              return <PageNotFound />;
+            },
+          }) ?? <CenteredLoader />}
+        </MainLayoutBase>
+      </NotesToolbarProvider>
     </StatusBarProvider>
   );
 }

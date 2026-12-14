@@ -34,7 +34,7 @@ function MenuNode(props: { node: NotesTreeNode; depth: number }) {
           style={{ paddingLeft: `${props.depth * 16 + 4}px` }}
           title={props.node.description}
         >
-          <Icon value={props.node.icon as IconValue} size="small" mode="secondary" />
+          <Icon value={props.node.icon as IconValue} size="small" mode="primary" />
           <span className={styles.menuTitle}>{props.node.title}</span>
         </NavLink>
         {canAdmin ? (
