@@ -34,8 +34,7 @@
     "adminUrl": "http://garage:3903",
     "adminToken": "",
     "webEndpoint": "http://garage:3902",
-    "webRootDomain": ".web.garage.localhost",
-    "publicEndpoint": ""
+    "webRootDomain": ".web.garage.localhost"
   },
   "worker": {
     "apiKey": ""

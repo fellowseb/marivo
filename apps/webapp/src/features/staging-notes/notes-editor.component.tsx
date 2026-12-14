@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState } from "react";
+import { useAuth } from "@clerk/react";
 import EditorJS from "@editorjs/editorjs";
 import Header from "@editorjs/header";
 import List from "@editorjs/list";
 import ImageTool from "@editorjs/image";
-import { useTRPCClient } from "../../trpc";
 import { useNotesToolbar } from "./staging-notes-toolbar.context";
 import { uploadNotesImage } from "./upload-notes-image";
 import type { EditorJsDocument } from "./staging-notes.models.ts";
@@ -42,9 +42,10 @@ export function NotesEditor(props: NotesEditorProps) {
   const [canUndo, setCanUndo] = useState(false);
   const [canRedo, setCanRedo] = useState(false);
   const { setHandlers } = useNotesToolbar();
-  const trpcClient = useTRPCClient();
+  const auth = useAuth();
   const uriRef = useRef(props.uri);
   uriRef.current = props.uri;
+  const apiUrl = import.meta.env.VITE_MARIVO_TRPC_API_URL as string;
   // snapshot stacks + current doc, kept in refs so callbacks stay stable
   const pastRef = useRef<EditorJsDocument[]>([]);
   const futureRef = useRef<EditorJsDocument[]>([]);
@@ -83,7 +84,7 @@ export function NotesEditor(props: NotesEditorProps) {
           config: {
             uploader: {
               // paste / drag & drop of image files: presigned PUT to Garage
-              uploadByFile: (file: File) => uploadNotesImage(trpcClient, uriRef.current, file),
+              uploadByFile: (file: File) => uploadNotesImage(auth, apiUrl, uriRef.current, file),
               uploadByUrl: async (url: string) => ({ success: 1 as const, file: { url } }),
             },
           },

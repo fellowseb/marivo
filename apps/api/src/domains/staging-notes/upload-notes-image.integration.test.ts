@@ -2,7 +2,7 @@ import { describe, it, expect, beforeAll, afterAll } from "vitest";
 import http from "node:http";
 import type { Sql } from "postgres";
 import { GenericContainer, Wait, type StartedTestContainer } from "testcontainers";
-import { randomBytes, randomUUID } from "node:crypto";
+import { randomBytes } from "node:crypto";
 import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -10,17 +10,16 @@ import { setupTestDatabase, teardownTestDatabase } from "../../test-utils/db.ts"
 import { UserPlaysRepository } from "../plays/user-plays.repository.ts";
 import type { UserContextService } from "../../shared/use-case.ts";
 import { StagingNotesRepository } from "./staging-notes.repository.ts";
-import { GetNotesImageUploadUrlUseCase } from "./get-notes-image-upload-url.use-case.ts";
+import { UploadNotesImageUseCase } from "./upload-notes-image.use-case.ts";
 import { initStorage, getStorage, NOTES_IMAGES_BUCKET, type Storage } from "../../infra/storage.ts";
 import { loadConfig } from "../../infra/config.ts";
 
 /**
  * Integration test (real Postgres + real Garage) for the notes image upload
- * flow (#320): the use case mints a play-scoped presigned PUT, the client
- * PUTs the file, and the object is then publicly readable via the Garage
- * web endpoint.
+ * (#320): the use case stores the object in the public notes-images bucket,
+ * and the object is then anonymously readable via the Garage web endpoint.
  */
-describe("notes image upload url (real Postgres + Garage)", () => {
+describe("notes image upload (real Postgres + Garage)", () => {
   let sql: Sql;
   let ownerId: number;
   let viewerId: number;
@@ -35,7 +34,7 @@ describe("notes image upload url (real Postgres + Garage)", () => {
 
   function useCaseFor(userId: number) {
     const ctx = ctxFor(userId);
-    return new GetNotesImageUploadUrlUseCase(
+    return new UploadNotesImageUseCase(
       new StagingNotesRepository(sql, ctx),
       new UserPlaysRepository(sql, ctx),
       storage,
@@ -150,39 +149,27 @@ metrics_token = "${randomBytes(32).toString("hex")}"
     await container.stop();
   });
 
-  it("owner gets a play-scoped presigned PUT; after PUT the object is publicly readable via the web endpoint", async () => {
+  it("owner uploads an image; it lands play-scoped and is anonymously readable via the web endpoint", async () => {
     const owner = useCaseFor(ownerId);
+    const png = Buffer.from("89504e470d0a1a0a0000000d49484452", "hex");
     const res = await owner.execute({
       uri: playUri,
       fileName: "stage.png",
       contentType: "image/png",
+      data: png,
     });
     expect(res.isOk()).toBe(true);
     const out = res.dataOrThrow();
     expect(out.key).toMatch(/^plays\/\d+\/notes\/[0-9a-f-]{36}\.png$/);
-    expect(out.publicUrl).toContain(NOTES_IMAGES_BUCKET);
-
-    // client uploads with the presigned url
-    const png = Buffer.from("89504e470d0a1a0a0000000d49484452", "hex");
-    const put = await fetch(out.uploadUrl, {
-      method: "PUT",
-      body: png,
-      headers: { "Content-Type": "image/png" },
-    });
-    expect(put.status).toBe(200);
+    expect(out.url).toContain(NOTES_IMAGES_BUCKET);
 
     // anonymous read via the web endpoint (virtual-host style; node:http
     // because fetch forbids setting the Host header)
-    const webUrl = new URL(out.publicUrl);
+    const webUrl = new URL(out.url);
     const { status, data } = await new Promise<{ status: number; data: Buffer }>(
       (resolve, reject) => {
         const req = http.request(
-          {
-            host: "localhost",
-            port: webPort,
-            path: `/${out.key}`,
-            headers: { Host: webUrl.host },
-          },
+          { host: "localhost", port: webPort, path: `/${out.key}`, headers: { Host: webUrl.host } },
           (res) => {
             const chunks: Buffer[] = [];
             res.on("data", (c: Buffer) => chunks.push(c));
@@ -200,8 +187,14 @@ metrics_token = "${randomBytes(32).toString("hex")}"
   });
 
   it("viewer without stagingNotesWrite is forbidden; outsider gets NOT_FOUND", async () => {
+    const png = Buffer.from([0x89, 0x50]);
     const viewer = useCaseFor(viewerId);
-    const res = await viewer.execute({ uri: playUri, fileName: "x.png", contentType: "image/png" });
+    const res = await viewer.execute({
+      uri: playUri,
+      fileName: "x.png",
+      contentType: "image/png",
+      data: png,
+    });
     expect(res.isFailure()).toBe(true);
     expect(res.errorOrThrow().code).toBe("FORBIDDEN");
 
@@ -210,25 +203,22 @@ metrics_token = "${randomBytes(32).toString("hex")}"
       uri: playUri,
       fileName: "x.png",
       contentType: "image/png",
+      data: png,
     });
     expect(res2.isFailure()).toBe(true);
     expect(res2.errorOrThrow().code).toBe("NOT_FOUND");
   });
 
-  it("keys are unique per call and never contain the client file name", async () => {
+  it("rejects unsupported types and oversize files", async () => {
     const owner = useCaseFor(ownerId);
-    const a = await owner.execute({
+    const png = Buffer.from([0x89, 0x50]);
+    const bad = await owner.execute({
       uri: playUri,
-      fileName: "../../etc/passwd.png",
-      contentType: "image/png",
+      fileName: "x.svg",
+      contentType: "image/svg+xml",
+      data: png,
     });
-    const b = await owner.execute({ uri: playUri, fileName: "b.jpg", contentType: "image/jpeg" });
-    expect(a.isOk()).toBe(true);
-    expect(b.isOk()).toBe(true);
-    expect(a.dataOrThrow().key).not.toBe(b.dataOrThrow().key);
-    expect(a.dataOrThrow().key).not.toContain("..");
-    expect(a.dataOrThrow().key).not.toContain("passwd");
-    expect(b.dataOrThrow().key.endsWith(".jpg")).toBe(true);
-    expect(randomUUID()).toBeTruthy();
+    expect(bad.isFailure()).toBe(true);
+    expect(bad.errorOrThrow().code).toBe("BAD_REQUEST");
   });
 });

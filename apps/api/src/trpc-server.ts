@@ -20,6 +20,8 @@ import userPreferencesRoutes from "./domains/user-preferences/user-preferences.t
 import blockingRoutes from "./domains/blocking/blocking.trpc-routes.ts";
 import blockingCollectionRoutes from "./domains/blocking/blocking-collection.trpc-routes.ts";
 import stagingNotesRoutes from "./domains/staging-notes/staging-notes.trpc-routes.ts";
+import { notesImageUploadHandler } from "./domains/staging-notes/notes-image-upload.route.ts";
+import { MAX_NOTES_IMAGE_BYTES } from "./domains/staging-notes/upload-notes-image.use-case.ts";
 import type { inferRouterInputs, inferRouterOutputs } from "@trpc/server";
 
 const appRouter = router({
@@ -73,13 +75,22 @@ export default function trpcServer(): express.Application {
   app.use(
     // Read requestId from request header
     deliveryMiddleware(),
-    // Enable CORS for allowlisted origins only
-    appCors(),
-    // Handle Clerk auth
-    clerkMiddleware(),
-    // Attach user-related properties to the request
-    userMiddleware(),
-    // Application TRPC routes
+  );
+  // Enable CORS for allowlisted origins only
+  app.use(appCors());
+  // Handle Clerk auth
+  app.use(clerkMiddleware());
+  // Attach user-related properties to the request
+  app.use(userMiddleware());
+  // Binary upload route for staging-notes page images (raw body, not tRPC —
+  // Garage's S3 API has no CORS, so browsers cannot PUT presigned urls)
+  app.post(
+    "/notes-image",
+    express.raw({ type: () => true, limit: MAX_NOTES_IMAGE_BYTES + 1024 * 1024 }),
+    (req, res) => void notesImageUploadHandler(req, res),
+  );
+  // Application TRPC routes
+  app.use(
     trpcExpress.createExpressMiddleware({
       router: appRouter,
       createContext,

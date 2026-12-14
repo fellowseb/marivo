@@ -26,10 +26,6 @@ import {
   DeleteNotesPageUseCaseInputSchema,
   DeleteNotesPageUseCaseOutputSchema,
 } from "./delete-notes-page.use-case.ts";
-import {
-  GetNotesImageUploadUrlUseCaseInputSchema,
-  GetNotesImageUploadUrlUseCaseOutputSchema,
-} from "./get-notes-image-upload-url.use-case.ts";
 
 export default router({
   listPages: publicProcedure
@@ -62,9 +58,4 @@ export default router({
     .use(requirePlayPermission("stagingNotesAdmin"))
     .output(DeleteNotesPageUseCaseOutputSchema)
     .mutation(handleUseCase(providers.DeleteNotesPageUseCase)),
-  getImageUploadUrl: publicProcedure
-    .input(GetNotesImageUploadUrlUseCaseInputSchema)
-    .use(requirePlayPermission("stagingNotesWrite"))
-    .output(GetNotesImageUploadUrlUseCaseOutputSchema)
-    .mutation(handleUseCase(providers.GetNotesImageUploadUrlUseCase)),
 });

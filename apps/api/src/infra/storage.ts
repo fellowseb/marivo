@@ -32,9 +32,6 @@ export interface StorageDeps {
   /** web (s3_web) endpoint + root domain, used to build public object URLs */
   webEndpoint: string;
   webRootDomain: string;
-  /** endpoint as reachable from browsers; used to sign client-facing
-   * presigned urls (defaults to endpoint) */
-  publicEndpoint?: string | undefined;
   /** Injectable for tests */
   client?: S3Client | undefined;
 }
@@ -76,9 +73,6 @@ export class Storage {
         requestChecksumCalculation: "WHEN_REQUIRED",
       });
     this.client = deps.client ?? makeClient(deps.endpoint);
-    // separate client for signing urls handed to browsers: the internal
-    // endpoint may be a docker-only hostname the browser cannot resolve
-    this.signingClient = makeClient(deps.publicEndpoint || deps.endpoint);
   }
 
   /**
@@ -184,25 +178,6 @@ export class Storage {
     );
   }
 
-  /** Presigned PUT url signed with the browser-reachable public endpoint,
-   * for uploads done directly from the webapp (notes images). */
-  presignPublicUpload(
-    bucket: string,
-    key: string,
-    expiresInSeconds = 900,
-    contentType?: string,
-  ): Promise<string> {
-    return getSignedUrl(
-      this.signingClient,
-      new PutObjectCommand({
-        Bucket: bucket,
-        Key: key,
-        ...(contentType ? { ContentType: contentType } : {}),
-      }),
-      { expiresIn: expiresInSeconds },
-    );
-  }
-
   /** Public (anonymous, web-endpoint) URL of an object in a website-enabled
    * bucket. Virtual-host style: http://<bucket><rootDomain>:<port>/<key>. */
   publicUrl(bucket: string, key: string): string {
@@ -250,7 +225,6 @@ export class Storage {
   }
 
   private client: S3Client;
-  private signingClient: S3Client;
   private accessKeyId: string;
   private webEndpoint: string;
   private webRootDomain: string;
@@ -283,7 +257,6 @@ export async function initStorage(config: AppConfig = getConfig(), client?: S3Cl
     secretAccessKey,
     webEndpoint: garage.webEndpoint,
     webRootDomain: garage.webRootDomain,
-    publicEndpoint: garage.publicEndpoint || undefined,
     client,
   });
   await instance.ensureBucket(IMPORTS_BUCKET, {
