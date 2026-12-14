@@ -15,9 +15,7 @@
   },
   "page": {
     "notFound": "Cette page n'existe pas (ou est archivée).",
-    "backToMenu": "Retour au menu des pages",
-    "lastModified": "Modifiée le {{date}}",
-    "archivedBadge": "Archivée"
+    "backToMenu": "Retour au menu des pages"
   },
   "toolbar": {
     "undo": "Annuler",

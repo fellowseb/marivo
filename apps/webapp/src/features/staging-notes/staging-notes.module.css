@@ -129,15 +129,6 @@
   margin: 0 auto;
 }
 
-.pageMeta {
-  margin: 0 0 8px;
-  color: var(--color-text-faint);
-  font-size: var(--font-size-sm);
-  display: flex;
-  align-items: center;
-  gap: 6px;
-}
-
 /* ---- editor ---- */
 .editorHolder {
   min-height: 60vh;

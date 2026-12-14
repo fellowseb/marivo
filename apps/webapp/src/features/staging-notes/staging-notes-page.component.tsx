@@ -3,7 +3,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { NavLink, useParams } from "react-router";
 import { useTRPC } from "../../trpc";
-import Icon, { type IconValue } from "../../components/icon.component";
+import { useRegisterStatusBarSaveState } from "../../components/status-bar.context";
 import { PLAY_URI_PARAM } from "../play-admin/play-page.component";
 import { useStagingNotes } from "./staging-notes.context";
 import { NotesEditor } from "./notes-editor.component";
@@ -33,13 +33,13 @@ function withMetaBlocks(
 }
 
 export function StagingNotesPage() {
-  const { t, i18n } = useTranslation("stagingNotes");
+  const { t } = useTranslation("stagingNotes");
   const params = useParams();
   const uri = params[PLAY_URI_PARAM] ?? "";
   const slug = params.slug ?? "";
   const trpc = useTRPC();
   const queryClient = useQueryClient();
-  const { pages, canAdmin, updatePage } = useStagingNotes();
+  const { canAdmin, updatePage } = useStagingNotes();
 
   const query = useQuery(trpc.stagingNotes.getPage.queryOptions({ uri, slug }));
   const saveMutation = useMutation(
@@ -56,7 +56,13 @@ export function StagingNotesPage() {
   const canWrite = query.data?.canWrite ?? false;
   const metaTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  const menuEntry = useMemo(() => pages.find((p) => p.slug === slug), [pages, slug]);
+  // report this page's save state to the status bar's dedicated slot (#290)
+  useRegisterStatusBarSaveState("staging-notes", {
+    saving: saveMutation.isPending,
+    saveError: saveMutation.error ? String(saveMutation.error.message ?? saveMutation.error) : null,
+    lastSavedAt: page?.lastModifiedDate ?? null,
+    unsaved: false,
+  });
 
   const editorContent = useMemo(() => {
     if (!page) return null;
@@ -90,17 +96,6 @@ export function StagingNotesPage() {
 
   return (
     <div className={styles.page}>
-      <div className={styles.pageMeta}>
-        {menuEntry ? (
-          <Icon value={menuEntry.icon as IconValue} size="small" mode="primary" />
-        ) : null}
-        <span>
-          {t("page.lastModified", {
-            date: page.lastModifiedDate.toLocaleString(i18n.language),
-          })}
-          {menuEntry?.archived ? ` · ${t("page.archivedBadge")}` : ""}
-        </span>
-      </div>
       <NotesEditor
         key={page.id}
         initialContent={editorContent}
