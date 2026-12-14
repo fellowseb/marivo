@@ -81,6 +81,7 @@ const homePage = {
 
 let mockCanAdmin = true;
 let deleteCalls: string[] = [];
+let updateCalls: Record<string, unknown>[] = [];
 
 vi.mock("../../trpc", () => ({
   useTRPC: () => ({
@@ -109,7 +110,15 @@ vi.mock("../../trpc", () => ({
       },
       savePageContent: { mutationOptions: () => ({ mutationKey: ["savePageContent"] }) },
       createPage: { mutationOptions: () => ({ mutationKey: ["createPage"] }) },
-      updatePage: { mutationOptions: () => ({ mutationKey: ["updatePage"] }) },
+      updatePage: {
+        mutationOptions: () => ({
+          mutationKey: ["updatePage"],
+          mutationFn: async (input: Record<string, unknown>) => {
+            updateCalls.push(input);
+            return { page: {} };
+          },
+        }),
+      },
       deletePage: {
         mutationOptions: () => ({
           mutationKey: ["deletePage"],
@@ -154,6 +163,7 @@ describe("StagingNotesTab (#320)", () => {
     cleanup();
     mockCanAdmin = true;
     deleteCalls = [];
+    updateCalls = [];
   });
 
   it("renders the menu as nested lists of icon-suffixed links and the current page", async () => {
@@ -192,6 +202,25 @@ describe("StagingNotesTab (#320)", () => {
     const confirm = screen.getByRole("button", { name: "Delete" });
     fireEvent.click(confirm);
     await waitFor(() => expect(deleteCalls).toEqual(["p-characters"]));
+  });
+
+  it("archiving a page moves it under the Archived section; the Archived root has no archive button", async () => {
+    renderTab();
+    await screen.findByRole("link", { name: /Characters/ });
+    // the Archived root row only has the delete button
+    const archivedRow = screen.getByRole("link", { name: /Archived/ }).parentElement as HTMLElement;
+    expect(archivedRow.querySelectorAll("button").length).toBe(1);
+    // archive "Characters": first action button of its row
+    const row = screen.getByRole("link", { name: /Characters/ }).parentElement as HTMLElement;
+    const buttons = Array.from(row.querySelectorAll("button"));
+    fireEvent.click(buttons[0]);
+    await waitFor(() => expect(updateCalls.length).toBe(1));
+    expect(updateCalls[0]).toMatchObject({
+      pageId: "p-characters",
+      archived: true,
+      parentId: "p-archived",
+      position: 0,
+    });
   });
 
   it("index redirects to the home slug", async () => {

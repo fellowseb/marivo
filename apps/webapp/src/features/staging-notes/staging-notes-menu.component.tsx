@@ -23,6 +23,33 @@ function MenuNode(props: { node: NotesTreeNode; depth: number }) {
     navigate(base);
   };
 
+  // the builtin Archived section (root page with the reserved slug)
+  const archivedRoot = pages.find((p) => p.slug === "archived" && !p.parentId);
+  const isArchivedRoot = props.node.slug === "archived" && !props.node.parentId;
+
+  const nextPosition = (parentId: string | null) =>
+    pages
+      .filter((p) => (p.parentId ?? null) === parentId)
+      .reduce((max, p) => Math.max(max, p.position + 1), 0);
+
+  // archiving moves the page (children follow) under the Archived section;
+  // restoring moves it back to the root of the menu
+  const handleArchiveToggle = () => {
+    if (props.node.archived) {
+      void updatePage(props.node.id, {
+        archived: false,
+        parentId: null,
+        position: nextPosition(null),
+      });
+    } else {
+      void updatePage(props.node.id, {
+        archived: true,
+        parentId: archivedRoot?.id ?? null,
+        position: nextPosition(archivedRoot?.id ?? null),
+      });
+    }
+  };
+
   return (
     <li className={styles.menuItem}>
       <div className={styles.menuRow}>
@@ -39,11 +66,13 @@ function MenuNode(props: { node: NotesTreeNode; depth: number }) {
         </NavLink>
         {canAdmin ? (
           <span className={styles.menuActions}>
-            <Button
-              size="small"
-              icon={props.node.archived ? "undo" : "archive"}
-              onClick={() => updatePage(props.node.id, { archived: !props.node.archived })}
-            />
+            {isArchivedRoot ? null : (
+              <Button
+                size="small"
+                icon={props.node.archived ? "undo" : "archive"}
+                onClick={handleArchiveToggle}
+              />
+            )}
             <Button size="small" icon="delete" onClick={() => setConfirmingDelete(true)} />
           </span>
         ) : null}

@@ -4,7 +4,7 @@ import { AuthenticatedUseCase, UserContextService } from "../../shared/use-case.
 import type { UserPlaysRepository } from "../plays/user-plays.repository.ts";
 import { PlayAccessForbidden, PlayNotFound } from "../plays/user-plays.repository.ts";
 import { StagingNotesRepository } from "./staging-notes.repository.ts";
-import { StagingNotePageSchema } from "./staging-notes.models.ts";
+import { StagingNotePageSchema, archivedSubtreeIds } from "./staging-notes.models.ts";
 
 export const GetNotesPageUseCaseInputSchema = z.object({
   uri: z.string().max(36),
@@ -65,8 +65,13 @@ export class GetNotesPageUseCase extends AuthenticatedUseCase<{
     if (page.isFailure()) {
       return Result.failure(page.errorOrThrow());
     }
-    if (page.dataOrThrow().archived && !canAdmin) {
-      return Result.failure(new PlayNotFound(input.slug));
+    if (!canAdmin) {
+      // archived pages — and anything under the Archived section — are
+      // invisible to non-admins
+      const all = await this.notesRepository.listPages(playId.dataOrThrow());
+      if (archivedSubtreeIds(all).has(page.dataOrThrow().id)) {
+        return Result.failure(new PlayNotFound(input.slug));
+      }
     }
     return Result.ok({ page: page.dataOrThrow(), canAdmin, canWrite });
   }

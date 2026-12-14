@@ -4,7 +4,7 @@ import { AuthenticatedUseCase, UserContextService } from "../../shared/use-case.
 import type { UserPlaysRepository } from "../plays/user-plays.repository.ts";
 import { PlayAccessForbidden, PlayNotFound } from "../plays/user-plays.repository.ts";
 import { StagingNotesRepository } from "./staging-notes.repository.ts";
-import { StagingNoteMenuEntrySchema } from "./staging-notes.models.ts";
+import { StagingNoteMenuEntrySchema, archivedSubtreeIds } from "./staging-notes.models.ts";
 
 export const ListNotesPagesUseCaseInputSchema = z.object({
   uri: z.string().max(36),
@@ -57,7 +57,8 @@ export class ListNotesPagesUseCase extends AuthenticatedUseCase<{
       return Result.failure(playId.errorOrThrow());
     }
     const all = await this.notesRepository.listPages(playId.dataOrThrow());
-    const pages = canAdmin ? all : all.filter((p) => !p.archived);
+    // non-admins never see the Archived section nor anything moved under it
+    const pages = canAdmin ? all : all.filter((p) => !archivedSubtreeIds(all).has(p.id));
     return Result.ok({ pages, canAdmin });
   }
 

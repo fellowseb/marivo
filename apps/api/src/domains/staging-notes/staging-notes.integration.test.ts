@@ -215,6 +215,36 @@ describe("staging notes pages (real Postgres)", () => {
     const viewerArchived = await viewer.get.execute({ uri: playUri, slug: "archived" });
     expect(viewerArchived.isFailure()).toBe(true);
     expect(viewerArchived.errorOrThrow().code).toBe("NOT_FOUND");
+
+    // moving a page (with a child) under Archived hides the whole subtree from non-admins
+    const archivedPage = ownerList.dataOrThrow().pages.find((p) => p.slug === "archived")!;
+    const toArchive = await owner.create.execute({ uri: playUri, title: "To archive" });
+    const toArchiveId = toArchive.dataOrThrow().page.id;
+    const child = await owner.create.execute({
+      uri: playUri,
+      title: "Child of archived",
+      parentId: toArchiveId,
+    });
+    expect(child.isOk()).toBe(true);
+    const moved = await owner.update.execute({
+      uri: playUri,
+      pageId: toArchiveId,
+      archived: true,
+      parentId: archivedPage.id,
+    });
+    expect(moved.isOk()).toBe(true);
+    expect(moved.dataOrThrow().page.parentId).toBe(archivedPage.id);
+
+    const viewerList2 = await viewer.list.execute({ uri: playUri });
+    const viewerSlugs = viewerList2.dataOrThrow().pages.map((p) => p.slug);
+    expect(viewerSlugs).not.toContain("to-archive");
+    expect(viewerSlugs).not.toContain("child-of-archived");
+    const viewerChild = await viewer.get.execute({ uri: playUri, slug: "child-of-archived" });
+    expect(viewerChild.isFailure()).toBe(true);
+    expect(viewerChild.errorOrThrow().code).toBe("NOT_FOUND");
+    // ...while the admin still sees the whole subtree under Archived
+    const ownerList2 = await owner.list.execute({ uri: playUri });
+    expect(ownerList2.dataOrThrow().pages.some((p) => p.slug === "child-of-archived")).toBe(true);
   });
 
   it("admin delete cascades to descendants (reported) and frees the slug", async () => {

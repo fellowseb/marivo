@@ -33,6 +33,37 @@ export type StagingNoteMenuEntry = z.infer<typeof StagingNoteMenuEntrySchema>;
 
 export const SLUG_REGEX = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 
+/**
+ * Ids of archived pages plus all their descendants: archiving moves a page
+ * under the "Archived" section, so its whole subtree is hidden from
+ * non-admins (they never see the Archived section).
+ */
+export function archivedSubtreeIds(
+  pages: { id: string; parentId: string | null; archived: boolean }[],
+): Set<string> {
+  const hidden = new Set<string>();
+  const byParent = new Map<string, string[]>();
+  for (const p of pages) {
+    if (p.archived) hidden.add(p.id);
+    if (p.parentId) {
+      const arr = byParent.get(p.parentId) ?? [];
+      arr.push(p.id);
+      byParent.set(p.parentId, arr);
+    }
+  }
+  const queue = [...hidden];
+  while (queue.length > 0) {
+    const id = queue.pop()!;
+    for (const childId of byParent.get(id) ?? []) {
+      if (!hidden.has(childId)) {
+        hidden.add(childId);
+        queue.push(childId);
+      }
+    }
+  }
+  return hidden;
+}
+
 /** Turn a title into a URL slug (lowercase, accents stripped, dashes). */
 export function slugify(title: string): string {
   const slug = title
