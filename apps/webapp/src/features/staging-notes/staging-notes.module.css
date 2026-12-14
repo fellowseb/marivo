@@ -166,4 +166,17 @@
   border: 1px solid var(--color-bg);
   border-radius: var(--radius-sm);
   padding: 8px 12px;
+  /* images (and any wide block) must not overflow the white page container */
+  overflow-wrap: break-word;
+}
+
+.editorHolder :global(.ce-image),
+.editorHolder :global(.ce-image__picture),
+.editorHolder :global(img) {
+  max-width: 100%;
+}
+
+.editorHolder :global(img) {
+  height: auto;
+  display: block;
 }
