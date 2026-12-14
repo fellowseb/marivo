@@ -7,6 +7,7 @@ import type { UserPlaysRepository } from "./user-plays.repository.ts";
 import type { ScriptRepository } from "../script/script.repository.ts";
 import { ScriptNotFound } from "../script/script.repository.ts";
 import type { UserContextService } from "../../shared/use-case.ts";
+import type { StagingNotesRepository } from "../staging-notes/staging-notes.repository.ts";
 
 const userContext = { get: () => ({ userId: 1 }) } as unknown as UserContextService;
 
@@ -14,18 +15,28 @@ describe("CreatePlayFromCollectionUseCase", () => {
   let playsRepository: vi.Mocked<UserPlaysRepository>;
   let collectionRepository: vi.Mocked<PlaysCollectionRepository>;
   let scriptRepository: vi.Mocked<ScriptRepository>;
+  let notesRepository: vi.Mocked<StagingNotesRepository>;
   let useCase: CreatePlayFromCollectionUseCase;
 
   beforeEach(() => {
-    playsRepository = { createPlay: vi.fn() } as unknown as vi.Mocked<UserPlaysRepository>;
+    playsRepository = {
+      createPlay: vi.fn().mockResolvedValue(999),
+    } as unknown as vi.Mocked<UserPlaysRepository>;
     collectionRepository = {
       getScriptIdByUri: vi.fn(),
     } as unknown as vi.Mocked<PlaysCollectionRepository>;
-    scriptRepository = { copyScript: vi.fn() } as unknown as vi.Mocked<ScriptRepository>;
+    scriptRepository = {
+      copyScript: vi.fn(),
+      getScriptCharacters: vi.fn().mockResolvedValue({}),
+    } as unknown as vi.Mocked<ScriptRepository>;
+    notesRepository = {
+      createPage: vi.fn().mockResolvedValue({ id: "00000000-0000-4000-8000-000000000000" }),
+    } as unknown as vi.Mocked<StagingNotesRepository>;
     useCase = new CreatePlayFromCollectionUseCase(
       playsRepository,
       collectionRepository,
       scriptRepository,
+      notesRepository,
       userContext,
     );
   });

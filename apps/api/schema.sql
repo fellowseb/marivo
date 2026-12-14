@@ -325,3 +325,31 @@ CREATE TABLE collection_stage_plans (
 
 CREATE INDEX collection_stage_plans_active_idx
     ON collection_stage_plans (is_generic, archived, name);
+
+-- Stage notes knowledge base (#320): Notion-like pages per play. The left
+-- menu is derived from the page tree (parent_id + position), rendered as
+-- nested lists of icon-suffixed links. `content` holds the Editor.js
+-- document (jsonb). Deleting a page cascades to its descendants (parent_id
+-- ON DELETE CASCADE). Archived pages are soft-deleted into the "Archived"
+-- menu section (visible to stagingNotesAdmin only); their slug stays
+-- reserved until the row is hard-deleted.
+CREATE TABLE staging_notes_pages (
+    id                      uuid            PRIMARY KEY DEFAULT gen_random_uuid(),
+    play_id                 integer         NOT NULL REFERENCES plays(id) ON DELETE CASCADE,
+    slug                    varchar(100)    NOT NULL,
+    title                   varchar(200)    NOT NULL,
+    icon                    varchar(64)     NOT NULL DEFAULT 'script',
+    description             text            NOT NULL DEFAULT '',
+    parent_id               uuid            REFERENCES staging_notes_pages(id) ON DELETE CASCADE,
+    position                integer         NOT NULL DEFAULT 0, -- order among siblings
+    archived                boolean         NOT NULL DEFAULT false,
+    content                 jsonb           NOT NULL DEFAULT '{"time":0,"version":"2.28.2","blocks":[]}'::jsonb,
+    related_entity_type     varchar(32)     , -- e.g. 'character', 'stageElement'
+    related_entity_id       varchar(64)     ,
+    last_modified_date      timestamp(0)    NOT NULL DEFAULT now(),
+    created_date            timestamp(0)    NOT NULL DEFAULT now(),
+
+    CONSTRAINT staging_notes_slug_unique_per_play UNIQUE (play_id, slug)
+);
+
+CREATE INDEX staging_notes_pages_play_idx ON staging_notes_pages (play_id, parent_id, position);

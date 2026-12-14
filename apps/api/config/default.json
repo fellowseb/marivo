@@ -32,7 +32,9 @@
     "accessKey": "",
     "secretKey": "",
     "adminUrl": "http://garage:3903",
-    "adminToken": ""
+    "adminToken": "",
+    "webEndpoint": "http://garage:3902",
+    "webRootDomain": ".web.garage.localhost"
   },
   "worker": {
     "apiKey": ""

@@ -36,6 +36,19 @@ function stubAdminApi() {
           text: async () => "",
         };
       }
+      if (url.includes("/v2/ListBuckets")) {
+        return { ok: true, status: 200, json: async () => [], text: async () => "" };
+      }
+      if (url.includes("/v2/GetBucketInfo")) {
+        // echo the queried alias as present + website access already on
+        const alias = new URL(url).searchParams.get("globalAlias") ?? "marivo-notes-images";
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({ id: "bid-1", globalAliases: [alias], websiteAccess: true }),
+          text: async () => "",
+        };
+      }
       return { ok: true, status: 200, json: async () => ({}), text: async () => "" };
     }),
   );
@@ -59,17 +72,37 @@ describe("initStorage first-boot provisioning", () => {
     });
     await initStorage(config, client);
 
-    // Only the key is provisioned via the admin API
+    // The key is provisioned via the admin API
     const urls = calls.map((c) => c.url);
-    expect(urls).toEqual(["http://garage.test:3903/v2/CreateKey"]);
-    // Bucket is created over S3 with the provisioned key
-    expect(send).toHaveBeenCalledTimes(2);
+    expect(urls).toContain("http://garage.test:3903/v2/CreateKey");
+    // no key-granting calls: the provisioned key created the buckets itself
+    expect(urls.some((u) => u.includes("AllowBucketKey"))).toBe(false);
+    // both buckets (imports + notes images) are created over S3
+    expect(send).toHaveBeenCalledTimes(4);
     expect(send.mock.calls[0]?.[0]).toBeInstanceOf(HeadBucketCommand);
     expect(send.mock.calls[1]?.[0]).toBeInstanceOf(CreateBucketCommand);
+    expect(send.mock.calls[2]?.[0]).toBeInstanceOf(HeadBucketCommand);
+    expect(send.mock.calls[3]?.[0]).toBeInstanceOf(CreateBucketCommand);
+    // the notes-images bucket is checked for its global alias / web access
+    expect(urls.some((u) => u.includes("ListBuckets"))).toBe(true);
+    expect(urls.some((u) => u.includes("GetBucketInfo?globalAlias=marivo-notes-images"))).toBe(
+      true,
+    );
   });
 
-  it("does not call the admin API when access keys are configured and the bucket exists", async () => {
-    const fetchMock = vi.fn();
+  it("does not provision keys/buckets when access keys are configured and the buckets exist", async () => {
+    const fetchMock = vi.fn().mockImplementation(async (url: string) => {
+      if (url.includes("/v2/GetBucketInfo")) {
+        const alias = new URL(url).searchParams.get("globalAlias") ?? "marivo-notes-images";
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({ id: "bid-1", globalAliases: [alias], websiteAccess: true }),
+          text: async () => "",
+        };
+      }
+      return { ok: true, status: 200, json: async () => [], text: async () => "" };
+    });
     vi.stubGlobal("fetch", fetchMock);
     const { client } = fakeS3Client();
 
@@ -79,7 +112,12 @@ describe("initStorage first-boot provisioning", () => {
       GARAGE_ADMIN_TOKEN: "tok",
     });
     await initStorage(config, client);
-    expect(fetchMock).not.toHaveBeenCalled();
+    const urls = fetchMock.mock.calls.map((c) => String(c[0]));
+    // no key creation, no bucket creation, no key granting
+    expect(urls.some((u) => u.includes("CreateKey"))).toBe(false);
+    expect(urls.some((u) => u.includes("AllowBucketKey"))).toBe(false);
+    expect(urls.some((u) => u.includes("AddBucketAlias"))).toBe(false);
+    expect(urls.some((u) => u.includes("UpdateBucket"))).toBe(false);
   });
 
   it("throws a typed error when no keys and no admin token are configured", async () => {
@@ -101,6 +139,8 @@ describe("Storage.ensureBucket", () => {
       endpoint: "http://x",
       accessKeyId: "GK",
       secretAccessKey: "s",
+      webEndpoint: "http://x:3902",
+      webRootDomain: ".web.garage.localhost",
       client,
     });
     await expect(storage.ensureBucket(IMPORTS_BUCKET)).rejects.toThrow("boom");
@@ -134,6 +174,8 @@ describe("Storage.ensureBucket", () => {
       endpoint: "http://x",
       accessKeyId: "GKnew",
       secretAccessKey: "s",
+      webEndpoint: "http://x:3902",
+      webRootDomain: ".web.garage.localhost",
       client,
     });
     await storage.ensureBucket(IMPORTS_BUCKET, { adminUrl: "http://admin", adminToken: "tok" });

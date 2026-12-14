@@ -9,6 +9,7 @@ export const PLAY_PERMISSIONS = [
   "scriptWrite",
   "stagingNotesRead",
   "stagingNotesWrite",
+  "stagingNotesAdmin",
   "annotationsRead",
   "annotationsWrite",
   "annotationsDelete",

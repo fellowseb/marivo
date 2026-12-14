@@ -1,0 +1,273 @@
+.tab {
+  display: flex;
+  align-self: stretch;
+  /* fill the viewport below the header/menubar (40px + 40px + 1px border),
+     the 10px gap below the toolbar and the fixed status bar (same calc as the
+     blocking tab). No flex-grow here: as a column-flex child it would override
+     this height. Bounded tab => only .main scrolls, the menu never moves. */
+  height: calc(100dvh - 5rem - 1px - 10px - var(--status-bar-height));
+  min-height: 0;
+  overflow: hidden;
+  justify-content: center;
+}
+
+/* ---- left menu ---- */
+.menu {
+  width: 260px;
+  flex: none;
+  align-self: stretch;
+  overflow-y: auto;
+  background-color: var(--color-white);
+  border: 1px solid var(--color-bg);
+  border-radius: var(--radius-sm);
+  padding: 8px 12px 8px 8px;
+}
+
+.menuHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 4px 8px;
+}
+
+.menuHeaderTitle {
+  font-weight: bold;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+  text-transform: uppercase;
+}
+
+.menuSectionHeader {
+  display: flex;
+  align-items: center;
+  padding: 4px 8px;
+  margin-top: 12px;
+  border-top: 1px solid var(--color-bg);
+}
+
+.createRow {
+  display: flex;
+  gap: 4px;
+  padding: 4px 8px;
+}
+
+.createInput {
+  flex: 1;
+  min-width: 0;
+  font: inherit;
+  padding: 2px 6px;
+  border: 1px solid var(--color-bg);
+  border-radius: var(--radius-sm);
+  background-color: var(--color-white);
+  color: var(--color-text);
+}
+
+/* Notion-like document: nested lists with hierarchical x.y.z numbering */
+.menuList {
+  list-style: none;
+  counter-reset: item;
+  margin: 0;
+  padding-left: 20px;
+}
+
+.menuItem {
+  margin: 0;
+  counter-increment: item;
+}
+
+.menuRow {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.menuRow::before {
+  content: counters(item, ".") ".";
+  flex: none;
+  min-width: 2em;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+}
+
+.menuLink {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 4px;
+  border-radius: var(--radius-sm);
+  text-decoration: none;
+  color: var(--color-text);
+}
+
+.menuLink:hover {
+  background-color: var(--color-accent-a10);
+}
+
+.menuLinkActive,
+.menuLinkActive:hover {
+  background-color: var(--color-accent-a13);
+}
+
+.menuTitle {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* actions always occupy their space (visibility, not display) so the row
+ * layout never jumps on hover */
+.menuActions {
+  visibility: hidden;
+  display: flex;
+  gap: 0;
+  flex: none;
+}
+
+.menuRow:hover .menuActions,
+.menuRow:focus-within .menuActions {
+  visibility: visible;
+}
+
+.dangerButton {
+  color: var(--color-danger);
+}
+
+/* ---- main page ---- */
+/* the menu + page group is centered as a unit (see .tab justify-content):
+   .main does not grow, so it hugs the menu with no gap */
+.main {
+  flex: 0 1 auto;
+  width: 100%;
+  max-width: 960px;
+  min-width: 0;
+  min-height: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+/* the page content stretches to the bottom of the tab when short, and grows
+   with the editor content when tall (shrink 0): .main scrolls and the white
+   background must cover the whole scrollable content, not just the first
+   viewport */
+.page {
+  width: 100%;
+  flex: 1 0 auto;
+  display: flex;
+  flex-direction: column;
+}
+
+/* ---- editor ---- */
+.editorHolder {
+  /* sheet-of-paper side margins: the content keeps clear of the page edges,
+     and the block controls (+ / ⋮⋮) live in the left margin (see below) */
+  --paper-margin: 96px;
+  flex: 1;
+  min-height: 60vh;
+  background-color: var(--color-white);
+  border: 1px solid var(--color-bg);
+  border-radius: var(--radius-sm);
+  /* top margin is half the side margins */
+  padding: calc(var(--paper-margin) / 2) var(--paper-margin) var(--paper-margin);
+  /* images (and any wide block) must not overflow the white page container */
+  overflow-wrap: break-word;
+  overflow-x: clip;
+}
+
+@media (max-width: 1100px) {
+  .editorHolder {
+    --paper-margin: 32px;
+  }
+}
+
+/* @editorjs/image 2.x renders .image-tool > .image-tool__image >
+   .image-tool__image-picture > img; cap every level so a wide image is
+   shrunk to the block width instead of bleeding past the white container */
+.editorHolder :global(.image-tool),
+.editorHolder :global(.image-tool__image),
+.editorHolder :global(.image-tool__image-picture),
+.editorHolder :global(img) {
+  max-width: 100%;
+}
+
+.editorHolder :global(img) {
+  height: auto;
+  display: block;
+}
+
+/* Editor.js caps blocks at 650px and centers them; let them use the full
+   width of the (wider) white page */
+.editorHolder :global(.ce-block__content) {
+  max-width: 100%;
+}
+
+/* larger bullets for unordered list items */
+.editorHolder :global(.cdx-list-unordered) :global(.cdx-list__item)::marker {
+  font-size: 1.4em;
+}
+
+/* tables must not overflow the white page either */
+.editorHolder :global(.tc-table) {
+  max-width: 100%;
+}
+
+/* while the page content loads, the white sheet shows a centered loader */
+.loading {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* Block controls (+ and ⋮⋮) live in the LEFT paper margin of the white page,
+   not over the content: shift the toolbar left into the padding and lay the
+   two buttons out inside it (8px from the page edge). */
+.editorHolder :global(.ce-toolbar) {
+  left: calc(-1 * var(--paper-margin) + 8px);
+}
+
+/* the toolbar content is capped at 650px and centered like the blocks were;
+   let it span the shifted toolbar so the buttons land in the left margin */
+.editorHolder :global(.ce-toolbar__content) {
+  max-width: none;
+  margin: 0;
+}
+
+/* .ce-toolbar__plus and .ce-toolbar__settings-btn stay position:static in the
+   actions flex row, so they lay out side by side; only the actions container
+   is moved to the left edge of the margin */
+.editorHolder :global(.ce-toolbar__actions) {
+  right: auto;
+  left: 28px;
+  padding: 0;
+}
+
+/* Editor.js switches to "narrow" mode when the editor is < 651px wide and
+   moves the block actions (⋮⋮) to the right edge. Keep the controls on the
+   LEFT like in wide mode: reserve room on the left of the redactor and put
+   the toolbar/actions back at the left of the content. The compound
+   selectors outrank Editor.js's own injected styles regardless of order. */
+.editorHolder :global(.codex-editor.codex-editor--narrow) :global(.codex-editor__redactor) {
+  margin-left: 50px;
+  margin-right: 0;
+}
+
+.editorHolder :global(.codex-editor.codex-editor--narrow) :global(.ce-toolbar) {
+  /* the paper margin is too small for the buttons here; use the 50px strip
+     reserved on the left of the redactor so the actions stay inside the page */
+  left: 50px;
+}
+
+.editorHolder :global(.codex-editor.codex-editor--narrow) :global(.ce-toolbar__plus) {
+  left: 5px;
+  right: auto;
+}
+
+.editorHolder :global(.codex-editor.codex-editor--narrow) :global(.ce-toolbar__actions) {
+  right: 100%;
+  left: auto;
+  padding-right: 0;
+  padding-left: 5px;
+}

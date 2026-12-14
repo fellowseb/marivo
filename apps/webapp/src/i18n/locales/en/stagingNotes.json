@@ -1,0 +1,26 @@
+{
+  "tab": {
+    "ariaLabel": "Staging notes content"
+  },
+  "menu": {
+    "ariaLabel": "Notes pages",
+    "title": "Pages",
+    "newPagePlaceholder": "New page title…",
+    "create": "Create",
+    "deleteTitle": "Delete “{{title}}”?",
+    "deleteConfirm": "Delete",
+    "deleteCancel": "Cancel",
+    "deleteWarning": "This page will be permanently deleted. Its slug becomes reusable.",
+    "deleteWarningWithChildren": "This page and its {{count}} subpage(s) will be permanently deleted. Their slugs become reusable.",
+    "archivedSection": "Archived"
+  },
+  "page": {
+    "notFound": "This page does not exist (or is archived).",
+    "backToMenu": "Back to the pages menu",
+    "loading": "Loading…"
+  },
+  "toolbar": {
+    "undo": "Undo",
+    "redo": "Redo"
+  }
+}

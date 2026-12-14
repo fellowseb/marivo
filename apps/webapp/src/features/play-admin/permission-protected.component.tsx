@@ -30,9 +30,13 @@ export function checkPermission(permissions: PlayPermissions | undefined, subpat
 function PermissionProtected(props: PropsWithChildren) {
   const playContext = usePlayContext();
   const { pathname } = useLocation();
-  const relativePath = pathname.substring(
-    PLAY_ROUTE_BASE.replace(":uri", playContext?.dataOr(undefined)?.details.uri ?? "").length + 1,
-  );
+  // first segment only: sub-routes like staging-notes/:slug still map to the
+  // staging-notes permission
+  const relativePath = pathname
+    .substring(
+      PLAY_ROUTE_BASE.replace(":uri", playContext?.dataOr(undefined)?.details.uri ?? "").length + 1,
+    )
+    .split("/")[0];
   const hasPermission = checkPermission(playContext?.dataOr(undefined)?.permissions, relativePath);
   useNavigateToDefaultPlaySubpath(playContext, {
     activate: !hasPermission,

@@ -30,6 +30,10 @@ export const configSchema = z.object({
     secretKey: z.string(),
     adminUrl: z.string(),
     adminToken: z.string(),
+    /** web (s3_web) endpoint used to build public object URLs */
+    webEndpoint: z.string(),
+    /** root domain of the web endpoint; public URLs are virtual-host style: <bucket><rootDomain> */
+    webRootDomain: z.string(),
   }),
   worker: z.object({
     apiKey: z.string(),
@@ -65,6 +69,8 @@ export const ENV_VAR_MAP: Record<string, string> = {
   "garage.secretKey": "GARAGE_SECRET_KEY",
   "garage.adminUrl": "GARAGE_ADMIN_URL",
   "garage.adminToken": "GARAGE_ADMIN_TOKEN",
+  "garage.webEndpoint": "GARAGE_WEB_ENDPOINT",
+  "garage.webRootDomain": "GARAGE_WEB_ROOT_DOMAIN",
   "worker.apiKey": "WORKER_API_KEY",
   "logging.level": "LOG_LEVEL",
 };

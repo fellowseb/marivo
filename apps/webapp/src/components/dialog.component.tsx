@@ -4,6 +4,7 @@ import {
   type PropsWithChildren,
   type ReactNode,
 } from "react";
+import { createPortal } from "react-dom";
 import styles from "./dialog.module.css";
 import classNames from "classnames";
 import type { IconValue } from "./icon.component";
@@ -23,7 +24,10 @@ export function Dialog(props: PropsWithChildren<DialogProps>) {
   const handleBackgroundClick: MouseEventHandler = (event) => {
     event.stopPropagation();
   };
-  return (
+  // portal to <body>: the backdrop is position:fixed with a high z-index, but
+  // if rendered inside a stacking context (e.g. a position:sticky menu) that
+  // z-index is trapped and overlays like the editor would cover the dialog
+  return createPortal(
     <div className={styles.backdrop} onClick={props.onBackdropClick}>
       <dialog
         className={classNames([styles.dialog].concat(props.customClassNames ?? []))}
@@ -38,6 +42,7 @@ export function Dialog(props: PropsWithChildren<DialogProps>) {
         {props.children}
         <div className={styles.actions}>{props.actions}</div>
       </dialog>
-    </div>
+    </div>,
+    document.body,
   );
 }

@@ -28,5 +28,14 @@
       "persistent": true
     }
   },
-  "globalEnv": ["GARAGE_ACCESS_KEY", "GARAGE_ENDPOINT", "GARAGE_SECRET_KEY"]
+  "globalEnv": [
+    "GARAGE_ACCESS_KEY",
+    "GARAGE_ADMIN_TOKEN",
+    "GARAGE_ADMIN_URL",
+    "GARAGE_ENDPOINT",
+    "GARAGE_PUBLIC_ENDPOINT",
+    "GARAGE_SECRET_KEY",
+    "GARAGE_WEB_ENDPOINT",
+    "GARAGE_WEB_ROOT_DOMAIN"
+  ]
 }

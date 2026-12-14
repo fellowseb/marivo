@@ -5,6 +5,8 @@ import { AuthenticatedUseCase, UserContextService } from "../../shared/use-case.
 import type { UserPlaysRepository } from "./user-plays.repository.ts";
 import { ScriptImportNotFound, ScriptImportsRepository } from "./script-imports.repository.ts";
 import type { ScriptRepository } from "../script/script.repository.ts";
+import type { StagingNotesRepository } from "../staging-notes/staging-notes.repository.ts";
+import { seedBuiltinNotesPages } from "../staging-notes/seed-builtin-notes.ts";
 
 export const CreatePlayFromImportUseCaseInputSchema = z.object({
   title: z.string().max(100),
@@ -29,12 +31,14 @@ class CreatePlayFromImportUseCase extends AuthenticatedUseCase<{
     playsRepository: UserPlaysRepository,
     importsRepository: ScriptImportsRepository,
     scriptRepository: ScriptRepository,
+    notesRepository: StagingNotesRepository,
     userContextService: UserContextService,
   ) {
     super(userContextService);
     this.playsRepository = playsRepository;
     this.importsRepository = importsRepository;
     this.scriptRepository = scriptRepository;
+    this.notesRepository = notesRepository;
   }
 
   async execute(input: CreatePlayFromImportUseCaseInput) {
@@ -54,7 +58,14 @@ class CreatePlayFromImportUseCase extends AuthenticatedUseCase<{
     if (copyResult.isFailure()) {
       return Result.failure(copyResult.errorOrThrow());
     }
-    await this.playsRepository.createPlay({ title, uri, scriptId: copyResult.dataOrThrow() });
+    const newScriptId = copyResult.dataOrThrow();
+    const playId = await this.playsRepository.createPlay({ title, uri, scriptId: newScriptId });
+    const characters = await this.scriptRepository.getScriptCharacters(newScriptId);
+    await seedBuiltinNotesPages(
+      this.notesRepository,
+      playId,
+      Object.entries(characters).map(([id, name]) => ({ id, name })),
+    );
     await this.importsRepository.setScriptImportDone({ importId });
     return Result.ok({ uri });
   }
@@ -62,6 +73,7 @@ class CreatePlayFromImportUseCase extends AuthenticatedUseCase<{
   private playsRepository: UserPlaysRepository;
   private importsRepository: ScriptImportsRepository;
   private scriptRepository: ScriptRepository;
+  private notesRepository: StagingNotesRepository;
 }
 
 export default CreatePlayFromImportUseCase;

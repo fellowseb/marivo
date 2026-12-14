@@ -67,6 +67,7 @@ export const PERMISSIONS_SCHEMA = z.looseObject({
   scriptWrite: z.boolean(),
   stagingNotesRead: z.boolean(),
   stagingNotesWrite: z.boolean(),
+  stagingNotesAdmin: z.boolean(),
   annotationsRead: z.boolean(),
   annotationsWrite: z.boolean(),
   annotationsDelete: z.boolean(),
@@ -90,6 +91,7 @@ const PERMISSIONS_DEFAULTS = {
   scriptWrite: false,
   stagingNotesRead: false,
   stagingNotesWrite: false,
+  stagingNotesAdmin: false,
   annotationsRead: false,
   annotationsWrite: false,
   annotationsDelete: false,
@@ -307,7 +309,7 @@ export class UserPlaysRepository extends UserRepositoryBase {
   /**
    * Current user creates a play project.
    */
-  async createPlay(params: { title: string; uri: string; scriptId: number }) {
+  async createPlay(params: { title: string; uri: string; scriptId: number }): Promise<number> {
     const [playRow] = await this.sql<{ id: number }[]>`
       INSERT INTO plays (
         uri,
@@ -357,6 +359,7 @@ export class UserPlaysRepository extends UserRepositoryBase {
         );
       `;
     }
+    return createdPlayId;
   }
 
   async getPlayDetails(params: {
