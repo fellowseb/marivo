@@ -80,7 +80,8 @@ export class GetNotesImageUploadUrlUseCase extends AuthenticatedUseCase<{
     // the stored key never contains client input: uuid + allowlisted extension
     const ext = EXT_BY_CONTENT_TYPE[input.contentType];
     const key = `plays/${playId.dataOrThrow()}/notes/${randomUUID()}.${ext}`;
-    const uploadUrl = await this.storage.presignUpload(
+    // signed with the browser-reachable endpoint: the webapp PUTs directly
+    const uploadUrl = await this.storage.presignPublicUpload(
       NOTES_IMAGES_BUCKET,
       key,
       NOTES_IMAGE_UPLOAD_URL_EXPIRES_IN_SECONDS,

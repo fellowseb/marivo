@@ -32,6 +32,9 @@ export interface StorageDeps {
   /** web (s3_web) endpoint + root domain, used to build public object URLs */
   webEndpoint: string;
   webRootDomain: string;
+  /** endpoint as reachable from browsers; used to sign client-facing
+   * presigned urls (defaults to endpoint) */
+  publicEndpoint?: string | undefined;
   /** Injectable for tests */
   client?: S3Client | undefined;
 }
@@ -59,19 +62,23 @@ export class Storage {
     this.accessKeyId = deps.accessKeyId;
     this.webEndpoint = deps.webEndpoint;
     this.webRootDomain = deps.webRootDomain;
-    this.client =
-      deps.client ??
+    const credentials = {
+      accessKeyId: deps.accessKeyId,
+      secretAccessKey: deps.secretAccessKey,
+    };
+    const makeClient = (endpoint: string) =>
       new S3Client({
         region: "garage",
-        endpoint: deps.endpoint,
-        credentials: {
-          accessKeyId: deps.accessKeyId,
-          secretAccessKey: deps.secretAccessKey,
-        },
+        endpoint,
+        credentials,
         forcePathStyle: true,
         // Avoid default CRC32 checksum headers: they break presigned PUT urls
         requestChecksumCalculation: "WHEN_REQUIRED",
       });
+    this.client = deps.client ?? makeClient(deps.endpoint);
+    // separate client for signing urls handed to browsers: the internal
+    // endpoint may be a docker-only hostname the browser cannot resolve
+    this.signingClient = makeClient(deps.publicEndpoint || deps.endpoint);
   }
 
   /**
@@ -157,9 +164,9 @@ export class Storage {
     });
   }
 
-  /** Presigned PUT url (e.g. for the worker to upload a result file, or the
-   * webapp to upload a notes image). When contentType is given it is signed,
-   * so the client MUST send it as the Content-Type header of the PUT. */
+  /** Presigned PUT url (e.g. for the worker to upload a result file). When
+   * contentType is given it is signed, so the client MUST send it as the
+   * Content-Type header of the PUT. Signed with the internal endpoint. */
   presignUpload(
     bucket: string,
     key: string,
@@ -168,6 +175,25 @@ export class Storage {
   ): Promise<string> {
     return getSignedUrl(
       this.client,
+      new PutObjectCommand({
+        Bucket: bucket,
+        Key: key,
+        ...(contentType ? { ContentType: contentType } : {}),
+      }),
+      { expiresIn: expiresInSeconds },
+    );
+  }
+
+  /** Presigned PUT url signed with the browser-reachable public endpoint,
+   * for uploads done directly from the webapp (notes images). */
+  presignPublicUpload(
+    bucket: string,
+    key: string,
+    expiresInSeconds = 900,
+    contentType?: string,
+  ): Promise<string> {
+    return getSignedUrl(
+      this.signingClient,
       new PutObjectCommand({
         Bucket: bucket,
         Key: key,
@@ -224,6 +250,7 @@ export class Storage {
   }
 
   private client: S3Client;
+  private signingClient: S3Client;
   private accessKeyId: string;
   private webEndpoint: string;
   private webRootDomain: string;
@@ -256,6 +283,7 @@ export async function initStorage(config: AppConfig = getConfig(), client?: S3Cl
     secretAccessKey,
     webEndpoint: garage.webEndpoint,
     webRootDomain: garage.webRootDomain,
+    publicEndpoint: garage.publicEndpoint || undefined,
     client,
   });
   await instance.ensureBucket(IMPORTS_BUCKET, {
