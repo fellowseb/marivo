@@ -40,10 +40,11 @@ function MenuNode(props: { node: NotesTreeNode; depth: number }) {
         {canAdmin ? (
           <span className={styles.menuActions}>
             <Button
+              size="small"
               icon={props.node.archived ? "undo" : "archive"}
               onClick={() => updatePage(props.node.id, { archived: !props.node.archived })}
             />
-            <Button icon="delete" onClick={() => setConfirmingDelete(true)} />
+            <Button size="small" icon="delete" onClick={() => setConfirmingDelete(true)} />
           </span>
         ) : null}
       </div>
@@ -104,7 +105,9 @@ export function StagingNotesMenu() {
     <nav className={styles.menu} aria-label={t("menu.ariaLabel")}>
       <div className={styles.menuHeader}>
         <span className={styles.menuHeaderTitle}>{t("menu.title")}</span>
-        {canAdmin ? <Button icon="new" onClick={() => setCreating((v) => !v)} /> : null}
+        {canAdmin ? (
+          <Button size="small" icon="new" onClick={() => setCreating((v) => !v)} />
+        ) : null}
       </div>
       {creating ? (
         <div className={styles.createRow}>
@@ -119,7 +122,9 @@ export function StagingNotesMenu() {
             }}
             autoFocus
           />
-          <Button onClick={() => void handleCreate()}>{t("menu.create")}</Button>
+          <Button size="small" onClick={() => void handleCreate()}>
+            {t("menu.create")}
+          </Button>
         </div>
       ) : null}
       <ol className={styles.menuList}>
