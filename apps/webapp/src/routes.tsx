@@ -26,6 +26,7 @@ import CollectionPlayEditPage, {
   COLLECTION_EDIT_ROUTE,
 } from "./features/play-admin/collection-play-edit-page.component";
 import { CollectionMetadataContextProvider } from "./features/play-admin/collection-metadata.context";
+import HomePage from "./features/home/home-page.component";
 
 /** Contain a page-level crash inside its route, keeping the surrounding layout alive. */
 function withErrorBoundary(page: ReactNode) {
@@ -59,7 +60,7 @@ function AppRoutes() {
             <Route path="my-account/security?" element={withErrorBoundary(<UserAccountPage />)} />
             <Route path="signin" element={<Navigate to="/plays" replace />} />
             <Route path="signup" element={<Navigate to="/plays" replace />} />
-            <Route index element={<Navigate to="plays" replace />}></Route>
+            <Route index element={withErrorBoundary(<HomePage />)} />
             <Route path="*" element={<PageNotFound />} />
           </Route>
           <Route element={withErrorBoundary(<PlayPage />)} path={`${PLAY_ROUTE_BASE}/*`} />

@@ -20,7 +20,10 @@
   padding: 1ch;
   padding-top: 2ch;
   background-color: var(--color-bg-a20);
-  overflow-x: hidden;
+  /* clip, not hidden: hidden would compute overflow-y to auto and turn this
+     box into a scroll container (absolutely positioned children hanging below
+     the content, e.g. card tooltips, would then make it scrollable) */
+  overflow-x: clip;
 }
 
 .actions {

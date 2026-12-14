@@ -10,6 +10,7 @@
 :root {
   /* ---- Base hues: the only hand-picked colors (Sable = default) ---- */
   --t-brand: #1f313c; /* accent (brand) petrol */
+  --t-home-card: #21313d; /* home page cards */
   --t-accent: #e8ce7d; /* focus / active-indicator hue */
   --t-warm: #e4d6bc; /* warm base (page background) */
   --t-cream: #fef8eb; /* surface base */
@@ -36,6 +37,8 @@
   --color-focus: var(--t-accent);
   --color-focus-a13: color-mix(in oklch, var(--t-accent) 13%, transparent);
   --color-focus-a60: color-mix(in oklch, var(--t-accent) 60%, transparent);
+  --color-gold: var(--t-accent); /* wordmark (logo text) gold */
+  --color-home-card: var(--t-home-card);
 
   /* ---- Derived: page-background ramp (warm base, darkened toward accent) ---- */
   --color-bg: var(--t-warm);

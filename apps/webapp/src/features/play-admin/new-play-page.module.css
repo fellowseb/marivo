@@ -17,31 +17,78 @@
   overflow-x: hidden;
 }
 
-.section {
-  padding: 2ch;
-  left: 0;
+/* the three creation cases side by side, centered and sized to their
+   content (no flex grow) so the cards stay narrow */
+.cardsRow {
+  display: flex;
+  gap: 16px;
+  justify-content: center;
+  align-items: flex-start;
 }
 
-.desc {
-  font-weight: bold;
-  border: 1px solid var(--color-border-strong);
+.cardColumn {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+}
+
+/* cards on this page stay narrow */
+.newPlayCard {
+  max-width: 250px;
+}
+
+/* details shown as a tooltip below the card, on hover only; wider than the
+   card and centered under it (horizontal overflow is clipped, not scrolled,
+   since the flow-step container uses overflow-x: clip) */
+.cardTooltip {
+  position: absolute;
+  top: calc(100% + 8px);
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 10;
+  width: max-content;
+  max-width: 340px;
+  padding: 8px 10px;
+  background-color: var(--color-white);
+  color: var(--color-text);
+  border: 1px solid var(--color-bg);
   border-radius: var(--radius-sm);
-  padding: 10px;
-  background-color: var(--color-surface-deep);
+  box-shadow: var(--shadow-md);
+  font-size: var(--font-size-sm);
+  text-align: left;
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transition: opacity 0.15s ease-in-out;
 }
 
-.desc:hover {
-  background-color: var(--color-surface-dim);
+/* arrow on the top edge pointing up to the card: a border-colored triangle
+   with a white one 1px lower so it merges with the bubble */
+.cardTooltip::before {
+  content: "";
+  position: absolute;
+  top: -7px;
+  left: 50%;
+  transform: translateX(-50%);
+  border-left: 7px solid transparent;
+  border-right: 7px solid transparent;
+  border-bottom: 7px solid var(--color-bg);
 }
 
-.desc:before {
-  display: contents;
-  content: "▶ ";
+.cardTooltip::after {
+  content: "";
+  position: absolute;
+  top: -6px;
+  left: 50%;
+  transform: translateX(-50%);
+  border-left: 6px solid transparent;
+  border-right: 6px solid transparent;
+  border-bottom: 6px solid var(--color-white);
 }
 
-.subdesc {
-  font-style: italic;
-  margin-top: 1ch;
+.cardColumn:hover .cardTooltip {
+  opacity: 1;
+  visibility: visible;
 }
 
 .content {

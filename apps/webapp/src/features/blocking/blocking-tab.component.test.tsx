@@ -5,13 +5,27 @@ import BlockingTab from "./blocking-tab.component";
 import { StatusBarProvider } from "../../components/status-bar.context";
 import StatusBar from "../../components/status-bar.component";
 
-const lineContents = new Map([
-  [
-    "l1",
-    { lineType: "chartext", text: "Bonjour, monsieur.", characters: ["c1"], type: "saved_version" },
-  ],
-  ["l2", { lineType: "chartext", text: "Bonjour.", characters: ["c2"], type: "saved_version" }],
-]);
+// mutable so tests can inject orphan lines (no resolvable content)
+const mockScript = vi.hoisted(() => ({
+  lines: new Map([
+    ["l1", { id: "l1", type: "chartext", lastModifiedDate: new Date(0) }],
+    ["l2", { id: "l2", type: "chartext", lastModifiedDate: new Date(0) }],
+  ]),
+  lineContents: new Map([
+    [
+      "l1",
+      {
+        lineType: "chartext",
+        text: "Bonjour, monsieur.",
+        characters: ["c1"],
+        type: "saved_version",
+      },
+    ],
+    ["l2", { lineType: "chartext", text: "Bonjour.", characters: ["c2"], type: "saved_version" }],
+  ]),
+  lineToContents: new Map(),
+  linesOrder: ["l1", "l2"],
+}));
 
 vi.mock("../shortcuts/shortcuts.context", () => ({
   useShortcuts: () => ({
@@ -94,13 +108,10 @@ vi.mock("../script/script.context", () => ({
   useScriptContext: () => ({
     lastModifiedDate: new Date(0),
     remoteLastModifiedDate: new Date(0),
-    lines: new Map([
-      ["l1", { id: "l1", type: "chartext", lastModifiedDate: new Date(0) }],
-      ["l2", { id: "l2", type: "chartext", lastModifiedDate: new Date(0) }],
-    ]),
-    lineContents,
-    lineToContents: new Map(),
-    linesOrder: ["l1", "l2"],
+    lines: mockScript.lines,
+    lineContents: mockScript.lineContents,
+    lineToContents: mockScript.lineToContents,
+    linesOrder: mockScript.linesOrder,
     characters: { c1: "DORANTE", c2: "CLÉON" },
     outline: [],
     dispatch: vi.fn(),
@@ -134,6 +145,20 @@ describe("BlockingTab layout (issue #215)", () => {
     expect(screen.queryByText("No cue at this timestamp")).toBeNull();
     // stage editor below (mocked play context grants blockingWrite)
     expect(screen.getByTestId("stage-editor")).toBeTruthy();
+  });
+
+  it("does not crash on an orphan line with no resolvable content (#275)", () => {
+    mockScript.lines.set("l3", { id: "l3", type: "freetext", lastModifiedDate: new Date(0) });
+    mockScript.linesOrder.push("l3");
+    try {
+      render(<BlockingTab />);
+      // still renders the playback controls — the lines useMemo survived
+      expect(screen.getByRole("button", { name: "Play" })).toBeTruthy();
+      expect(screen.getAllByText("DORANTE").length).toBeGreaterThan(0);
+    } finally {
+      mockScript.lines.delete("l3");
+      mockScript.linesOrder.pop();
+    }
   });
 
   it("play toggles to pause and stop resets", () => {
