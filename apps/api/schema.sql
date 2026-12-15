@@ -386,6 +386,6 @@ CREATE TABLE meeting_participants (
     user_id                 integer         NOT NULL REFERENCES users(id) ON DELETE CASCADE,
     status                  varchar(16)     NOT NULL DEFAULT 'invited',
 
-    CONSTRAINT meeting_participants_status_check CHECK (status IN ('invited','optional')),
+    CONSTRAINT meeting_participants_status_check CHECK (status IN ('invited','optional','accepted','declined')),
     PRIMARY KEY (meeting_id, user_id)
 );

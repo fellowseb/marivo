@@ -12,7 +12,13 @@ export const MeetingTypeSchema = z.enum([
 ]);
 export type MeetingType = z.infer<typeof MeetingTypeSchema>;
 
-export const MeetingParticipantStatusSchema = z.enum(["invited", "optional"]);
+// 'invited'/'optional' = invite kind, no response yet; 'accepted'/'declined' = RSVP response
+export const MeetingParticipantStatusSchema = z.enum([
+  "invited",
+  "optional",
+  "accepted",
+  "declined",
+]);
 export type MeetingParticipantStatus = z.infer<typeof MeetingParticipantStatusSchema>;
 
 export const MeetingParticipantSchema = z.object({

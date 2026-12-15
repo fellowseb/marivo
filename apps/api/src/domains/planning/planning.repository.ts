@@ -5,6 +5,7 @@ import { PlayNotFound } from "../plays/user-plays.repository.ts";
 import type {
   Meeting,
   MeetingParticipant,
+  MeetingParticipantStatus,
   MeetingType,
   MeetingWithParticipants,
 } from "./planning.models.ts";
@@ -23,7 +24,7 @@ export class InvalidMeetingTimes extends AppError {
 
 export interface MeetingParticipantInput {
   userId: number;
-  status: "invited" | "optional";
+  status: MeetingParticipantStatus;
 }
 
 export interface MeetingWriteFields {

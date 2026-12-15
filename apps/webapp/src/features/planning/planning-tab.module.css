@@ -135,6 +135,42 @@
   color: var(--color-accent);
 }
 
+/* RSVP tallies: accepted / declined / no response */
+.sideResponses {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: var(--font-size-sm);
+}
+
+.sideResponses span {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.respAccepted {
+  color: var(--color-success);
+}
+
+.respDeclined {
+  color: var(--color-danger);
+}
+
+.respPending {
+  color: var(--color-text-muted);
+}
+
+/* mask icons take background-color, not currentColor: set it explicitly
+   (parent-scoped so it wins over the icon's .secondary mode) */
+.sideResponses .respIconAccepted {
+  background-color: var(--color-success);
+}
+
+.sideResponses .respIconDeclined {
+  background-color: var(--color-danger);
+}
+
 .empty {
   margin: 0;
   font-size: var(--font-size-sm);

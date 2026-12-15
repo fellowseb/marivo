@@ -63,8 +63,8 @@ export function MeetingDialog(props: MeetingDialogProps) {
   const [location, setLocation] = useState(editing?.location ?? "");
   const [description, setDescription] = useState(editing?.description ?? "");
   const [rrule, setRrule] = useState(editing?.rrule ?? "");
-  const [selected, setSelected] = useState<Record<number, "invited" | "optional">>(() => {
-    const init: Record<number, "invited" | "optional"> = {};
+  const [selected, setSelected] = useState<Record<number, PlanningParticipant["status"]>>(() => {
+    const init: Record<number, PlanningParticipant["status"]> = {};
     for (const p of editing?.participants ?? []) init[p.userId] = p.status;
     return init;
   });
@@ -153,11 +153,18 @@ export function MeetingDialog(props: MeetingDialogProps) {
       return next;
     });
   };
+  // invited -> optional -> accepted -> declined -> invited
+  const STATUS_CYCLE: PlanningParticipant["status"][] = [
+    "invited",
+    "optional",
+    "accepted",
+    "declined",
+  ];
   const cycleStatus = (userId: number) => {
-    setSelected((prev) => ({
-      ...prev,
-      [userId]: prev[userId] === "invited" ? "optional" : "invited",
-    }));
+    setSelected((prev) => {
+      const idx = STATUS_CYCLE.indexOf(prev[userId] ?? "invited");
+      return { ...prev, [userId]: STATUS_CYCLE[(idx + 1) % STATUS_CYCLE.length] };
+    });
   };
 
   return (

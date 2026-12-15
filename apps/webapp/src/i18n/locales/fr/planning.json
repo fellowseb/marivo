@@ -13,6 +13,7 @@
   "past": "Passées",
   "noUpcoming": "Aucune réunion à venir",
   "noPast": "Aucune réunion passée",
+  "responsesTooltip": "{{accepted}} accepté·e, {{declined}} refusé·e, {{pending}} sans réponse",
   "views": {
     "month": "Mois",
     "week": "Semaine",
@@ -42,6 +43,8 @@
     "participants": "Participants",
     "invited": "invité·e",
     "optional": "optionnel·le",
+    "accepted": "accepté·e",
+    "declined": "refusé·e",
     "save": "Enregistrer",
     "cancel": "Annuler",
     "delete": "Supprimer",

@@ -15,6 +15,7 @@ import Tabs from "../../components/tabs.component";
 import DotsLoader from "../../components/dots-loader.component";
 import { MeetingDialog } from "./meeting-dialog.component";
 import {
+  countParticipantResponses,
   downloadTextFile,
   findConflictingOccurrenceKeys,
   meetingsToCalendarEvents,
@@ -25,8 +26,8 @@ import {
 } from "./planning-events.lib";
 import styles from "./planning-tab.module.css";
 
-/** how many occurrences each side-panel list shows before the "+N more" line */
-const LIST_LIMIT = 10;
+/** how many occurrences each side-panel list shows before the "+N more" button */
+const LIST_LIMIT = 6;
 
 type DialogState =
   | { mode: "create"; slotStart?: Date }
@@ -110,23 +111,53 @@ export default function PlanningTab() {
           <p className={styles.empty}>{t(section === "upcoming" ? "noUpcoming" : "noPast")}</p>
         ) : (
           <ul className={styles.sideList} data-testid={`${section}-list`}>
-            {list.slice(0, limit).map((event) => (
-              <li key={event.key}>
-                <button
-                  type="button"
-                  className={
-                    styles.sideItem +
-                    (listConflictedKeys.has(event.key) ? ` ${styles.conflictItem}` : "")
-                  }
-                  onClick={() => setDialog({ mode: "edit", meeting: event.meeting })}
-                  title={listConflictedKeys.has(event.key) ? t("conflictTooltip") : event.title}
-                >
-                  <span className={styles.sideDate}>{formatEventDate(event.start)}</span>
-                  <span className={styles.sideTitle}>{event.title}</span>
-                  <span className={styles.sideType}>{t(`types.${event.meeting.type}`)}</span>
-                </button>
-              </li>
-            ))}
+            {list.slice(0, limit).map((event) => {
+              const responses = countParticipantResponses(event.meeting.participants);
+              return (
+                <li key={event.key}>
+                  <button
+                    type="button"
+                    className={
+                      styles.sideItem +
+                      (listConflictedKeys.has(event.key) ? ` ${styles.conflictItem}` : "")
+                    }
+                    onClick={() => setDialog({ mode: "edit", meeting: event.meeting })}
+                    title={listConflictedKeys.has(event.key) ? t("conflictTooltip") : event.title}
+                  >
+                    <span className={styles.sideDate}>{formatEventDate(event.start)}</span>
+                    <span className={styles.sideTitle}>{event.title}</span>
+                    <span className={styles.sideType}>{t(`types.${event.meeting.type}`)}</span>
+                    {event.meeting.participants.length > 0 ? (
+                      <span
+                        className={styles.sideResponses}
+                        data-testid="side-responses"
+                        title={t("responsesTooltip", { ...responses })}
+                      >
+                        <span className={styles.respAccepted}>
+                          <Icon
+                            value="accept"
+                            size="small"
+                            mode="secondary"
+                            customClassNames={[styles.respIconAccepted]}
+                          />{" "}
+                          {responses.accepted}
+                        </span>
+                        <span className={styles.respDeclined}>
+                          <Icon
+                            value="decline"
+                            size="small"
+                            mode="secondary"
+                            customClassNames={[styles.respIconDeclined]}
+                          />{" "}
+                          {responses.declined}
+                        </span>
+                        <span className={styles.respPending}>? {responses.pending}</span>
+                      </span>
+                    ) : null}
+                  </button>
+                </li>
+              );
+            })}
           </ul>
         )}
         {hiddenCount > 0 ? (

@@ -1,5 +1,6 @@
 import { describe, it, expect } from "vitest";
 import {
+  countParticipantResponses,
   expandOccurrences,
   meetingsToCalendarEvents,
   findConflictingOccurrenceKeys,
@@ -150,6 +151,23 @@ describe("datetime-local conversion", () => {
     const s = toLocalInputValue(d);
     expect(s).toBe("2026-12-20T18:30");
     expect(fromLocalInputValue(s).getTime()).toBe(d.getTime());
+  });
+});
+
+describe("countParticipantResponses", () => {
+  it("tallies accepted / declined / pending (invited+optional count as pending)", () => {
+    const counts = countParticipantResponses([
+      { status: "accepted" },
+      { status: "declined" },
+      { status: "invited" },
+      { status: "optional" },
+      { status: "accepted" },
+    ]);
+    expect(counts).toEqual({ accepted: 2, declined: 1, pending: 2 });
+  });
+
+  it("returns zeros for no participants", () => {
+    expect(countParticipantResponses([])).toEqual({ accepted: 0, declined: 0, pending: 0 });
   });
 });
 

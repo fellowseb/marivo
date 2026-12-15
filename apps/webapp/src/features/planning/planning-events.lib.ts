@@ -125,6 +125,29 @@ export function findConflictingOccurrenceKeys(
   return conflicted;
 }
 
+export interface ResponseCounts {
+  /** responded positively */
+  accepted: number;
+  /** responded negatively */
+  declined: number;
+  /** invited/optional but no response yet */
+  pending: number;
+}
+
+/**
+ * RSVP tallies for the side-panel cards: 'accepted' = positive, 'declined' =
+ * negative, 'invited'/'optional' = not responded yet.
+ */
+export function countParticipantResponses(participants: { status: string }[]): ResponseCounts {
+  const counts: ResponseCounts = { accepted: 0, declined: 0, pending: 0 };
+  for (const p of participants) {
+    if (p.status === "accepted") counts.accepted++;
+    else if (p.status === "declined") counts.declined++;
+    else counts.pending++;
+  }
+  return counts;
+}
+
 /** ics date-time tuple: [year, month, day, hour, minute] in UTC */
 export function toIcsDate(d: Date): [number, number, number, number, number] {
   return [

@@ -199,6 +199,24 @@ describe("PlanningTab (#322)", () => {
     expect(titleInput.value).toBe("Future sync");
   });
 
+  it("event cards show RSVP response counts (accepted/declined/no response)", async () => {
+    meetings = [
+      {
+        ...futureMeeting,
+        participants: [
+          { meetingId: futureMeeting.id, userId: 2, username: "a", status: "accepted" },
+          { meetingId: futureMeeting.id, userId: 3, username: "b", status: "declined" },
+          { meetingId: futureMeeting.id, userId: 4, username: "c", status: "invited" },
+          { meetingId: futureMeeting.id, userId: 5, username: "d", status: "optional" },
+        ],
+      } as PlanningMeeting,
+    ];
+    renderTab();
+    const upcomingList = await screen.findByTestId("upcoming-list");
+    const responses = within(upcomingList).getByTestId("side-responses");
+    expect(responses.getAttribute("title")).toBe("1 accepted, 1 declined, 2 no response");
+  });
+
   it("'+N more' button at the end of the list loads the next batch", async () => {
     const many = Array.from({ length: 12 }, (_, i) => ({
       ...futureMeeting,
@@ -210,9 +228,9 @@ describe("PlanningTab (#322)", () => {
     meetings = many;
     renderTab();
     const upcomingList = await screen.findByTestId("upcoming-list");
-    expect(within(upcomingList).getAllByRole("listitem")).toHaveLength(10);
+    expect(within(upcomingList).getAllByRole("listitem")).toHaveLength(6);
     const moreBtn = screen.getByTestId("upcoming-more");
-    expect(moreBtn.textContent).toBe("+2 more");
+    expect(moreBtn.textContent).toBe("+6 more");
     fireEvent.click(moreBtn);
     expect(within(upcomingList).getAllByRole("listitem")).toHaveLength(12);
     expect(screen.queryByTestId("upcoming-more")).toBeNull();
