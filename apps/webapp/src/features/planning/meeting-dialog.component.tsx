@@ -161,22 +161,24 @@ export function MeetingDialog(props: MeetingDialogProps) {
           {editing ? (
             confirmDelete ? (
               <Button
-                variant="standout"
+                variant="normal"
+                icon="error"
                 onClick={() => deleteMutation.mutate({ uri: props.uri, id: editing.id })}
               >
                 {t("form.deleteConfirm")}
               </Button>
             ) : (
-              <Button variant="discrete" onClick={() => setConfirmDelete(true)}>
+              <Button variant="discrete" icon="delete" onClick={() => setConfirmDelete(true)}>
                 {t("form.delete")}
               </Button>
             )
           ) : null}
-          <Button variant="discrete" onClick={props.onClose}>
+          <Button variant="discrete" icon="close" onClick={props.onClose}>
             {t("form.cancel")}
           </Button>
           <Button
-            variant="standout"
+            variant="normal"
+            icon="save"
             onClick={(e) => {
               e.preventDefault();
               void submit(e as unknown as FormEvent);

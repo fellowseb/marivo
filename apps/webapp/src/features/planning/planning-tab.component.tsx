@@ -111,7 +111,7 @@ export default function PlanningTab() {
             <Icon value="downloadFile" size="small" /> {t("exportIcs")}
           </Button>
           {canWrite ? (
-            <Button variant="standout" size="small" onClick={() => setDialog({ mode: "create" })}>
+            <Button variant="normal" size="small" onClick={() => setDialog({ mode: "create" })}>
               <Icon value="new" size="small" /> {t("newMeeting")}
             </Button>
           ) : null}
