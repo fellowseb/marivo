@@ -2,8 +2,11 @@
   display: flex;
   flex-direction: column;
   align-self: stretch;
-  height: 100%;
+  /* bounded height (same calc as the staging-notes tab): the play-page content
+     area is a scroll container, so height:100% would collapse the calendar */
+  height: calc(100dvh - 5rem - 1px - 10px - var(--status-bar-height));
   min-height: 0;
+  overflow: hidden;
   padding: 8px 12px;
   gap: 8px;
 }
