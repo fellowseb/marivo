@@ -61,37 +61,31 @@
   background: var(--color-white);
   border: 1px solid var(--color-bg);
   border-radius: var(--radius-sm);
-  padding: 8px;
   display: flex;
   flex-direction: column;
 }
 
-/* each half scrolls independently so both headers stay visible */
-.sideSection {
-  flex: 1 1 0;
+/* Tabs container fills the panel; the panel itself provides the border */
+.sidePanel .sideTabs {
+  flex: 1;
+  min-height: 0;
+  border: none;
+  border-radius: 0;
+}
+
+/* let the active tab panel shrink so the list inside can scroll */
+.sideTabs > div:last-child {
   min-height: 0;
   display: flex;
   flex-direction: column;
-  gap: 6px;
-}
-
-.sideSection + .sideSection {
-  border-top: 1px solid var(--color-bg);
-  padding-top: 8px;
+  background: var(--color-white);
 }
 
 .sideListWrap {
   flex: 1;
   min-height: 0;
   overflow-y: auto;
-}
-
-.sideHeading {
-  font-size: var(--font-size-sm);
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
-  color: var(--color-text-muted);
-  margin: 0;
+  padding: 8px;
 }
 
 .sideList {

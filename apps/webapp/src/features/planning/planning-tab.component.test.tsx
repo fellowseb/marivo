@@ -169,13 +169,15 @@ describe("PlanningTab (#322)", () => {
     expect(screen.queryByText("New meeting")).toBeNull();
   });
 
-  it("side panel splits meetings into upcoming and past around now", async () => {
+  it("side panel splits meetings into upcoming and past tabs around now", async () => {
     meetings = [pastMeeting, futureMeeting];
     renderTab();
     const upcomingList = await screen.findByTestId("upcoming-list");
-    const pastList = screen.getByTestId("past-list");
     expect(within(upcomingList).getByText("Future sync")).toBeTruthy();
     expect(within(upcomingList).queryByText("Past retro")).toBeNull();
+    expect(screen.queryByTestId("past-list")).toBeNull();
+    fireEvent.click(screen.getByText("Past"));
+    const pastList = await screen.findByTestId("past-list");
     expect(within(pastList).getByText("Past retro")).toBeTruthy();
     expect(within(pastList).queryByText("Future sync")).toBeNull();
   });

@@ -11,6 +11,7 @@ import { PLAY_URI_PARAM } from "../play-admin/play-page.component";
 import { useTRPC } from "../../trpc";
 import Button from "../../components/button.component";
 import Icon from "../../components/icon.component";
+import Tabs from "../../components/tabs.component";
 import DotsLoader from "../../components/dots-loader.component";
 import { MeetingDialog } from "./meeting-dialog.component";
 import {
@@ -215,14 +216,13 @@ export default function PlanningTab() {
           />
         </div>
         <aside className={styles.sidePanel} aria-label={t("listTitle")}>
-          <section className={styles.sideSection}>
-            <h2 className={styles.sideHeading}>{t("upcoming")}</h2>
-            {renderEventList(upcoming, "upcoming")}
-          </section>
-          <section className={styles.sideSection}>
-            <h2 className={styles.sideHeading}>{t("past")}</h2>
-            {renderEventList(past, "past")}
-          </section>
+          <Tabs
+            containerClass={styles.sideTabs}
+            tabs={[
+              { name: t("upcoming"), ContentComponent: renderEventList(upcoming, "upcoming") },
+              { name: t("past"), ContentComponent: renderEventList(past, "past") },
+            ]}
+          />
         </aside>
       </div>
       {dialog ? (
