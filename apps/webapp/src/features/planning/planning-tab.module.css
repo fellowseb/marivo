@@ -1,11 +1,167 @@
 .container {
-  flex: 1;
-  align-self: center;
-  max-width: 800px;
-  width: 100%;
   display: flex;
+  flex-direction: column;
+  align-self: stretch;
+  height: 100%;
+  min-height: 0;
+  padding: 8px 12px;
+  gap: 8px;
 }
 
-.tabs {
+.loaderWrap {
   flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex: none;
+}
+
+.title {
+  font-size: var(--font-size-lg, 1.25rem);
+  margin: 0;
+}
+
+.toolbarActions {
+  display: flex;
+  gap: 8px;
+}
+
+.calendarWrap {
+  flex: 1;
+  min-height: 0;
+  background: var(--color-white);
+  border: 1px solid var(--color-bg);
+  border-radius: var(--radius-sm);
+  padding: 8px;
+}
+
+.calendarWrap :global(.rbc-calendar) {
+  height: 100%;
+  color: var(--color-text);
+}
+
+.calendarWrap :global(.rbc-toolbar) {
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.calendarWrap :global(.rbc-toolbar button) {
+  color: var(--color-text);
+  border: 1px solid var(--color-bg);
+  border-radius: var(--radius-sm);
+  background: var(--color-white);
+}
+
+.calendarWrap :global(.rbc-toolbar button.rbc-active) {
+  background: var(--color-accent);
+  color: var(--color-white);
+}
+
+.calendarWrap :global(.rbc-header) {
+  border-bottom: 1px solid var(--color-bg);
+}
+
+.calendarWrap :global(.rbc-off-range-bg) {
+  background: var(--color-bg);
+}
+
+.calendarWrap :global(.rbc-today) {
+  background: var(--color-accent-a10);
+}
+
+.calendarWrap :global(.rbc-event) {
+  background: var(--color-accent);
+}
+
+.conflictEvent:global(.rbc-event) {
+  background: var(--color-danger);
+}
+
+/* ---- meeting dialog form ---- */
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: min(480px, 90vw);
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: var(--font-size-sm);
+}
+
+.fieldRow {
+  display: flex;
+  gap: 8px;
+}
+
+.fieldRow .field {
+  flex: 1;
+}
+
+.field input,
+.field select,
+.field textarea {
+  font: inherit;
+  padding: 4px 8px;
+  border: 1px solid var(--color-bg);
+  border-radius: var(--radius-sm);
+  background: var(--color-white);
+  color: var(--color-text);
+}
+
+.hint {
+  color: var(--color-text-muted);
+}
+
+.participantList {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  max-height: 180px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.participantList li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.participantList label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.role {
+  color: var(--color-text-muted);
+}
+
+.statusToggle {
+  font: inherit;
+  font-size: var(--font-size-sm);
+  border: 1px solid var(--color-bg);
+  border-radius: var(--radius-sm);
+  background: var(--color-white);
+  color: var(--color-text);
+  cursor: pointer;
+  padding: 2px 6px;
+}
+
+.error {
+  color: var(--color-danger);
+  margin: 0;
 }

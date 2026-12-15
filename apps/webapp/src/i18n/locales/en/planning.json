@@ -1,0 +1,46 @@
+{
+  "title": "Planning",
+  "newMeeting": "New meeting",
+  "exportIcs": "Export ICS",
+  "loadError": "Could not load the planning of this play.",
+  "conflictTooltip": "Overlaps another meeting with a shared participant",
+  "today": "Today",
+  "previous": "Back",
+  "next": "Next",
+  "showMore": "+{{count}} more",
+  "views": {
+    "month": "Month",
+    "week": "Week",
+    "day": "Day",
+    "agenda": "List"
+  },
+  "types": {
+    "rehearsal": "Rehearsal",
+    "read-through": "Read-through",
+    "tech": "Tech rehearsal",
+    "dress": "Dress rehearsal",
+    "performance": "Performance",
+    "meeting": "Meeting",
+    "other": "Other"
+  },
+  "form": {
+    "createTitle": "New meeting",
+    "editTitle": "Edit meeting",
+    "title": "Title",
+    "type": "Type",
+    "start": "Start",
+    "end": "End",
+    "location": "Location",
+    "description": "Description",
+    "rrule": "Recurrence (optional)",
+    "rruleHint": "RRULE string, e.g. FREQ=WEEKLY;COUNT=4 — leave empty for a single meeting",
+    "participants": "Participants",
+    "invited": "invited",
+    "optional": "optional",
+    "save": "Save",
+    "cancel": "Cancel",
+    "delete": "Delete",
+    "deleteConfirm": "Confirm delete",
+    "endAfterStart": "End must be after start"
+  }
+}

@@ -1,0 +1,46 @@
+{
+  "title": "Planning",
+  "newMeeting": "Nouvelle réunion",
+  "exportIcs": "Exporter ICS",
+  "loadError": "Impossible de charger le planning de cette pièce.",
+  "conflictTooltip": "Chevauche une autre réunion avec un participant commun",
+  "today": "Aujourd'hui",
+  "previous": "Précédent",
+  "next": "Suivant",
+  "showMore": "+{{count}} de plus",
+  "views": {
+    "month": "Mois",
+    "week": "Semaine",
+    "day": "Jour",
+    "agenda": "Liste"
+  },
+  "types": {
+    "rehearsal": "Répétition",
+    "read-through": "Lecture",
+    "tech": "Répétition technique",
+    "dress": "Générale",
+    "performance": "Représentation",
+    "meeting": "Réunion",
+    "other": "Autre"
+  },
+  "form": {
+    "createTitle": "Nouvelle réunion",
+    "editTitle": "Modifier la réunion",
+    "title": "Titre",
+    "type": "Type",
+    "start": "Début",
+    "end": "Fin",
+    "location": "Lieu",
+    "description": "Description",
+    "rrule": "Récurrence (optionnel)",
+    "rruleHint": "Règle RRULE, ex. FREQ=WEEKLY;COUNT=4 — laisser vide pour une réunion unique",
+    "participants": "Participants",
+    "invited": "invité·e",
+    "optional": "optionnel·le",
+    "save": "Enregistrer",
+    "cancel": "Annuler",
+    "delete": "Supprimer",
+    "deleteConfirm": "Confirmer la suppression",
+    "endAfterStart": "La fin doit être après le début"
+  }
+}
