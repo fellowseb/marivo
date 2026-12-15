@@ -143,7 +143,10 @@ describe("PlanningTab (#322)", () => {
   it("renders the meetings as calendar events", async () => {
     renderTab();
     expect((await screen.findByTestId("cal-event")).textContent).toBe("First rehearsal");
-    expect(screen.getByText("Planning")).toBeTruthy();
+    // no page title above the calendar anymore; the actions live in the side panel
+    expect(screen.queryByRole("heading", { name: "Planning" })).toBeNull();
+    expect(screen.getByText("New meeting")).toBeTruthy();
+    expect(screen.getByText("Export ICS")).toBeTruthy();
   });
 
   it("writer sees 'New meeting'; submitting the dialog creates a meeting", async () => {

@@ -202,19 +202,6 @@ export default function PlanningTab() {
 
   return (
     <div className={styles.container}>
-      <div className={styles.toolbar}>
-        <h1 className={styles.title}>{t("title")}</h1>
-        <div className={styles.toolbarActions}>
-          <Button variant="normal" size="small" onClick={exportIcs}>
-            <Icon value="downloadFile" size="small" /> {t("exportIcs")}
-          </Button>
-          {canWrite ? (
-            <Button variant="normal" size="small" onClick={() => setDialog({ mode: "create" })}>
-              <Icon value="new" size="small" /> {t("newMeeting")}
-            </Button>
-          ) : null}
-        </div>
-      </div>
       <div className={styles.content}>
         <div className={styles.calendarWrap}>
           <Calendar<CalendarEvent, PlanningMeeting>
@@ -247,6 +234,16 @@ export default function PlanningTab() {
           />
         </div>
         <aside className={styles.sidePanel} aria-label={t("listTitle")}>
+          <div className={styles.sideActions}>
+            {canWrite ? (
+              <Button variant="normal" size="small" onClick={() => setDialog({ mode: "create" })}>
+                <Icon value="new" size="small" /> {t("newMeeting")}
+              </Button>
+            ) : null}
+            <Button variant="normal" size="small" onClick={exportIcs}>
+              <Icon value="downloadFile" size="small" /> {t("exportIcs")}
+            </Button>
+          </div>
           <Tabs
             containerClass={styles.sideTabs}
             tabs={[

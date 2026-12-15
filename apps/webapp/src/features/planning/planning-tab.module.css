@@ -18,23 +18,6 @@
   justify-content: center;
 }
 
-.toolbar {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  flex: none;
-}
-
-.title {
-  font-size: var(--font-size-lg, 1.25rem);
-  margin: 0;
-}
-
-.toolbarActions {
-  display: flex;
-  gap: 8px;
-}
-
 .content {
   flex: 1;
   min-height: 0;
@@ -53,23 +36,32 @@
 }
 
 /* ---- upcoming / past side panel ---- */
+.sideActions {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 8px 8px 0;
+}
+
+.sideActions > button {
+  width: 100%;
+  justify-content: center;
+}
+
+/* no border/bg on the aside itself: the actions sit above the bordered
+   Tabs container, visually outside of it */
 .sidePanel {
   flex: none;
   width: 280px;
   min-height: 0;
   overflow: hidden;
-  border: 1px solid var(--color-bg);
-  border-radius: var(--radius-sm);
   display: flex;
   flex-direction: column;
 }
 
-/* Tabs container fills the panel; the panel itself provides the border */
-.sidePanel .sideTabs {
+.sideTabs {
   flex: 1;
   min-height: 0;
-  border: none;
-  border-radius: 0;
 }
 
 /* let the active tab panel shrink so the list inside can scroll;
