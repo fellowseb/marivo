@@ -189,6 +189,25 @@ describe("PlanningTab (#322)", () => {
     expect(titleInput.value).toBe("Future sync");
   });
 
+  it("'+N more' button at the end of the list loads the next batch", async () => {
+    const many = Array.from({ length: 12 }, (_, i) => ({
+      ...futureMeeting,
+      id: `10000000-0000-4000-8000-${String(i).padStart(12, "0")}`,
+      title: `Future ${String(i).padStart(2, "0")}`,
+      startTs: new Date(Date.now() + (i + 1) * 86400000),
+      endTs: new Date(Date.now() + (i + 1) * 86400000 + 3600000),
+    })) as PlanningMeeting[];
+    meetings = many;
+    renderTab();
+    const upcomingList = await screen.findByTestId("upcoming-list");
+    expect(within(upcomingList).getAllByRole("listitem")).toHaveLength(10);
+    const moreBtn = screen.getByTestId("upcoming-more");
+    expect(moreBtn.textContent).toBe("+2 more");
+    fireEvent.click(moreBtn);
+    expect(within(upcomingList).getAllByRole("listitem")).toHaveLength(12);
+    expect(screen.queryByTestId("upcoming-more")).toBeNull();
+  });
+
   it("ICS export builds an .ics download from the meetings", async () => {
     const urls: string[] = [];
     vi.stubGlobal("URL", {

@@ -49,6 +49,8 @@ export default function PlanningTab() {
   const [view, setView] = useState<View>("month");
   const [date, setDate] = useState(new Date());
   const [dialog, setDialog] = useState<DialogState>(null);
+  // how many rows each side-panel list currently shows ("+N more" grows it)
+  const [listLimits, setListLimits] = useState({ upcoming: LIST_LIMIT, past: LIST_LIMIT });
 
   const localizer = useMemo(
     () =>
@@ -98,14 +100,16 @@ export default function PlanningTab() {
 
   const formatEventDate = (d: Date) => format(d, "EEE d MMM yyyy, HH:mm", { locale });
 
-  const renderEventList = (list: CalendarEvent[], testId: string, emptyKey: string) => (
-    <>
+  const renderEventList = (list: CalendarEvent[], section: "upcoming" | "past") => {
+    const limit = listLimits[section];
+    const hiddenCount = list.length - limit;
+    return (
       <div className={styles.sideListWrap}>
         {list.length === 0 ? (
-          <p className={styles.empty}>{t(emptyKey)}</p>
+          <p className={styles.empty}>{t(section === "upcoming" ? "noUpcoming" : "noPast")}</p>
         ) : (
-          <ul className={styles.sideList} data-testid={testId}>
-            {list.slice(0, LIST_LIMIT).map((event) => (
+          <ul className={styles.sideList} data-testid={`${section}-list`}>
+            {list.slice(0, limit).map((event) => (
               <li key={event.key}>
                 <button
                   type="button"
@@ -124,12 +128,21 @@ export default function PlanningTab() {
             ))}
           </ul>
         )}
+        {hiddenCount > 0 ? (
+          <button
+            type="button"
+            className={styles.moreButton}
+            data-testid={`${section}-more`}
+            onClick={() =>
+              setListLimits((prev) => ({ ...prev, [section]: prev[section] + LIST_LIMIT }))
+            }
+          >
+            {t("showMore", { count: hiddenCount })}
+          </button>
+        ) : null}
       </div>
-      {list.length > LIST_LIMIT ? (
-        <p className={styles.more}>{t("showMore", { count: list.length - LIST_LIMIT })}</p>
-      ) : null}
-    </>
-  );
+    );
+  };
 
   const exportIcs = () => {
     const { error, value } = createEvents(meetingsToIcsEvents(meetings));
@@ -204,11 +217,11 @@ export default function PlanningTab() {
         <aside className={styles.sidePanel} aria-label={t("listTitle")}>
           <section className={styles.sideSection}>
             <h2 className={styles.sideHeading}>{t("upcoming")}</h2>
-            {renderEventList(upcoming, "upcoming-list", "noUpcoming")}
+            {renderEventList(upcoming, "upcoming")}
           </section>
           <section className={styles.sideSection}>
             <h2 className={styles.sideHeading}>{t("past")}</h2>
-            {renderEventList(past, "past-list", "noPast")}
+            {renderEventList(past, "past")}
           </section>
         </aside>
       </div>

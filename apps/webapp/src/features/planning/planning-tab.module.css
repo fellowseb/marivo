@@ -141,11 +141,30 @@
   color: var(--color-accent);
 }
 
-.empty,
-.more {
+.empty {
   margin: 0;
   font-size: var(--font-size-sm);
   color: var(--color-text-muted);
+}
+
+/* "+N more" button at the end of each scrollable list */
+.moreButton {
+  display: block;
+  width: 100%;
+  margin-top: 4px;
+  padding: 4px 8px;
+  font: inherit;
+  font-size: var(--font-size-sm);
+  color: var(--color-accent);
+  text-align: center;
+  background: none;
+  border: none;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+}
+
+.moreButton:hover {
+  background: var(--color-bg-a20);
 }
 
 @media (max-width: 900px) {
