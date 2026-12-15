@@ -8,6 +8,11 @@
   "previous": "Précédent",
   "next": "Suivant",
   "showMore": "+{{count}} de plus",
+  "listTitle": "Liste des réunions",
+  "upcoming": "À venir",
+  "past": "Passées",
+  "noUpcoming": "Aucune réunion à venir",
+  "noPast": "Aucune réunion passée",
   "views": {
     "month": "Mois",
     "week": "Semaine",

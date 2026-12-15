@@ -18,10 +18,14 @@ import {
   findConflictingOccurrenceKeys,
   meetingsToCalendarEvents,
   meetingsToIcsEvents,
+  splitEventsByNow,
   type CalendarEvent,
   type PlanningMeeting,
 } from "./planning-events.lib";
 import styles from "./planning-tab.module.css";
+
+/** how many occurrences each side-panel list shows before the "+N more" line */
+const LIST_LIMIT = 10;
 
 type DialogState =
   | { mode: "create"; slotStart?: Date }
@@ -78,6 +82,53 @@ export default function PlanningTab() {
     [meetings, range],
   );
 
+  // side panel lists ("upcoming"/"past") expand over a wide window around now,
+  // independent of the calendar's current navigation date
+  const now = useMemo(() => new Date(), []);
+  const listRange = useMemo(() => ({ start: addMonths(now, -12), end: addMonths(now, 24) }), [now]);
+  const { upcoming, past } = useMemo(
+    () => splitEventsByNow(meetingsToCalendarEvents(meetings, listRange.start, listRange.end), now),
+    [meetings, listRange, now],
+  );
+  const listConflictedKeys = useMemo(
+    () => findConflictingOccurrenceKeys(meetings, listRange.start, listRange.end),
+    [meetings, listRange],
+  );
+  const locale = i18n.language?.startsWith("fr") ? fr : enUS;
+
+  const formatEventDate = (d: Date) => format(d, "EEE d MMM yyyy, HH:mm", { locale });
+
+  const renderEventList = (list: CalendarEvent[], testId: string, emptyKey: string) => (
+    <>
+      {list.length === 0 ? (
+        <p className={styles.empty}>{t(emptyKey)}</p>
+      ) : (
+        <ul className={styles.sideList} data-testid={testId}>
+          {list.slice(0, LIST_LIMIT).map((event) => (
+            <li key={event.key}>
+              <button
+                type="button"
+                className={
+                  styles.sideItem +
+                  (listConflictedKeys.has(event.key) ? ` ${styles.conflictItem}` : "")
+                }
+                onClick={() => setDialog({ mode: "edit", meeting: event.meeting })}
+                title={listConflictedKeys.has(event.key) ? t("conflictTooltip") : event.title}
+              >
+                <span className={styles.sideDate}>{formatEventDate(event.start)}</span>
+                <span className={styles.sideTitle}>{event.title}</span>
+                <span className={styles.sideType}>{t(`types.${event.meeting.type}`)}</span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+      {list.length > LIST_LIMIT ? (
+        <p className={styles.more}>{t("showMore", { count: list.length - LIST_LIMIT })}</p>
+      ) : null}
+    </>
+  );
+
   const exportIcs = () => {
     const { error, value } = createEvents(meetingsToIcsEvents(meetings));
     if (error || !value) return;
@@ -117,35 +168,47 @@ export default function PlanningTab() {
           ) : null}
         </div>
       </div>
-      <div className={styles.calendarWrap}>
-        <Calendar<CalendarEvent, PlanningMeeting>
-          localizer={localizer}
-          events={events}
-          view={view}
-          onView={setView}
-          date={date}
-          onNavigate={setDate}
-          views={["month", "week", "day", "agenda"]}
-          onSelectEvent={(event) => setDialog({ mode: "edit", meeting: event.meeting })}
-          onSelectSlot={
-            canWrite ? ({ start }) => setDialog({ mode: "create", slotStart: start }) : undefined
-          }
-          selectable={canWrite}
-          eventPropGetter={(event) => ({
-            className: conflictedKeys.has(event.key) ? styles.conflictEvent : undefined,
-            title: conflictedKeys.has(event.key) ? t("conflictTooltip") : event.title,
-          })}
-          messages={{
-            month: t("views.month"),
-            week: t("views.week"),
-            day: t("views.day"),
-            agenda: t("views.agenda"),
-            today: t("today"),
-            previous: t("previous"),
-            next: t("next"),
-            showMore: (n) => t("showMore", { count: n }),
-          }}
-        />
+      <div className={styles.content}>
+        <div className={styles.calendarWrap}>
+          <Calendar<CalendarEvent, PlanningMeeting>
+            localizer={localizer}
+            events={events}
+            view={view}
+            onView={setView}
+            date={date}
+            onNavigate={setDate}
+            views={["month", "week", "day", "agenda"]}
+            onSelectEvent={(event) => setDialog({ mode: "edit", meeting: event.meeting })}
+            onSelectSlot={
+              canWrite ? ({ start }) => setDialog({ mode: "create", slotStart: start }) : undefined
+            }
+            selectable={canWrite}
+            eventPropGetter={(event) => ({
+              className: conflictedKeys.has(event.key) ? styles.conflictEvent : undefined,
+              title: conflictedKeys.has(event.key) ? t("conflictTooltip") : event.title,
+            })}
+            messages={{
+              month: t("views.month"),
+              week: t("views.week"),
+              day: t("views.day"),
+              agenda: t("views.agenda"),
+              today: t("today"),
+              previous: t("previous"),
+              next: t("next"),
+              showMore: (n) => t("showMore", { count: n }),
+            }}
+          />
+        </div>
+        <aside className={styles.sidePanel} aria-label={t("listTitle")}>
+          <section className={styles.sideSection}>
+            <h2 className={styles.sideHeading}>{t("upcoming")}</h2>
+            {renderEventList(upcoming, "upcoming-list", "noUpcoming")}
+          </section>
+          <section className={styles.sideSection}>
+            <h2 className={styles.sideHeading}>{t("past")}</h2>
+            {renderEventList(past, "past-list", "noPast")}
+          </section>
+        </aside>
       </div>
       {dialog ? (
         <MeetingDialog

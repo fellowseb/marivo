@@ -8,6 +8,11 @@
   "previous": "Back",
   "next": "Next",
   "showMore": "+{{count}} more",
+  "listTitle": "Meetings list",
+  "upcoming": "Upcoming",
+  "past": "Past",
+  "noUpcoming": "No upcoming meetings",
+  "noPast": "No past meetings",
   "views": {
     "month": "Month",
     "week": "Week",

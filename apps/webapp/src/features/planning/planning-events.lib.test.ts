@@ -4,6 +4,7 @@ import {
   meetingsToCalendarEvents,
   findConflictingOccurrenceKeys,
   meetingsToIcsEvents,
+  splitEventsByNow,
   toIcsDate,
   toLocalInputValue,
   fromLocalInputValue,
@@ -149,5 +150,69 @@ describe("datetime-local conversion", () => {
     const s = toLocalInputValue(d);
     expect(s).toBe("2026-12-20T18:30");
     expect(fromLocalInputValue(s).getTime()).toBe(d.getTime());
+  });
+});
+
+describe("splitEventsByNow", () => {
+  const NOW = new Date("2026-12-15T12:00:00Z");
+
+  it("splits around now: ongoing counts as upcoming, past sorted most-recent-first", () => {
+    const events = meetingsToCalendarEvents(
+      [
+        makeMeeting({
+          id: "10000000-0000-4000-8000-0000000000a1",
+          title: "Past",
+          startTs: new Date("2026-12-01T10:00:00Z"),
+          endTs: new Date("2026-12-01T11:00:00Z"),
+        }),
+        makeMeeting({
+          id: "10000000-0000-4000-8000-0000000000a2",
+          title: "Ongoing",
+          startTs: new Date("2026-12-15T11:00:00Z"),
+          endTs: new Date("2026-12-15T13:00:00Z"),
+        }),
+        makeMeeting({
+          id: "10000000-0000-4000-8000-0000000000a3",
+          title: "Future",
+          startTs: new Date("2026-12-20T18:00:00Z"),
+          endTs: new Date("2026-12-20T20:00:00Z"),
+        }),
+        makeMeeting({
+          id: "10000000-0000-4000-8000-0000000000a4",
+          title: "Older past",
+          startTs: new Date("2026-11-01T10:00:00Z"),
+          endTs: new Date("2026-11-01T11:00:00Z"),
+        }),
+      ],
+      new Date("2026-01-01T00:00:00Z"),
+      new Date("2027-06-01T00:00:00Z"),
+    );
+    const { upcoming, past } = splitEventsByNow(events, NOW);
+    expect(upcoming.map((e) => e.title)).toEqual(["Ongoing", "Future"]);
+    expect(past.map((e) => e.title)).toEqual(["Past", "Older past"]);
+  });
+
+  it("sorts upcoming soonest-first across meetings", () => {
+    const events = meetingsToCalendarEvents(
+      [
+        makeMeeting({
+          id: "10000000-0000-4000-8000-0000000000b1",
+          title: "Later",
+          startTs: new Date("2026-12-25T18:00:00Z"),
+          endTs: new Date("2026-12-25T20:00:00Z"),
+        }),
+        makeMeeting({
+          id: "10000000-0000-4000-8000-0000000000b2",
+          title: "Sooner",
+          startTs: new Date("2026-12-16T18:00:00Z"),
+          endTs: new Date("2026-12-16T20:00:00Z"),
+        }),
+      ],
+      new Date("2026-12-01T00:00:00Z"),
+      new Date("2027-01-31T00:00:00Z"),
+    );
+    const { upcoming, past } = splitEventsByNow(events, NOW);
+    expect(upcoming.map((e) => e.title)).toEqual(["Sooner", "Later"]);
+    expect(past).toEqual([]);
   });
 });

@@ -67,6 +67,28 @@ export function meetingsToCalendarEvents(
   );
 }
 
+export interface EventsByTime {
+  /** occurrences ending now or later, soonest first */
+  upcoming: CalendarEvent[];
+  /** occurrences already ended, most recent first */
+  past: CalendarEvent[];
+}
+
+/**
+ * Split occurrences around `now`: an occurrence still in progress counts as
+ * upcoming; past is sorted most-recent-first so the list reads chronologically.
+ */
+export function splitEventsByNow(events: CalendarEvent[], now: Date): EventsByTime {
+  const nowMs = now.getTime();
+  const upcoming = events
+    .filter((e) => e.end.getTime() >= nowMs)
+    .sort((a, b) => a.start.getTime() - b.start.getTime());
+  const past = events
+    .filter((e) => e.end.getTime() < nowMs)
+    .sort((a, b) => b.start.getTime() - a.start.getTime());
+  return { upcoming, past };
+}
+
 /**
  * Occurrence keys that overlap another meeting sharing at least one
  * participant — used for the (non-blocking) conflict badge (#322).

@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, afterEach } from "vitest";
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter, Route, Routes } from "react-router";
 import PlanningTab from "./planning-tab.component";
@@ -35,6 +35,22 @@ const participants = [
   { userId: 1, username: "owner", fullName: "Owner", role: "owner" },
   { userId: 2, username: "actor", fullName: "Actor", role: "editor" },
 ];
+
+// dates relative to the real clock so upcoming/past split is stable
+const futureMeeting: PlanningMeeting = {
+  ...meeting,
+  id: "10000000-0000-4000-8000-00000000f1f1",
+  title: "Future sync",
+  startTs: new Date(Date.now() + 7 * 86400000),
+  endTs: new Date(Date.now() + 7 * 86400000 + 3600000),
+};
+const pastMeeting: PlanningMeeting = {
+  ...meeting,
+  id: "10000000-0000-4000-8000-00000000pa57",
+  title: "Past retro",
+  startTs: new Date(Date.now() - 7 * 86400000),
+  endTs: new Date(Date.now() - 7 * 86400000 + 3600000),
+};
 
 let canWrite = true;
 let meetings: PlanningMeeting[] = [meeting];
@@ -151,6 +167,26 @@ describe("PlanningTab (#322)", () => {
     renderTab();
     expect((await screen.findByTestId("cal-event")).textContent).toBe("First rehearsal");
     expect(screen.queryByText("New meeting")).toBeNull();
+  });
+
+  it("side panel splits meetings into upcoming and past around now", async () => {
+    meetings = [pastMeeting, futureMeeting];
+    renderTab();
+    const upcomingList = await screen.findByTestId("upcoming-list");
+    const pastList = screen.getByTestId("past-list");
+    expect(within(upcomingList).getByText("Future sync")).toBeTruthy();
+    expect(within(upcomingList).queryByText("Past retro")).toBeNull();
+    expect(within(pastList).getByText("Past retro")).toBeTruthy();
+    expect(within(pastList).queryByText("Future sync")).toBeNull();
+  });
+
+  it("clicking a side-panel item opens the edit dialog for that meeting", async () => {
+    meetings = [futureMeeting];
+    renderTab();
+    const upcomingList = await screen.findByTestId("upcoming-list");
+    fireEvent.click(within(upcomingList).getByText("Future sync"));
+    const titleInput = (await screen.findByTestId("meeting-title")) as HTMLInputElement;
+    expect(titleInput.value).toBe("Future sync");
   });
 
   it("ICS export builds an .ics download from the meetings", async () => {
