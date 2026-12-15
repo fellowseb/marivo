@@ -7,6 +7,10 @@ import {
   ListMeetingsUseCaseOutputSchema,
 } from "./list-meetings.use-case.ts";
 import {
+  ListParticipantsUseCaseInputSchema,
+  ListParticipantsUseCaseOutputSchema,
+} from "./list-participants.use-case.ts";
+import {
   GetMeetingUseCaseInputSchema,
   GetMeetingUseCaseOutputSchema,
 } from "./get-meeting.use-case.ts";
@@ -29,6 +33,11 @@ export default router({
     .use(requirePlayPermission("planningRead"))
     .output(ListMeetingsUseCaseOutputSchema)
     .query(handleUseCase(providers.ListMeetingsUseCase)),
+  listParticipants: publicProcedure
+    .input(ListParticipantsUseCaseInputSchema)
+    .use(requirePlayPermission("planningRead"))
+    .output(ListParticipantsUseCaseOutputSchema)
+    .query(handleUseCase(providers.ListParticipantsUseCase)),
   getMeeting: publicProcedure
     .input(GetMeetingUseCaseInputSchema)
     .use(requirePlayPermission("planningRead"))

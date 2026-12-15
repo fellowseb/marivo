@@ -6,6 +6,7 @@ import type { PlanningRepository } from "./planning.repository.ts";
 import { MeetingNotFound } from "./planning.repository.ts";
 import type { UserPlaysRepository } from "../plays/user-plays.repository.ts";
 import { ListMeetingsUseCase } from "./list-meetings.use-case.ts";
+import { ListParticipantsUseCase } from "./list-participants.use-case.ts";
 import { GetMeetingUseCase } from "./get-meeting.use-case.ts";
 import { CreateMeetingUseCase } from "./create-meeting.use-case.ts";
 import { UpdateMeetingUseCase } from "./update-meeting.use-case.ts";
@@ -77,6 +78,38 @@ describe("ListMeetingsUseCase (unit)", () => {
     expect(res.isFailure()).toBe(true);
     expect(res.errorOrThrow().code).toBe("FORBIDDEN");
     expect(planningRepository.listMeetings).not.toHaveBeenCalled();
+  });
+});
+
+describe("ListParticipantsUseCase (unit)", () => {
+  it("happy path: returns participants", async () => {
+    const planningRepository = {
+      getPlayIdByUri: vi.fn().mockResolvedValue(Result.ok(1)),
+      listParticipants: vi.fn().mockResolvedValue([{ userId: 1, username: "owner", fullName: "Owner", role: "owner" }]),
+    } as unknown as PlanningRepository;
+    const useCase = new ListParticipantsUseCase(
+      planningRepository,
+      mockUserPlays({ planningRead: true }),
+      ctx,
+    );
+    const res = await useCase.execute({ uri: "u" });
+    expect(res.isOk()).toBe(true);
+    expect(res.dataOrThrow().participants[0].username).toBe("owner");
+  });
+
+  it("error: no planningRead -> FORBIDDEN", async () => {
+    const planningRepository = {
+      getPlayIdByUri: vi.fn(),
+      listParticipants: vi.fn(),
+    } as unknown as PlanningRepository;
+    const useCase = new ListParticipantsUseCase(
+      planningRepository,
+      mockUserPlays({ planningRead: false }),
+      ctx,
+    );
+    const res = await useCase.execute({ uri: "u" });
+    expect(res.isFailure()).toBe(true);
+    expect(res.errorOrThrow().code).toBe("FORBIDDEN");
   });
 });
 

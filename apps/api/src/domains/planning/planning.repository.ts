@@ -191,6 +191,32 @@ export class PlanningRepository extends UserRepositoryBase {
     return Result.ok(row.id);
   }
 
+  /** play participants (owner first) for the meeting participant picker */
+  async listParticipants(
+    playId: number,
+  ): Promise<{ userId: number; username: string; fullName: string; role: string }[]> {
+    const rows = await this.sql<
+      { user_id: number; username: string; full_name: string; role: string }[]
+    >`
+      SELECT u.id AS user_id, u.username, u.full_name, 'owner' AS role
+      FROM plays p JOIN users u ON u.id = p.owner_id
+      WHERE p.id = ${playId}
+      UNION ALL
+      SELECT u.id AS user_id, u.username, u.full_name, COALESCE(r.name, 'member') AS role
+      FROM users_in_plays uip
+      JOIN users u ON u.id = uip.user_id
+      LEFT JOIN roles r ON r.id = uip.role_id
+      WHERE uip.play_id = ${playId}
+      ORDER BY role ASC, username ASC
+    `;
+    return rows.map((r) => ({
+      userId: r.user_id,
+      username: r.username,
+      fullName: r.full_name,
+      role: r.role,
+    }));
+  }
+
   /** replace all participants of a meeting (inside the caller's transaction) */
   private async replaceParticipants(
     meetingId: string,

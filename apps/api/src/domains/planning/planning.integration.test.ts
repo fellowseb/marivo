@@ -5,6 +5,7 @@ import { UserPlaysRepository } from "../plays/user-plays.repository.ts";
 import type { UserContextService } from "../../shared/use-case.ts";
 import { PlanningRepository } from "./planning.repository.ts";
 import { ListMeetingsUseCase } from "./list-meetings.use-case.ts";
+import { ListParticipantsUseCase } from "./list-participants.use-case.ts";
 import { GetMeetingUseCase } from "./get-meeting.use-case.ts";
 import { CreateMeetingUseCase } from "./create-meeting.use-case.ts";
 import { UpdateMeetingUseCase } from "./update-meeting.use-case.ts";
@@ -35,6 +36,7 @@ describe("planning meetings (real Postgres)", () => {
     return {
       planningRepository,
       list: new ListMeetingsUseCase(planningRepository, userPlaysRepository, ctx),
+      listParticipants: new ListParticipantsUseCase(planningRepository, userPlaysRepository, ctx),
       get: new GetMeetingUseCase(planningRepository, userPlaysRepository, ctx),
       create: new CreateMeetingUseCase(planningRepository, userPlaysRepository, ctx),
       update: new UpdateMeetingUseCase(planningRepository, userPlaysRepository, ctx),
@@ -185,6 +187,20 @@ describe("planning meetings (real Postgres)", () => {
     const gone = await editor.get.execute({ uri: playUri, id });
     expect(gone.isFailure()).toBe(true);
     expect(gone.errorOrThrow().code).toBe("NOT_FOUND");
+  });
+
+  it("listParticipants returns owner + participants with roles", async () => {
+    const owner = makeUseCases(ownerId);
+    const res = await owner.listParticipants.execute({ uri: playUri });
+    expect(res.isOk()).toBe(true);
+    const participants = res.dataOrThrow().participants;
+    const byUsername = new Map(participants.map((p) => [p.username, p]));
+    expect(byUsername.get("planowner")?.role).toBe("owner");
+    expect(byUsername.get("planeditor")?.role).toBe("editor");
+    expect(byUsername.get("planviewer")?.role).toBe("viewer");
+    expect(byUsername.has("planoutsider")).toBe(false);
+    // usable as meeting participant ids
+    expect(byUsername.get("planeditor")?.userId).toBe(editorId);
   });
 
   it("non-participant gets NOT_FOUND (not FORBIDDEN) on list and create", async () => {
