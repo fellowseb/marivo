@@ -353,3 +353,39 @@ CREATE TABLE staging_notes_pages (
 );
 
 CREATE INDEX staging_notes_pages_play_idx ON staging_notes_pages (play_id, parent_id, position);
+
+-- Planning (#322): meetings/rehearsals of a play and their participants.
+-- Times are stored as timestamptz (UTC); the client displays them in the
+-- viewer's local timezone. rrule holds the RRULE string for recurring
+-- meetings (NULL = single occurrence). script_line_id optionally anchors
+-- the meeting to a script line (act/scene start) — no FK: lines' PK is
+-- composite (id, script_id), same approach as staging_notes related_entity_id.
+CREATE TABLE meetings (
+    id                      uuid            PRIMARY KEY DEFAULT gen_random_uuid(),
+    play_id                 integer         NOT NULL REFERENCES plays(id) ON DELETE CASCADE,
+    title                   varchar(200)    NOT NULL,
+    type                    varchar(32)     NOT NULL DEFAULT 'meeting',
+    location                varchar(200)    NOT NULL DEFAULT '',
+    description             text            NOT NULL DEFAULT '',
+    start_ts                timestamptz     NOT NULL,
+    end_ts                  timestamptz     NOT NULL,
+    rrule                   text            , -- RRULE string for recurring meetings
+    script_line_id          uuid            , -- optional anchor to a script line
+    created_by              integer         NOT NULL REFERENCES users(id),
+    last_modified_date      timestamp(0)    NOT NULL DEFAULT now(),
+    created_date            timestamp(0)    NOT NULL DEFAULT now(),
+
+    CONSTRAINT meetings_type_check CHECK (type IN ('rehearsal','read-through','tech','dress','performance','meeting','other')),
+    CONSTRAINT meetings_end_after_start CHECK (end_ts > start_ts)
+);
+
+CREATE INDEX meetings_play_start_idx ON meetings (play_id, start_ts);
+
+CREATE TABLE meeting_participants (
+    meeting_id              uuid            NOT NULL REFERENCES meetings(id) ON DELETE CASCADE,
+    user_id                 integer         NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    status                  varchar(16)     NOT NULL DEFAULT 'invited',
+
+    CONSTRAINT meeting_participants_status_check CHECK (status IN ('invited','optional','accepted','declined')),
+    PRIMARY KEY (meeting_id, user_id)
+);
