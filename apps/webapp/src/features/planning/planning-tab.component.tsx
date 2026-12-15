@@ -236,12 +236,12 @@ export default function PlanningTab() {
         <aside className={styles.sidePanel} aria-label={t("listTitle")}>
           <div className={styles.sideActions}>
             {canWrite ? (
-              <Button variant="normal" size="small" onClick={() => setDialog({ mode: "create" })}>
-                <Icon value="new" size="small" /> {t("newMeeting")}
+              <Button variant="normal" icon="new" onClick={() => setDialog({ mode: "create" })}>
+                {t("newMeeting")}
               </Button>
             ) : null}
-            <Button variant="normal" size="small" onClick={exportIcs}>
-              <Icon value="downloadFile" size="small" /> {t("exportIcs")}
+            <Button variant="normal" icon="downloadFile" onClick={exportIcs}>
+              {t("exportIcs")}
             </Button>
           </div>
           <Tabs
