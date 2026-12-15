@@ -100,29 +100,31 @@ export default function PlanningTab() {
 
   const renderEventList = (list: CalendarEvent[], testId: string, emptyKey: string) => (
     <>
-      {list.length === 0 ? (
-        <p className={styles.empty}>{t(emptyKey)}</p>
-      ) : (
-        <ul className={styles.sideList} data-testid={testId}>
-          {list.slice(0, LIST_LIMIT).map((event) => (
-            <li key={event.key}>
-              <button
-                type="button"
-                className={
-                  styles.sideItem +
-                  (listConflictedKeys.has(event.key) ? ` ${styles.conflictItem}` : "")
-                }
-                onClick={() => setDialog({ mode: "edit", meeting: event.meeting })}
-                title={listConflictedKeys.has(event.key) ? t("conflictTooltip") : event.title}
-              >
-                <span className={styles.sideDate}>{formatEventDate(event.start)}</span>
-                <span className={styles.sideTitle}>{event.title}</span>
-                <span className={styles.sideType}>{t(`types.${event.meeting.type}`)}</span>
-              </button>
-            </li>
-          ))}
-        </ul>
-      )}
+      <div className={styles.sideListWrap}>
+        {list.length === 0 ? (
+          <p className={styles.empty}>{t(emptyKey)}</p>
+        ) : (
+          <ul className={styles.sideList} data-testid={testId}>
+            {list.slice(0, LIST_LIMIT).map((event) => (
+              <li key={event.key}>
+                <button
+                  type="button"
+                  className={
+                    styles.sideItem +
+                    (listConflictedKeys.has(event.key) ? ` ${styles.conflictItem}` : "")
+                  }
+                  onClick={() => setDialog({ mode: "edit", meeting: event.meeting })}
+                  title={listConflictedKeys.has(event.key) ? t("conflictTooltip") : event.title}
+                >
+                  <span className={styles.sideDate}>{formatEventDate(event.start)}</span>
+                  <span className={styles.sideTitle}>{event.title}</span>
+                  <span className={styles.sideType}>{t(`types.${event.meeting.type}`)}</span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
       {list.length > LIST_LIMIT ? (
         <p className={styles.more}>{t("showMore", { count: list.length - LIST_LIMIT })}</p>
       ) : null}

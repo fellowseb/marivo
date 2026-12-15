@@ -57,20 +57,33 @@
   flex: none;
   width: 280px;
   min-height: 0;
-  overflow-y: auto;
+  overflow: hidden;
   background: var(--color-white);
   border: 1px solid var(--color-bg);
   border-radius: var(--radius-sm);
   padding: 8px;
   display: flex;
   flex-direction: column;
-  gap: 12px;
 }
 
+/* each half scrolls independently so both headers stay visible */
 .sideSection {
+  flex: 1 1 0;
+  min-height: 0;
   display: flex;
   flex-direction: column;
   gap: 6px;
+}
+
+.sideSection + .sideSection {
+  border-top: 1px solid var(--color-bg);
+  padding-top: 8px;
+}
+
+.sideListWrap {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
 }
 
 .sideHeading {
