@@ -162,6 +162,14 @@ describe("PlanningTab (#322)", () => {
     });
   });
 
+  it("ESC closes the meeting dialog", async () => {
+    renderTab();
+    fireEvent.click(await screen.findByText("New meeting"));
+    expect(await screen.findByTestId("meeting-title")).toBeTruthy();
+    fireEvent.keyDown(document, { key: "Escape" });
+    await waitFor(() => expect(screen.queryByTestId("meeting-title")).toBeNull());
+  });
+
   it("viewer (canWrite=false) gets no 'New meeting' button but sees events", async () => {
     canWrite = false;
     renderTab();

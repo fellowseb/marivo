@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { Dialog } from "../../components/dialog.component";
@@ -41,6 +41,15 @@ export function MeetingDialog(props: MeetingDialogProps) {
   const trpc = useTRPC();
   const queryClient = useQueryClient();
   const editing = props.meeting;
+
+  // ESC closes the dialog wherever the focus is
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") props.onClose();
+    };
+    document.addEventListener("keydown", onKeyDown);
+    return () => document.removeEventListener("keydown", onKeyDown);
+  }, [props.onClose]);
 
   const [title, setTitle] = useState(editing?.title ?? "");
   const [type, setType] = useState<(typeof MEETING_TYPES)[number]>(editing?.type ?? "meeting");
