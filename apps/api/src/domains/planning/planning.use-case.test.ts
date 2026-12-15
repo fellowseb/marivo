@@ -85,7 +85,9 @@ describe("ListParticipantsUseCase (unit)", () => {
   it("happy path: returns participants", async () => {
     const planningRepository = {
       getPlayIdByUri: vi.fn().mockResolvedValue(Result.ok(1)),
-      listParticipants: vi.fn().mockResolvedValue([{ userId: 1, username: "owner", fullName: "Owner", role: "owner" }]),
+      listParticipants: vi
+        .fn()
+        .mockResolvedValue([{ userId: 1, username: "owner", fullName: "Owner", role: "owner" }]),
     } as unknown as PlanningRepository;
     const useCase = new ListParticipantsUseCase(
       planningRepository,
