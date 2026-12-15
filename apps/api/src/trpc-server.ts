@@ -20,6 +20,7 @@ import userPreferencesRoutes from "./domains/user-preferences/user-preferences.t
 import blockingRoutes from "./domains/blocking/blocking.trpc-routes.ts";
 import blockingCollectionRoutes from "./domains/blocking/blocking-collection.trpc-routes.ts";
 import stagingNotesRoutes from "./domains/staging-notes/staging-notes.trpc-routes.ts";
+import planningRoutes from "./domains/planning/planning.trpc-routes.ts";
 import { notesImageUploadHandler } from "./domains/staging-notes/notes-image-upload.route.ts";
 import { MAX_NOTES_IMAGE_BYTES } from "./domains/staging-notes/upload-notes-image.use-case.ts";
 import type { inferRouterInputs, inferRouterOutputs } from "@trpc/server";
@@ -33,6 +34,7 @@ const appRouter = router({
   blocking: blockingRoutes,
   blockingCollection: blockingCollectionRoutes,
   stagingNotes: stagingNotesRoutes,
+  planning: planningRoutes,
 });
 
 const workerRouter = router({
