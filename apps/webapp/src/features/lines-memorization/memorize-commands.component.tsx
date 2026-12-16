@@ -85,18 +85,22 @@ function MemorizeCommands(props: MemorizeCommandsProps) {
     >
       <div className={styles.playOptions}>
         <div className={styles.playOptionsLine}>
-          <span className={styles.optionsLabel}>{t("memorize.character")}</span>
-          <Select
+          <label className={styles.optionsLabel} htmlFor="memorize-character">
+            {t("memorize.character")}
+          </label>
+          <select
+            id="memorize-character"
             className={styles.selectList}
-            ariaLabel={t("memorize.character")}
-            rows={Math.min(characterEntries.length, 5)}
-            items={characterEntries.map(([id, name]) => ({
-              id,
-              label: name,
-              selected: options.characterId === id,
-            }))}
-            onSelect={(id) => set({ characterId: id })}
-          />
+            aria-label={t("memorize.character")}
+            value={options.characterId}
+            onChange={(e) => set({ characterId: e.target.value })}
+          >
+            {characterEntries.map(([id, name]) => (
+              <option key={id} value={id}>
+                {name}
+              </option>
+            ))}
+          </select>
         </div>
         <div className={styles.playOptionsLine}>
           <span className={styles.optionsLabel}>{t("memorize.parts")}</span>

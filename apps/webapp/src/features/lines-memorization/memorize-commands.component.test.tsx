@@ -66,18 +66,18 @@ describe("MemorizeCommands (#326)", () => {
     progress = { totalLines: 10, readyLines: 4, pendingLines: 0, failedLines: 0 };
   });
 
-  it("lists all play characters in a single-select, first one selected by default", async () => {
+  it("lists all play characters in a native combobox, first one selected by default", async () => {
     renderDialog();
-    const listbox = await screen.findByRole("listbox", { name: "Character" });
-    expect(listbox.getAttribute("aria-multiselectable")).toBeNull();
-    const hamlet = within(listbox).getByRole("button", { name: "HAMLET" });
-    const ophelia = within(listbox).getByRole("button", { name: "OPHELIA" });
-    expect(hamlet.getAttribute("aria-pressed")).toBe("true");
-    expect(ophelia.getAttribute("aria-pressed")).toBe("false");
+    const combo = (await screen.findByRole("combobox", { name: "Character" })) as HTMLSelectElement;
+    expect(
+      within(combo)
+        .getAllByRole("option")
+        .map((o) => o.textContent),
+    ).toEqual(["HAMLET", "OPHELIA"]);
+    expect(combo.value).toBe("c1");
     // switching character moves the selection
-    fireEvent.click(ophelia);
-    expect(ophelia.getAttribute("aria-pressed")).toBe("true");
-    expect(hamlet.getAttribute("aria-pressed")).toBe("false");
+    fireEvent.change(combo, { target: { value: "c2" } });
+    expect(combo.value).toBe("c2");
   });
 
   it("parts is a multi-select of the outline, all selected by default, toggling works", async () => {
