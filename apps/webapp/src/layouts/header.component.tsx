@@ -5,6 +5,7 @@ import { NavLink, useNavigate } from "react-router";
 import styles from "./header.module.css";
 import Button from "../components/button.component";
 import Icon from "../components/icon.component";
+import InstallAppButton from "../features/pwa/install-app-button.component";
 
 interface HeaderBreadcrumbsProps {
   crumbs: ReactNode[];
@@ -53,6 +54,7 @@ function Header(props: HeaderProps) {
           {user.user?.username ?? ""}
         </NavLink>
         <div className={styles.userActionsMenu}>
+          <InstallAppButton />
           <Button icon="help" />
           <Button icon="notification">0</Button>
           <Button icon="signout" onClick={handleSignout}>

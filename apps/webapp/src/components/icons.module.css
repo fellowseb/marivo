@@ -237,6 +237,10 @@
   mask-image: url("/src/assets/icons/info-circle.svg");
 }
 
+.install {
+  mask-image: url("/src/assets/icons/arrow-narrow-down.svg");
+}
+
 .layerSingle {
   mask-image: url("/src/assets/icons/layer-single.svg");
 }

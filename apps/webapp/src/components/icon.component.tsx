@@ -38,6 +38,7 @@ const ICON_CLASSES = {
   help: iconsStyles.help,
   import: iconsStyles.import,
   info: iconsStyles.info,
+  install: iconsStyles.install,
   layerSingle: iconsStyles.layerSingle,
   layoutFloat: iconsStyles.layoutFloat,
   layoutLeft: iconsStyles.layoutLeft,
