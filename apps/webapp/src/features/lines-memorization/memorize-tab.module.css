@@ -1,14 +1,22 @@
 .container {
-  align-self: center;
+  display: flex;
+  justify-content: center;
+}
+
+/* shrink-wraps the script (21cm wide) so the overlay below covers exactly the
+   script box, not the whole screen */
+.scriptWrap {
   position: relative;
+  width: fit-content;
 }
 
 .modalContainer {
-  /* overlay only the script area (the container wraps the Script): the dialog
-     blurs the script itself, not the whole screen (issue 326) */
+  /* overlay only the script area: the dialog blurs/darkens the script itself,
+     not the whole screen (issue 326) */
   position: absolute;
   inset: 0;
-  backdrop-filter: blur(2px);
+  backdrop-filter: blur(4px);
+  background-color: rgb(0 0 0 / 0.35);
   display: flex;
   align-items: flex-start;
   justify-content: center;

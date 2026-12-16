@@ -23,8 +23,9 @@ interface MemorizeCommandsProps {
 /**
  * "Start session" dialog of the Memorization tab (issue 326). The session
  * focuses on one character at a time; parts are multi-select. Start is
- * enabled only once the play's TTS clips are all rendered (otherwise a
- * loader + percentage shows).
+ * enabled only once no TTS clip is pending anymore — failed clips are read
+ * with the device fallback, so they count as settled (otherwise a single
+ * moderated line would block the session at 97% forever).
  */
 function MemorizeCommands(props: MemorizeCommandsProps) {
   const { t } = useTranslation("settings");
@@ -32,14 +33,15 @@ function MemorizeCommands(props: MemorizeCommandsProps) {
   const progressQuery = useQuery(
     trpc.tts.progress.queryOptions({ uri: props.uri }, { refetchInterval: 2000 }),
   );
-  const { totalLines, readyLines } = progressQuery.data?.progress ?? {
+  const { totalLines, readyLines, pendingLines, failedLines } = progressQuery.data?.progress ?? {
     totalLines: 0,
     readyLines: 0,
     pendingLines: 0,
     failedLines: 0,
   };
-  const ready = totalLines > 0 && readyLines >= totalLines;
-  const percent = totalLines > 0 ? Math.floor((readyLines / totalLines) * 100) : 0;
+  const settled = readyLines + failedLines;
+  const ready = totalLines > 0 && pendingLines === 0 && settled >= totalLines;
+  const percent = totalLines > 0 ? Math.floor((settled / totalLines) * 100) : 0;
 
   const characterEntries = Object.entries(props.characters);
   const [options, setOptions] = useState<MemorizeOptions>(() =>
@@ -58,6 +60,7 @@ function MemorizeCommands(props: MemorizeCommandsProps) {
 
   return (
     <Dialog
+      inline
       title={t("memorize.title")}
       actions={
         <Button icon="accept" onClick={() => props.onStart(options)} disabled={!ready}>

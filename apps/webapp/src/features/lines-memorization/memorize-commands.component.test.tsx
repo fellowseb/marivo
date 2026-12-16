@@ -99,6 +99,25 @@ describe("MemorizeCommands (#326)", () => {
     });
   });
 
+  it("counts failed clips as settled (device fallback) so Start enables even with a failed line", async () => {
+    // 9 ready + 1 failed (e.g. moderated by the TTS provider) out of 10 lines:
+    // nothing pending anymore, so the session can start (at 100%)
+    progress = { totalLines: 10, readyLines: 9, pendingLines: 0, failedLines: 1 };
+    renderDialog();
+    const start = (await screen.findByRole("button", { name: "Start" })) as HTMLButtonElement;
+    expect(start.disabled).toBe(false);
+  });
+
+  it("stays disabled while clips are still pending", async () => {
+    progress = { totalLines: 10, readyLines: 9, pendingLines: 1, failedLines: 0 };
+    renderDialog();
+    const start = (await screen.findByRole("button", {
+      name: /Preparing|Start/,
+    })) as HTMLButtonElement;
+    await waitFor(() => expect(start.textContent).toContain("90%"));
+    expect(start.disabled).toBe(true);
+  });
+
   it("randomize is only enabled when only-cue-lines is checked", async () => {
     renderDialog();
     const randomize = screen.getByLabelText("Randomize lines") as HTMLInputElement;

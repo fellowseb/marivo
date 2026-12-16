@@ -56,15 +56,16 @@ export class GetTtsProgressUseCase extends AuthenticatedUseCase<{
     const voice = await this.ttsRepository.getPlayTtsVoice(id);
     const progress = await this.ttsRepository.progressForPlay(id, voice);
     // plays created before the TTS feature never got a render job: enqueue one
-    // (deduped by jobId so the polling UI doesn't spam the queue) when clips
-    // are missing (#326)
-    if (
-      this.broker &&
-      progress.totalLines > 0 &&
-      progress.readyLines + progress.pendingLines < progress.totalLines
-    ) {
+    // (deduped by jobId so the polling UI doesn't spam the queue) when lines
+    // have no clip row at all. Failed clips are NOT retried here (they fall
+    // back to device speech at playback) — otherwise the polling UI would
+    // re-render a moderated line forever (#326)
+    const missingClips =
+      progress.totalLines - (progress.readyLines + progress.pendingLines + progress.failedLines);
+    if (this.broker && missingClips > 0) {
       await this.broker
-        .publish("render-play-tts", { uri: input.uri }, { jobId: `render-play-tts:${input.uri}` })
+        // NB: bullmq custom jobIds must not contain ":" — use dashes
+        .publish("render-play-tts", { uri: input.uri }, { jobId: `render-play-tts-${input.uri}` })
         .catch(() => undefined);
     }
     return Result.ok({ progress, voice });

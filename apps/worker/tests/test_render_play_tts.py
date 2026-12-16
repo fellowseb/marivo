@@ -1,13 +1,16 @@
 """Tests for the render-play-tts job (#326): skip cached lines, render +
-upload + upsert on miss, mark failed on error."""
+upload + upsert on miss, mark failed on error, Mistral /v1/audio/speech
+payload (voice_id + base64 audio_data response)."""
 
+import base64
 import hashlib
+import os
 from unittest.mock import MagicMock, patch
 
 import pytest
 from bullmq import Job
 
-from render_play_tts import render_play_tts, sha256_hex
+from render_play_tts import render_line_to_mp3, render_play_tts, sha256_hex
 
 
 def make_job(data):
@@ -85,3 +88,47 @@ def test_missing_uri_raises():
     with patch("render_play_tts.TRPCClient", return_value=make_client([])):
         with pytest.raises(ValueError):
             render_play_tts(make_job({}))
+
+
+def _fake_response(payload=None, content=b"", content_type="application/json"):
+    resp = MagicMock()
+    resp.headers = {"Content-Type": content_type}
+    resp.json.return_value = payload or {}
+    resp.content = content
+    resp.raise_for_status = lambda: None
+    return resp
+
+
+def test_render_line_to_mp3_payload_and_base64_response():
+    with (
+        patch.dict(os.environ, {"MISTRAL_API_KEY": "k"}),
+        patch("render_play_tts.requests.post") as post,
+    ):
+        post.return_value = _fake_response(
+            {"audio_data": base64.b64encode(b"mp3-bytes").decode()}
+        )
+        out = render_line_to_mp3("Bonjour", "default")
+    assert out == b"mp3-bytes"
+    payload = post.call_args.kwargs["json"]
+    assert payload["input"] == "Bonjour"
+    assert payload["model"] == "voxtral-mini-tts-3-0"
+    assert payload["response_format"] == "mp3"
+    # logical "default" voice is mapped to a real preset voice_id
+    assert payload["voice_id"] == "voice_592"
+
+
+def test_render_line_to_mp3_passes_through_explicit_voice_and_binary_body():
+    with (
+        patch.dict(os.environ, {"MISTRAL_API_KEY": "k"}),
+        patch("render_play_tts.requests.post") as post,
+    ):
+        post.return_value = _fake_response(content=b"binary", content_type="audio/mpeg")
+        out = render_line_to_mp3("Hi", "voice_478")
+    assert out == b"binary"
+    assert post.call_args.kwargs["json"]["voice_id"] == "voice_478"
+
+
+def test_render_line_to_mp3_requires_api_key():
+    with patch.dict(os.environ, {}, clear=True):
+        with pytest.raises(RuntimeError, match="MISTRAL_API_KEY"):
+            render_line_to_mp3("x", "default")

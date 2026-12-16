@@ -5,6 +5,7 @@ text hash already has a ready clip are skipped, so re-running after an edit
 only re-renders the changed lines.
 """
 
+import base64
 import hashlib
 import logging
 import os
@@ -17,7 +18,10 @@ from trpc_client import TRPCClient
 logger = logging.getLogger("worker.render_play_tts")
 
 MISTRAL_TTS_URL = "https://api.mistral.ai/v1/audio/speech"
-TTS_MODEL = os.getenv("MISTRAL_TTS_MODEL", "voxtral-tts-latest")
+TTS_MODEL = os.getenv("MISTRAL_TTS_MODEL", "voxtral-mini-tts-3-0")
+# plays.tts_voice stores a logical name ("default" until a voice picker
+# exists); the API needs a preset voice_id, so map the default here.
+DEFAULT_VOICE_ID = os.getenv("MISTRAL_TTS_DEFAULT_VOICE", "voice_592")  # Marie (fr)
 TTS_CACHE_BUCKET = "marivo-tts-cache"
 
 
@@ -30,17 +34,29 @@ def render_line_to_mp3(text: str, voice: str) -> bytes:
     api_key = os.getenv("MISTRAL_API_KEY")
     if not api_key:
         raise RuntimeError("MISTRAL_API_KEY is not set")
+    voice_id = DEFAULT_VOICE_ID if voice in ("", "default") else voice
     resp = requests.post(
         MISTRAL_TTS_URL,
         headers={
             "Authorization": f"Bearer {api_key}",
             "Content-Type": "application/json",
-            "Accept": "audio/mpeg",
         },
-        json={"model": TTS_MODEL, "voice": voice, "input": text},
+        json={
+            "model": TTS_MODEL,
+            "input": text,
+            "voice_id": voice_id,
+            "response_format": "mp3",
+        },
         timeout=120,
     )
     resp.raise_for_status()
+    if "json" in resp.headers.get("Content-Type", ""):
+        # the API answers JSON with base64 audio in "audio_data"
+        data = resp.json()
+        audio_b64 = data.get("audio_data")
+        if not audio_b64:
+            raise RuntimeError(f"TTS response missing audio_data: {str(data)[:500]}")
+        return base64.b64decode(audio_b64)
     return resp.content
 
 

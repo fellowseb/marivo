@@ -94,7 +94,7 @@ describe("GetTtsProgressUseCase", () => {
     expect(publish).toHaveBeenCalledWith(
       "render-play-tts",
       { uri: "play-uri" },
-      { jobId: "render-play-tts:play-uri" },
+      { jobId: "render-play-tts-play-uri" },
     );
   });
 
@@ -108,6 +108,26 @@ describe("GetTtsProgressUseCase", () => {
           readyLines: 8,
           pendingLines: 2,
           failedLines: 0,
+        }),
+      }),
+      mockUserPlaysRepository(),
+      ctx,
+      broker,
+    );
+    await uc.execute({ uri: "play-uri" });
+    expect(publish).not.toHaveBeenCalled();
+  });
+
+  it("does not re-enqueue when some clips failed (device fallback covers them)", async () => {
+    const publish = vi.fn().mockResolvedValue(undefined);
+    const broker = { publish } as unknown as import("../../infra/message-broker.ts").MessageBroker;
+    const uc = new GetTtsProgressUseCase(
+      mockTtsRepository({
+        progressForPlay: vi.fn().mockResolvedValue({
+          totalLines: 10,
+          readyLines: 9,
+          pendingLines: 0,
+          failedLines: 1,
         }),
       }),
       mockUserPlaysRepository(),

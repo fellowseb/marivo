@@ -52,11 +52,28 @@ function MemorizeTab() {
 
   return (
     <div className={styles.container}>
-      <Script
-        scriptContext={scriptContext}
-        isEditable={false}
-        hiddenTextLineIds={session === "playing" ? hiddenIds : undefined}
-      />
+      {/* scriptWrap shrink-wraps the 21cm script so the modalContainer overlay
+          blurs exactly the script area, not the whole screen (issue 326) */}
+      <div className={styles.scriptWrap}>
+        <Script
+          scriptContext={scriptContext}
+          isEditable={false}
+          hiddenTextLineIds={session === "playing" ? hiddenIds : undefined}
+        />
+        {session !== "playing" && (
+          <div className={styles.modalContainer}>
+            <MemorizeCommands
+              uri={uri}
+              characters={scriptContext.characters}
+              outline={outline}
+              onStart={(opts) => {
+                setOptions(opts);
+                setSession("playing");
+              }}
+            />
+          </div>
+        )}
+      </div>
       {session === "playing" && options ? (
         <MemorizePlayerBar
           uri={uri}
@@ -66,19 +83,7 @@ function MemorizeTab() {
             setOptions(null);
           }}
         />
-      ) : (
-        <div className={styles.modalContainer}>
-          <MemorizeCommands
-            uri={uri}
-            characters={scriptContext.characters}
-            outline={outline}
-            onStart={(opts) => {
-              setOptions(opts);
-              setSession("playing");
-            }}
-          />
-        </div>
-      )}
+      ) : null}
     </div>
   );
 }
