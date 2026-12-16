@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
+import { useAuth } from "@clerk/react";
 import { useTRPC } from "../../trpc";
 import Button from "../../components/button.component";
 import WaveformAnalyser from "../../components/waveform-analyser.component";
@@ -24,6 +25,7 @@ export function MemorizePlayerBar(props: MemorizePlayerBarProps) {
   const { t, i18n } = useTranslation("settings");
   const trpc = useTRPC();
   const queryClient = useQueryClient();
+  const { getToken } = useAuth();
   const prefsQuery = useQuery(trpc.tts.getPreferences.queryOptions());
 
   const [currentIndex, setCurrentIndex] = useState(0);
@@ -42,16 +44,18 @@ export function MemorizePlayerBar(props: MemorizePlayerBarProps) {
           const res = await queryClient.fetchQuery(
             trpc.tts.lineAudio.queryOptions({ uri: props.uri, lineId }),
           );
-          // the API returns an API-relative /tts-audio url (proxying the mp3)
-          return res.url ? `${apiUrl}${res.url}` : null;
+          if (!res.url) return null;
+          // fetch the mp3 ourselves and play a blob URL: an <audio src> cannot
+          // send Clerk's Authorization header, so /tts-audio would 401; a blob
+          // URL is same-origin, which also lets the Web Audio analyser read it
+          const token = await getToken();
+          const resp = await fetch(`${apiUrl}${res.url}`, {
+            headers: token ? { Authorization: `Bearer ${token}` } : {},
+          });
+          if (!resp.ok) return null;
+          return URL.createObjectURL(await resp.blob());
         },
-        createAudio: (url) => {
-          const audio = new Audio();
-          // required for the Web Audio analyser to read the stream cross-origin
-          audio.crossOrigin = "anonymous";
-          audio.src = url;
-          return audio;
-        },
+        createAudio: (url) => new Audio(url),
         synth: window.speechSynthesis,
         createUtterance: (text) => new SpeechSynthesisUtterance(text),
         resolveVoice: (name) => pickDeviceVoice(window.speechSynthesis, i18n.language, name),

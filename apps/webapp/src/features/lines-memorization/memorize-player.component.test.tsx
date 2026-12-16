@@ -32,7 +32,6 @@ vi.mock("../../trpc", () => ({
 
 const audioInstances: {
   playbackRate: number;
-  crossOrigin: string | null;
   src: string;
   onended: (() => void) | null;
   onerror: (() => void) | null;
@@ -40,23 +39,35 @@ const audioInstances: {
   pause: ReturnType<typeof vi.fn>;
 }[] = [];
 
+const fetchMock = vi.fn().mockResolvedValue({
+  ok: true,
+  blob: async () => new Blob(["mp3"]),
+});
+
+vi.mock("@clerk/react", () => ({
+  useAuth: () => ({ getToken: async () => "clerk-token-123" }),
+}));
+
 beforeAllSetup();
 function beforeAllSetup() {
   vi.stubGlobal(
     "Audio",
     class {
       playbackRate = 1;
-      crossOrigin: string | null = null;
       src = "";
       onended: (() => void) | null = null;
       onerror: (() => void) | null = null;
       play = vi.fn().mockResolvedValue(undefined);
       pause = vi.fn();
-      constructor() {
+      constructor(src?: string) {
+        if (src) this.src = src;
         audioInstances.push(this);
       }
     },
   );
+  vi.stubGlobal("fetch", fetchMock);
+  // jsdom has no URL.createObjectURL
+  URL.createObjectURL = vi.fn(() => "blob:mock-url");
   vi.stubGlobal("speechSynthesis", {
     speak: speakMock,
     cancel: vi.fn(),
@@ -98,6 +109,7 @@ describe("MemorizePlayerBar (#326)", () => {
   afterEach(() => {
     cleanup();
     speakMock.mockClear();
+    fetchMock.mockClear();
     lineAudioUrl = null;
     audioInstances.length = 0;
   });
@@ -127,15 +139,30 @@ describe("MemorizePlayerBar (#326)", () => {
     expect(document.querySelectorAll('[class*="deviceBars"] > span').length).toBe(5);
   });
 
-  it("plays the cloud clip via the API proxy url with crossOrigin for the analyser (#326)", async () => {
+  it("play/pause button toggles playback state", async () => {
+    renderBar();
+    // auto-start: the button shows "Pause" while playing
+    const pauseBtn = await screen.findByRole("button", { name: "Pause" });
+    fireEvent.click(pauseBtn);
+    await waitFor(() => expect(screen.getByRole("button", { name: "Play" })).toBeTruthy());
+    fireEvent.click(screen.getByRole("button", { name: "Play" }));
+    await waitFor(() => expect(screen.getByRole("button", { name: "Pause" })).toBeTruthy());
+  });
+
+  it("fetches the cloud clip with the Clerk token and plays the blob URL (#326)", async () => {
     lineAudioUrl = "/tts-audio?uri=play-uri-1&lineId=l1";
     renderBar();
     await waitFor(() => expect(audioInstances.length).toBe(1));
     const audio = audioInstances[0];
-    // API-relative url made absolute against the API base
-    expect(audio.src).toContain("/tts-audio?uri=play-uri-1&lineId=l1");
-    // crossOrigin=anonymous so the Web Audio analyser can read the stream
-    expect(audio.crossOrigin).toBe("anonymous");
+    // <audio src> cannot send the Authorization header: the mp3 is fetched
+    // with the Bearer token and played via a (same-origin) blob URL
+    expect(fetchMock).toHaveBeenCalledWith(
+      expect.stringContaining("/tts-audio?uri=play-uri-1&lineId=l1"),
+      expect.objectContaining({
+        headers: { Authorization: "Bearer clerk-token-123" },
+      }),
+    );
+    expect(audio.src).toBe("blob:mock-url");
     expect(audio.play).toHaveBeenCalledOnce();
     expect(speakMock).not.toHaveBeenCalled();
   });

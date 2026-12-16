@@ -107,3 +107,8 @@
 .playOptionsLine:has(.selectList) {
   align-items: flex-start;
 }
+
+.noLines {
+  color: var(--color-danger);
+  font-size: var(--font-size-sm);
+}

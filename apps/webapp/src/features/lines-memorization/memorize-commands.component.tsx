@@ -8,6 +8,8 @@ import DotsLoader from "../../components/dots-loader.component";
 import Select from "../../components/select.component";
 import {
   defaultMemorizeOptions,
+  selectMemorizeLines,
+  type MemorizeLineInput,
   type MemorizeOptions,
   type OutlineEntry,
 } from "./memorize-options.lib";
@@ -17,6 +19,8 @@ interface MemorizeCommandsProps {
   uri: string;
   characters: { [id: string]: string };
   outline: OutlineEntry[];
+  /** all script lines in order, to know whether the selection has any line */
+  linesInOrder: MemorizeLineInput[];
   onStart: (options: MemorizeOptions) => void;
 }
 
@@ -40,7 +44,7 @@ function MemorizeCommands(props: MemorizeCommandsProps) {
     failedLines: 0,
   };
   const settled = readyLines + failedLines;
-  const ready = totalLines > 0 && pendingLines === 0 && settled >= totalLines;
+  const ttsReady = totalLines > 0 && pendingLines === 0 && settled >= totalLines;
   const percent = totalLines > 0 ? Math.floor((settled / totalLines) * 100) : 0;
 
   const characterEntries = Object.entries(props.characters);
@@ -48,6 +52,11 @@ function MemorizeCommands(props: MemorizeCommandsProps) {
     defaultMemorizeOptions(props.outline, characterEntries[0]?.[0] ?? ""),
   );
   const set = (patch: Partial<MemorizeOptions>) => setOptions((prev) => ({ ...prev, ...patch }));
+
+  // the current options must select at least one line, otherwise the session
+  // would start on an empty list and the player would look dead
+  const playableCount = selectMemorizeLines(props.linesInOrder, props.outline, options).length;
+  const ready = ttsReady && playableCount > 0;
 
   const togglePart = (lineId: string) => {
     setOptions((prev) => ({
@@ -136,6 +145,7 @@ function MemorizeCommands(props: MemorizeCommandsProps) {
           />
         </div>
       </div>
+      {playableCount === 0 ? <span className={styles.noLines}>{t("memorize.noLines")}</span> : null}
     </Dialog>
   );
 }

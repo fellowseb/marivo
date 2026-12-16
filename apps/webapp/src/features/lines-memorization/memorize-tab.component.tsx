@@ -3,6 +3,7 @@ import { useParams } from "react-router";
 import { useScriptContext } from "../script/script.context";
 import { PLAY_URI_PARAM } from "../play-admin/play-page.component";
 import Script from "../script/script.component";
+import { findLineContentForDisplay } from "../script/script.utils";
 import MemorizeCommands from "./memorize-commands.component";
 import MemorizePlayerBar from "./memorize-player.component";
 import {
@@ -38,8 +39,15 @@ function MemorizeTab() {
     const out: MemorizeLineInput[] = [];
     for (const id of scriptContext.linesOrder) {
       const line = scriptContext.lines.get(id);
-      const content = scriptContext.lineContents.get(id);
-      if (!line || !content || content.deleted) continue;
+      if (!line) continue;
+      // lineContents is keyed by CONTENT id: resolve the display content via
+      // lineToContents (same as script.component does)
+      const content = findLineContentForDisplay(
+        line,
+        scriptContext.lineContents,
+        scriptContext.lineToContents,
+      );
+      if (!content || content.deleted) continue;
       out.push({
         id,
         type: line.type,
@@ -77,6 +85,7 @@ function MemorizeTab() {
               uri={uri}
               characters={scriptContext.characters}
               outline={outline}
+              linesInOrder={linesInOrder}
               onStart={(opts) => {
                 setOptions(opts);
                 setSession("playing");

@@ -9,6 +9,12 @@ const OUTLINE: OutlineEntry[] = [
   { lineId: "h2", heading: "Act II", headingLevel: 0 },
 ];
 const CHARACTERS = { c1: "HAMLET", c2: "OPHELIA" };
+const LINES_IN_ORDER = [
+  { id: "h1", type: "heading" as const, text: "Act I", characters: [] },
+  { id: "l1", type: "chartext" as const, text: "To be", characters: ["c1"] },
+  { id: "h2", type: "heading" as const, text: "Act II", characters: [] },
+  { id: "l2", type: "chartext" as const, text: "Or not", characters: ["c2"] },
+];
 
 let progress = { totalLines: 10, readyLines: 4, pendingLines: 0, failedLines: 0 };
 
@@ -34,6 +40,7 @@ function renderDialog(onStart = vi.fn()) {
         uri="play-uri-1"
         characters={CHARACTERS}
         outline={OUTLINE}
+        linesInOrder={LINES_IN_ORDER}
         onStart={onStart}
       />
     </QueryClientProvider>,
@@ -116,6 +123,20 @@ describe("MemorizeCommands (#326)", () => {
     })) as HTMLButtonElement;
     await waitFor(() => expect(start.textContent).toContain("90%"));
     expect(start.disabled).toBe(true);
+  });
+
+  it("Start is disabled with a hint when the selection has no line to read", async () => {
+    renderDialog();
+    // deselect all parts -> no line belongs to a selected part
+    const listbox = await screen.findByRole("listbox", { name: "Parts" });
+    for (const name of ["Act I", "Act II"]) {
+      fireEvent.click(within(listbox).getByRole("button", { name }));
+    }
+    const start = (await screen.findByRole("button", {
+      name: /Preparing|Start/,
+    })) as HTMLButtonElement;
+    await waitFor(() => expect(start.disabled).toBe(true));
+    expect(screen.getByText(/No line to read/)).toBeTruthy();
   });
 
   it("randomize is only enabled when only-cue-lines is checked", async () => {

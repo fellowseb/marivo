@@ -68,6 +68,7 @@
     "prevLine": "Previous line",
     "nextLine": "Next line",
     "closePlayer": "Close player",
-    "waveform": "Sound wave"
+    "waveform": "Sound wave",
+    "noLines": "No line to read for this selection"
   }
 }

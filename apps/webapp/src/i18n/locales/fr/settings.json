@@ -68,6 +68,7 @@
     "prevLine": "Réplique précédente",
     "nextLine": "Réplique suivante",
     "closePlayer": "Fermer le lecteur",
-    "waveform": "Onde sonore"
+    "waveform": "Onde sonore",
+    "noLines": "Aucune réplique à lire pour cette sélection"
   }
 }
