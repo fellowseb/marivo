@@ -201,16 +201,14 @@ describe("WorkerListPlayLinesUseCase announcements (#326)", () => {
   it("computes heading paths in order, excluding the Title (level 0)", async () => {
     const uc = new WorkerListPlayLinesUseCase(
       mockTtsRepository({
-        listPlayLinesForTts: vi
-          .fn()
-          .mockResolvedValue([
-            {
-              lineId: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
-              text: "To be",
-              lineType: "chartext",
-              characters: [],
-            },
-          ]),
+        listPlayLinesForTts: vi.fn().mockResolvedValue([
+          {
+            lineId: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+            text: "To be",
+            lineType: "chartext",
+            characters: [],
+          },
+        ]),
         listHeadingsForTts: vi.fn().mockResolvedValue([
           { lineId: "aaaaaaa0-aaaa-4aaa-8aaa-aaaaaaaaaaa0", text: "The Play", headingLevel: 0 },
           { lineId: "aaaaaaa1-aaaa-4aaa-8aaa-aaaaaaaaaaa1", text: "Act I", headingLevel: 1 },

@@ -187,7 +187,7 @@ export class TtsRepository extends UserRepositoryBase {
     lineId: string,
     voice: string,
   ): Promise<TtsAudioClip | null> {
-    const [row] = await this.sql<TtsAudioClip[]>`
+    const [row] = await this.sql<ClipRow[]>`
       SELECT ${this.sql.unsafe(CLIP_COLUMNS)}
         FROM tts_audio_clips c
        WHERE c.play_id = ${playId}
@@ -197,7 +197,7 @@ export class TtsRepository extends UserRepositoryBase {
        ORDER BY c.last_modified_date DESC
        LIMIT 1
     `;
-    return row ?? null;
+    return row ? toClip(row) : null;
   }
 
   /** progress of the render job for the play's voice: lines with a clip whose

@@ -242,4 +242,44 @@ describe("tts audio clips (real Postgres)", () => {
     expect(missing.isFailure()).toBe(true);
     expect(missing.errorOrThrow()).toBeInstanceOf(TtsClipNotReady);
   });
+
+  it("announce: streams the heading-keyed announcement clip (latest ready, any hash)", async () => {
+    const ownerCtx = ctxFor(ownerId);
+    const repo = new TtsRepository(sql, ownerCtx);
+    const headingId = "50000000-0000-4000-8000-000000000002";
+    // announcement clip: line_id = heading id, hash = sha256 of the PATH text
+    const upsert = new WorkerUpsertClipUseCase(repo, ownerCtx);
+    await upsert.execute({
+      playId,
+      lineId: headingId,
+      textHash: sha256("Act I"),
+      voice: "default",
+      bucket: "marivo-tts-cache",
+      audioKey: `plays/${playId}/lines/${headingId}/ann.mp3`,
+      bytes: 555,
+      durationMs: null,
+      status: "ready",
+      errorMessage: "",
+    });
+
+    // repository returns a proper camelCase clip
+    const clip = await repo.getLatestReadyClipForLine(playId, headingId, "default");
+    expect(clip?.audioKey).toBe(`plays/${playId}/lines/${headingId}/ann.mp3`);
+    expect(clip?.playId).toBe(playId);
+
+    const storage = {
+      downloadBytes: async (_bucket: string, key: string) => Buffer.from(key),
+    } as unknown as import("../../infra/storage.ts").Storage;
+    const uc = new StreamLineAudioUseCase(
+      repo,
+      new UserPlaysRepository(sql, ownerCtx),
+      storage,
+      ownerCtx,
+    );
+    // the heading's own text hash does not match, but announce bypasses it
+    const res = await uc.execute({ uri: playUri, lineId: headingId, announce: true });
+    expect(res.isOk()).toBe(true);
+    expect(res.dataOrThrow().contentType).toBe("audio/mpeg");
+    expect(res.dataOrThrow().audio.toString()).toContain("ann.mp3");
+  });
 });
