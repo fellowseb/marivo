@@ -118,8 +118,22 @@ describe("MemorizePlayerBar (#326)", () => {
     renderBar();
     await waitFor(() => expect(speakMock).toHaveBeenCalledOnce());
     expect(speakMock.mock.calls[0][0].text).toBe("First line");
-    expect((await screen.findByTestId("memorize-current-line")).textContent).toBe("First line");
+    // the bar no longer repeats the line text (the script highlights it),
+    // only the progress counter remains
+    expect(screen.queryByTestId("memorize-current-line")).toBeNull();
     expect(screen.getByTestId("memorize-player").textContent).toContain("1/2");
+  });
+
+  it("all bar buttons are visible (not discrete)", async () => {
+    renderBar();
+    await waitFor(() => expect(speakMock).toHaveBeenCalledOnce());
+    const bar = screen.getByTestId("memorize-player");
+    // auto-started, so the middle button shows "Pause" while playing
+    for (const label of ["Previous line", "Pause", "Next line", "Close player"]) {
+      const btn = screen.getByRole("button", { name: label });
+      expect(btn.className).not.toContain("discrete");
+    }
+    expect(bar.querySelectorAll("button").length).toBe(4);
   });
 
   it("close button stops playback and calls onClose", async () => {

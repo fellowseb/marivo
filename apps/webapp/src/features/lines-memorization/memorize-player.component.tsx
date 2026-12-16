@@ -83,44 +83,20 @@ export function MemorizePlayerBar(props: MemorizePlayerBarProps) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const currentLine = props.lines[currentIndex];
-  // own lines (spoken=false) are "say it yourself" pauses: highlight them
-  const currentIsYours = currentLine?.spoken === false;
-
   return (
     <div className={styles.playerBar} data-testid="memorize-player">
+      <Button icon="previous" ariaLabel={t("memorize.prevLine")} onClick={() => player.prev()} />
       <Button
-        variant="discrete"
-        icon="previous"
-        ariaLabel={t("memorize.prevLine")}
-        onClick={() => player.prev()}
-      />
-      <Button
-        variant="normal"
         icon={playing ? "stop" : "play"}
         ariaLabel={playing ? t("memorize.pause") : t("memorize.play")}
         onClick={() => (playing ? player.pause() : player.play())}
       />
-      <Button
-        variant="discrete"
-        icon="next"
-        ariaLabel={t("memorize.nextLine")}
-        onClick={() => player.next()}
-      />
+      <Button icon="next" ariaLabel={t("memorize.nextLine")} onClick={() => player.next()} />
       <WaveformAnalyser audioElement={audioEl} active={playing} />
-      <span
-        className={
-          currentIsYours ? `${styles.currentLine} ${styles.lineToSay}` : styles.currentLine
-        }
-        data-testid="memorize-current-line"
-      >
-        {currentLine?.text ?? ""}
-      </span>
       <span className={styles.playerProgress}>
         {Math.min(currentIndex + 1, props.lines.length)}/{props.lines.length}
       </span>
       <Button
-        variant="discrete"
         icon="close"
         ariaLabel={t("memorize.closePlayer")}
         onClick={() => {
