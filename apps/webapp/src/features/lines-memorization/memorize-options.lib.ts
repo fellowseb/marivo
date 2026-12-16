@@ -16,8 +16,8 @@ export interface OutlineEntry {
 }
 
 export interface MemorizeOptions {
-  /** null = all characters */
-  characterId: string | null;
+  /** the one character the session focuses on (memorization is per-character) */
+  characterId: string;
   /** heading line ids of the selected parts; all outline entries = all parts */
   selectedPartIds: string[];
   randomize: boolean;
@@ -30,8 +30,11 @@ export interface MemorizeOptions {
   hideMyLines: boolean;
 }
 
-export const defaultMemorizeOptions = (outline: OutlineEntry[]): MemorizeOptions => ({
-  characterId: null,
+export const defaultMemorizeOptions = (
+  outline: OutlineEntry[],
+  characterId: string,
+): MemorizeOptions => ({
+  characterId,
   selectedPartIds: outline.map((o) => o.lineId),
   randomize: false,
   onlyCueLines: false,
@@ -61,9 +64,7 @@ export function selectMemorizeLines(
   }
 
   const isMine = (line: MemorizeLineInput) =>
-    options.characterId != null &&
-    line.type === "chartext" &&
-    line.characters.includes(options.characterId);
+    line.type === "chartext" && line.characters.includes(options.characterId);
 
   const selected: MemorizeLineInput[] = [];
   for (let i = 0; i < linesInOrder.length; i++) {
@@ -72,11 +73,11 @@ export function selectMemorizeLines(
     const part = partOf.get(line.id) ?? null;
     const partSelected = selectAll || (part != null && selectedParts.has(part));
     if (!partSelected) continue;
-    if (options.onlyCueLines && options.characterId != null) {
+    if (options.onlyCueLines) {
       // my lines, and the lines that directly precede them (next line is mine)
       const next = linesInOrder[i + 1];
       if (!isMine(line) && !(next && isMine(next))) continue;
-    } else if (options.characterId != null && !isMine(line)) {
+    } else if (!isMine(line)) {
       continue;
     }
     selected.push(line);
@@ -99,7 +100,7 @@ export function hiddenLineIds(
   options: MemorizeOptions,
 ): Set<string> {
   const ids = new Set<string>();
-  if (!options.hideMyLines || options.characterId == null) return ids;
+  if (!options.hideMyLines) return ids;
   for (const line of linesInOrder) {
     if (line.type === "chartext" && line.characters.includes(options.characterId)) {
       ids.add(line.id);

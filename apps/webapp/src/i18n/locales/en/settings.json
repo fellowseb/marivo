@@ -56,7 +56,6 @@
     "title": "Start Session",
     "start": "Start",
     "character": "Character",
-    "allCharacters": "All characters",
     "parts": "Parts",
     "randomize": "Randomize lines",
     "onlyCueLines": "Only my lines and the lines right before them",

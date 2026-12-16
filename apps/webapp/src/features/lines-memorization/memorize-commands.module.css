@@ -91,3 +91,19 @@
   min-width: 0;
   cursor: pointer;
 }
+
+.optionsLabel {
+  display: inline-block;
+  text-align: right;
+  min-width: 8rem;
+  font-weight: bold;
+}
+
+.selectList {
+  flex: 1;
+  width: 100%;
+}
+
+.playOptionsLine:has(.selectList) {
+  align-items: flex-start;
+}

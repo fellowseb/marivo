@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, afterEach } from "vitest";
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import MemorizeCommands from "./memorize-commands.component";
 import type { OutlineEntry } from "./memorize-options.lib";
@@ -10,7 +10,7 @@ const OUTLINE: OutlineEntry[] = [
 ];
 const CHARACTERS = { c1: "HAMLET", c2: "OPHELIA" };
 
-let progress = { totalLines: 10, readyLines: 4, failedLines: 0 };
+let progress = { totalLines: 10, readyLines: 4, pendingLines: 0, failedLines: 0 };
 
 vi.mock("../../trpc", () => ({
   useTRPC: () => ({
@@ -44,37 +44,56 @@ function renderDialog(onStart = vi.fn()) {
 describe("MemorizeCommands (#326)", () => {
   afterEach(() => {
     cleanup();
-    progress = { totalLines: 10, readyLines: 4, failedLines: 0 };
+    progress = { totalLines: 10, readyLines: 4, pendingLines: 0, failedLines: 0 };
   });
 
-  it("lists all play characters and all outline parts, all selected by default", async () => {
+  it("lists all play characters in a single-select, first one selected by default", async () => {
     renderDialog();
-    const charSelect = screen.getByLabelText("Character") as HTMLSelectElement;
-    const options = Array.from(charSelect.options).map((o) => o.textContent);
-    expect(options).toEqual(["All characters", "HAMLET", "OPHELIA"]);
-    const parts = screen.getByTestId("memorize-parts");
-    const checkboxes = Array.from(parts.querySelectorAll("input[type=checkbox]"));
-    expect(checkboxes).toHaveLength(2);
-    expect(checkboxes.every((c) => (c as HTMLInputElement).checked)).toBe(true);
+    const listbox = await screen.findByRole("listbox", { name: "Character" });
+    expect(listbox.getAttribute("aria-multiselectable")).toBeNull();
+    const hamlet = within(listbox).getByRole("button", { name: "HAMLET" });
+    const ophelia = within(listbox).getByRole("button", { name: "OPHELIA" });
+    expect(hamlet.getAttribute("aria-pressed")).toBe("true");
+    expect(ophelia.getAttribute("aria-pressed")).toBe("false");
+    // switching character moves the selection
+    fireEvent.click(ophelia);
+    expect(ophelia.getAttribute("aria-pressed")).toBe("true");
+    expect(hamlet.getAttribute("aria-pressed")).toBe("false");
   });
 
-  it("Start is disabled with a loader until TTS progress is complete, then fires options", async () => {
+  it("parts is a multi-select of the outline, all selected by default, toggling works", async () => {
+    renderDialog();
+    const listbox = await screen.findByRole("listbox", { name: "Parts" });
+    expect(listbox.getAttribute("aria-multiselectable")).toBe("true");
+    const act1 = within(listbox).getByRole("button", { name: "Act I" });
+    const act2 = within(listbox).getByRole("button", { name: "Act II" });
+    expect(act1.getAttribute("aria-pressed")).toBe("true");
+    expect(act2.getAttribute("aria-pressed")).toBe("true");
+    fireEvent.click(act2);
+    expect(act2.getAttribute("aria-pressed")).toBe("false");
+    expect(act1.getAttribute("aria-pressed")).toBe("true");
+  });
+
+  it("Start is disabled with a loader + percentage until TTS progress is complete, then fires options", async () => {
     const onStart = renderDialog();
-    const start = (await screen.findByRole("button")) as HTMLButtonElement;
+    const start = (await screen.findByRole("button", {
+      name: /Preparing|Start/,
+    })) as HTMLButtonElement;
     expect(start.disabled).toBe(true);
     // not just a loader: a progress percentage is shown (4/10 = 40%)
     await waitFor(() => expect(start.textContent).toContain("40%"));
-    progress = { totalLines: 10, readyLines: 10, failedLines: 0 };
+    progress = { totalLines: 10, readyLines: 10, pendingLines: 0, failedLines: 0 };
     await waitFor(
-      () => expect((screen.getByRole("button") as HTMLButtonElement).disabled).toBe(false),
-      {
-        timeout: 5000,
-      },
+      () =>
+        expect(
+          (screen.getByRole("button", { name: /Preparing|Start/ }) as HTMLButtonElement).disabled,
+        ).toBe(false),
+      { timeout: 5000 },
     );
-    fireEvent.click(screen.getByRole("button"));
+    fireEvent.click(screen.getByRole("button", { name: "Start" }));
     expect(onStart).toHaveBeenCalledOnce();
     expect(onStart.mock.calls[0][0]).toMatchObject({
-      characterId: null,
+      characterId: "c1", // first character by default
       selectedPartIds: ["h1", "h2"],
       onlyCueLines: false,
     });
@@ -87,10 +106,5 @@ describe("MemorizeCommands (#326)", () => {
     expect(randomize.disabled).toBe(true);
     fireEvent.click(onlyCue);
     expect(randomize.disabled).toBe(false);
-    // hide-my-lines needs a character
-    const hideMy = screen.getByLabelText("Hide my lines") as HTMLInputElement;
-    expect(hideMy.disabled).toBe(true);
-    fireEvent.change(screen.getByLabelText("Character"), { target: { value: "c1" } });
-    expect(hideMy.disabled).toBe(false);
   });
 });

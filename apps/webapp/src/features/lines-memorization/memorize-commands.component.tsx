@@ -5,6 +5,7 @@ import { useTRPC } from "../../trpc";
 import Button from "../../components/button.component";
 import { Dialog } from "../../components/dialog.component";
 import DotsLoader from "../../components/dots-loader.component";
+import Select from "../../components/select.component";
 import {
   defaultMemorizeOptions,
   type MemorizeOptions,
@@ -20,9 +21,10 @@ interface MemorizeCommandsProps {
 }
 
 /**
- * "Start session" dialog of the Memorization tab (issue 326). Start is enabled
- * only once the play's TTS clips are all rendered (otherwise a loader shows);
- * the dialog overlays (and blurs) only the script area.
+ * "Start session" dialog of the Memorization tab (issue 326). The session
+ * focuses on one character at a time; parts are multi-select. Start is
+ * enabled only once the play's TTS clips are all rendered (otherwise a
+ * loader + percentage shows).
  */
 function MemorizeCommands(props: MemorizeCommandsProps) {
   const { t } = useTranslation("settings");
@@ -33,13 +35,15 @@ function MemorizeCommands(props: MemorizeCommandsProps) {
   const { totalLines, readyLines } = progressQuery.data?.progress ?? {
     totalLines: 0,
     readyLines: 0,
+    pendingLines: 0,
     failedLines: 0,
   };
   const ready = totalLines > 0 && readyLines >= totalLines;
   const percent = totalLines > 0 ? Math.floor((readyLines / totalLines) * 100) : 0;
 
+  const characterEntries = Object.entries(props.characters);
   const [options, setOptions] = useState<MemorizeOptions>(() =>
-    defaultMemorizeOptions(props.outline),
+    defaultMemorizeOptions(props.outline, characterEntries[0]?.[0] ?? ""),
   );
   const set = (patch: Partial<MemorizeOptions>) => setOptions((prev) => ({ ...prev, ...patch }));
 
@@ -51,8 +55,6 @@ function MemorizeCommands(props: MemorizeCommandsProps) {
         : [...prev.selectedPartIds, lineId],
     }));
   };
-
-  const characterEntries = Object.entries(props.characters);
 
   return (
     <Dialog
@@ -71,34 +73,36 @@ function MemorizeCommands(props: MemorizeCommandsProps) {
     >
       <div className={styles.playOptions}>
         <div className={styles.playOptionsLine}>
-          <label htmlFor="memorize-character">{t("memorize.character")}</label>
-          <select
-            id="memorize-character"
-            value={options.characterId ?? ""}
-            onChange={(e) => set({ characterId: e.target.value === "" ? null : e.target.value })}
-          >
-            <option value="">{t("memorize.allCharacters")}</option>
-            {characterEntries.map(([id, name]) => (
-              <option key={id} value={id}>
-                {name}
-              </option>
-            ))}
-          </select>
+          <span className={styles.optionsLabel}>{t("memorize.character")}</span>
+          <Select
+            className={styles.selectList}
+            ariaLabel={t("memorize.character")}
+            rows={Math.min(characterEntries.length, 5)}
+            items={characterEntries.map(([id, name]) => ({
+              id,
+              label: name,
+              selected: options.characterId === id,
+            }))}
+            onSelect={(id) => set({ characterId: id })}
+          />
         </div>
         <div className={styles.playOptionsLine}>
-          <label>{t("memorize.parts")}</label>
-          <div className={styles.partsList} data-testid="memorize-parts">
-            {props.outline.map((entry) => (
-              <label key={entry.lineId} className={styles.partItem}>
-                <input
-                  type="checkbox"
-                  checked={options.selectedPartIds.includes(entry.lineId)}
-                  onChange={() => togglePart(entry.lineId)}
-                />
-                <span style={{ paddingLeft: `${entry.headingLevel * 12}px` }}>{entry.heading}</span>
-              </label>
-            ))}
-          </div>
+          <span className={styles.optionsLabel}>{t("memorize.parts")}</span>
+          <Select
+            className={styles.selectList}
+            ariaLabel={t("memorize.parts")}
+            multiple
+            rows={Math.min(props.outline.length, 5)}
+            items={props.outline.map((entry) => ({
+              id: entry.lineId,
+              label: entry.heading,
+              selected: options.selectedPartIds.includes(entry.lineId),
+              prefix: (
+                <span style={{ display: "inline-block", width: `${entry.headingLevel * 12}px` }} />
+              ),
+            }))}
+            onSelect={togglePart}
+          />
         </div>
         <div className={styles.playOptionsLine}>
           <label htmlFor="memorize-only-cue">{t("memorize.onlyCueLines")}</label>
@@ -125,7 +129,6 @@ function MemorizeCommands(props: MemorizeCommandsProps) {
             id="memorize-hide-my"
             type="checkbox"
             checked={options.hideMyLines}
-            disabled={options.characterId == null}
             onChange={(e) => set({ hideMyLines: e.target.checked })}
           />
         </div>

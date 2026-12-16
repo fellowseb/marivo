@@ -44,7 +44,7 @@ describe("Select", () => {
 
   it("reserves space for 5 rows by default and scrolls beyond (min/max height)", () => {
     render(<Select items={items} onSelect={vi.fn()} />);
-    const list = screen.getByRole("list");
+    const list = screen.getByRole("listbox");
     const expected = `${5 * SELECT_ROW_HEIGHT_PX + 8}px`;
     expect(list.style.minHeight).toBe(expected);
     expect(list.style.maxHeight).toBe(expected);
@@ -52,7 +52,7 @@ describe("Select", () => {
 
   it("honours the rows prop", () => {
     render(<Select items={items} onSelect={vi.fn()} rows={6} />);
-    const list = screen.getByRole("list");
+    const list = screen.getByRole("listbox");
     expect(list.style.minHeight).toBe(`${6 * SELECT_ROW_HEIGHT_PX + 8}px`);
   });
 
