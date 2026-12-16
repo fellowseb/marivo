@@ -94,6 +94,21 @@ export class Storage {
     getLogger().debug({ bucket, path }, "storage upload done");
   }
 
+  /** Download an object's raw bytes (server-side, via the internal endpoint). */
+  async downloadBytes(bucket: string, key: string): Promise<Buffer> {
+    const response = await this.client.send(
+      new GetObjectCommand({
+        Bucket: bucket,
+        Key: key,
+      }),
+    );
+    if (!response.Body) {
+      throw new InternalServerError("Response has no body");
+    }
+    const bytes = await response.Body.transformToByteArray();
+    return Buffer.from(bytes);
+  }
+
   async download(bucket: string, path: string) {
     const response = await this.client.send(
       new GetObjectCommand({

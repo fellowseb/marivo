@@ -5,11 +5,6 @@ import type { UserPlaysRepository } from "../plays/user-plays.repository.ts";
 import { PlayAccessForbidden, PlayNotFound } from "../plays/user-plays.repository.ts";
 import { TtsRepository } from "./tts.repository.ts";
 import { TtsAudioClipSchema } from "./tts.models.ts";
-import { getStorage } from "../../infra/storage.ts";
-
-/** presigned GET lifetime for playback: a memorization session can last an
- * hour, so the url must outlive the default 15 min */
-const TTS_DOWNLOAD_EXPIRES_IN_SECONDS = 3600;
 
 export const GetLineAudioUseCaseInputSchema = z.object({
   uri: z.string().max(36),
@@ -18,7 +13,11 @@ export const GetLineAudioUseCaseInputSchema = z.object({
 
 export const GetLineAudioUseCaseOutputSchema = z.object({
   clip: TtsAudioClipSchema.nullable(),
-  /** presigned GET for the clip's audio object; null when no current clip */
+  /**
+   * API-relative url streaming the clip's mp3 (GET /tts-audio). NOT a
+   * presigned Garage url: the signed host is internal and Garage has no
+   * CORS, so the browser couldn't play/analyse it. Null when no current clip.
+   */
   url: z.string().nullable(),
 });
 
@@ -26,10 +25,10 @@ type Input = z.infer<typeof GetLineAudioUseCaseInputSchema>;
 type Output = z.infer<typeof GetLineAudioUseCaseOutputSchema>;
 
 /**
- * The ready TTS clip matching a line's current text, plus a presigned
- * download url. When the line has no current clip (not rendered yet / text
- * changed), clip and url are null and the client falls back to on-device
- * speech synthesis (#326).
+ * The ready TTS clip matching a line's current text, plus the API-relative
+ * streaming url (GET /tts-audio?..., see tts-audio.route.ts). When the line has
+ * no current clip (not rendered yet / text changed), clip and url are null
+ * and the client falls back to on-device speech synthesis (#326).
  * Requires `scriptRead`.
  */
 export class GetLineAudioUseCase extends AuthenticatedUseCase<{
@@ -65,11 +64,7 @@ export class GetLineAudioUseCase extends AuthenticatedUseCase<{
     if (!clip) {
       return Result.ok({ clip: null, url: null });
     }
-    const url = await getStorage().presignDownload(
-      clip.bucket,
-      clip.audioKey,
-      TTS_DOWNLOAD_EXPIRES_IN_SECONDS,
-    );
+    const url = `/tts-audio?uri=${encodeURIComponent(input.uri)}&lineId=${input.lineId}`;
     return Result.ok({ clip, url });
   }
 

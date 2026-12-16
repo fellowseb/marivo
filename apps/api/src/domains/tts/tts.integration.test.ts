@@ -11,6 +11,7 @@ import { WorkerGetExistingClipsUseCase } from "./worker-get-existing-clips.use-c
 import { WorkerUpsertClipUseCase } from "./worker-upsert-clip.use-case.ts";
 import { GetTtsPreferencesUseCase } from "./get-tts-preferences.use-case.ts";
 import { SetTtsPreferencesUseCase } from "./set-tts-preferences.use-case.ts";
+import { StreamLineAudioUseCase, TtsClipNotReady } from "./stream-line-audio.use-case.ts";
 
 const sha256 = (text: string) => createHash("sha256").update(text, "utf8").digest("hex");
 
@@ -184,5 +185,48 @@ describe("tts audio clips (real Postgres)", () => {
     expect(saved.isOk()).toBe(true);
     const again = await get.execute({});
     expect(again.dataOrThrow().preferences).toEqual({ engine: "cloud", rate: 1.25 });
+  });
+
+  it("streamLineAudio: returns the ready clip's bytes; 404 when hash is stale; viewer forbidden for outsider", async () => {
+    const ownerCtx = ctxFor(ownerId);
+    const repo = new TtsRepository(sql, ownerCtx);
+    const storage = {
+      downloadBytes: async (bucket: string, key: string) => {
+        expect(bucket).toBe("marivo-tts-cache");
+        expect(key).toBe(`plays/${playId}/lines/${lineId}/abc.mp3`);
+        return Buffer.from([9, 8, 7]);
+      },
+    } as unknown as import("../../infra/storage.ts").Storage;
+
+    // happy path: clip with current hash is streamed (seeded by the earlier test)
+    const uc = new StreamLineAudioUseCase(
+      repo,
+      new UserPlaysRepository(sql, ownerCtx),
+      storage,
+      ownerCtx,
+    );
+    const res = await uc.execute({ uri: playUri, lineId });
+    expect(res.isOk()).toBe(true);
+    expect(res.dataOrThrow().contentType).toBe("audio/mpeg");
+    expect([...res.dataOrThrow().audio]).toEqual([9, 8, 7]);
+
+    // outsider (no role on the play) is forbidden
+    const outsiderCtx = ctxFor(outsiderId);
+    const outsiderUc = new StreamLineAudioUseCase(
+      new TtsRepository(sql, outsiderCtx),
+      new UserPlaysRepository(sql, outsiderCtx),
+      storage,
+      outsiderCtx,
+    );
+    const failRes = await outsiderUc.execute({ uri: playUri, lineId });
+    expect(failRes.isFailure()).toBe(true);
+
+    // unknown line -> TtsClipNotReady (404 for the /tts-audio route)
+    const missing = await uc.execute({
+      uri: playUri,
+      lineId: "50000000-0000-4000-8000-0000000000ff",
+    });
+    expect(missing.isFailure()).toBe(true);
+    expect(missing.errorOrThrow()).toBeInstanceOf(TtsClipNotReady);
   });
 });

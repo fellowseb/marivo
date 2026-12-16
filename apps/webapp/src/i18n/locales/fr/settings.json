@@ -67,6 +67,7 @@
     "pause": "Pause",
     "prevLine": "Réplique précédente",
     "nextLine": "Réplique suivante",
-    "closePlayer": "Fermer le lecteur"
+    "closePlayer": "Fermer le lecteur",
+    "waveform": "Onde sonore"
   }
 }

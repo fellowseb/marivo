@@ -107,6 +107,33 @@ describe("createTtsPlayer", () => {
     await vi.waitFor(() => expect(deps.synth.speak).toHaveBeenCalledOnce());
   });
 
+  it("reports the playing audio element via onAudioElement (waveform analyser, #326)", async () => {
+    const { deps } = makeDeps({ getCloudUrl: vi.fn().mockResolvedValue(null) });
+    const events: (object | null)[] = [];
+    const player = createTtsPlayer(LINES, deps, {
+      onAudioElement: (a) => events.push(a),
+    });
+    player.play();
+    // device fallback (url null): no audio element
+    await vi.waitFor(() => expect(deps.synth.speak).toHaveBeenCalledOnce());
+    expect(events).toEqual([null]);
+    player.stop();
+    // stopCurrent only emits when an audio was active; here device speech, so no extra event
+    expect(events.filter((e) => e !== null)).toEqual([]);
+
+    // cloud line: the created audio element is reported
+    const cloud = makeDeps();
+    const events2: (object | null)[] = [];
+    const player2 = createTtsPlayer(LINES, cloud.deps, {
+      onAudioElement: (a) => events2.push(a),
+    });
+    player2.play();
+    await vi.waitFor(() => expect(cloud.audios.length).toBe(1));
+    expect(events2).toEqual([cloud.audios[0]]);
+    player2.stop();
+    expect(events2.at(-1)).toBeNull();
+  });
+
   it("device engine never queries the cloud", async () => {
     const getCloudUrl = vi.fn();
     const { deps } = makeDeps({ engine: "device", getCloudUrl });

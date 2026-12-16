@@ -56,6 +56,12 @@ export interface TtsPlayerCallbacks {
   onLineStart?: (index: number, line: TtsPlayableLine) => void;
   onFinished?: () => void;
   onStateChange?: (state: { playing: boolean; index: number }) => void;
+  /**
+   * the cloud <audio> element that just started playing, or null when the
+   * line falls back to device speech / playback stops — feeds the real-time
+   * waveform analyser (#326)
+   */
+  onAudioElement?: (audio: TtsAudioLike | null) => void;
 }
 
 export interface TtsPlayer {
@@ -87,6 +93,7 @@ export function createTtsPlayer(
       currentAudio.onerror = null;
       currentAudio.pause();
       currentAudio = null;
+      callbacks.onAudioElement?.(null);
     }
     deps.synth.cancel();
   }
@@ -105,6 +112,7 @@ export function createTtsPlayer(
   }
 
   function fallbackToDevice(i: number) {
+    callbacks.onAudioElement?.(null); // device speech has no analysable audio node
     const utterance = deps.createUtterance(lines[i].text);
     utterance.rate = deps.rate;
     utterance.voice = deps.resolveVoice?.(deps.voiceName);
@@ -132,6 +140,7 @@ export function createTtsPlayer(
       audio.onended = () => advance();
       audio.onerror = () => fallbackToDevice(i);
       currentAudio = audio;
+      callbacks.onAudioElement?.(audio);
       try {
         await audio.play();
       } catch {

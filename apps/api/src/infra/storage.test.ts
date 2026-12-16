@@ -128,6 +128,39 @@ describe("initStorage first-boot provisioning", () => {
   });
 });
 
+describe("Storage.downloadBytes", () => {
+  it("returns the object bytes from GetObjectCommand (#326)", async () => {
+    const payload = new Uint8Array([1, 2, 3, 255]);
+    const send = vi.fn().mockResolvedValue({
+      Body: { transformToByteArray: async () => payload },
+    });
+    const storage = new Storage({
+      endpoint: "http://x",
+      accessKeyId: "GK",
+      secretAccessKey: "s",
+      webEndpoint: "http://x:3902",
+      webRootDomain: ".web.garage.localhost",
+      client: { send } as unknown as S3Client,
+    });
+    const bytes = await storage.downloadBytes("marivo-tts-cache", "plays/1/lines/l.mp3");
+    expect(Buffer.isBuffer(bytes)).toBe(true);
+    expect([...bytes]).toEqual([1, 2, 3, 255]);
+  });
+
+  it("throws when the response has no body", async () => {
+    const send = vi.fn().mockResolvedValue({ Body: undefined });
+    const storage = new Storage({
+      endpoint: "http://x",
+      accessKeyId: "GK",
+      secretAccessKey: "s",
+      webEndpoint: "http://x:3902",
+      webRootDomain: ".web.garage.localhost",
+      client: { send } as unknown as S3Client,
+    });
+    await expect(storage.downloadBytes("b", "k")).rejects.toThrow("no body");
+  });
+});
+
 describe("Storage.ensureBucket", () => {
   afterEach(() => {
     vi.unstubAllGlobals();

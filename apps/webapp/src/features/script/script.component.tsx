@@ -26,6 +26,12 @@ interface ScriptProps {
   onLineEdit?: (id: string, content: LineEditableContent) => void;
   /** Blocking page: id of the line whose audio cue contains the playhead. */
   currentLineId?: string | null;
+  /**
+   * Memorization (#326): also apply the "current line" highlight when
+   * currentLineId is set (Blocking gates it on onLineSeek so the Script page
+   * breadcrumb doesn't highlight; the memorization player does want it)
+   */
+  highlightCurrentLine?: boolean;
   /** Blocking page (#269): reading progress 0..1 of the current line while playing. */
   readProgress?: number | null;
   /** Blocking page: click on a line seeks the playhead to it. */
@@ -169,7 +175,7 @@ function Script(props: ScriptProps) {
                   // is wired (Blocking page), not on the Script page where
                   // currentLineId only drives the breadcrumb overlay
                   current={
-                    props.onLineSeek != null &&
+                    (props.onLineSeek != null || props.highlightCurrentLine === true) &&
                     props.currentLineId != null &&
                     line.id === props.currentLineId
                   }

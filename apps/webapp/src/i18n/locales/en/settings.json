@@ -67,6 +67,7 @@
     "pause": "Pause",
     "prevLine": "Previous line",
     "nextLine": "Next line",
-    "closePlayer": "Close player"
+    "closePlayer": "Close player",
+    "waveform": "Sound wave"
   }
 }

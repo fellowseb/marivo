@@ -3,6 +3,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { useTRPC } from "../../trpc";
 import Button from "../../components/button.component";
+import WaveformAnalyser from "../../components/waveform-analyser.component";
 import { createTtsPlayer, pickDeviceVoice, type TtsPlayableLine } from "./tts.lib";
 import styles from "./memorize-tab.module.css";
 
@@ -10,11 +11,14 @@ interface MemorizePlayerBarProps {
   uri: string;
   lines: TtsPlayableLine[];
   onClose: () => void;
+  /** reports the id of the line currently being read (scroll-follow, #326) */
+  onCurrentLine?: (lineId: string | null) => void;
 }
 
 /**
  * Memorization playback bar (#326): plays the speakable lines in order with
- * the TTS player (cloud clips when ready, on-device speech as fallback).
+ * the TTS player (cloud clips when ready, on-device speech as fallback),
+ * with a real-time waveform while playing.
  */
 export function MemorizePlayerBar(props: MemorizePlayerBarProps) {
   const { t, i18n } = useTranslation("settings");
@@ -24,9 +28,11 @@ export function MemorizePlayerBar(props: MemorizePlayerBarProps) {
 
   const [currentIndex, setCurrentIndex] = useState(0);
   const [playing, setPlaying] = useState(false);
+  const [audioEl, setAudioEl] = useState<HTMLAudioElement | null>(null);
 
   const playerRef = useRef<ReturnType<typeof createTtsPlayer> | null>(null);
   if (!playerRef.current) {
+    const apiUrl = import.meta.env.VITE_MARIVO_TRPC_API_URL as string;
     playerRef.current = createTtsPlayer(
       props.lines,
       {
@@ -36,17 +42,28 @@ export function MemorizePlayerBar(props: MemorizePlayerBarProps) {
           const res = await queryClient.fetchQuery(
             trpc.tts.lineAudio.queryOptions({ uri: props.uri, lineId }),
           );
-          return res.url;
+          // the API returns an API-relative /tts-audio url (proxying the mp3)
+          return res.url ? `${apiUrl}${res.url}` : null;
         },
-        createAudio: (url) => new Audio(url),
+        createAudio: (url) => {
+          const audio = new Audio();
+          // required for the Web Audio analyser to read the stream cross-origin
+          audio.crossOrigin = "anonymous";
+          audio.src = url;
+          return audio;
+        },
         synth: window.speechSynthesis,
         createUtterance: (text) => new SpeechSynthesisUtterance(text),
         resolveVoice: (name) => pickDeviceVoice(window.speechSynthesis, i18n.language, name),
       },
       {
-        onLineStart: (i) => setCurrentIndex(i),
+        onLineStart: (i) => {
+          setCurrentIndex(i);
+          props.onCurrentLine?.(props.lines[i]?.id ?? null);
+        },
         onStateChange: (s) => setPlaying(s.playing),
         onFinished: () => setPlaying(false),
+        onAudioElement: (a) => setAudioEl(a as HTMLAudioElement | null),
       },
     );
   }
@@ -81,6 +98,7 @@ export function MemorizePlayerBar(props: MemorizePlayerBarProps) {
         ariaLabel={t("memorize.nextLine")}
         onClick={() => player.next()}
       />
+      <WaveformAnalyser audioElement={audioEl} active={playing} />
       <span className={styles.currentLine} data-testid="memorize-current-line">
         {currentLine?.text ?? ""}
       </span>

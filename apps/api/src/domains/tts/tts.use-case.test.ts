@@ -3,6 +3,8 @@ import { Result } from "@marivo/utils";
 import type { UserContextService } from "../../shared/use-case.ts";
 import { PlayAccessForbidden, PlayNotFound } from "../plays/user-plays.repository.ts";
 import { GetTtsProgressUseCase } from "./get-tts-progress.use-case.ts";
+import { GetLineAudioUseCase } from "./get-line-audio.use-case.ts";
+import { StreamLineAudioUseCase, TtsClipNotReady } from "./stream-line-audio.use-case.ts";
 import { WorkerGetUploadUrlUseCase, InvalidTtsKeyError } from "./worker-get-upload-url.use-case.ts";
 import { WorkerUpsertClipUseCase } from "./worker-upsert-clip.use-case.ts";
 
@@ -136,6 +138,110 @@ describe("GetTtsProgressUseCase", () => {
     );
     await uc.execute({ uri: "play-uri" });
     expect(publish).not.toHaveBeenCalled();
+  });
+});
+
+describe("GetLineAudioUseCase", () => {
+  const CLIP = {
+    id: "clip-1",
+    playId: 211,
+    lineId: "l1",
+    textHash: "abc",
+    voice: "default",
+    bucket: "marivo-tts-cache",
+    audioKey: "plays/211/lines/l1/abc.mp3",
+    bytes: 1234,
+    durationMs: null,
+    status: "ready",
+    errorMessage: "",
+  };
+
+  it("returns the clip + the API-relative /tts-audio streaming url (not a presigned Garage url)", async () => {
+    const uc = new GetLineAudioUseCase(
+      mockTtsRepository({ getCurrentClip: vi.fn().mockResolvedValue(CLIP) }),
+      mockUserPlaysRepository(),
+      ctx,
+    );
+    const res = await uc.execute({ uri: "play-uri", lineId: "l1" });
+    expect(res.isOk()).toBe(true);
+    const data = res.dataOrThrow();
+    expect(data.clip).toEqual(CLIP);
+    expect(data.url).toBe("/tts-audio?uri=play-uri&lineId=l1");
+  });
+
+  it("returns null clip/url when no clip is ready (device fallback)", async () => {
+    const uc = new GetLineAudioUseCase(
+      mockTtsRepository({ getCurrentClip: vi.fn().mockResolvedValue(null) }),
+      mockUserPlaysRepository(),
+      ctx,
+    );
+    const res = await uc.execute({ uri: "play-uri", lineId: "l1" });
+    expect(res.dataOrThrow()).toEqual({ clip: null, url: null });
+  });
+});
+
+describe("StreamLineAudioUseCase (GET /tts-audio, #326)", () => {
+  const CLIP = {
+    id: "clip-1",
+    playId: 211,
+    lineId: "l1",
+    textHash: "abc",
+    voice: "default",
+    bucket: "marivo-tts-cache",
+    audioKey: "plays/211/lines/l1/abc.mp3",
+    bytes: 4,
+    durationMs: null,
+    status: "ready",
+    errorMessage: "",
+  };
+
+  function mockStorage() {
+    return {
+      downloadBytes: vi.fn().mockResolvedValue(Buffer.from([1, 2, 3, 4])),
+    } as unknown as import("../../infra/storage.ts").Storage;
+  }
+
+  it("streams the ready clip's bytes as audio/mpeg", async () => {
+    const storage = mockStorage();
+    const uc = new StreamLineAudioUseCase(
+      mockTtsRepository({ getCurrentClip: vi.fn().mockResolvedValue(CLIP) }),
+      mockUserPlaysRepository(),
+      storage,
+      ctx,
+    );
+    const res = await uc.execute({ uri: "play-uri", lineId: "l1" });
+    expect(res.isOk()).toBe(true);
+    const data = res.dataOrThrow();
+    expect(data.contentType).toBe("audio/mpeg");
+    expect([...data.audio]).toEqual([1, 2, 3, 4]);
+    expect(storage.downloadBytes).toHaveBeenCalledWith("marivo-tts-cache", CLIP.audioKey);
+  });
+
+  it("fails with TtsClipNotReady (404) when no clip is ready", async () => {
+    const uc = new StreamLineAudioUseCase(
+      mockTtsRepository({ getCurrentClip: vi.fn().mockResolvedValue(null) }),
+      mockUserPlaysRepository(),
+      mockStorage(),
+      ctx,
+    );
+    const res = await uc.execute({ uri: "play-uri", lineId: "l1" });
+    expect(res.isFailure()).toBe(true);
+    expect(res.errorOrThrow()).toBeInstanceOf(TtsClipNotReady);
+    expect(res.errorOrThrow().httpStatus()).toBe(404);
+  });
+
+  it("fails with PlayAccessForbidden without scriptRead", async () => {
+    const uc = new StreamLineAudioUseCase(
+      mockTtsRepository(),
+      mockUserPlaysRepository({
+        checkPlayPermission: vi.fn().mockResolvedValue(Result.failure(new PlayAccessForbidden())),
+      }),
+      mockStorage(),
+      ctx,
+    );
+    const res = await uc.execute({ uri: "play-uri", lineId: "l1" });
+    expect(res.isFailure()).toBe(true);
+    expect(res.errorOrThrow()).toBeInstanceOf(PlayAccessForbidden);
   });
 });
 

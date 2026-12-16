@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useParams } from "react-router";
 import { useScriptContext } from "../script/script.context";
 import { PLAY_URI_PARAM } from "../play-admin/play-page.component";
@@ -20,6 +20,15 @@ function MemorizeTab() {
   const uri = params[PLAY_URI_PARAM] ?? "";
   const [session, setSession] = useState<"idle" | "playing">("idle");
   const [options, setOptions] = useState<MemorizeOptions | null>(null);
+  const [currentLineId, setCurrentLineId] = useState<string | null>(null);
+
+  // scroll-follow: keep the line being read centered in the script (#326)
+  useEffect(() => {
+    if (session !== "playing" || !currentLineId) return;
+    document
+      .getElementById(`script-line-${currentLineId}`)
+      ?.scrollIntoView({ behavior: "smooth", block: "center" });
+  }, [currentLineId, session]);
 
   // outline entries carry the heading's lineId at runtime, even though the
   // context type omits it (same cast as script.component.tsx)
@@ -59,6 +68,8 @@ function MemorizeTab() {
           scriptContext={scriptContext}
           isEditable={false}
           hiddenTextLineIds={session === "playing" ? hiddenIds : undefined}
+          currentLineId={session === "playing" ? currentLineId : null}
+          highlightCurrentLine={session === "playing"}
         />
         {session !== "playing" && (
           <div className={styles.modalContainer}>
@@ -78,9 +89,11 @@ function MemorizeTab() {
         <MemorizePlayerBar
           uri={uri}
           lines={lines}
+          onCurrentLine={setCurrentLineId}
           onClose={() => {
             setSession("idle");
             setOptions(null);
+            setCurrentLineId(null);
           }}
         />
       ) : null}
