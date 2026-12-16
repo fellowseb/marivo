@@ -42,10 +42,14 @@ export const defaultMemorizeOptions = (
 });
 
 /**
- * Compute the lines to read aloud for a memorization session (#326):
- * part filter (a line belongs to the part of the last heading above it),
- * then character filter ("my lines", plus the directly preceding line when
- * onlyCueLines), then optional shuffle. Headings are never read aloud.
+ * Compute the lines of a memorization session (#326): part filter (a line
+ * belongs to the part of the last heading above it), then — only when
+ * onlyCueLines is on — restricted to my lines and the lines directly
+ * preceding them. Headings are never in the session.
+ *
+ * Each line gets a `spoken` flag: lines of the selected character are NOT
+ * read aloud — the player pauses on them long enough for the user to say
+ * them. All other lines (the "cue lines" of every character) are spoken.
  */
 export function selectMemorizeLines(
   linesInOrder: MemorizeLineInput[],
@@ -77,13 +81,11 @@ export function selectMemorizeLines(
       // my lines, and the lines that directly precede them (next line is mine)
       const next = linesInOrder[i + 1];
       if (!isMine(line) && !(next && isMine(next))) continue;
-    } else if (!isMine(line)) {
-      continue;
     }
     selected.push(line);
   }
 
-  const playable = selected.map((l) => ({ id: l.id, text: l.text }));
+  const playable = selected.map((l) => ({ id: l.id, text: l.text, spoken: !isMine(l) }));
   if (options.randomize) {
     // Fisher-Yates
     for (let i = playable.length - 1; i > 0; i--) {

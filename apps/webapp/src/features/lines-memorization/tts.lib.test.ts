@@ -1,6 +1,7 @@
 import { describe, it, expect, vi } from "vitest";
 import {
   createTtsPlayer,
+  pauseDurationMs,
   pickDeviceVoice,
   type TtsAudioLike,
   type TtsUtteranceLike,
@@ -132,6 +133,70 @@ describe("createTtsPlayer", () => {
     expect(events2).toEqual([cloud.audios[0]]);
     player2.stop();
     expect(events2.at(-1)).toBeNull();
+  });
+
+  it("pauses on non-spoken (own) lines instead of reading them, then advances (#326)", async () => {
+    vi.useFakeTimers();
+    try {
+      const { deps, audios } = makeDeps();
+      const started: number[] = [];
+      const audioEvents: unknown[] = [];
+      const lines = [
+        { id: "mine", text: "My own line to say myself", spoken: false },
+        { id: "l1", text: "First line" },
+      ];
+      const player = createTtsPlayer(lines, deps, {
+        onLineStart: (i) => started.push(i),
+        onAudioElement: (a) => audioEvents.push(a),
+      });
+      player.play();
+      await vi.advanceTimersByTimeAsync(0);
+      expect(started).toEqual([0]);
+      // no audio, no speech for an own line; analyser told there is no element
+      expect(deps.createAudio).not.toHaveBeenCalled();
+      expect(deps.synth.speak).not.toHaveBeenCalled();
+      expect(audioEvents).toEqual([null]);
+      // after the estimated pause duration, it advances to the next line
+      await vi.advanceTimersByTimeAsync(pauseDurationMs("My own line to say myself", 1));
+      expect(started).toEqual([0, 1]);
+      await vi.waitFor(() => expect(audios.length).toBe(1));
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("pause() during a pause-line freezes the remaining time; play() resumes it", async () => {
+    vi.useFakeTimers();
+    try {
+      const { deps } = makeDeps();
+      const started: number[] = [];
+      const lines = [
+        { id: "mine", text: "My own line to say myself", spoken: false },
+        { id: "l1", text: "First line" },
+      ];
+      const player = createTtsPlayer(lines, deps, { onLineStart: (i) => started.push(i) });
+      const total = pauseDurationMs("My own line to say myself", 1);
+      player.play();
+      await vi.advanceTimersByTimeAsync(500);
+      player.pause();
+      // time passes while paused: must NOT advance
+      await vi.advanceTimersByTimeAsync(10000);
+      expect(started).toEqual([0]);
+      player.play();
+      // only the remaining ~total-500 ms should be needed
+      await vi.advanceTimersByTimeAsync(total - 500 + 50);
+      expect(started).toEqual([0, 1]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("pauseDurationMs scales with word count and rate, clamped", () => {
+    const ten = "one two three four five six seven eight nine ten";
+    expect(pauseDurationMs(ten, 1)).toBe(10 * 430);
+    expect(pauseDurationMs(ten, 2)).toBe(Math.round((10 * 430) / 2));
+    expect(pauseDurationMs("one two three", 1)).toBe(1500); // min clamp
+    expect(pauseDurationMs("word ".repeat(200), 1)).toBe(15000); // max clamp
   });
 
   it("play() with an empty line selection finishes immediately instead of crashing", async () => {

@@ -84,6 +84,8 @@ export function MemorizePlayerBar(props: MemorizePlayerBarProps) {
   }, []);
 
   const currentLine = props.lines[currentIndex];
+  // own lines (spoken=false) are "say it yourself" pauses: highlight them
+  const currentIsYours = currentLine?.spoken === false;
 
   return (
     <div className={styles.playerBar} data-testid="memorize-player">
@@ -106,7 +108,12 @@ export function MemorizePlayerBar(props: MemorizePlayerBarProps) {
         onClick={() => player.next()}
       />
       <WaveformAnalyser audioElement={audioEl} active={playing} />
-      <span className={styles.currentLine} data-testid="memorize-current-line">
+      <span
+        className={
+          currentIsYours ? `${styles.currentLine} ${styles.lineToSay}` : styles.currentLine
+        }
+        data-testid="memorize-current-line"
+      >
         {currentLine?.text ?? ""}
       </span>
       <span className={styles.playerProgress}>

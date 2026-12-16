@@ -10,6 +10,22 @@
 export interface TtsPlayableLine {
   id: string;
   text: string;
+  /**
+   * false for the selected character's own lines: instead of being read
+   * aloud, the player pauses on them long enough for the user to say them
+   * (#326). Defaults to true.
+   */
+  spoken?: boolean;
+}
+
+/**
+ * How long the player pauses on a non-spoken (own) line: rough speech-rate
+ * estimate (~140 wpm) scaled by the playback rate, clamped to a sane range.
+ */
+export function pauseDurationMs(text: string, rate: number): number {
+  const words = text.split(/\s+/).filter(Boolean).length;
+  const ms = (words * 430) / Math.max(rate, 0.1);
+  return Math.min(Math.max(Math.round(ms), 1500), 15000);
 }
 
 export type TtsEngine = "cloud" | "device";
@@ -83,11 +99,34 @@ export function createTtsPlayer(
   let playing = false;
   let stopped = true;
   let currentAudio: TtsAudioLike | null = null;
+  // pause-line ("say it yourself") timer state, with pause/resume support
+  let pauseTimer: ReturnType<typeof setTimeout> | null = null;
+  let pauseStartedAt = 0;
+  let pauseRemainingMs = 0;
 
   const emit = () =>
     callbacks.onStateChange?.({ playing, index: Math.min(index, lines.length - 1) });
 
+  function clearPauseTimer() {
+    if (pauseTimer) {
+      clearTimeout(pauseTimer);
+      pauseTimer = null;
+    }
+  }
+
+  function startPauseTimer(ms: number) {
+    pauseRemainingMs = ms;
+    pauseStartedAt = Date.now();
+    pauseTimer = setTimeout(() => {
+      pauseTimer = null;
+      pauseRemainingMs = 0;
+      advance();
+    }, ms);
+  }
+
   function stopCurrent() {
+    clearPauseTimer();
+    pauseRemainingMs = 0;
     if (currentAudio) {
       currentAudio.onended = null;
       currentAudio.onerror = null;
@@ -129,6 +168,12 @@ export function createTtsPlayer(
     }
     callbacks.onLineStart?.(i, line);
     emit();
+    if (line.spoken === false) {
+      // own line: no audio, just pause long enough to say it ourselves
+      callbacks.onAudioElement?.(null);
+      startPauseTimer(pauseDurationMs(line.text, deps.rate));
+      return;
+    }
     let url: string | null = null;
     if (deps.engine === "cloud") {
       try {
@@ -171,13 +216,27 @@ export function createTtsPlayer(
         return;
       }
       playing = true;
+      if (!stopped && pauseRemainingMs > 0 && !currentAudio) {
+        // resume an interrupted pause-line ("say it yourself") timer
+        startPauseTimer(pauseRemainingMs);
+      } else if (!stopped && currentAudio) {
+        // resume the paused audio element instead of restarting the line
+        currentAudio.play().catch(() => {
+          if (!stopped) fallbackToDevice(index);
+        });
+      } else {
+        void playLine(index);
+      }
       emit();
-      void playLine(index);
     },
     pause() {
       if (!playing) return;
       playing = false;
-      if (currentAudio) currentAudio.pause();
+      if (pauseTimer) {
+        // freeze the remaining pause-line time
+        pauseRemainingMs = Math.max(pauseRemainingMs - (Date.now() - pauseStartedAt), 0);
+        clearPauseTimer();
+      } else if (currentAudio) currentAudio.pause();
       else deps.synth.pause();
       emit();
     },

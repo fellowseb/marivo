@@ -73,3 +73,10 @@
   font-size: var(--font-size-sm);
   white-space: nowrap;
 }
+
+/* own line during a memorization session: a "say it yourself" pause */
+.lineToSay {
+  color: var(--color-accent);
+  font-style: italic;
+  font-weight: bold;
+}
