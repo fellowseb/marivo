@@ -1,5 +1,6 @@
 import { type Provider } from "../../shared/provider.ts";
 import { UserContextService } from "../../shared/use-case.ts";
+import { getMessageBroker } from "../../infra/message-broker.ts";
 import { ScriptImportsRepository } from "../plays/script-imports.repository.ts";
 import { PlaysCollectionRepository } from "../plays/plays-collection.repository.ts";
 import { UserPlaysRepository } from "../plays/user-plays.repository.ts";
@@ -37,6 +38,7 @@ export const providers = {
         userPlaysRepository,
         playsCollectionRepository,
         userService,
+        getMessageBroker(),
       );
     },
   } as Provider<SaveLineContentUseCase>,

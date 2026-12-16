@@ -34,6 +34,7 @@
 .playOptions {
   display: flex;
   flex-direction: column;
+  gap: 14px;
 }
 
 .playOptionsLine {
@@ -68,4 +69,47 @@
 
 .playLabel {
   cursor: pointer;
+}
+
+.partsList {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  max-height: 180px;
+  overflow-y: auto;
+  flex: 1;
+  border: 1px solid var(--color-bg);
+  border-radius: var(--radius-sm);
+  padding: 4px 8px;
+}
+
+.partItem {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: normal;
+  text-align: left;
+  min-width: 0;
+  cursor: pointer;
+}
+
+.optionsLabel {
+  display: inline-block;
+  text-align: right;
+  min-width: 8rem;
+  font-weight: bold;
+}
+
+.selectList {
+  flex: 1;
+  width: 100%;
+}
+
+.playOptionsLine:has(.selectList) {
+  align-items: flex-start;
+}
+
+.noLines {
+  color: var(--color-danger);
+  font-size: var(--font-size-sm);
 }

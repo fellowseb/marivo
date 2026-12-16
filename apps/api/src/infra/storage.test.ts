@@ -77,12 +77,14 @@ describe("initStorage first-boot provisioning", () => {
     expect(urls).toContain("http://garage.test:3903/v2/CreateKey");
     // no key-granting calls: the provisioned key created the buckets itself
     expect(urls.some((u) => u.includes("AllowBucketKey"))).toBe(false);
-    // both buckets (imports + notes images) are created over S3
-    expect(send).toHaveBeenCalledTimes(4);
+    // all three buckets (imports + notes images + tts cache) are created over S3
+    expect(send).toHaveBeenCalledTimes(6);
     expect(send.mock.calls[0]?.[0]).toBeInstanceOf(HeadBucketCommand);
     expect(send.mock.calls[1]?.[0]).toBeInstanceOf(CreateBucketCommand);
     expect(send.mock.calls[2]?.[0]).toBeInstanceOf(HeadBucketCommand);
     expect(send.mock.calls[3]?.[0]).toBeInstanceOf(CreateBucketCommand);
+    expect(send.mock.calls[4]?.[0]).toBeInstanceOf(HeadBucketCommand);
+    expect(send.mock.calls[5]?.[0]).toBeInstanceOf(CreateBucketCommand);
     // the notes-images bucket is checked for its global alias / web access
     expect(urls.some((u) => u.includes("ListBuckets"))).toBe(true);
     expect(urls.some((u) => u.includes("GetBucketInfo?globalAlias=marivo-notes-images"))).toBe(
@@ -123,6 +125,39 @@ describe("initStorage first-boot provisioning", () => {
   it("throws a typed error when no keys and no admin token are configured", async () => {
     const config = makeConfig({});
     await expect(initStorage(config)).rejects.toThrow(/GARAGE_ADMIN_TOKEN/);
+  });
+});
+
+describe("Storage.downloadBytes", () => {
+  it("returns the object bytes from GetObjectCommand (#326)", async () => {
+    const payload = new Uint8Array([1, 2, 3, 255]);
+    const send = vi.fn().mockResolvedValue({
+      Body: { transformToByteArray: async () => payload },
+    });
+    const storage = new Storage({
+      endpoint: "http://x",
+      accessKeyId: "GK",
+      secretAccessKey: "s",
+      webEndpoint: "http://x:3902",
+      webRootDomain: ".web.garage.localhost",
+      client: { send } as unknown as S3Client,
+    });
+    const bytes = await storage.downloadBytes("marivo-tts-cache", "plays/1/lines/l.mp3");
+    expect(Buffer.isBuffer(bytes)).toBe(true);
+    expect([...bytes]).toEqual([1, 2, 3, 255]);
+  });
+
+  it("throws when the response has no body", async () => {
+    const send = vi.fn().mockResolvedValue({ Body: undefined });
+    const storage = new Storage({
+      endpoint: "http://x",
+      accessKeyId: "GK",
+      secretAccessKey: "s",
+      webEndpoint: "http://x:3902",
+      webRootDomain: ".web.garage.localhost",
+      client: { send } as unknown as S3Client,
+    });
+    await expect(storage.downloadBytes("b", "k")).rejects.toThrow("no body");
   });
 });
 

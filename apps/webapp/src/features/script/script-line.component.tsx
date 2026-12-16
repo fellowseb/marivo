@@ -52,6 +52,8 @@ interface ScriptLineProps {
   selected?: boolean;
   /** Preview selection: when set, the line is dimmed (excluded from the import). */
   excluded?: boolean;
+  /** Memorization: blur the line's text ("hide my lines", issue 326). */
+  hideText?: boolean;
   /** Blocking page: line whose audio cue contains the playhead (highlighted). */
   current?: boolean;
   /**
@@ -365,6 +367,7 @@ function ScriptLine(props: ScriptLineProps) {
           <div
             className={classNames({
               [styles.repliqueText]: true,
+              [styles.hiddenText]: Boolean(props.hideText),
               [styles.repliqueDeleted]: lineContent.deleted,
               [styles.freetextLine]: line.type === "freetext",
               [styles.partName]: isHeading,

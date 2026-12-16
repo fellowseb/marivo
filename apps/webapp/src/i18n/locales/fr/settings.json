@@ -58,7 +58,17 @@
     "character": "Personnage",
     "parts": "Parties",
     "randomize": "Mélanger les répliques",
-    "onlyCueLines": "Uniquement les répliques",
-    "hideMyLines": "Cacher mes répliques"
+    "onlyCueLines": "Seulement mes répliques et celles qui les précèdent directement",
+    "hideMyLines": "Cacher mes répliques",
+    "preparing": "Préparation de l'audio… {{percent}} %",
+    "startAnyway": "Démarrer quand même",
+    "cancel": "Annuler",
+    "play": "Lecture",
+    "pause": "Pause",
+    "prevLine": "Réplique précédente",
+    "nextLine": "Réplique suivante",
+    "closePlayer": "Fermer le lecteur",
+    "waveform": "Onde sonore",
+    "noLines": "Aucune réplique à lire pour cette sélection"
   }
 }

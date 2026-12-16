@@ -21,6 +21,12 @@ interface SelectProps {
   ariaLabel?: string;
   /** Number of visible rows before the list scrolls (default 5). */
   rows?: number;
+  /**
+   * Multiple selection: several items can be active at once (the parent owns
+   * the selected state and toggles in onSelect). Single mode (default) is
+   * typically paired with the parent replacing the selection.
+   */
+  multiple?: boolean;
 }
 
 /**
@@ -36,7 +42,9 @@ function Select(props: SelectProps) {
   return (
     <ul
       className={className ? `${styles.list} ${className}` : styles.list}
+      role="listbox"
       aria-label={ariaLabel}
+      aria-multiselectable={props.multiple === true ? true : undefined}
       style={{ minHeight: heightPx, maxHeight: heightPx }}
     >
       {items.map((item) => (

@@ -3,7 +3,7 @@ import { getConfig } from "./config.ts";
 import { Queue } from "bullmq";
 import { Redis } from "ioredis";
 
-type MarivoJob = "process-script-text-files";
+type MarivoJob = "process-script-text-files" | "render-play-tts";
 
 let instance: MessageBroker;
 
@@ -20,7 +20,7 @@ export class MessageBroker {
     this.healthClient = new Redis({ ...connection, lazyConnect: true, maxRetriesPerRequest: 1 });
   }
 
-  async publish(queueName: MarivoJob, message: unknown) {
+  async publish(queueName: MarivoJob, message: unknown, opts?: { jobId?: string }) {
     await this.jobsQueue.add(queueName, message, {
       // Retry transient failures (API/storage/LLM hiccups) with exponential
       // backoff; keep recent completed/failed jobs in Redis for tracking.
@@ -28,6 +28,8 @@ export class MessageBroker {
       backoff: { type: "exponential", delay: 5000 },
       removeOnComplete: 100,
       removeOnFail: 100,
+      // optional dedup: while a job with this id is retained, re-adding is a no-op
+      ...(opts?.jobId ? { jobId: opts.jobId } : {}),
     });
   }
 

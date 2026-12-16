@@ -21,8 +21,11 @@ import blockingRoutes from "./domains/blocking/blocking.trpc-routes.ts";
 import blockingCollectionRoutes from "./domains/blocking/blocking-collection.trpc-routes.ts";
 import stagingNotesRoutes from "./domains/staging-notes/staging-notes.trpc-routes.ts";
 import planningRoutes from "./domains/planning/planning.trpc-routes.ts";
+import ttsRoutes from "./domains/tts/tts.trpc-routes.ts";
+import ttsWorkerRoutes from "./domains/tts/tts-worker.trpc-routes.ts";
 import { notesImageUploadHandler } from "./domains/staging-notes/notes-image-upload.route.ts";
 import { MAX_NOTES_IMAGE_BYTES } from "./domains/staging-notes/upload-notes-image.use-case.ts";
+import { ttsAudioHandler } from "./domains/tts/tts-audio.route.ts";
 import type { inferRouterInputs, inferRouterOutputs } from "@trpc/server";
 
 const appRouter = router({
@@ -35,12 +38,14 @@ const appRouter = router({
   blockingCollection: blockingCollectionRoutes,
   stagingNotes: stagingNotesRoutes,
   planning: planningRoutes,
+  tts: ttsRoutes,
 });
 
 const workerRouter = router({
   plays: playsWorkerRoutes,
   playsCollection: playsCollectionRoutes,
   storage: storageRoutes,
+  tts: ttsWorkerRoutes,
 });
 
 export type AppRouter = typeof appRouter;
@@ -91,6 +96,9 @@ export default function trpcServer(): express.Application {
     express.raw({ type: () => true, limit: MAX_NOTES_IMAGE_BYTES + 1024 * 1024 }),
     (req, res) => void notesImageUploadHandler(req, res),
   );
+  // TTS clip playback route: the webapp streams mp3s through the API
+  // (Garage presigned urls are internal-host + CORS-less, #326)
+  app.get("/tts-audio", (req, res) => void ttsAudioHandler(req, res));
   // Application TRPC routes
   app.use(
     trpcExpress.createExpressMiddleware({

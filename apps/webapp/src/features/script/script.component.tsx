@@ -16,6 +16,8 @@ interface ScriptProps {
   isEditable: boolean;
   /** Preview selection: line ids excluded from the import (rendered red). */
   excludedLineIds?: Set<string>;
+  /** Memorization: line ids whose text is blurred ("hide my lines", issue 326). */
+  hiddenTextLineIds?: Set<string>;
   /** Reports line-selection changes (used by the import-selection panel). */
   onSelectedLinesChange?: (ids: Set<string>) => void;
   onLineMenuClicked?: (id: string) => void;
@@ -24,6 +26,12 @@ interface ScriptProps {
   onLineEdit?: (id: string, content: LineEditableContent) => void;
   /** Blocking page: id of the line whose audio cue contains the playhead. */
   currentLineId?: string | null;
+  /**
+   * Memorization (#326): also apply the "current line" highlight when
+   * currentLineId is set (Blocking gates it on onLineSeek so the Script page
+   * breadcrumb doesn't highlight; the memorization player does want it)
+   */
+  highlightCurrentLine?: boolean;
   /** Blocking page (#269): reading progress 0..1 of the current line while playing. */
   readProgress?: number | null;
   /** Blocking page: click on a line seeks the playhead to it. */
@@ -167,7 +175,7 @@ function Script(props: ScriptProps) {
                   // is wired (Blocking page), not on the Script page where
                   // currentLineId only drives the breadcrumb overlay
                   current={
-                    props.onLineSeek != null &&
+                    (props.onLineSeek != null || props.highlightCurrentLine === true) &&
                     props.currentLineId != null &&
                     line.id === props.currentLineId
                   }
@@ -178,6 +186,7 @@ function Script(props: ScriptProps) {
                   }
                   onSeek={props.onLineSeek}
                   excluded={props.excludedLineIds?.has(line.id)}
+                  hideText={props.hiddenTextLineIds?.has(line.id)}
                   onShowMenu={props.onLineMenuClicked}
                   onSelect={handleSelectLine}
                   onDraftTextEdit={props.onLineDraftTextEdit}

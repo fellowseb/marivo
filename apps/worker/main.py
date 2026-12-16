@@ -6,6 +6,7 @@ import signal
 from bullmq import Job, Worker
 
 from process_script_text_files import process_script_text_files
+from render_play_tts import render_play_tts
 from trpc_client import TRPCClient
 from worker_logging import setup_logging
 
@@ -50,9 +51,12 @@ def _report_failure_api(job: Job, error: str) -> None:
 async def process(job: Job, token: str) -> None:
     """Run the sync processor in an executor with a hard timeout."""
     loop = asyncio.get_running_loop()
+    processor = (
+        render_play_tts if job.name == "render-play-tts" else process_script_text_files
+    )
     try:
         await asyncio.wait_for(
-            loop.run_in_executor(None, process_script_text_files, job),
+            loop.run_in_executor(None, processor, job),
             timeout=JOB_TIMEOUT_SECONDS,
         )
     except asyncio.TimeoutError:

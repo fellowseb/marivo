@@ -1,0 +1,43 @@
+.wave {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  height: 28px;
+  flex-shrink: 0;
+}
+
+.canvas {
+  display: block;
+  border-radius: var(--radius-sm);
+}
+
+/* device-voice fallback: speechSynthesis exposes no audio node, so cover the
+   (idle) canvas with pulsing bars while it speaks (issue 326) */
+.deviceBars {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  gap: 2px;
+  background: var(--color-white);
+  border-radius: var(--radius-sm);
+}
+
+.deviceBar {
+  width: 4px;
+  height: 100%;
+  background: var(--color-accent);
+  transform-origin: bottom;
+  animation: wavePulse 0.9s ease-in-out infinite;
+}
+
+@keyframes wavePulse {
+  0%,
+  100% {
+    transform: scaleY(0.2);
+  }
+  50% {
+    transform: scaleY(1);
+  }
+}

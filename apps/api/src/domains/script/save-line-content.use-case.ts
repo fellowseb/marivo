@@ -9,6 +9,7 @@ import type {
   CollectionPlayNotFound,
   PlaysCollectionRepository,
 } from "../plays/plays-collection.repository.ts";
+import type { MessageBroker } from "../../infra/message-broker.ts";
 
 export const SaveLineContentUseCaseInputSchema = z.object({
   uri: z.uuid(),
@@ -46,11 +47,13 @@ export class SaveLineContentUseCase extends AuthenticatedUseCase<{
     userPlaysRepository: UserPlaysRepository,
     playsCollectionRepository: PlaysCollectionRepository,
     userContextService: UserContextService,
+    broker?: MessageBroker,
   ) {
     super(userContextService);
     this.scriptRepository = scriptRepository;
     this.userPlaysRepository = userPlaysRepository;
     this.playsCollectionRepository = playsCollectionRepository;
+    this.broker = broker;
   }
 
   async execute(
@@ -71,7 +74,7 @@ export class SaveLineContentUseCase extends AuthenticatedUseCase<{
     );
     return scriptIdResult.match({
       success: async (scriptId) => {
-        return await this.scriptRepository.saveLineContent({
+        const result = await this.scriptRepository.saveLineContent({
           scriptId,
           lineId: params.lineId,
           contentId: params.contentId,
@@ -79,6 +82,11 @@ export class SaveLineContentUseCase extends AuthenticatedUseCase<{
           contentType: params.contentType,
           version: params.version ?? null,
         });
+        // re-render the TTS clip of the changed line (fire and forget, #326)
+        if (result.isOk() && this.broker && params.from === "play") {
+          await this.broker.publish("render-play-tts", { uri: params.uri }).catch(() => undefined);
+        }
+        return result;
       },
       failure: async (error) => {
         return Result.failure(error);
@@ -89,4 +97,5 @@ export class SaveLineContentUseCase extends AuthenticatedUseCase<{
   private scriptRepository: ScriptRepository;
   private userPlaysRepository: UserPlaysRepository;
   private playsCollectionRepository: PlaysCollectionRepository;
+  private broker: MessageBroker | undefined;
 }

@@ -67,6 +67,19 @@ describe("Script current-line / seek props (blocking page)", () => {
     expect(screen.getByRole("button", { name: "Script position" })).toBeTruthy();
   });
 
+  it("highlightCurrentLine applies the .current outline even without onLineSeek (memorization, #326)", () => {
+    const { container } = render(
+      <Script
+        scriptContext={mockContext()}
+        isEditable={false}
+        currentLineId="l1"
+        highlightCurrentLine={true}
+      />,
+    );
+    expect(container.querySelector("#script-line-l1")?.className).toContain("current");
+    expect(container.querySelector("#script-line-l2")?.className).not.toContain("current");
+  });
+
   it("renders without throwing when a line has no resolvable content (#275)", () => {
     const ctx = mockContext();
     // orphan line: in linesOrder/lines but with no draft and no version content

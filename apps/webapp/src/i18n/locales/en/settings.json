@@ -58,7 +58,17 @@
     "character": "Character",
     "parts": "Parts",
     "randomize": "Randomize lines",
-    "onlyCueLines": "Only cue lines",
-    "hideMyLines": "Hide my lines"
+    "onlyCueLines": "Only my lines and the lines right before them",
+    "hideMyLines": "Hide my lines",
+    "preparing": "Preparing audio… {{percent}}%",
+    "startAnyway": "Start anyway",
+    "cancel": "Cancel",
+    "play": "Play",
+    "pause": "Pause",
+    "prevLine": "Previous line",
+    "nextLine": "Next line",
+    "closePlayer": "Close player",
+    "waveform": "Sound wave",
+    "noLines": "No line to read for this selection"
   }
 }

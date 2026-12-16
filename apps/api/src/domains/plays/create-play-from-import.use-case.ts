@@ -7,6 +7,7 @@ import { ScriptImportNotFound, ScriptImportsRepository } from "./script-imports.
 import type { ScriptRepository } from "../script/script.repository.ts";
 import type { StagingNotesRepository } from "../staging-notes/staging-notes.repository.ts";
 import { seedBuiltinNotesPages } from "../staging-notes/seed-builtin-notes.ts";
+import type { MessageBroker } from "../../infra/message-broker.ts";
 
 export const CreatePlayFromImportUseCaseInputSchema = z.object({
   title: z.string().max(100),
@@ -33,12 +34,14 @@ class CreatePlayFromImportUseCase extends AuthenticatedUseCase<{
     scriptRepository: ScriptRepository,
     notesRepository: StagingNotesRepository,
     userContextService: UserContextService,
+    broker?: MessageBroker,
   ) {
     super(userContextService);
     this.playsRepository = playsRepository;
     this.importsRepository = importsRepository;
     this.scriptRepository = scriptRepository;
     this.notesRepository = notesRepository;
+    this.broker = broker;
   }
 
   async execute(input: CreatePlayFromImportUseCaseInput) {
@@ -67,6 +70,10 @@ class CreatePlayFromImportUseCase extends AuthenticatedUseCase<{
       Object.entries(characters).map(([id, name]) => ({ id, name })),
     );
     await this.importsRepository.setScriptImportDone({ importId });
+    // pre-render the play's TTS clips (fire and forget, #326)
+    if (this.broker) {
+      await this.broker.publish("render-play-tts", { uri }).catch(() => undefined);
+    }
     return Result.ok({ uri });
   }
 
@@ -74,6 +81,7 @@ class CreatePlayFromImportUseCase extends AuthenticatedUseCase<{
   private importsRepository: ScriptImportsRepository;
   private scriptRepository: ScriptRepository;
   private notesRepository: StagingNotesRepository;
+  private broker: MessageBroker | undefined;
 }
 
 export default CreatePlayFromImportUseCase;
