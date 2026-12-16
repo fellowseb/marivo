@@ -70,16 +70,19 @@ export function selectMemorizeLines(
   const isMine = (line: MemorizeLineInput) =>
     line.type === "chartext" && line.characters.includes(options.characterId);
 
+  // only cue lines (character text) are ever read or paused on — headings
+  // and free text (stage directions) are excluded from the session (#326)
+  const cueLines = linesInOrder.filter((l) => l.type === "chartext" && l.text.trim());
+
   const selected: MemorizeLineInput[] = [];
-  for (let i = 0; i < linesInOrder.length; i++) {
-    const line = linesInOrder[i];
-    if (line.type === "heading" || !line.text.trim()) continue;
+  for (let i = 0; i < cueLines.length; i++) {
+    const line = cueLines[i];
     const part = partOf.get(line.id) ?? null;
     const partSelected = selectAll || (part != null && selectedParts.has(part));
     if (!partSelected) continue;
     if (options.onlyCueLines) {
-      // my lines, and the lines that directly precede them (next line is mine)
-      const next = linesInOrder[i + 1];
+      // my lines, and the cue line that directly precedes them (next cue is mine)
+      const next = cueLines[i + 1];
       if (!isMine(line) && !(next && isMine(next))) continue;
     }
     selected.push(line);

@@ -120,8 +120,9 @@ export class TtsRepository extends UserRepositoryBase {
   }
 
   /**
-   * Lines of the play's script worth rendering: non-heading lines with a
-   * current saved text.
+   * Lines of the play's script worth rendering: cue lines only (chartext) with
+   * a current saved text — headings and free text (stage directions) are
+   * never read aloud in memorization (#326).
    */
   async listPlayLinesForTts(playId: number): Promise<TtsPlayLine[]> {
     return await this.sql<TtsPlayLine[]>`
@@ -136,7 +137,7 @@ export class TtsRepository extends UserRepositoryBase {
          AND lc.type = 'saved_version'
          AND lc.deleted = false
          AND lc.text <> ''
-         AND l.type <> 'heading'
+         AND l.type = 'chartext'
          AND lc.version = (SELECT MAX(lc2.version)
                              FROM lines_contents lc2
                             WHERE lc2.script_id = lc.script_id
@@ -158,7 +159,7 @@ export class TtsRepository extends UserRepositoryBase {
          AND lc.type = 'saved_version'
          AND lc.deleted = false
          AND lc.text <> ''
-         AND l.type <> 'heading'
+         AND l.type = 'chartext'
          AND lc.version = (SELECT MAX(lc2.version)
                              FROM lines_contents lc2
                             WHERE lc2.script_id = lc.script_id

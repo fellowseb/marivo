@@ -13,15 +13,17 @@ const OUTLINE: OutlineEntry[] = [
   { lineId: "h2", heading: "Act II", headingLevel: 0 },
 ];
 
-// Act I: heading, cue (freetext), my line, other line
-// Act II: heading, my line
+// Act I: heading, stage direction (freetext), other cue, my line, other cue
+// Act II: heading, my line, other cue (not before a mine)
 const LINES: MemorizeLineInput[] = [
   { id: "h1", type: "heading", text: "Act I", characters: [] },
-  { id: "cue1", type: "freetext", text: "Lights up.", characters: [] },
+  { id: "dir1", type: "freetext", text: "Lights up.", characters: [] },
+  { id: "other0", type: "chartext", text: "Enter the servant.", characters: ["c2"] },
   { id: "mine1", type: "chartext", text: "To be or not to be", characters: ["c1"] },
   { id: "other1", type: "chartext", text: "What is that?", characters: ["c2"] },
   { id: "h2", type: "heading", text: "Act II", characters: [] },
   { id: "mine2", type: "chartext", text: "We are such stuff", characters: ["c1"] },
+  { id: "other2", type: "chartext", text: "Exit, pursued by a bear.", characters: ["c2"] },
 ];
 
 const base = (over: Partial<MemorizeOptions> = {}): MemorizeOptions => ({
@@ -30,46 +32,54 @@ const base = (over: Partial<MemorizeOptions> = {}): MemorizeOptions => ({
 });
 
 describe("selectMemorizeLines", () => {
-  it("by default includes ALL lines of the selected parts, spoken except mine (#326)", () => {
+  it("by default includes only CUE lines (chartext) of the selected parts — never headings or free text", () => {
     const out = selectMemorizeLines(LINES, OUTLINE, base());
-    // headings excluded; every character's lines are read aloud EXCEPT the
-    // selected character's own lines, which become "say it yourself" pauses
+    // dir1 (freetext) and the headings are excluded; every character's cue
+    // lines are read aloud EXCEPT the selected character's own lines, which
+    // become "say it yourself" pauses (#326)
     expect(out).toEqual([
-      { id: "cue1", text: "Lights up.", spoken: true },
+      { id: "other0", text: "Enter the servant.", spoken: true },
+      { id: "mine1", text: "To be or not to be", spoken: false },
+      { id: "other1", text: "What is that?", spoken: true },
+      { id: "mine2", text: "We are such stuff", spoken: false },
+      { id: "other2", text: "Exit, pursued by a bear.", spoken: true },
+    ]);
+  });
+
+  it("filters by part", () => {
+    const out = selectMemorizeLines(LINES, OUTLINE, base({ selectedPartIds: ["h2"] }));
+    expect(out).toEqual([
+      { id: "mine2", text: "We are such stuff", spoken: false },
+      { id: "other2", text: "Exit, pursued by a bear.", spoken: true },
+    ]);
+  });
+
+  it("switching character flips which lines are pauses instead of spoken", () => {
+    const out = selectMemorizeLines(LINES, OUTLINE, base({ characterId: "c2" }));
+    expect(out.map((l) => [l.id, l.spoken])).toEqual([
+      ["other0", false],
+      ["mine1", true],
+      ["other1", false],
+      ["mine2", true],
+      ["other2", false],
+    ]);
+  });
+
+  it("onlyCueLines keeps my lines AND the cue line directly preceding them (over cue lines only)", () => {
+    const out = selectMemorizeLines(LINES, OUTLINE, base({ onlyCueLines: true }));
+    // other0 precedes mine1; other1 precedes mine2; other2 precedes nothing
+    // mine; dir1 is free text and is never a cue
+    expect(out).toEqual([
+      { id: "other0", text: "Enter the servant.", spoken: true },
       { id: "mine1", text: "To be or not to be", spoken: false },
       { id: "other1", text: "What is that?", spoken: true },
       { id: "mine2", text: "We are such stuff", spoken: false },
     ]);
   });
 
-  it("filters by part", () => {
-    const out = selectMemorizeLines(LINES, OUTLINE, base({ selectedPartIds: ["h2"] }));
-    expect(out).toEqual([{ id: "mine2", text: "We are such stuff", spoken: false }]);
-  });
-
-  it("switching character flips which lines are pauses instead of spoken", () => {
-    const out = selectMemorizeLines(LINES, OUTLINE, base({ characterId: "c2" }));
-    expect(out.map((l) => [l.id, l.spoken])).toEqual([
-      ["cue1", true],
-      ["mine1", true],
-      ["other1", false],
-      ["mine2", true],
-    ]);
-  });
-
-  it("onlyCueLines keeps my lines AND the line directly preceding them, only the cue spoken", () => {
-    const out = selectMemorizeLines(LINES, OUTLINE, base({ onlyCueLines: true }));
-    // cue1 directly precedes mine1; mine2 has h2 before it (a heading, not mine)
-    expect(out).toEqual([
-      { id: "cue1", text: "Lights up.", spoken: true },
-      { id: "mine1", text: "To be or not to be", spoken: false },
-      { id: "mine2", text: "We are such stuff", spoken: false },
-    ]);
-  });
-
   it("randomize returns a permutation of the same lines", () => {
     const out = selectMemorizeLines(LINES, OUTLINE, base({ randomize: true }));
-    expect(out.map((l) => l.id).sort()).toEqual(["cue1", "mine1", "mine2", "other1"]);
+    expect(out.map((l) => l.id).sort()).toEqual(["mine1", "mine2", "other0", "other1", "other2"]);
   });
 });
 
