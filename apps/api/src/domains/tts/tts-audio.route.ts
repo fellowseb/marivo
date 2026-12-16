@@ -27,6 +27,7 @@ export async function ttsAudioHandler(req: Request, res: Response): Promise<void
     const parsed = StreamLineAudioUseCaseInputSchema.safeParse({
       uri: query.uri ?? "",
       lineId: query.lineId ?? "",
+      announce: query.announce === "1" ? true : undefined,
     });
     if (!parsed.success) {
       res.status(400).json({ message: "invalid uri or lineId" });

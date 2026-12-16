@@ -26,12 +26,17 @@ LINES = [
 ]
 
 
-def make_client(existing_clips):
+def make_client(existing_clips, announcements=None):
     client = MagicMock()
 
     def query(proc, params=None):
         if proc == "worker/tts.listPlayLines":
-            return {"playId": 211, "voice": "default", "lines": LINES}
+            return {
+                "playId": 211,
+                "voice": "default",
+                "lines": LINES,
+                "announcements": announcements or [],
+            }
         if proc == "worker/tts.getExistingClips":
             return {"clips": existing_clips}
         if proc == "worker/tts.getUploadUrl":
@@ -88,6 +93,22 @@ def test_missing_uri_raises():
     with patch("render_play_tts.TRPCClient", return_value=make_client([])):
         with pytest.raises(ValueError):
             render_play_tts(make_job({}))
+
+
+def test_renders_section_announcements_as_clips():
+    announcements = [{"lineId": "h1", "text": "Act I Scene 1"}]
+    client = make_client([], announcements)
+    with (
+        patch("render_play_tts.TRPCClient", return_value=client),
+        patch("render_play_tts.render_line_to_mp3", return_value=b"mp3") as render,
+        patch("render_play_tts.requests.put"),
+    ):
+        render_play_tts(make_job({"uri": "u1"}))
+    rendered_texts = [c.args[0] for c in render.call_args_list]
+    assert "Act I Scene 1" in rendered_texts
+    # the announcement clip is keyed by the heading's line id
+    keys = [c.args[1]["audioKey"] for c in client.mutate.call_args_list]
+    assert any("/lines/h1/" in k for k in keys)
 
 
 def _fake_response(payload=None, content=b"", content_type="application/json"):

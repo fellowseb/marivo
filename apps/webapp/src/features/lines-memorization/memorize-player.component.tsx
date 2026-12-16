@@ -40,9 +40,9 @@ export function MemorizePlayerBar(props: MemorizePlayerBarProps) {
       {
         engine: prefsQuery.data?.preferences.engine ?? "cloud",
         rate: prefsQuery.data?.preferences.rate ?? 1,
-        getCloudUrl: async (lineId) => {
+        getCloudUrl: async (lineId, announce) => {
           const res = await queryClient.fetchQuery(
-            trpc.tts.lineAudio.queryOptions({ uri: props.uri, lineId }),
+            trpc.tts.lineAudio.queryOptions({ uri: props.uri, lineId, announce }),
           );
           if (!res.url) return null;
           // fetch the mp3 ourselves and play a blob URL: an <audio src> cannot

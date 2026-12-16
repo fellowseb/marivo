@@ -4,6 +4,7 @@ import type { UserContextService } from "../../shared/use-case.ts";
 import { PlayAccessForbidden, PlayNotFound } from "../plays/user-plays.repository.ts";
 import { GetTtsProgressUseCase } from "./get-tts-progress.use-case.ts";
 import { GetLineAudioUseCase } from "./get-line-audio.use-case.ts";
+import { WorkerListPlayLinesUseCase } from "./worker-list-play-lines.use-case.ts";
 import { StreamLineAudioUseCase, TtsClipNotReady } from "./stream-line-audio.use-case.ts";
 import { WorkerGetUploadUrlUseCase, InvalidTtsKeyError } from "./worker-get-upload-url.use-case.ts";
 import { WorkerUpsertClipUseCase } from "./worker-upsert-clip.use-case.ts";
@@ -25,6 +26,8 @@ function mockTtsRepository(overrides: Record<string, unknown> = {}) {
     progressForPlay: vi
       .fn()
       .mockResolvedValue({ totalLines: 5, readyLines: 3, pendingLines: 0, failedLines: 0 }),
+    listHeadingsForTts: vi.fn().mockResolvedValue([]),
+    getLatestReadyClipForLine: vi.fn().mockResolvedValue(null),
     upsertClip: vi.fn().mockResolvedValue({ id: "clip-1" }),
     ...overrides,
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -177,6 +180,53 @@ describe("GetLineAudioUseCase", () => {
     );
     const res = await uc.execute({ uri: "play-uri", lineId: "l1" });
     expect(res.dataOrThrow()).toEqual({ clip: null, url: null });
+  });
+
+  it("announce=true falls back to the latest ready clip of the heading line and adds &announce=1", async () => {
+    const uc = new GetLineAudioUseCase(
+      mockTtsRepository({
+        getCurrentClip: vi.fn().mockResolvedValue(null),
+        getLatestReadyClipForLine: vi.fn().mockResolvedValue(CLIP),
+      }),
+      mockUserPlaysRepository(),
+      ctx,
+    );
+    const res = await uc.execute({ uri: "play-uri", lineId: "l1", announce: true });
+    expect(res.dataOrThrow().clip).toEqual(CLIP);
+    expect(res.dataOrThrow().url).toBe("/tts-audio?uri=play-uri&lineId=l1&announce=1");
+  });
+});
+
+describe("WorkerListPlayLinesUseCase announcements (#326)", () => {
+  it("computes heading paths in order, excluding the Title (level 0)", async () => {
+    const uc = new WorkerListPlayLinesUseCase(
+      mockTtsRepository({
+        listPlayLinesForTts: vi
+          .fn()
+          .mockResolvedValue([
+            {
+              lineId: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+              text: "To be",
+              lineType: "chartext",
+              characters: [],
+            },
+          ]),
+        listHeadingsForTts: vi.fn().mockResolvedValue([
+          { lineId: "aaaaaaa0-aaaa-4aaa-8aaa-aaaaaaaaaaa0", text: "The Play", headingLevel: 0 },
+          { lineId: "aaaaaaa1-aaaa-4aaa-8aaa-aaaaaaaaaaa1", text: "Act I", headingLevel: 1 },
+          { lineId: "aaaaaaa2-aaaa-4aaa-8aaa-aaaaaaaaaaa2", text: "Scene 1", headingLevel: 2 },
+          { lineId: "aaaaaaa3-aaaa-4aaa-8aaa-aaaaaaaaaaa3", text: "Act II", headingLevel: 1 },
+        ]),
+      }),
+      ctx,
+    );
+    const res = await uc.execute({ uri: "play-uri" });
+    expect(res.isOk()).toBe(true);
+    expect(res.dataOrThrow().announcements).toEqual([
+      { lineId: "aaaaaaa1-aaaa-4aaa-8aaa-aaaaaaaaaaa1", text: "Act I" },
+      { lineId: "aaaaaaa2-aaaa-4aaa-8aaa-aaaaaaaaaaa2", text: "Act I Scene 1" },
+      { lineId: "aaaaaaa3-aaaa-4aaa-8aaa-aaaaaaaaaaa3", text: "Act II" },
+    ]);
   });
 });
 

@@ -9,6 +9,10 @@ import { TtsAudioClipSchema } from "./tts.models.ts";
 export const GetLineAudioUseCaseInputSchema = z.object({
   uri: z.string().max(36),
   lineId: z.uuidv4(),
+  /** true for section announcements (heading-path text keyed by the heading's
+   * line id): the clip whose text hash matches the announcement, not the
+   * line's own text (#326) */
+  announce: z.boolean().optional(),
 });
 
 export const GetLineAudioUseCaseOutputSchema = z.object({
@@ -60,11 +64,15 @@ export class GetLineAudioUseCase extends AuthenticatedUseCase<{
     }
     const id = playId.dataOrThrow();
     const voice = await this.ttsRepository.getPlayTtsVoice(id);
-    const clip = await this.ttsRepository.getCurrentClip(id, input.lineId, voice);
+    let clip = await this.ttsRepository.getCurrentClip(id, input.lineId, voice);
+    if (!clip && input.announce) {
+      // announcement: newest ready clip for the heading line, whatever hash
+      clip = await this.ttsRepository.getLatestReadyClipForLine(id, input.lineId, voice);
+    }
     if (!clip) {
       return Result.ok({ clip: null, url: null });
     }
-    const url = `/tts-audio?uri=${encodeURIComponent(input.uri)}&lineId=${input.lineId}`;
+    const url = `/tts-audio?uri=${encodeURIComponent(input.uri)}&lineId=${input.lineId}${input.announce ? "&announce=1" : ""}`;
     return Result.ok({ clip, url });
   }
 

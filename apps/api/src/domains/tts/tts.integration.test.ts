@@ -68,18 +68,27 @@ describe("tts audio clips (real Postgres)", () => {
       VALUES (${viewerId}, ${playId}, ${viewerRole.id})
     `;
 
-    // one speakable line with a saved_version content
+    // one speakable line with a saved_version content + one heading
     lineId = "50000000-0000-4000-8000-000000000001";
     lineText = "To be or not to be";
+    const headingId = "50000000-0000-4000-8000-000000000002";
     await sql`
       INSERT INTO lines (id, script_id, type) VALUES (${lineId}, ${script.id}, 'chartext')
     `;
     await sql`
+      INSERT INTO lines (id, script_id, type) VALUES (${headingId}, ${script.id}, 'heading')
+    `;
+    await sql`
       INSERT INTO lines_contents
-        (id, script_id, type, line_id, line_type, deleted, text, checksum, version)
+        (id, script_id, type, line_id, line_type, deleted, text, heading_level, checksum, version)
       VALUES
         (gen_random_uuid(), ${script.id}, 'saved_version', ${lineId}, 'chartext',
-         false, ${lineText}, 'abc', 1)
+         false, ${lineText}, NULL, 'abc', 1),
+        (gen_random_uuid(), ${script.id}, 'saved_version', ${headingId}, 'heading',
+         false, 'Act I', 1, 'h', 1)
+    `;
+    await sql`
+      UPDATE scripts SET lines_order = ARRAY[${headingId}, ${lineId}]::uuid[] WHERE id = ${script.id}
     `;
   });
 
@@ -98,6 +107,10 @@ describe("tts audio clips (real Postgres)", () => {
     expect(out.voice).toBe("default");
     expect(out.lines).toHaveLength(1);
     expect(out.lines[0]).toMatchObject({ lineId, text: lineText, lineType: "chartext" });
+    // heading path announcements (Title excluded) are rendered as clips too
+    expect(out.announcements).toEqual([
+      { lineId: "50000000-0000-4000-8000-000000000002", text: "Act I" },
+    ]);
   });
 
   it("upsertClip + progress counts only clips whose hash matches the current text", async () => {

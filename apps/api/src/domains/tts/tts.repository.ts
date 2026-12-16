@@ -147,6 +147,59 @@ export class TtsRepository extends UserRepositoryBase {
     `;
   }
 
+  /**
+   * the play's headings in script order, for building section announcement
+   * texts (heading paths) in the worker render job (#326)
+   */
+  async listHeadingsForTts(
+    playId: number,
+  ): Promise<{ lineId: string; text: string; headingLevel: number }[]> {
+    return await this.sql<{ lineId: string; text: string; headingLevel: number }[]>`
+      SELECT lc.line_id AS "lineId",
+             lc.text AS "text",
+             lc.heading_level AS "headingLevel"
+        FROM lines_contents lc
+        JOIN lines l ON l.id = lc.line_id AND l.script_id = lc.script_id
+        JOIN plays p ON p.script_id = lc.script_id
+        JOIN scripts s ON s.id = lc.script_id
+        JOIN unnest(s.lines_order) WITH ORDINALITY AS ord(id, n) ON ord.id = l.id
+       WHERE p.id = ${playId}
+         AND lc.type = 'saved_version'
+         AND lc.deleted = false
+         AND lc.text <> ''
+         AND l.type = 'heading'
+         AND lc.version = (SELECT MAX(lc2.version)
+                             FROM lines_contents lc2
+                            WHERE lc2.script_id = lc.script_id
+                              AND lc2.line_id = lc.line_id
+                              AND lc2.type = 'saved_version')
+       ORDER BY ord.n
+    `;
+  }
+
+  /**
+   * the newest ready clip for a line, regardless of text hash — used for
+   * section announcements, whose clip is keyed by the heading's line id but
+   * hashed from the path text (#326)
+   */
+  async getLatestReadyClipForLine(
+    playId: number,
+    lineId: string,
+    voice: string,
+  ): Promise<TtsAudioClip | null> {
+    const [row] = await this.sql<TtsAudioClip[]>`
+      SELECT ${this.sql.unsafe(CLIP_COLUMNS)}
+        FROM tts_audio_clips c
+       WHERE c.play_id = ${playId}
+         AND c.line_id = ${lineId}
+         AND c.voice = ${voice}
+         AND c.status = 'ready'
+       ORDER BY c.last_modified_date DESC
+       LIMIT 1
+    `;
+    return row ?? null;
+  }
+
   /** progress of the render job for the play's voice: lines with a clip whose
    * hash still matches the current text */
   async progressForPlay(playId: number, voice: string): Promise<TtsProgress> {

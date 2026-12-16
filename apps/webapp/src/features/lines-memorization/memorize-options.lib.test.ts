@@ -72,11 +72,11 @@ describe("selectMemorizeLines", () => {
     // become "say it yourself" pauses. Section changes are announced with
     // the heading path (Title excluded): "Act I Scene 1", then "Act II"
     expect(out).toEqual([
-      { id: "other0", text: "Act I Scene 1", spoken: true, announce: true },
+      { id: "hs1", text: "Act I Scene 1", spoken: true, announce: true },
       { id: "other0", text: "Enter the servant.", spoken: true },
       { id: "mine1", text: "To be or not to be", spoken: false },
       { id: "other1", text: "What is that?", spoken: true },
-      { id: "mine2", text: "Act II", spoken: true, announce: true },
+      { id: "h2", text: "Act II", spoken: true, announce: true },
       { id: "mine2", text: "We are such stuff", spoken: false },
       { id: "other2", text: "Exit, pursued by a bear.", spoken: true },
     ]);
@@ -85,7 +85,7 @@ describe("selectMemorizeLines", () => {
   it("filters by part (announcement included for the part's first line)", () => {
     const out = selectMemorizeLines(LINES, OUTLINE, base({ selectedPartIds: ["h2"] }));
     expect(out).toEqual([
-      { id: "mine2", text: "Act II", spoken: true, announce: true },
+      { id: "h2", text: "Act II", spoken: true, announce: true },
       { id: "mine2", text: "We are such stuff", spoken: false },
       { id: "other2", text: "Exit, pursued by a bear.", spoken: true },
     ]);
@@ -108,11 +108,11 @@ describe("selectMemorizeLines", () => {
     // other0 precedes mine1; other1 precedes mine2; other2 precedes nothing
     // mine; dir1 is free text and is never a cue
     expect(out).toEqual([
-      { id: "other0", text: "Act I Scene 1", spoken: true, announce: true },
+      { id: "hs1", text: "Act I Scene 1", spoken: true, announce: true },
       { id: "other0", text: "Enter the servant.", spoken: true },
       { id: "mine1", text: "To be or not to be", spoken: false },
       { id: "other1", text: "What is that?", spoken: true },
-      { id: "mine2", text: "Act II", spoken: true, announce: true },
+      { id: "h2", text: "Act II", spoken: true, announce: true },
       { id: "mine2", text: "We are such stuff", spoken: false },
     ]);
   });

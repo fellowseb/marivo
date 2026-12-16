@@ -49,3 +49,14 @@ export const TtsPlayLineSchema = z.object({
   characters: z.array(z.uuidv4()),
 });
 export type TtsPlayLine = z.infer<typeof TtsPlayLineSchema>;
+
+/**
+ * a section announcement for the worker render job: the heading's line id
+ * with the full heading path text ("Act I Scene 2", Title excluded), so the
+ * memorization player can read section changes with the cloud voice (#326)
+ */
+export const TtsAnnouncementSchema = z.object({
+  lineId: z.uuidv4(),
+  text: z.string(),
+});
+export type TtsAnnouncement = z.infer<typeof TtsAnnouncementSchema>;

@@ -102,7 +102,16 @@ def render_play_tts(job: Job) -> None:
     info = client.query("worker/tts.listPlayLines", {"uri": uri})
     play_id = info["playId"]
     voice = info.get("voice") or "default"
-    lines = info["lines"]
+    # section announcements (heading paths, keyed by the heading's line id) are
+    # rendered like normal lines so the player can read them with the cloud
+    # voice (#326)
+    lines = [
+        *info["lines"],
+        *[
+            {"lineId": a["lineId"], "text": a["text"], "lineType": "heading", "characters": []}
+            for a in info.get("announcements", [])
+        ],
+    ]
     existing = {
         c["lineId"]: c
         for c in client.query(

@@ -10,6 +10,8 @@ import type { Storage } from "../../infra/storage.ts";
 export const StreamLineAudioUseCaseInputSchema = z.object({
   uri: z.string().max(36),
   lineId: z.uuidv4(),
+  /** true for section announcements — see GetLineAudioUseCase (#326) */
+  announce: z.boolean().optional(),
 });
 
 type Input = z.infer<typeof StreamLineAudioUseCaseInputSchema>;
@@ -61,7 +63,10 @@ export class StreamLineAudioUseCase extends AuthenticatedUseCase<{
     }
     const id = playId.dataOrThrow();
     const voice = await this.ttsRepository.getPlayTtsVoice(id);
-    const clip = await this.ttsRepository.getCurrentClip(id, input.lineId, voice);
+    let clip = await this.ttsRepository.getCurrentClip(id, input.lineId, voice);
+    if (!clip && input.announce) {
+      clip = await this.ttsRepository.getLatestReadyClipForLine(id, input.lineId, voice);
+    }
     if (!clip) {
       return Result.failure(new TtsClipNotReady(input.lineId));
     }

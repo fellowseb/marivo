@@ -65,8 +65,12 @@ export interface TtsUtteranceLike {
 export interface TtsPlayerDeps {
   engine: TtsEngine;
   rate: number;
-  /** playable url for the line's cached clip, or null to use device speech */
-  getCloudUrl: (lineId: string) => Promise<string | null>;
+  /**
+   * playable url for the line's cached clip, or null to use device speech.
+   * `announce` marks section announcements (heading-path text keyed by the
+   * heading's line id) (#326)
+   */
+  getCloudUrl: (lineId: string, announce?: boolean) => Promise<string | null>;
   createAudio: (url: string) => TtsAudioLike;
   synth: TtsSynthLike;
   createUtterance: (text: string) => TtsUtteranceLike;
@@ -181,15 +185,10 @@ export function createTtsPlayer(
       startPauseTimer(pauseDurationMs(line.text, deps.rate));
       return;
     }
-    if (line.announce) {
-      // heading-path announcement: device voice, no cloud clip
-      fallbackToDevice(i);
-      return;
-    }
     let url: string | null = null;
     if (deps.engine === "cloud") {
       try {
-        url = await deps.getCloudUrl(line.id);
+        url = await deps.getCloudUrl(line.id, line.announce === true);
       } catch {
         url = null;
       }

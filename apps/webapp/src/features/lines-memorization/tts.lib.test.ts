@@ -214,10 +214,22 @@ describe("createTtsPlayer", () => {
     expect(audios.length).toBe(1);
   });
 
-  it("announce lines (heading path) are spoken by the device voice without querying the cloud", async () => {
-    const { deps } = makeDeps(); // engine "cloud"
+  it("announce lines fetch their cloud clip with the announce flag (#326)", async () => {
+    const { deps, audios } = makeDeps(); // engine "cloud", url always resolves
     const player = createTtsPlayer(
-      [{ id: "l1", text: "Act I Scene 2", spoken: true, announce: true }],
+      [{ id: "h1", text: "Act I Scene 2", spoken: true, announce: true }],
+      deps,
+    );
+    player.play();
+    await vi.waitFor(() => expect(deps.getCloudUrl).toHaveBeenCalledWith("h1", true));
+    await vi.waitFor(() => expect(audios.length).toBe(1)); // cloud clip, not device
+    expect(deps.synth.speak).not.toHaveBeenCalled();
+  });
+
+  it("announce lines fall back to device speech when no clip is ready", async () => {
+    const { deps } = makeDeps({ getCloudUrl: vi.fn().mockResolvedValue(null) });
+    const player = createTtsPlayer(
+      [{ id: "h1", text: "Act I Scene 2", spoken: true, announce: true }],
       deps,
     );
     player.play();
@@ -225,8 +237,6 @@ describe("createTtsPlayer", () => {
     expect((deps.synth.speak as ReturnType<typeof vi.fn>).mock.calls[0][0].text).toBe(
       "Act I Scene 2",
     );
-    expect(deps.getCloudUrl).not.toHaveBeenCalled();
-    expect(deps.createAudio).not.toHaveBeenCalled();
   });
 
   it("play() with an empty line selection finishes immediately instead of crashing", async () => {

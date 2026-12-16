@@ -63,6 +63,7 @@ function MemorizeTab() {
     () => (options ? selectMemorizeLines(linesInOrder, outline, options) : []),
     [linesInOrder, outline, options],
   );
+
   const hiddenIds = useMemo(
     () => (options ? hiddenLineIds(linesInOrder, options) : new Set<string>()),
     [linesInOrder, options],

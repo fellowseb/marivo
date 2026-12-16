@@ -66,7 +66,8 @@ export function selectMemorizeLines(
   // full heading path of each line (Title, level 0, excluded), e.g.
   // ["Act I", "Scene 2"] — used to announce section changes (#326)
   const pathOf = new Map<string, string[]>();
-  const headingStack: { level: number; text: string }[] = [];
+  const pathIdsOf = new Map<string, string[]>();
+  const headingStack: { level: number; text: string; id: string }[] = [];
   let currentHeading: string | null = null;
   for (const line of linesInOrder) {
     if (line.type === "heading") {
@@ -75,12 +76,17 @@ export function selectMemorizeLines(
       while (headingStack.length && headingStack[headingStack.length - 1].level >= level) {
         headingStack.pop();
       }
-      headingStack.push({ level, text: line.text });
+      headingStack.push({ level, text: line.text, id: line.id });
     }
     partOf.set(line.id, currentHeading);
+    const path = headingStack.filter((h) => h.level >= 1);
     pathOf.set(
       line.id,
-      headingStack.filter((h) => h.level >= 1).map((h) => h.text),
+      path.map((h) => h.text),
+    );
+    pathIdsOf.set(
+      line.id,
+      path.map((h) => h.id),
     );
   }
 
@@ -137,16 +143,22 @@ export function selectMemorizeLines(
   }
   // not shuffled: announce the heading path before the first line of each
   // section ("Act I Scene 2"; the Title, level 0, is excluded). The
-  // announcement reuses the section's first line id so the highlight/scroll
-  // lands there while it is spoken, and is flagged `announce` so the player
-  // reads it with the device voice (no TTS clip exists for headings)
+  // announcement is keyed by the deepest heading's line id (its TTS clip holds
+  // the path text) and flagged `announce`, so the player reads it with the
+  // cloud voice and the highlight/scroll lands on the section heading
   const withAnnouncements: TtsPlayableLine[] = [];
   let prevPathKey: string | null = null;
   for (const line of playable) {
     const path = pathOf.get(line.id) ?? [];
+    const pathIds = pathIdsOf.get(line.id) ?? [];
     const key = path.join(" > ");
     if (path.length > 0 && key !== prevPathKey) {
-      withAnnouncements.push({ id: line.id, text: path.join(" "), spoken: true, announce: true });
+      withAnnouncements.push({
+        id: pathIds[pathIds.length - 1],
+        text: path.join(" "),
+        spoken: true,
+        announce: true,
+      });
     }
     prevPathKey = key;
     withAnnouncements.push(line);
