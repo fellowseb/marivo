@@ -33,6 +33,8 @@ CREATE TABLE users (
     language                varchar(10)     NOT NULL
                                             DEFAULT 'auto',
     shortcuts               jsonb           NOT NULL
+                                            DEFAULT '{}'::jsonb,
+    tts_preferences         jsonb           NOT NULL
                                             DEFAULT '{}'::jsonb
 );
 
@@ -145,7 +147,9 @@ CREATE TABLE plays (
     public_domain_play_src  integer         REFERENCES public_domain_plays(id)
                                             ON DELETE SET NULL,
     external_synced_src     varchar(2048)   ,
-    script_id               integer         REFERENCES scripts(id) NOT NULL
+    script_id               integer         REFERENCES scripts(id) NOT NULL,
+    tts_voice               varchar(64)     NOT NULL
+                                            DEFAULT 'default'
 );
 
 CREATE TABLE roles (
@@ -389,3 +393,27 @@ CREATE TABLE meeting_participants (
     CONSTRAINT meeting_participants_status_check CHECK (status IN ('invited','optional','accepted','declined')),
     PRIMARY KEY (meeting_id, user_id)
 );
+
+-- TTS audio cache (#326): one row per (line, text hash, voice). The mp3 blob
+-- lives in the private marivo-tts-cache Garage bucket; rows are written by
+-- the worker "render-play-tts" job and served to the client via presigned
+-- GET. Playback rate is applied at playback time (playbackRate), not baked
+-- into the audio, so it is not part of the cache key.
+CREATE TABLE tts_audio_clips (
+    id                      uuid            PRIMARY KEY DEFAULT gen_random_uuid(),
+    play_id                 integer         NOT NULL REFERENCES plays(id) ON DELETE CASCADE,
+    line_id                 uuid            NOT NULL,
+    text_hash               char(64)        NOT NULL, -- sha256 hex of the line text
+    voice                   varchar(64)     NOT NULL,
+    bucket                  varchar(64)     NOT NULL,
+    audio_key               varchar(512)    NOT NULL,
+    bytes                   bigint          ,
+    duration_ms             integer         ,
+    status                  varchar(16)     NOT NULL DEFAULT 'pending',
+    error_message           text            NOT NULL DEFAULT '',
+    created_date            timestamp(0)    NOT NULL DEFAULT now(),
+    last_modified_date      timestamp(0)    NOT NULL DEFAULT now(),
+    UNIQUE (line_id, text_hash, voice),
+    CONSTRAINT tts_audio_clips_status_check CHECK (status IN ('pending','ready','failed'))
+);
+CREATE INDEX tts_audio_clips_play_idx ON tts_audio_clips (play_id, line_id);

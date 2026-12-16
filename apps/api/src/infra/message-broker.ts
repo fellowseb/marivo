@@ -3,7 +3,7 @@ import { getConfig } from "./config.ts";
 import { Queue } from "bullmq";
 import { Redis } from "ioredis";
 
-type MarivoJob = "process-script-text-files";
+type MarivoJob = "process-script-text-files" | "render-play-tts";
 
 let instance: MessageBroker;
 

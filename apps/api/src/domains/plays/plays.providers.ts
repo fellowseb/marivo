@@ -237,6 +237,7 @@ export const providers = {
         scriptRepository,
         new StagingNotesRepository(sql, userContextService),
         userContextService,
+        getMessageBroker(),
       );
     },
   } as Provider<CreatePlayFromImportUseCase>,

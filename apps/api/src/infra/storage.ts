@@ -24,6 +24,8 @@ import { Readable } from "node:stream";
 export const IMPORTS_BUCKET = "marivo-imports";
 /** Public (web-endpoint) bucket holding staging-notes page images. */
 export const NOTES_IMAGES_BUCKET = "marivo-notes-images";
+/** Private bucket holding TTS audio clips (memorization/blocking, #326). */
+export const TTS_CACHE_BUCKET = "marivo-tts-cache";
 
 export interface StorageDeps {
   endpoint: string;
@@ -269,6 +271,11 @@ export async function initStorage(config: AppConfig = getConfig(), client?: S3Cl
     adminToken: garage.adminToken,
   });
   await instance.ensureWebsiteAccess(NOTES_IMAGES_BUCKET, {
+    adminUrl: garage.adminUrl,
+    adminToken: garage.adminToken,
+  });
+  // TTS cache bucket stays private: objects are served via presigned GET only
+  await instance.ensureBucket(TTS_CACHE_BUCKET, {
     adminUrl: garage.adminUrl,
     adminToken: garage.adminToken,
   });
