@@ -211,3 +211,18 @@
 .timelineTop {
   order: -1;
 }
+
+/* issue 325: shrink the right panels dock on phones so the stage canvas keeps
+   room; the dock keeps its own scroll */
+@media (max-width: 900px) {
+  .panels {
+    flex-basis: 220px;
+    padding: 4px;
+  }
+}
+
+@media (max-width: 600px) {
+  .panels {
+    flex-basis: 150px;
+  }
+}

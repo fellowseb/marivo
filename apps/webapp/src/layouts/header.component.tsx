@@ -6,6 +6,7 @@ import styles from "./header.module.css";
 import Button from "../components/button.component";
 import Icon from "../components/icon.component";
 import InstallAppButton from "../features/pwa/install-app-button.component";
+import { MOBILE_QUERY, useMediaQuery } from "../lib/use-media-query";
 
 interface HeaderBreadcrumbsProps {
   crumbs: ReactNode[];
@@ -38,6 +39,8 @@ function Header(props: HeaderProps) {
   const auth = useAuth();
   const navigate = useNavigate();
   const { t } = useTranslation("layout");
+  // issue 325: on phones the header compacts to logo + icon-only actions
+  const isMobile = useMediaQuery(MOBILE_QUERY);
   const handleSignout = async () => {
     await auth.signOut();
     navigate("/");
@@ -48,17 +51,17 @@ function Header(props: HeaderProps) {
         <div className={styles.logoContainer}>
           <NavLink to="/" className={styles.logo} />
         </div>
-        <div className={styles.breadcrumbs}>{props.pageBreadcrumbs}</div>
+        {!isMobile && <div className={styles.breadcrumbs}>{props.pageBreadcrumbs}</div>}
         <NavLink className={styles.user} to="/my-account">
           <Icon value="user" mode="primary" size="medium" />
-          {user.user?.username ?? ""}
+          {!isMobile && (user.user?.username ?? "")}
         </NavLink>
         <div className={styles.userActionsMenu}>
-          <InstallAppButton />
+          <InstallAppButton compact={isMobile} />
           <Button icon="help" />
-          <Button icon="notification">0</Button>
-          <Button icon="signout" onClick={handleSignout}>
-            {t("signOut")}
+          <Button icon="notification">{isMobile ? undefined : "0"}</Button>
+          <Button icon="signout" onClick={handleSignout} title={t("signOut")}>
+            {isMobile ? undefined : t("signOut")}
           </Button>
         </div>
       </div>

@@ -148,3 +148,10 @@
   stroke-width: 2;
   opacity: 0.6;
 }
+
+/* issue 325: side panels must not cover the whole phone screen */
+@media (max-width: 760px) {
+  .panelsContainer {
+    width: min(300px, calc(100vw - 16px));
+  }
+}

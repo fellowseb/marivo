@@ -175,3 +175,24 @@
   background-color: var(--color-surface-deep);
   backdrop-filter: blur(20px);
 }
+
+/* issue 325: phone header — smaller logo, menu row scrolls instead of
+   overflowing, toolbar wraps */
+@media (max-width: 760px) {
+  .logoContainer {
+    width: 90px;
+  }
+
+  .mainMenu {
+    justify-content: flex-start;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  /* keep the header height constant (main's margin-top is a fixed calc):
+     scroll the toolbar horizontally instead of wrapping it */
+  .toolbar {
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+}

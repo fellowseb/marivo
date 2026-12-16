@@ -45,3 +45,15 @@
   align-items: center;
   padding: 20px;
 }
+
+/* issue 325: on phones the script sheet fills the viewport width instead of
+   keeping its 21cm print width (the .main scroll container would otherwise
+   scroll horizontally) */
+@media (max-width: 900px) {
+  .scriptContent {
+    width: 100%;
+    min-width: 0;
+    min-height: 0;
+    padding: 12px 14px;
+  }
+}
