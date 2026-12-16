@@ -90,7 +90,26 @@ export function selectMemorizeLines(
 
   const playable = selected.map((l) => ({ id: l.id, text: l.text, spoken: !isMine(l) }));
   if (options.randomize) {
-    // Fisher-Yates
+    if (options.onlyCueLines) {
+      // shuffle PAIRS {preceding cue line, my line}, keeping each pair in
+      // sequence (cue first, then the line to say) — never split a pair
+      const pairs: TtsPlayableLine[][] = [];
+      let current: TtsPlayableLine[] = [];
+      for (const line of playable) {
+        current.push(line);
+        if (line.spoken === false) {
+          pairs.push(current);
+          current = [];
+        }
+      }
+      if (current.length) pairs.push(current); // trailing cue without a mine
+      for (let i = pairs.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [pairs[i], pairs[j]] = [pairs[j], pairs[i]];
+      }
+      return pairs.flat();
+    }
+    // Fisher-Yates over individual lines
     for (let i = playable.length - 1; i > 0; i--) {
       const j = Math.floor(Math.random() * (i + 1));
       [playable[i], playable[j]] = [playable[j], playable[i]];

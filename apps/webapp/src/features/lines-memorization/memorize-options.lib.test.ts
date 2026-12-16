@@ -81,6 +81,22 @@ describe("selectMemorizeLines", () => {
     const out = selectMemorizeLines(LINES, OUTLINE, base({ randomize: true }));
     expect(out.map((l) => l.id).sort()).toEqual(["mine1", "mine2", "other0", "other1", "other2"]);
   });
+
+  it("randomize + onlyCueLines shuffles PAIRS {cue, mine} keeping each pair in sequence", () => {
+    const out = selectMemorizeLines(LINES, OUTLINE, base({ randomize: true, onlyCueLines: true }));
+    // same 4 lines, but every "mine" (spoken=false) must stay immediately
+    // preceded by its cue line (spoken=true): pairs are [other0,mine1] and
+    // [other1,mine2], possibly swapped
+    expect(out.map((l) => l.id).sort()).toEqual(["mine1", "mine2", "other0", "other1"]);
+    for (let i = 0; i < out.length; i++) {
+      if (out[i].spoken === false) {
+        expect(i).toBeGreaterThan(0);
+        expect(out[i - 1].spoken).toBe(true);
+      }
+    }
+    const pairs = out.map((l) => l.id).join(",");
+    expect(["other0,mine1,other1,mine2", "other1,mine2,other0,mine1"]).toContain(pairs);
+  });
 });
 
 describe("hiddenLineIds", () => {

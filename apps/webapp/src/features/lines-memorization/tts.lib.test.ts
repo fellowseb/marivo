@@ -199,6 +199,21 @@ describe("createTtsPlayer", () => {
     expect(pauseDurationMs("word ".repeat(200), 1)).toBe(15000); // max clamp
   });
 
+  it("next/prev while paused still report the new line so the UI follows the seek (#326)", async () => {
+    const { deps, audios } = makeDeps();
+    const started: number[] = [];
+    const player = createTtsPlayer(LINES, deps, { onLineStart: (i) => started.push(i) });
+    player.play();
+    await vi.waitFor(() => expect(audios.length).toBe(1));
+    player.pause();
+    player.next();
+    expect(started.at(-1)).toBe(1);
+    expect(audios.length).toBe(1); // no new audio started while paused
+    player.prev();
+    expect(started.at(-1)).toBe(0);
+    expect(audios.length).toBe(1);
+  });
+
   it("play() with an empty line selection finishes immediately instead of crashing", async () => {
     const { deps } = makeDeps();
     const finished: string[] = [];

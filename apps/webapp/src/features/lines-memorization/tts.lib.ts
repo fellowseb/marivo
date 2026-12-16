@@ -251,13 +251,21 @@ export function createTtsPlayer(
       stopCurrent();
       index = Math.min(index + 1, lines.length - 1);
       if (playing && !stopped) void playLine(index);
-      else emit();
+      else {
+        // paused: still report the new line so the UI (highlight, progress)
+        // follows the seek
+        callbacks.onLineStart?.(index, lines[index]);
+        emit();
+      }
     },
     prev() {
       stopCurrent();
       index = Math.max(index - 1, 0);
       if (playing && !stopped) void playLine(index);
-      else emit();
+      else {
+        callbacks.onLineStart?.(index, lines[index]);
+        emit();
+      }
     },
     get playing() {
       return playing;
