@@ -59,6 +59,14 @@
     "parts": "Parties",
     "randomize": "Mélanger les répliques",
     "onlyCueLines": "Uniquement les répliques",
-    "hideMyLines": "Cacher mes répliques"
+    "hideMyLines": "Cacher mes répliques",
+    "preparing": "Préparation de l'audio… {{ready}}/{{total}} répliques",
+    "startAnyway": "Démarrer quand même",
+    "cancel": "Annuler",
+    "play": "Lecture",
+    "pause": "Pause",
+    "prevLine": "Réplique précédente",
+    "nextLine": "Réplique suivante",
+    "closePlayer": "Fermer le lecteur"
   }
 }

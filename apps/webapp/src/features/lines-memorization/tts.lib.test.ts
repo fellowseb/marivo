@@ -1,0 +1,163 @@
+import { describe, it, expect, vi } from "vitest";
+import {
+  createTtsPlayer,
+  pickDeviceVoice,
+  type TtsAudioLike,
+  type TtsUtteranceLike,
+} from "./tts.lib";
+
+const LINES = [
+  { id: "l1", text: "First line" },
+  { id: "l2", text: "Second line" },
+  { id: "l3", text: "Third line" },
+];
+
+function fakeAudio(): TtsAudioLike & { triggerEnded(): void; triggerError(): void } {
+  return {
+    playbackRate: 1,
+    onended: null,
+    onerror: null,
+    play: vi.fn().mockResolvedValue(undefined),
+    pause: vi.fn(),
+    triggerEnded() {
+      this.onended?.();
+    },
+    triggerError() {
+      this.onerror?.();
+    },
+  };
+}
+
+function fakeSynth() {
+  const spoken: TtsUtteranceLike[] = [];
+  return {
+    spoken,
+    speak: vi.fn((u: TtsUtteranceLike) => {
+      spoken.push(u);
+    }),
+    cancel: vi.fn(),
+    pause: vi.fn(),
+    resume: vi.fn(),
+  };
+}
+
+function makeDeps(overrides: Partial<Parameters<typeof createTtsPlayer>[1]> = {}) {
+  const audios: ReturnType<typeof fakeAudio>[] = [];
+  return {
+    audios,
+    deps: {
+      engine: "cloud" as const,
+      rate: 1,
+      getCloudUrl: vi.fn().mockResolvedValue("http://clip/l1.mp3"),
+      createAudio: vi.fn((url: string) => {
+        const a = fakeAudio();
+        void url;
+        audios.push(a);
+        return a;
+      }),
+      synth: fakeSynth(),
+      createUtterance: (text: string) => ({
+        text,
+        rate: 1,
+        voice: null,
+        onend: null,
+        onerror: null,
+      }),
+      ...overrides,
+    },
+  };
+}
+
+describe("createTtsPlayer", () => {
+  it("plays cloud audio for each line and advances on ended", async () => {
+    const { deps, audios } = makeDeps();
+    const started: number[] = [];
+    const player = createTtsPlayer(LINES, deps, { onLineStart: (i) => started.push(i) });
+    player.play();
+    await vi.waitFor(() => expect(audios.length).toBe(1));
+    expect(started).toEqual([0]);
+    expect(deps.createAudio).toHaveBeenCalledWith("http://clip/l1.mp3");
+    expect(audios[0].playbackRate).toBe(1);
+
+    audios[0].triggerEnded();
+    await vi.waitFor(() => expect(audios.length).toBe(2));
+    expect(started).toEqual([0, 1]);
+
+    audios[1].triggerEnded();
+    await vi.waitFor(() => expect(audios.length).toBe(3));
+    audios[2].triggerEnded();
+    await vi.waitFor(() => expect(player.playing).toBe(false));
+  });
+
+  it("falls back to device speech when the cloud url is null", async () => {
+    const { deps } = makeDeps({ getCloudUrl: vi.fn().mockResolvedValue(null) });
+    const player = createTtsPlayer(LINES, deps);
+    player.play();
+    await vi.waitFor(() => expect(deps.synth.speak).toHaveBeenCalledOnce());
+    expect((deps.synth.speak as ReturnType<typeof vi.fn>).mock.calls[0][0].text).toBe("First line");
+    expect(deps.createAudio).not.toHaveBeenCalled();
+  });
+
+  it("falls back to device speech when the audio element errors", async () => {
+    const { deps, audios } = makeDeps();
+    const player = createTtsPlayer(LINES, deps);
+    player.play();
+    await vi.waitFor(() => expect(audios.length).toBe(1));
+    audios[0].triggerError();
+    await vi.waitFor(() => expect(deps.synth.speak).toHaveBeenCalledOnce());
+  });
+
+  it("device engine never queries the cloud", async () => {
+    const getCloudUrl = vi.fn();
+    const { deps } = makeDeps({ engine: "device", getCloudUrl });
+    const player = createTtsPlayer(LINES, deps);
+    player.play();
+    await vi.waitFor(() => expect(deps.synth.speak).toHaveBeenCalledOnce());
+    expect(getCloudUrl).not.toHaveBeenCalled();
+  });
+
+  it("next/prev jump lines and stop resets to the first line", async () => {
+    const { deps, audios } = makeDeps();
+    const states: { playing: boolean; index: number }[] = [];
+    const player = createTtsPlayer(LINES, deps, {
+      onStateChange: (s) => states.push(s),
+    });
+    player.play();
+    await vi.waitFor(() => expect(audios.length).toBe(1));
+    player.next();
+    await vi.waitFor(() => expect(audios.length).toBe(2));
+    expect(player.currentIndex).toBe(1);
+    player.prev();
+    await vi.waitFor(() => expect(audios.length).toBe(3));
+    expect(player.currentIndex).toBe(0);
+    player.stop();
+    expect(player.playing).toBe(false);
+    expect(player.currentIndex).toBe(0);
+    expect(states.at(-1)).toEqual({ playing: false, index: 0 });
+  });
+});
+
+describe("pickDeviceVoice", () => {
+  it("prefers neural/premium voices of the requested language", () => {
+    const synth = {
+      getVoices: () => [
+        { name: "Google US English", lang: "en-US", localService: false },
+        { name: "Siri Female Premium", lang: "en-US", localService: true },
+        { name: "Agnes", lang: "fr-FR", localService: true },
+      ],
+    };
+    const picked = pickDeviceVoice(synth, "en-US") as { name: string };
+    expect(picked.name).toBe("Siri Female Premium");
+  });
+
+  it("honours an exact preferred voice name", () => {
+    const synth = {
+      getVoices: () => [
+        { name: "Google US English", lang: "en-US", localService: false },
+        { name: "Samantha", lang: "en-US", localService: true },
+      ],
+    };
+    const picked = pickDeviceVoice(synth, "en-US", "Samantha") as { name: string };
+    expect(picked.name).toBe("Samantha");
+  });
+});

@@ -12,3 +12,52 @@
   left: 0;
   padding: 100px;
 }
+
+/* TTS memorization session (issue 326) */
+.preparing {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  padding: 24px;
+  background: var(--color-white);
+  border: 1px solid var(--color-bg);
+  border-radius: var(--radius-md);
+}
+
+.preparingActions {
+  display: flex;
+  gap: 8px;
+}
+
+.playerBar {
+  position: fixed;
+  bottom: calc(var(--status-bar-height) + 8px);
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  max-width: min(720px, 92vw);
+  padding: 8px 12px;
+  background: var(--color-white);
+  border: 1px solid var(--color-bg);
+  border-radius: var(--radius-md);
+  box-shadow: 0 2px 8px rgb(0 0 0 / 0.12);
+  z-index: 50;
+}
+
+.currentLine {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--font-size-sm);
+}
+
+.playerProgress {
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+  white-space: nowrap;
+}

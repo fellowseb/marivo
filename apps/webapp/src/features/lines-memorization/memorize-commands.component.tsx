@@ -3,12 +3,20 @@ import Button from "../../components/button.component";
 import { Dialog } from "../../components/dialog.component";
 import styles from "./memorize-commands.module.css";
 
-function MemorizeCommands() {
+interface MemorizeCommandsProps {
+  onStart: () => void;
+}
+
+function MemorizeCommands(props: MemorizeCommandsProps) {
   const { t } = useTranslation("settings");
   return (
     <Dialog
       title={t("memorize.title")}
-      actions={<Button icon="accept">{t("memorize.start")}</Button>}
+      actions={
+        <Button icon="accept" onClick={props.onStart}>
+          {t("memorize.start")}
+        </Button>
+      }
     >
       <div className={styles.playOptions}>
         <div className={styles.playOptionsLine}>

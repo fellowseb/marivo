@@ -59,6 +59,14 @@
     "parts": "Parts",
     "randomize": "Randomize lines",
     "onlyCueLines": "Only cue lines",
-    "hideMyLines": "Hide my lines"
+    "hideMyLines": "Hide my lines",
+    "preparing": "Preparing audio… {{ready}}/{{total}} lines",
+    "startAnyway": "Start anyway",
+    "cancel": "Cancel",
+    "play": "Play",
+    "pause": "Pause",
+    "prevLine": "Previous line",
+    "nextLine": "Next line",
+    "closePlayer": "Close player"
   }
 }
