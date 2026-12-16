@@ -134,6 +134,17 @@ describe("createTtsPlayer", () => {
     expect(events2.at(-1)).toBeNull();
   });
 
+  it("play() with an empty line selection finishes immediately instead of crashing", async () => {
+    const { deps } = makeDeps();
+    const finished: string[] = [];
+    const player = createTtsPlayer([], deps, { onFinished: () => finished.push("done") });
+    expect(() => player.play()).not.toThrow();
+    expect(player.playing).toBe(false);
+    expect(finished).toEqual(["done"]);
+    expect(deps.synth.speak).not.toHaveBeenCalled();
+    expect(deps.createAudio).not.toHaveBeenCalled();
+  });
+
   it("device engine never queries the cloud", async () => {
     const getCloudUrl = vi.fn();
     const { deps } = makeDeps({ engine: "device", getCloudUrl });

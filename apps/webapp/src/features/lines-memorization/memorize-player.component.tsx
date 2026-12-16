@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { useTRPC } from "../../trpc";
@@ -69,12 +69,15 @@ export function MemorizePlayerBar(props: MemorizePlayerBarProps) {
   }
   const player = playerRef.current;
 
-  // start playing on mount
+  // start playing on mount — in an effect: play() synchronously fires
+  // onStateChange/onLineStart (setState), which must not run during render
   const startedRef = useRef(false);
-  if (!startedRef.current) {
+  useEffect(() => {
+    if (startedRef.current) return;
     startedRef.current = true;
     player.play();
-  }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const currentLine = props.lines[currentIndex];
 

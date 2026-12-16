@@ -123,6 +123,10 @@ export function createTtsPlayer(
 
   async function playLine(i: number) {
     const line = lines[i];
+    if (!line) {
+      advance(); // out of bounds (e.g. empty selection): skip, don't crash
+      return;
+    }
     callbacks.onLineStart?.(i, line);
     emit();
     let url: string | null = null;
@@ -157,6 +161,14 @@ export function createTtsPlayer(
       if (stopped) {
         stopped = false;
         if (index >= lines.length) index = 0;
+      }
+      if (lines.length === 0) {
+        // empty selection (e.g. character with no lines): nothing to read
+        playing = false;
+        stopped = true;
+        emit();
+        callbacks.onFinished?.();
+        return;
       }
       playing = true;
       emit();
