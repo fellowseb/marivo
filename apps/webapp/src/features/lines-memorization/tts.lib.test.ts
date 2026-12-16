@@ -214,6 +214,21 @@ describe("createTtsPlayer", () => {
     expect(audios.length).toBe(1);
   });
 
+  it("announce lines (heading path) are spoken by the device voice without querying the cloud", async () => {
+    const { deps } = makeDeps(); // engine "cloud"
+    const player = createTtsPlayer(
+      [{ id: "l1", text: "Act I Scene 2", spoken: true, announce: true }],
+      deps,
+    );
+    player.play();
+    await vi.waitFor(() => expect(deps.synth.speak).toHaveBeenCalledOnce());
+    expect((deps.synth.speak as ReturnType<typeof vi.fn>).mock.calls[0][0].text).toBe(
+      "Act I Scene 2",
+    );
+    expect(deps.getCloudUrl).not.toHaveBeenCalled();
+    expect(deps.createAudio).not.toHaveBeenCalled();
+  });
+
   it("play() with an empty line selection finishes immediately instead of crashing", async () => {
     const { deps } = makeDeps();
     const finished: string[] = [];

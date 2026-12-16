@@ -53,6 +53,7 @@ function MemorizeTab() {
         type: line.type,
         text: "text" in content ? content.text : "",
         characters: "characters" in content ? content.characters : [],
+        headingLevel: "headingLevel" in content ? content.headingLevel : undefined,
       });
     }
     return out;

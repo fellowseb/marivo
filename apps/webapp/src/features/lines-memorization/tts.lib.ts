@@ -16,6 +16,13 @@ export interface TtsPlayableLine {
    * (#326). Defaults to true.
    */
   spoken?: boolean;
+  /**
+   * true for synthetic "heading path" announcements (e.g. "Act I Scene 2")
+   * inserted before the first line of a section: always spoken with the
+   * device voice (no TTS clip exists for headings). The id is the section's
+   * first line id so the highlight/scroll lands there.
+   */
+  announce?: boolean;
 }
 
 /**
@@ -172,6 +179,11 @@ export function createTtsPlayer(
       // own line: no audio, just pause long enough to say it ourselves
       callbacks.onAudioElement?.(null);
       startPauseTimer(pauseDurationMs(line.text, deps.rate));
+      return;
+    }
+    if (line.announce) {
+      // heading-path announcement: device voice, no cloud clip
+      fallbackToDevice(i);
       return;
     }
     let url: string | null = null;

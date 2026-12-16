@@ -10,10 +10,22 @@ const OUTLINE: OutlineEntry[] = [
 ];
 const CHARACTERS = { c1: "HAMLET", c2: "OPHELIA" };
 const LINES_IN_ORDER = [
-  { id: "h1", type: "heading" as const, text: "Act I", characters: [] },
-  { id: "l1", type: "chartext" as const, text: "To be", characters: ["c1"] },
-  { id: "h2", type: "heading" as const, text: "Act II", characters: [] },
-  { id: "l2", type: "chartext" as const, text: "Or not", characters: ["c2"] },
+  { id: "h1", type: "heading" as const, text: "Act I", characters: [], headingLevel: 1 },
+  {
+    id: "l1",
+    type: "chartext" as const,
+    text: "To be",
+    characters: ["c1"],
+    headingLevel: undefined,
+  },
+  { id: "h2", type: "heading" as const, text: "Act II", characters: [], headingLevel: 1 },
+  {
+    id: "l2",
+    type: "chartext" as const,
+    text: "Or not",
+    characters: ["c2"],
+    headingLevel: undefined,
+  },
 ];
 
 let progress = { totalLines: 10, readyLines: 4, pendingLines: 0, failedLines: 0 };
