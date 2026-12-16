@@ -120,7 +120,7 @@ describe("tts audio clips (real Postgres)", () => {
     expect(ok.isOk()).toBe(true);
 
     const progress = await repo.progressForPlay(playId, "default");
-    expect(progress).toEqual({ totalLines: 1, readyLines: 1, failedLines: 0 });
+    expect(progress).toEqual({ totalLines: 1, readyLines: 1, pendingLines: 0, failedLines: 0 });
 
     // a stale clip (old hash) must not count
     await upsert.execute({

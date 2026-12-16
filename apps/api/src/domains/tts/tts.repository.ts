@@ -165,8 +165,9 @@ export class TtsRepository extends UserRepositoryBase {
                               AND lc2.line_id = lc.line_id
                               AND lc2.type = 'saved_version')
     `;
-    const [row] = await this.sql<{ ready: number; failed: number }[]>`
+    const [row] = await this.sql<{ ready: number; pending: number; failed: number }[]>`
       SELECT count(*) FILTER (WHERE c.status = 'ready')::int AS ready,
+             count(*) FILTER (WHERE c.status = 'pending')::int AS pending,
              count(*) FILTER (WHERE c.status = 'failed')::int AS failed
         FROM tts_audio_clips c
         JOIN plays p ON p.id = c.play_id
@@ -177,6 +178,7 @@ export class TtsRepository extends UserRepositoryBase {
     return {
       totalLines: total?.n ?? 0,
       readyLines: row?.ready ?? 0,
+      pendingLines: row?.pending ?? 0,
       failedLines: row?.failed ?? 0,
     };
   }

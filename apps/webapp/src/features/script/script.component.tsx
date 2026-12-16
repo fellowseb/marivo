@@ -16,6 +16,8 @@ interface ScriptProps {
   isEditable: boolean;
   /** Preview selection: line ids excluded from the import (rendered red). */
   excludedLineIds?: Set<string>;
+  /** Memorization: line ids whose text is blurred ("hide my lines", issue 326). */
+  hiddenTextLineIds?: Set<string>;
   /** Reports line-selection changes (used by the import-selection panel). */
   onSelectedLinesChange?: (ids: Set<string>) => void;
   onLineMenuClicked?: (id: string) => void;
@@ -178,6 +180,7 @@ function Script(props: ScriptProps) {
                   }
                   onSeek={props.onLineSeek}
                   excluded={props.excludedLineIds?.has(line.id)}
+                  hideText={props.hiddenTextLineIds?.has(line.id)}
                   onShowMenu={props.onLineMenuClicked}
                   onSelect={handleSelectLine}
                   onDraftTextEdit={props.onLineDraftTextEdit}

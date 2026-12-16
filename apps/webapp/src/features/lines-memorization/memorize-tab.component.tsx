@@ -4,48 +4,79 @@ import { useScriptContext } from "../script/script.context";
 import { PLAY_URI_PARAM } from "../play-admin/play-page.component";
 import Script from "../script/script.component";
 import MemorizeCommands from "./memorize-commands.component";
-import PreparingAudio from "./preparing-audio.component";
 import MemorizePlayerBar from "./memorize-player.component";
-import type { TtsPlayableLine } from "./tts.lib";
+import {
+  selectMemorizeLines,
+  hiddenLineIds,
+  type MemorizeLineInput,
+  type MemorizeOptions,
+  type OutlineEntry,
+} from "./memorize-options.lib";
 import styles from "./memorize-tab.module.css";
-
-type SessionState = "idle" | "preparing" | "playing";
 
 function MemorizeTab() {
   const scriptContext = useScriptContext();
   const params = useParams();
   const uri = params[PLAY_URI_PARAM] ?? "";
-  const [session, setSession] = useState<SessionState>("idle");
+  const [session, setSession] = useState<"idle" | "playing">("idle");
+  const [options, setOptions] = useState<MemorizeOptions | null>(null);
 
-  // speakable lines: non-heading lines with a current text
-  const lines = useMemo<TtsPlayableLine[]>(() => {
-    const out: TtsPlayableLine[] = [];
+  // outline entries carry the heading's lineId at runtime, even though the
+  // context type omits it (same cast as script.component.tsx)
+  const outline = scriptContext.outline as unknown as OutlineEntry[];
+
+  const linesInOrder = useMemo<MemorizeLineInput[]>(() => {
+    const out: MemorizeLineInput[] = [];
     for (const id of scriptContext.linesOrder) {
       const line = scriptContext.lines.get(id);
       const content = scriptContext.lineContents.get(id);
-      if (!line || line.type === "heading" || !content || content.deleted) continue;
-      const text = "text" in content ? content.text.trim() : "";
-      if (text) out.push({ id, text });
+      if (!line || !content || content.deleted) continue;
+      out.push({
+        id,
+        type: line.type,
+        text: "text" in content ? content.text : "",
+        characters: "characters" in content ? content.characters : [],
+      });
     }
     return out;
   }, [scriptContext]);
 
+  const lines = useMemo(
+    () => (options ? selectMemorizeLines(linesInOrder, outline, options) : []),
+    [linesInOrder, outline, options],
+  );
+  const hiddenIds = useMemo(
+    () => (options ? hiddenLineIds(linesInOrder, options) : new Set<string>()),
+    [linesInOrder, options],
+  );
+
   return (
     <div className={styles.container}>
-      <Script scriptContext={scriptContext} isEditable={false} />
-      {session === "playing" ? (
-        <MemorizePlayerBar uri={uri} lines={lines} onClose={() => setSession("idle")} />
+      <Script
+        scriptContext={scriptContext}
+        isEditable={false}
+        hiddenTextLineIds={session === "playing" ? hiddenIds : undefined}
+      />
+      {session === "playing" && options ? (
+        <MemorizePlayerBar
+          uri={uri}
+          lines={lines}
+          onClose={() => {
+            setSession("idle");
+            setOptions(null);
+          }}
+        />
       ) : (
         <div className={styles.modalContainer}>
-          {session === "preparing" ? (
-            <PreparingAudio
-              uri={uri}
-              onReady={() => setSession("playing")}
-              onCancel={() => setSession("idle")}
-            />
-          ) : (
-            <MemorizeCommands onStart={() => setSession("preparing")} />
-          )}
+          <MemorizeCommands
+            uri={uri}
+            characters={scriptContext.characters}
+            outline={outline}
+            onStart={(opts) => {
+              setOptions(opts);
+              setSession("playing");
+            }}
+          />
         </div>
       )}
     </div>

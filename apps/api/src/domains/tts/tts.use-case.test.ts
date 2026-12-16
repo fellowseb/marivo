@@ -20,7 +20,9 @@ function mockTtsRepository(overrides: Record<string, unknown> = {}) {
   return {
     getPlayIdByUri: vi.fn().mockResolvedValue(Result.ok(211)),
     getPlayTtsVoice: vi.fn().mockResolvedValue("default"),
-    progressForPlay: vi.fn().mockResolvedValue({ totalLines: 5, readyLines: 3, failedLines: 0 }),
+    progressForPlay: vi
+      .fn()
+      .mockResolvedValue({ totalLines: 5, readyLines: 3, pendingLines: 0, failedLines: 0 }),
     upsertClip: vi.fn().mockResolvedValue({ id: "clip-1" }),
     ...overrides,
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -41,7 +43,7 @@ describe("GetTtsProgressUseCase", () => {
     const res = await uc.execute({ uri: "play-uri" });
     expect(res.isOk()).toBe(true);
     expect(res.dataOrThrow()).toEqual({
-      progress: { totalLines: 5, readyLines: 3, failedLines: 0 },
+      progress: { totalLines: 5, readyLines: 3, pendingLines: 0, failedLines: 0 },
       voice: "default",
     });
   });
@@ -70,6 +72,50 @@ describe("GetTtsProgressUseCase", () => {
     const res = await uc.execute({ uri: "nope" });
     expect(res.isFailure()).toBe(true);
     expect(res.errorOrThrow()).toBeInstanceOf(PlayNotFound);
+  });
+
+  it("enqueues a deduped render-play-tts job when clips are missing (#326)", async () => {
+    const publish = vi.fn().mockResolvedValue(undefined);
+    const broker = { publish } as unknown as import("../../infra/message-broker.ts").MessageBroker;
+    const uc = new GetTtsProgressUseCase(
+      mockTtsRepository({
+        progressForPlay: vi.fn().mockResolvedValue({
+          totalLines: 10,
+          readyLines: 3,
+          pendingLines: 0,
+          failedLines: 0,
+        }),
+      }),
+      mockUserPlaysRepository(),
+      ctx,
+      broker,
+    );
+    await uc.execute({ uri: "play-uri" });
+    expect(publish).toHaveBeenCalledWith(
+      "render-play-tts",
+      { uri: "play-uri" },
+      { jobId: "render-play-tts:play-uri" },
+    );
+  });
+
+  it("does not enqueue when everything is rendered or in-flight", async () => {
+    const publish = vi.fn().mockResolvedValue(undefined);
+    const broker = { publish } as unknown as import("../../infra/message-broker.ts").MessageBroker;
+    const uc = new GetTtsProgressUseCase(
+      mockTtsRepository({
+        progressForPlay: vi.fn().mockResolvedValue({
+          totalLines: 10,
+          readyLines: 8,
+          pendingLines: 2,
+          failedLines: 0,
+        }),
+      }),
+      mockUserPlaysRepository(),
+      ctx,
+      broker,
+    );
+    await uc.execute({ uri: "play-uri" });
+    expect(publish).not.toHaveBeenCalled();
   });
 });
 

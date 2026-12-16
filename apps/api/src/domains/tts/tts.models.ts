@@ -25,6 +25,7 @@ export type TtsAudioClip = z.infer<typeof TtsAudioClipSchema>;
 export const TtsProgressSchema = z.object({
   totalLines: z.number(),
   readyLines: z.number(),
+  pendingLines: z.number(),
   failedLines: z.number(),
 });
 export type TtsProgress = z.infer<typeof TtsProgressSchema>;

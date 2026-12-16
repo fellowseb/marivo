@@ -429,3 +429,9 @@
   cursor: pointer;
   font-weight: bold;
 }
+
+/* memorization "hide my lines": blur the text, keep the layout (issue 326) */
+.hiddenText {
+  filter: blur(5px);
+  user-select: none;
+}

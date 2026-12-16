@@ -5,6 +5,7 @@ import type { UserPlaysRepository } from "../plays/user-plays.repository.ts";
 import { PlayAccessForbidden, PlayNotFound } from "../plays/user-plays.repository.ts";
 import { TtsRepository } from "./tts.repository.ts";
 import { TtsProgressSchema } from "./tts.models.ts";
+import type { MessageBroker } from "../../infra/message-broker.ts";
 
 export const GetTtsProgressUseCaseInputSchema = z.object({
   uri: z.string().max(36),
@@ -31,10 +32,12 @@ export class GetTtsProgressUseCase extends AuthenticatedUseCase<{
     ttsRepository: TtsRepository,
     userPlaysRepository: UserPlaysRepository,
     userContext: UserContextService,
+    broker?: MessageBroker,
   ) {
     super(userContext);
     this.ttsRepository = ttsRepository;
     this.userPlaysRepository = userPlaysRepository;
+    this.broker = broker;
   }
 
   async execute(input: Input) {
@@ -52,9 +55,22 @@ export class GetTtsProgressUseCase extends AuthenticatedUseCase<{
     const id = playId.dataOrThrow();
     const voice = await this.ttsRepository.getPlayTtsVoice(id);
     const progress = await this.ttsRepository.progressForPlay(id, voice);
+    // plays created before the TTS feature never got a render job: enqueue one
+    // (deduped by jobId so the polling UI doesn't spam the queue) when clips
+    // are missing (#326)
+    if (
+      this.broker &&
+      progress.totalLines > 0 &&
+      progress.readyLines + progress.pendingLines < progress.totalLines
+    ) {
+      await this.broker
+        .publish("render-play-tts", { uri: input.uri }, { jobId: `render-play-tts:${input.uri}` })
+        .catch(() => undefined);
+    }
     return Result.ok({ progress, voice });
   }
 
   private ttsRepository: TtsRepository;
   private userPlaysRepository: UserPlaysRepository;
+  private broker: MessageBroker | undefined;
 }
