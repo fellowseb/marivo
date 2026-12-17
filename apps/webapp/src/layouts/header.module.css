@@ -4,13 +4,21 @@
   width: calc(100vw - (100vw - 100%));
   align-self: center;
   position: fixed;
-  z-index: 1000;
+  /* above page overlays (annotation button 9500, panels sheet 600) so the
+     burger / tab dropdowns are never hidden behind page divs — issue 325;
+     still below the notifications panel (99999) */
+  z-index: 10000;
   top: 0;
   left: 0;
   border-bottom: 1px solid var(--color-border-strong);
 }
 
 .headerInner {
+  /* positioned + z-index so the burger dropdown (a child of .headerInner,
+     which is a stacking context because of its backdrop-filter) paints above
+     the .mainMenu row it overlaps — issue 325 */
+  position: relative;
+  z-index: 2;
   height: 40px;
   display: flex;
   gap: 8px;
@@ -168,6 +176,8 @@
 }
 
 .mainMenu {
+  position: relative;
+  z-index: 1;
   display: flex;
   justify-content: space-between;
   align-items: center;
@@ -183,10 +193,10 @@
     width: 90px;
   }
 
+  /* no overflow here: the MobileTabBar dropdown hangs below this row and
+     must not be clipped (issue 325) */
   .mainMenu {
     justify-content: flex-start;
-    overflow-x: auto;
-    scrollbar-width: none;
   }
 
   /* keep the header height constant (main's margin-top is a fixed calc):
