@@ -56,9 +56,11 @@
   display: block;
   /* fill the whole header height (40px), keeping the wordmark's 820x320
      aspect ratio — issue 325: previously sized by width (90%) so it did
-     not take the full height on narrow screens */
-  height: 100%;
-  aspect-ratio: 820 / 320;
+     not take the full height on narrow screens. Explicit px (not height:
+     100%): the container's height is content-driven, so a percentage
+     height would collapse the logo to zero */
+  height: 40px;
+  width: calc(40px * 820 / 320);
   background-image: url("/src/assets/marivo-app-text-logo.webp");
   background-size: 100% 100%;
   background-repeat: no-repeat;
