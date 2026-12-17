@@ -3,6 +3,8 @@ import { Route, Routes } from "react-router";
 import { useTranslation } from "react-i18next";
 import { usePlayContext } from "../features/play-admin/play.context";
 import { MainLayoutBase } from "./main-layout";
+import MobileTabBar from "./mobile-tab-bar.component";
+import { MOBILE_QUERY, useMediaQuery } from "../lib/use-media-query";
 import { makePlayMenuDefinition } from "../features/play-admin/play-page-menubar";
 import { MenuBar } from "../components/menubar.component";
 import Toolbar from "../components/toolbar.component";
@@ -36,6 +38,9 @@ function CenteredLoader() {
 function PlayPageLayout(props: PropsWithChildren) {
   const playContext = usePlayContext();
   const { t } = useTranslation("layout");
+  // issue 325: on phones the menu row shows only the current tab + a
+  // three-dots switcher, and the toolbar is not displayed
+  const isMobile = useMediaQuery(MOBILE_QUERY);
   const playUri = playContext?.dataOr(undefined)?.details.uri ?? "";
   const menuDefinition = makePlayMenuDefinition(t, playUri);
   return (
@@ -53,12 +58,21 @@ function PlayPageLayout(props: PropsWithChildren) {
           Menu={
             playContext?.isOk() ? (
               <Routes>
-                <Route path={`*`} element={<MenuBar definition={menuDefinition} />} />
+                <Route
+                  path={`*`}
+                  element={
+                    isMobile ? (
+                      <MobileTabBar definition={menuDefinition} />
+                    ) : (
+                      <MenuBar definition={menuDefinition} />
+                    )
+                  }
+                />
               </Routes>
             ) : null
           }
           Toolbar={
-            playContext?.isOk() ? (
+            !isMobile && playContext?.isOk() ? (
               <Routes>
                 <Route path={`script`} element={<ScriptToolbar />} />
                 <Route path={`blocking`} element={<BlockingToolbar />} />

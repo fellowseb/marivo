@@ -1,3 +1,4 @@
+import { useSyncExternalStore } from "react";
 import { logger } from "../../lib/logger";
 
 // issue 325: PWA plumbing — service worker registration + install prompt state.
@@ -71,6 +72,12 @@ export async function promptInstall(): Promise<InstallPromptOutcome> {
   }
   emit();
   return choice.outcome;
+}
+
+/** Hook: true while the install button should be shown (prompt available, not installed). */
+export function useInstallButtonVisible(): boolean {
+  const state = useSyncExternalStore(subscribeInstallState, getInstallState);
+  return state.canInstall && !state.installed && !isRunningStandalone();
 }
 
 /** True when the app is already running as an installed PWA. */

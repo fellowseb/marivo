@@ -155,3 +155,29 @@
     width: min(300px, calc(100vw - 16px));
   }
 }
+
+/* issue 325: on phones the side panels dock becomes a bottom sheet that
+   slides in from below instead of covering the right of the script */
+@media (max-width: 900px) {
+  .panelsContainer {
+    top: auto;
+    bottom: var(--status-bar-height);
+    left: 0;
+    right: 0;
+    width: 100%;
+    height: auto;
+    max-height: 50%;
+    border-top: 1px solid var(--color-border-strong);
+    box-shadow: 0 -6px 20px rgb(0 0 0 / 0.2);
+    animation: panels-sheet-in 220ms ease-out;
+  }
+}
+
+@keyframes panels-sheet-in {
+  from {
+    transform: translateY(100%);
+  }
+  to {
+    transform: translateY(0);
+  }
+}

@@ -5,6 +5,8 @@ import { useScriptContext } from "../script/script.context";
 import { useShortcuts } from "../shortcuts/shortcuts.context";
 import { isShortcutSuppressedTarget } from "../shortcuts/shortcut-event.utils";
 import { safeSetItem } from "../../lib/safe-storage";
+import { MOBILE_QUERY, useMediaQuery } from "../../lib/use-media-query";
+import { BLOCKING_PANEL_IDS } from "./blocking-panels-layout.lib";
 import {
   currentReadWordIndex,
   findLineContentForDisplay,
@@ -1015,6 +1017,16 @@ function BlockingTab() {
   const { setUndoRedo, setShowStageDirectionsPanel, setShowCuesPanel, dockMode, timelinePosition } =
     useBlockingTabToolbar();
   const panels = useBlockingPanels();
+  // issue 325: on phones the panels dock renders as a bottom sheet, hidden
+  // while every panel is collapsed
+  const isMobile = useMediaQuery(MOBILE_QUERY);
+  const allPanelsCollapsed =
+    panels.dockMode !== "float" && BLOCKING_PANEL_IDS.every((id) => panels.isPanelCollapsed(id));
+  const panelsDockClass = isMobile
+    ? allPanelsCollapsed
+      ? `${styles.panels} ${styles.panelsSheet} ${styles.panelsSheetHidden}`
+      : `${styles.panels} ${styles.panelsSheet}`
+    : styles.panels;
   useEffect(() => {
     setUndoRedo({
       undo: stage.undo,
@@ -1188,7 +1200,7 @@ function BlockingTab() {
       </div>
       <SidePanels
         panels={panels}
-        dockClassName={styles.panels}
+        dockClassName={panelsDockClass}
         overlayClassName={styles.panelsFloating}
         slots={[
           ...(stage.state

@@ -66,3 +66,22 @@
 }
 
 /* own line during a memorization session: a "say it yourself" pause */
+
+/* issue 325: make the memorization page fit a phone — full-width script wrap,
+   tighter dialog padding, wrapping player bar */
+@media (max-width: 900px) {
+  .scriptWrap {
+    width: 100%;
+  }
+
+  .modalContainer {
+    padding: 16px 8px;
+  }
+
+  .playerBar {
+    flex-wrap: wrap;
+    justify-content: center;
+    width: calc(100vw - 16px);
+    max-width: none;
+  }
+}

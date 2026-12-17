@@ -212,17 +212,52 @@
   order: -1;
 }
 
-/* issue 325: shrink the right panels dock on phones so the stage canvas keeps
-   room; the dock keeps its own scroll */
+/* issue 325: phones stack the blocking page vertically — script on top, 2D
+   view below, timeline at the bottom — and the side panels become a bottom
+   sheet (hidden while every panel is collapsed) that slides in from below */
 @media (max-width: 900px) {
-  .panels {
-    flex-basis: 220px;
+  .stageRow {
+    flex-direction: column;
+  }
+
+  .scriptColumnWrap {
+    flex: 0 1 32%;
+    min-height: 0;
+  }
+
+  .stageCanvas {
+    flex: 1;
+    min-height: 0;
+  }
+
+  .panelsSheet {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: var(--status-bar-height);
+    top: auto;
+    flex: 0 0 auto;
+    width: 100%;
+    height: auto;
+    max-height: 50%;
+    z-index: 600;
     padding: 4px;
+    background-color: var(--color-surface-deep);
+    border-top: 1px solid var(--color-border-strong);
+    box-shadow: 0 -6px 20px rgb(0 0 0 / 0.2);
+    animation: panels-sheet-in 220ms ease-out;
+  }
+
+  .panelsSheetHidden {
+    display: none;
   }
 }
 
-@media (max-width: 600px) {
-  .panels {
-    flex-basis: 150px;
+@keyframes panels-sheet-in {
+  from {
+    transform: translateY(100%);
+  }
+  to {
+    transform: translateY(0);
   }
 }

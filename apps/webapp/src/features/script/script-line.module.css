@@ -435,3 +435,32 @@
   filter: blur(5px);
   user-select: none;
 }
+
+/* issue 325: smaller script text on phones so a replique fits the screen
+   width; heading hierarchy is kept but compressed */
+@media (max-width: 900px) {
+  .repliqueCharacter,
+  .repliqueText,
+  .replique,
+  .partName,
+  .freetextLine {
+    font-size: var(--font-size-sm);
+  }
+
+  .partNameDepth0 {
+    font-size: var(--font-size-2xl);
+    margin-bottom: 1.5rem;
+  }
+
+  .partNameDepth1 {
+    font-size: var(--font-size-xl);
+    margin-bottom: 1rem;
+  }
+
+  .partNameDepth2,
+  .partNameDepth3,
+  .partNameDepth4 {
+    font-size: var(--font-size-md);
+    margin-bottom: 0.75rem;
+  }
+}

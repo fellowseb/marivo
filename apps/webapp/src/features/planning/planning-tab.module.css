@@ -185,23 +185,17 @@
   background: var(--color-bg-a20);
 }
 
-/* issue 325: on phones the layout stacks — calendar on a full row, the aside
-   (actions + upcoming/past tabs) wraps below it as a second full row, so the
-   event lists and the New meeting button stay reachable */
+/* issue 325: on phones the calendar is hidden — the upcoming/past lists (with
+   the New meeting / Export actions) are sufficient and take the full height */
 @media (max-width: 900px) {
-  .content {
-    flex-wrap: wrap;
-  }
-
   .calendarWrap {
-    flex: 1 1 100%;
-    min-height: 45%;
+    display: none;
   }
 
   .sidePanel {
-    flex: 1 1 100%;
+    flex: 1 1 auto;
     width: auto;
-    min-height: 120px;
+    min-height: 0;
   }
 
   .sideActions {

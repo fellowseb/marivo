@@ -196,3 +196,65 @@
     scrollbar-width: none;
   }
 }
+
+/* issue 325: phone-only burger menu (top-left) and play title (top-right) */
+.burger {
+  position: relative;
+  flex: none;
+}
+
+.burgerButton {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 32px;
+  border: none;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  cursor: pointer;
+}
+
+.burgerButton:hover {
+  background-color: var(--color-highlight);
+}
+
+.burgerMenu {
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 0;
+  z-index: 1100;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 200px;
+  padding: 8px;
+  background-color: var(--color-surface-deep);
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-lg);
+}
+
+.burgerMenu a {
+  padding: 6px 8px;
+  border-radius: var(--radius-sm);
+  color: var(--color-text);
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.burgerMenu a:hover {
+  background-color: var(--color-highlight);
+}
+
+.mobilePlayTitle {
+  flex: 1;
+  min-width: 0;
+  text-align: right;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--color-accent);
+  font-family: "Lobster Two", sans-serif;
+  font-size: var(--font-size-lg);
+}

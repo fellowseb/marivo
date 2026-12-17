@@ -308,3 +308,11 @@
 .timelinePosition {
   mask-image: url("/src/assets/icons/timeline-position.svg");
 }
+
+.menu {
+  mask-image: url("/src/assets/menu-01.svg");
+}
+
+.dotsVertical {
+  mask-image: url("/src/assets/icons/dots-vertical.svg");
+}
