@@ -53,15 +53,15 @@
 }
 
 .logo {
-  margin-top: 3px;
   display: block;
+  /* fill the whole header height (40px), keeping the wordmark's 820x320
+     aspect ratio — issue 325: previously sized by width (90%) so it did
+     not take the full height on narrow screens */
+  height: 100%;
+  aspect-ratio: 820 / 320;
   background-image: url("/src/assets/marivo-app-text-logo.webp");
-  background-size: 90%;
-  background-position: 10px 0;
+  background-size: 100% 100%;
   background-repeat: no-repeat;
-  width: 100%;
-  height: 48px;
-  top: 2px;
 }
 
 /* no focus border/outline on the logo; instead the wordmark turns gold
@@ -71,8 +71,7 @@
   background-color: var(--color-gold);
   background-image: none;
   mask-image: url("/src/assets/marivo-app-text-logo.webp");
-  mask-size: 90%;
-  mask-position: 10px 0;
+  mask-size: 100% 100%;
   mask-repeat: no-repeat;
   outline: none;
 }
@@ -189,8 +188,11 @@
 /* issue 325: phone header — smaller logo, menu row scrolls instead of
    overflowing, toolbar wraps */
 @media (max-width: 760px) {
+  /* keep the text wordmark, sized by the header height (see .logo); let the
+     container hug it instead of a fixed width — issue 325 */
   .logoContainer {
-    width: 90px;
+    width: auto;
+    flex: none;
   }
 
   /* no overflow here: the MobileTabBar dropdown hangs below this row and
