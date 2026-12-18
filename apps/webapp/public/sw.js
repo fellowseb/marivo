@@ -15,8 +15,17 @@ const APP_SHELL = [
   "/marivo-icon-512.png",
   "/marivo-icon-maskable-512.png",
   "/marivo-logo-full-with-background.webp",
-  "/marivo-logo-full.webp",
-  "/marivo-logo-icon.webp",
+  // self-hosted fonts (issue 325) — every entry must exist: cache.addAll
+  // rejects the whole install if any URL 404s
+  "/fonts/fonts.css",
+  "/fonts/montserrat-400.woff2",
+  "/fonts/montserrat-400-ext.woff2",
+  "/fonts/cutive-mono-400.woff2",
+  "/fonts/cutive-mono-400-ext.woff2",
+  "/fonts/lobster-two-400.woff2",
+  "/fonts/lobster-two-700.woff2",
+  "/fonts/lobster-two-400-italic.woff2",
+  "/fonts/lobster-two-700-italic.woff2",
 ];
 
 self.addEventListener("install", (event) => {
