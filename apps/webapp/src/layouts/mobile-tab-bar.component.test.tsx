@@ -74,6 +74,12 @@ describe("MobileTabBar (issue 325)", () => {
     expect(screen.queryByText("Script")).toBeNull();
   });
 
+  it("opens the menu when clicking the current tab label too (whole row is the trigger)", () => {
+    renderBar(`${base}/blocking`);
+    fireEvent.click(screen.getByText("Blocking"));
+    expect(screen.getByRole("menu")).toBeTruthy();
+  });
+
   it("opens the three-dots menu listing all subpages and navigates on click", () => {
     renderBar(`${base}/blocking`);
     fireEvent.click(screen.getByRole("button", { name: "Switch page" }));

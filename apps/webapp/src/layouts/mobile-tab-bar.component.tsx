@@ -36,14 +36,15 @@ function MobileTabBar(props: { definition: MenuBarDefinition }) {
 
   return (
     <div className={styles.bar} ref={containerRef} onBlur={handleBlur}>
-      <span className={styles.currentTab}>{active?.label ?? ""}</span>
+      {/* the whole row is the trigger, not only the three dots — issue 325 */}
       <button
         type="button"
-        className={styles.dotsButton}
+        className={styles.barButton}
         aria-label={t("switchTab")}
         aria-expanded={open}
         onClick={() => setOpen((v) => !v)}
       >
+        <span className={styles.currentTab}>{active?.label ?? ""}</span>
         <Icon value="dotsVertical" size="medium" mode="primary" />
       </button>
       {open ? (

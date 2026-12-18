@@ -3,10 +3,28 @@
   display: flex;
   flex: 1;
   align-items: center;
+  min-width: 0;
+}
+
+/* the entire row (label + dots) is clickable — issue 325 */
+.barButton {
+  display: flex;
+  flex: 1;
+  align-items: center;
   justify-content: space-between;
   gap: 8px;
   min-width: 0;
-  padding: 0 6px;
+  padding: 4px 6px;
+  border: none;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.barButton:hover {
+  background-color: var(--color-highlight);
 }
 
 .currentTab {
@@ -15,23 +33,6 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-
-.dotsButton {
-  flex: none;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 36px;
-  height: 32px;
-  border: none;
-  border-radius: var(--radius-sm);
-  background: transparent;
-  cursor: pointer;
-}
-
-.dotsButton:hover {
-  background-color: var(--color-highlight);
 }
 
 .menu {
