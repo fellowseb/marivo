@@ -225,6 +225,12 @@
     min-height: 0;
   }
 
+  /* the script must wrap inside the column instead of keeping its intrinsic
+     (longest-line) width and being clipped by overflow-x: hidden — issue 325 */
+  .scriptPageColumn {
+    width: 100%;
+  }
+
   .stageCanvas {
     flex: 1;
     min-height: 0;

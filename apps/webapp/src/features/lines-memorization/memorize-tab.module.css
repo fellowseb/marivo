@@ -1,6 +1,9 @@
 .container {
   display: flex;
   justify-content: center;
+  /* full width so the script sheet's width:100% resolves against the
+     viewport, not a shrink-wrapped container (issue 325) */
+  width: 100%;
 }
 
 /* shrink-wraps the script (21cm wide) so the overlay below covers exactly the

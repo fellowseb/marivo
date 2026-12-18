@@ -20,6 +20,11 @@ interface SidePanelsProps {
   dockLeftClassName?: string;
   /** class of the overlay container in float mode (absolute/fixed inset-0, pointer-events: none) */
   overlayClassName: string;
+  /** issue 325: phones render the visible panels as a bottom sheet instead of
+   * dock/float (no side space, float positions are meaningless on a phone) */
+  sheetMode?: boolean;
+  /** class of the bottom-sheet container in sheet mode (the page styles it) */
+  sheetClassName?: string;
 }
 
 /**
@@ -39,6 +44,18 @@ export function SidePanels(props: SidePanelsProps) {
   } = props.panels;
 
   const visiblePanels = props.slots.filter((p) => isPanelVisible(p.id));
+
+  // issue 325: phones — the visible panels stack in a bottom sheet; nothing
+  // renders when no panel is visible (the sheet stays closed). Panels keep
+  // their own header (close cross) so each can be closed individually.
+  if (props.sheetMode) {
+    if (visiblePanels.length === 0) return null;
+    return (
+      <div className={props.sheetClassName}>
+        {visiblePanels.map((p) => cloneElement(p.el, { key: p.id }))}
+      </div>
+    );
+  }
 
   if (dockMode === "float") {
     return (

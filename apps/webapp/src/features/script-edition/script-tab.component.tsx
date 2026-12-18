@@ -39,6 +39,7 @@ import {
 import { usePlayContext } from "../play-admin/play.context";
 import { useTRPC } from "../../trpc";
 import { safeSetItem } from "../../lib/safe-storage";
+import { useMediaQuery } from "../../lib/use-media-query";
 import { Dialog } from "../../components/dialog.component";
 import ScriptAnnotationDialog from "./script-annotation-dialog.component";
 import ScriptAnnotationsPanel from "./script-annotations-panel.component";
@@ -46,6 +47,9 @@ import ScriptAnnotationsPanel from "./script-annotations-panel.component";
 function ScriptTab() {
   const { t } = useTranslation("script");
   const scriptContext = useScriptContext();
+  // issue 325: on narrow screens there is no side space for annotation
+  // bubbles — annotations are listed in the annotations panel instead
+  const isNarrow = useMediaQuery("(max-width: 900px)");
   // report this page's save state to the status bar (#290)
   useRegisterStatusBarSaveState("script", {
     saving: scriptContext.saving,
@@ -130,6 +134,9 @@ function ScriptTab() {
   // annotation pending delete confirmation (#310)
   const [deletingAnnotation, setDeletingAnnotation] = useState<ScriptAnnotation | null>(null);
   const [openLineId, setOpenLineId] = useState<string | null>(null);
+  // issue 325: ids of the script lines currently visible on screen (narrow
+  // screens only) — "Show annotations" lists the annotations of those lines
+  const [visibleLineIds, setVisibleLineIds] = useState<ReadonlySet<string>>(new Set());
   // persisted "Show annotations" toggle (#310)
   const [showAllAnnotations, setShowAllAnnotations] = useState(
     () => localStorage.getItem("marivo:script-annotations-show-all") === "1",
@@ -148,9 +155,12 @@ function ScriptTab() {
   const handleToggleShowAll = (v: boolean) => {
     setShowAllAnnotations(v);
     safeSetItem("marivo:script-annotations-show-all", v ? "1" : "0");
+    // issue 325: on phones the annotations are listed in the panel — open it
+    if (v && isNarrow) setShowAnnotationsPanel(true);
   };
   const handleToggleLineAnnotations = (lineId: string) => {
     setOpenLineId((prev) => (prev === lineId ? null : lineId));
+    if (isNarrow) setShowAnnotationsPanel(true);
   };
   // "current line" of the script, kept in memory only (no special display):
   // the line closest to the viewport center, refreshed on scroll (#310)
@@ -231,9 +241,43 @@ function ScriptTab() {
   };
   const activeLineIds = useMemo(() => {
     if (!canReadAnnotations) return new Set<string>();
-    if (showAllAnnotations) return new Set(annotations.map((a) => a.lineId));
+    if (showAllAnnotations) {
+      // issue 325: on narrow screens "show all" means the annotations of the
+      // lines currently visible on screen (listed in the annotations panel)
+      if (isNarrow) {
+        return new Set(
+          annotations.filter((a) => visibleLineIds.has(a.lineId)).map((a) => a.lineId),
+        );
+      }
+      return new Set(annotations.map((a) => a.lineId));
+    }
     return openLineId ? new Set([openLineId]) : new Set<string>();
-  }, [canReadAnnotations, showAllAnnotations, annotations, openLineId]);
+  }, [canReadAnnotations, showAllAnnotations, annotations, openLineId, isNarrow, visibleLineIds]);
+  // issue 325: on narrow screens the annotations of the active lines are
+  // listed in the annotations panel (there is no side space for bubbles)
+  const activeAnnotationItems = useMemo(() => {
+    if (!isNarrow) return undefined;
+    const linesOrder = scriptContext?.linesOrder ?? [];
+    return sortedAnnotations
+      .filter((a) => activeLineIds.has(a.lineId))
+      .map((a) => ({
+        id: a.id,
+        text: a.text,
+        authorName: a.authorName,
+        lineId: a.lineId,
+        lineNumber: linesOrder.indexOf(a.lineId) + 1,
+      }));
+  }, [isNarrow, sortedAnnotations, activeLineIds, scriptContext?.linesOrder]);
+  // issue 325: on phones, open the annotations panel when annotations become
+  // active (e.g. "Show annotations" persisted from desktop, or scrolling
+  // annotated lines into view) — the toolbar that opens panels is hidden
+  const hadActiveAnnotations = useRef(false);
+  useEffect(() => {
+    if (!isNarrow || !canReadAnnotations) return;
+    const has = activeLineIds.size > 0;
+    if (has && !hadActiveAnnotations.current) setShowAnnotationsPanel(true);
+    hadActiveAnnotations.current = has;
+  }, [isNarrow, canReadAnnotations, activeLineIds, setShowAnnotationsPanel]);
   // bubble geometry: line positions are container-relative (scroll-invariant),
   // bubble heights are measured after render so the layout pass can stack
   // bubbles next to their line without overlapping each other (#310)
@@ -262,6 +306,18 @@ function ScriptTab() {
         currentLineIdRef.current = id;
         setCurrentLineId(id);
       }
+      // issue 325: track the lines visible on screen (narrow screens only)
+      if (isNarrow) {
+        const vh = window.innerHeight;
+        const next = new Set<string>();
+        for (const el of lineEls) {
+          const r = el.getBoundingClientRect();
+          if (r.bottom > 0 && r.top < vh) next.add(el.id.replace("script-line-", ""));
+        }
+        setVisibleLineIds((prev) =>
+          prev.size === next.size && [...next].every((lineId) => prev.has(lineId)) ? prev : next,
+        );
+      }
     };
     update();
     // capture phase: scroll events don't bubble, but a capturing window
@@ -270,7 +326,7 @@ function ScriptTab() {
     return () => {
       window.removeEventListener("scroll", update, { capture: true });
     };
-  }, [scriptContext?.linesOrder, mounted]);
+  }, [scriptContext?.linesOrder, mounted, isNarrow]);
   const bubbleRefs = useRef(new Map<string, HTMLDivElement>());
   const [bubbleHeights, setBubbleHeights] = useState<Record<string, number>>({});
   const bubbleItems = useMemo(
@@ -674,6 +730,10 @@ function ScriptTab() {
         dockClassName={styles.panelsContainer}
         dockLeftClassName={styles.panelsContainerLeft}
         overlayClassName={styles.panelsFloating}
+        /* issue 325: on phones the panels render as a bottom sheet (the
+           panelsContainer media query styles it), not as floating panels */
+        sheetMode={isNarrow}
+        sheetClassName={styles.panelsContainer}
         slots={[
           {
             id: "search",
@@ -698,6 +758,12 @@ function ScriptTab() {
                 onPrevious={jumpToPreviousAnnotation}
                 onNext={jumpToNextAnnotation}
                 onClose={() => setShowAnnotationsPanel(false)}
+                items={activeAnnotationItems}
+                onSelectItem={(lineId) =>
+                  document
+                    .getElementById(`script-line-${lineId}`)
+                    ?.scrollIntoView({ block: "center" })
+                }
               />
             ),
           },
@@ -749,7 +815,9 @@ function ScriptTab() {
           <p>{t("annotations.deleteConfirm")}</p>
         </Dialog>
       ) : null}
-      {canReadAnnotations
+      {/* issue 325: no bubbles on narrow screens — annotations are listed in
+          the annotations panel instead */}
+      {canReadAnnotations && !isNarrow
         ? laidOutBubbles.map((b) => (
             <div
               key={b.annotation.id}
@@ -788,7 +856,7 @@ function ScriptTab() {
             </div>
           ))
         : null}
-      {canReadAnnotations ? (
+      {canReadAnnotations && !isNarrow ? (
         <svg className={styles.annotationConnectors}>
           {laidOutBubbles.map((b) =>
             b.connector ? (

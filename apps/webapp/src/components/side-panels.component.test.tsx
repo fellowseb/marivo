@@ -133,3 +133,66 @@ describe("SidePanels (#253)", () => {
     expect((floating as HTMLElement).style.top).toBe("16px");
   });
 });
+
+describe("SidePanels sheet mode (issue 325, phones)", () => {
+  afterEach(() => {
+    cleanup();
+    localStorage.clear();
+  });
+
+  function SheetHarness() {
+    const panels = api.useSidePanels();
+    return (
+      <div>
+        <button onClick={() => panels.setPanelVisible("search", true)}>show-search</button>
+        <SidePanels
+          panels={panels}
+          dockClassName="dock"
+          overlayClassName="overlay"
+          sheetMode={true}
+          sheetClassName="sheet"
+          slots={[
+            {
+              id: "search",
+              el: (
+                <TestPanel title="Search" onClose={() => panels.setPanelVisible("search", false)} />
+              ),
+            },
+            {
+              id: "navigate",
+              el: (
+                <TestPanel
+                  title="Navigate"
+                  onClose={() => panels.setPanelVisible("navigate", false)}
+                />
+              ),
+            },
+          ]}
+        />
+      </div>
+    );
+  }
+
+  it("renders nothing while no panel is visible, then the visible panels in the sheet", () => {
+    const { container } = render(
+      <api.Provider
+        storageKey={KEY}
+        panelIds={IDS}
+        defaults={{ dockMode: "float", floatVisible: false }}
+      >
+        <SheetHarness />
+      </api.Provider>,
+    );
+    // float mode + floatVisible false: no visible panel -> no sheet at all
+    expect(container.querySelector(".sheet")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "show-search" }));
+    const sheet = container.querySelector(".sheet");
+    expect(sheet).not.toBeNull();
+    expect(screen.getByText("Search body")).toBeTruthy();
+    // the other panel stays hidden (float visibility semantics kept)
+    expect(screen.queryByText("Navigate body")).toBeNull();
+    // closing the panel hides the sheet again
+    fireEvent.click(screen.getByRole("button", { name: "Close" }));
+    expect(container.querySelector(".sheet")).toBeNull();
+  });
+});
