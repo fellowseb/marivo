@@ -15,6 +15,7 @@ const APP_SHELL = [
   "/marivo-icon-512.png",
   "/marivo-icon-maskable-512.png",
   "/marivo-logo-full-with-background.webp",
+  "/loader-mark.png",
   // self-hosted fonts (issue 325) — every entry must exist: cache.addAll
   // rejects the whole install if any URL 404s
   "/fonts/fonts.css",
