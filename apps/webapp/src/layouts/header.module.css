@@ -49,7 +49,10 @@
 }
 
 .logoContainer {
-  width: 125px;
+  /* hug the wordmark (~102px at full header height) instead of a fixed
+     125px box, which left dead space before the breadcrumbs — issue 325 */
+  width: auto;
+  flex: none;
 }
 
 .logo {
@@ -190,13 +193,6 @@
 /* issue 325: phone header — smaller logo, menu row scrolls instead of
    overflowing, toolbar wraps */
 @media (max-width: 760px) {
-  /* keep the text wordmark, sized by the header height (see .logo); let the
-     container hug it instead of a fixed width — issue 325 */
-  .logoContainer {
-    width: auto;
-    flex: none;
-  }
-
   /* no overflow here: the MobileTabBar dropdown hangs below this row and
      must not be clipped (issue 325) */
   .mainMenu {
