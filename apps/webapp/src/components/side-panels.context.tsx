@@ -34,6 +34,10 @@ export interface SidePanelsContextValue {
   /** per-panel position in floating mode (px, relative to the workspace overlay) */
   getPanelPosition: (id: string) => PanelPosition | undefined;
   setPanelPosition: (id: string, pos: PanelPosition) => void;
+  /** issue 325: phone sheet mode — the single expanded panel (accordion),
+      persisted to localStorage; null = all panels collapsed to headers */
+  activePanel: string | null;
+  setActivePanel: (id: string | null) => void;
 }
 
 interface SidePanelsProviderProps extends PropsWithChildren {
@@ -58,6 +62,8 @@ const defaultContextValue: SidePanelsContextValue = {
   togglePanelCollapsed: () => {},
   getPanelPosition: () => undefined,
   setPanelPosition: () => {},
+  activePanel: null,
+  setActivePanel: () => {},
 };
 
 /**
@@ -106,6 +112,8 @@ export function createSidePanels(): SidePanelsApi {
         getPanelPosition: (id) => layout.positions[id],
         setPanelPosition: (id, pos) =>
           setLayout((prev) => ({ ...prev, positions: { ...prev.positions, [id]: pos } })),
+        activePanel: layout.activePanel,
+        setActivePanel: (id) => setLayout((prev) => ({ ...prev, activePanel: id })),
       };
     }, [layout]);
 

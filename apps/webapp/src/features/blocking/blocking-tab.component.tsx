@@ -5,8 +5,7 @@ import { useScriptContext } from "../script/script.context";
 import { useShortcuts } from "../shortcuts/shortcuts.context";
 import { isShortcutSuppressedTarget } from "../shortcuts/shortcut-event.utils";
 import { safeSetItem } from "../../lib/safe-storage";
-import { MOBILE_QUERY, useMediaQuery } from "../../lib/use-media-query";
-import { BLOCKING_PANEL_IDS } from "./blocking-panels-layout.lib";
+import { useMediaQuery } from "../../lib/use-media-query";
 import {
   currentReadWordIndex,
   findLineContentForDisplay,
@@ -1017,16 +1016,9 @@ function BlockingTab() {
   const { setUndoRedo, setShowStageDirectionsPanel, setShowCuesPanel, dockMode, timelinePosition } =
     useBlockingTabToolbar();
   const panels = useBlockingPanels();
-  // issue 325: on phones the panels dock renders as a bottom sheet, hidden
-  // while every panel is collapsed
-  const isMobile = useMediaQuery(MOBILE_QUERY);
-  const allPanelsCollapsed =
-    panels.dockMode !== "float" && BLOCKING_PANEL_IDS.every((id) => panels.isPanelCollapsed(id));
-  const panelsDockClass = isMobile
-    ? allPanelsCollapsed
-      ? `${styles.panels} ${styles.panelsSheet} ${styles.panelsSheetHidden}`
-      : `${styles.panels} ${styles.panelsSheet}`
-    : styles.panels;
+  // issue 325: on phones the panels render as an accordion bottom sheet (one
+  // expanded panel at a time, headers as the chooser, persisted active panel)
+  const isNarrow = useMediaQuery("(max-width: 900px)");
   useEffect(() => {
     setUndoRedo({
       undo: stage.undo,
@@ -1200,8 +1192,10 @@ function BlockingTab() {
       </div>
       <SidePanels
         panels={panels}
-        dockClassName={panelsDockClass}
+        dockClassName={styles.panels}
         overlayClassName={styles.panelsFloating}
+        sheetMode={isNarrow}
+        sheetClassName={styles.panelsSheet}
         slots={[
           ...(stage.state
             ? [

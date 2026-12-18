@@ -3,6 +3,7 @@ import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import Panel, { type PanelDockProps } from "./panel.component";
 import { SidePanels } from "./side-panels.component";
 import { createSidePanels } from "./side-panels.context";
+import { defaultPanelsLayout, savePanelsLayout } from "./panels-layout.lib";
 
 const api = createSidePanels();
 
@@ -143,38 +144,35 @@ describe("SidePanels sheet mode (issue 325, phones)", () => {
   function SheetHarness() {
     const panels = api.useSidePanels();
     return (
-      <div>
-        <button onClick={() => panels.setPanelVisible("search", true)}>show-search</button>
-        <SidePanels
-          panels={panels}
-          dockClassName="dock"
-          overlayClassName="overlay"
-          sheetMode={true}
-          sheetClassName="sheet"
-          slots={[
-            {
-              id: "search",
-              el: (
-                <TestPanel title="Search" onClose={() => panels.setPanelVisible("search", false)} />
-              ),
-            },
-            {
-              id: "navigate",
-              el: (
-                <TestPanel
-                  title="Navigate"
-                  onClose={() => panels.setPanelVisible("navigate", false)}
-                />
-              ),
-            },
-          ]}
-        />
-      </div>
+      <SidePanels
+        panels={panels}
+        dockClassName="dock"
+        overlayClassName="overlay"
+        sheetMode={true}
+        sheetClassName="sheet"
+        slots={[
+          {
+            id: "search",
+            el: (
+              <TestPanel title="Search" onClose={() => panels.setPanelVisible("search", false)} />
+            ),
+          },
+          {
+            id: "navigate",
+            el: (
+              <TestPanel
+                title="Navigate"
+                onClose={() => panels.setPanelVisible("navigate", false)}
+              />
+            ),
+          },
+        ]}
+      />
     );
   }
 
-  it("renders nothing while no panel is visible, then the visible panels in the sheet", () => {
-    const { container } = render(
+  function renderSheet() {
+    return render(
       <api.Provider
         storageKey={KEY}
         panelIds={IDS}
@@ -183,16 +181,40 @@ describe("SidePanels sheet mode (issue 325, phones)", () => {
         <SheetHarness />
       </api.Provider>,
     );
-    // float mode + floatVisible false: no visible panel -> no sheet at all
-    expect(container.querySelector(".sheet")).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: "show-search" }));
-    const sheet = container.querySelector(".sheet");
-    expect(sheet).not.toBeNull();
-    expect(screen.getByText("Search body")).toBeTruthy();
-    // the other panel stays hidden (float visibility semantics kept)
+  }
+
+  it("accordion: all headers rendered as the chooser, one body at a time, persisted", () => {
+    const { container } = renderSheet();
+    // the sheet is always present: its headers are the panel chooser (the
+    // toolbar that toggles visibility is hidden on phones)
+    expect(container.querySelector(".sheet")).not.toBeNull();
+    // nothing expanded initially: no panel body
+    expect(screen.queryByText("Search body")).toBeNull();
     expect(screen.queryByText("Navigate body")).toBeNull();
-    // closing the panel hides the sheet again
-    fireEvent.click(screen.getByRole("button", { name: "Close" }));
-    expect(container.querySelector(".sheet")).toBeNull();
+
+    // expand the first panel (Search) via its header
+    fireEvent.click(screen.getAllByRole("button", { name: "Expand panel" })[0]);
+    expect(screen.getByText("Search body")).toBeTruthy();
+    expect(screen.queryByText("Navigate body")).toBeNull();
+    expect(savedLayout().activePanel).toBe("search");
+
+    // expanding the other panel collapses the first: one body at a time
+    fireEvent.click(screen.getByRole("button", { name: "Expand panel" }));
+    expect(screen.queryByText("Search body")).toBeNull();
+    expect(screen.getByText("Navigate body")).toBeTruthy();
+    expect(savedLayout().activePanel).toBe("navigate");
+
+    // collapsing the expanded header leaves every panel collapsed
+    fireEvent.click(screen.getByRole("button", { name: "Collapse panel" }));
+    expect(screen.queryByText("Navigate body")).toBeNull();
+    expect(savedLayout().activePanel).toBeNull();
+  });
+
+  it("restores the persisted active panel on mount", () => {
+    const layout = defaultPanelsLayout(IDS, { dockMode: "float", floatVisible: false });
+    savePanelsLayout(KEY, { ...layout, activePanel: "navigate" });
+    renderSheet();
+    expect(screen.getByText("Navigate body")).toBeTruthy();
+    expect(screen.queryByText("Search body")).toBeNull();
   });
 });

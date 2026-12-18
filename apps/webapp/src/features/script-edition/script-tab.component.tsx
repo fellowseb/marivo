@@ -155,12 +155,13 @@ function ScriptTab() {
   const handleToggleShowAll = (v: boolean) => {
     setShowAllAnnotations(v);
     safeSetItem("marivo:script-annotations-show-all", v ? "1" : "0");
-    // issue 325: on phones the annotations are listed in the panel — open it
-    if (v && isNarrow) setShowAnnotationsPanel(true);
+    // issue 325: on phones the annotations live in the sheet accordion —
+    // expand that panel (the toolbar that opens panels is hidden)
+    if (v && isNarrow) scriptPanels.setActivePanel("annotations");
   };
   const handleToggleLineAnnotations = (lineId: string) => {
     setOpenLineId((prev) => (prev === lineId ? null : lineId));
-    if (isNarrow) setShowAnnotationsPanel(true);
+    if (isNarrow) scriptPanels.setActivePanel("annotations");
   };
   // "current line" of the script, kept in memory only (no special display):
   // the line closest to the viewport center, refreshed on scroll (#310)
@@ -268,16 +269,16 @@ function ScriptTab() {
         lineNumber: linesOrder.indexOf(a.lineId) + 1,
       }));
   }, [isNarrow, sortedAnnotations, activeLineIds, scriptContext?.linesOrder]);
-  // issue 325: on phones, open the annotations panel when annotations become
-  // active (e.g. "Show annotations" persisted from desktop, or scrolling
-  // annotated lines into view) — the toolbar that opens panels is hidden
+  // issue 325: on phones, expand the annotations panel of the sheet accordion
+  // when annotations become active (e.g. "Show annotations" persisted from
+  // desktop, or scrolling annotated lines into view)
   const hadActiveAnnotations = useRef(false);
   useEffect(() => {
     if (!isNarrow || !canReadAnnotations) return;
     const has = activeLineIds.size > 0;
-    if (has && !hadActiveAnnotations.current) setShowAnnotationsPanel(true);
+    if (has && !hadActiveAnnotations.current) scriptPanels.setActivePanel("annotations");
     hadActiveAnnotations.current = has;
-  }, [isNarrow, canReadAnnotations, activeLineIds, setShowAnnotationsPanel]);
+  }, [isNarrow, canReadAnnotations, activeLineIds, scriptPanels]);
   // bubble geometry: line positions are container-relative (scroll-invariant),
   // bubble heights are measured after render so the layout pass can stack
   // bubbles next to their line without overlapping each other (#310)

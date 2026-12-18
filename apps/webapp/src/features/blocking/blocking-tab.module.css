@@ -253,10 +253,6 @@
     box-shadow: 0 -6px 20px rgb(0 0 0 / 0.2);
     animation: panels-sheet-in 220ms ease-out;
   }
-
-  .panelsSheetHidden {
-    display: none;
-  }
 }
 
 @keyframes panels-sheet-in {

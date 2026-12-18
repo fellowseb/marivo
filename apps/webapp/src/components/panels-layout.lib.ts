@@ -19,6 +19,9 @@ export interface PanelsLayout {
   floatVisible: Record<string, boolean>;
   /** floating mode: panel positions (px, relative to the workspace overlay) */
   positions: Partial<Record<string, PanelPosition>>;
+  /** issue 325: phone sheet mode — the single expanded panel (accordion);
+      null means every panel is collapsed to its header */
+  activePanel: string | null;
 }
 
 export interface PanelsLayoutDefaults {
@@ -37,6 +40,7 @@ export function defaultPanelsLayout(
     collapsed: Object.fromEntries(panelIds.map((id) => [id, false])),
     floatVisible: Object.fromEntries(panelIds.map((id) => [id, floatVisible])),
     positions: {},
+    activePanel: null,
   };
 }
 
@@ -96,6 +100,10 @@ export function loadPanelsLayout(
       collapsed: readBoolRecord(parsed.collapsed, base.collapsed, panelIds),
       floatVisible: readBoolRecord(parsed.floatVisible, base.floatVisible, panelIds),
       positions: readPositions(parsed.positions, panelIds),
+      activePanel:
+        typeof parsed.activePanel === "string" && panelIds.includes(parsed.activePanel)
+          ? parsed.activePanel
+          : null,
     };
   } catch (error) {
     logger.warn("failed to load panels layout from localStorage", { storageKey, error });

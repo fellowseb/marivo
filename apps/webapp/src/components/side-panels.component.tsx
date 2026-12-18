@@ -45,14 +45,24 @@ export function SidePanels(props: SidePanelsProps) {
 
   const visiblePanels = props.slots.filter((p) => isPanelVisible(p.id));
 
-  // issue 325: phones — the visible panels stack in a bottom sheet; nothing
-  // renders when no panel is visible (the sheet stays closed). Panels keep
-  // their own header (close cross) so each can be closed individually.
+  // issue 325: phones — accordion bottom sheet. Every slot header is rendered
+  // (the headers are the panel chooser — the toolbar that toggles panel
+  // visibility is hidden on phones), but at most ONE panel body is expanded
+  // at a time; the active panel id is persisted to localStorage by the
+  // panels context. Tapping an expanded header collapses it (activePanel null).
   if (props.sheetMode) {
-    if (visiblePanels.length === 0) return null;
+    const { activePanel, setActivePanel } = props.panels;
     return (
       <div className={props.sheetClassName}>
-        {visiblePanels.map((p) => cloneElement(p.el, { key: p.id }))}
+        {props.slots.map((p) =>
+          isValidElement(p.el)
+            ? cloneElement(p.el, {
+                key: p.id,
+                collapsed: p.id !== activePanel,
+                onToggleCollapsed: () => setActivePanel(p.id === activePanel ? null : p.id),
+              } as Partial<unknown>)
+            : p.el,
+        )}
       </div>
     );
   }
