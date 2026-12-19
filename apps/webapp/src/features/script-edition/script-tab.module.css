@@ -1,13 +1,19 @@
 .container {
   display: flex;
   justify-content: center;
-  /* full width: .main centers its children (align-items: center), so without
-     this the container shrink-wraps to the script's intrinsic width (longest
-     unwrapped line) and width:100% on the sheet resolves against that,
-     causing horizontal scrolling on phones — issue 325 */
-  width: 100%;
   /* positioning context for annotation bubbles: they scroll with the script */
   position: relative;
+}
+
+/* issue 325: on phones only — .main centers its children (align-items:
+   center), so without full width the container shrink-wraps to the script's
+   intrinsic width (longest unwrapped line) and the sheet's width:100%
+   resolves against that, causing horizontal scrolling. Desktop keeps the
+   shrink-wrapped container (bubble geometry is measured against it). */
+@media (max-width: 900px) {
+  .container {
+    width: 100%;
+  }
 }
 
 .modalContainer {
