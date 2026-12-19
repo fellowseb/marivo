@@ -292,12 +292,12 @@
   }
 
   .editorHolder {
-    --paper-margin: 24px;
+    --paper-margin: 16px;
   }
 }
 
 @media (max-width: 600px) {
   .editorHolder {
-    --paper-margin: 12px;
+    --paper-margin: 8px;
   }
 }
