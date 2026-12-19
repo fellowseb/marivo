@@ -1,34 +1,17 @@
-.container {
-  padding: 10px;
-  padding-top: 20px;
+/* issue 325: wide tables scroll horizontally inside their section on phones
+   instead of overflowing the page */
+.tableScroll {
+  overflow-x: auto;
+  max-width: 100%;
 }
 
-.line {
-  min-height: 2rem;
-  display: flex;
-  flex-direction: row;
-  gap: 10px;
-  align-items: center;
-}
-
-.line > label {
-  display: inline-block;
-  text-align: right;
-  min-width: 14rem;
-  font-weight: bold;
-}
-
-.section {
-  margin-top: 10px;
-  border: 1px solid var(--color-accent-a33);
-  padding: 10px;
-  border-radius: var(--radius-sm);
-}
-
-.sectionTitle {
-  font-weight: bolder;
-  font-size: var(--font-size-sm);
-  color: var(--color-accent-a33);
+/* issue 325: without this, Chrome shrinks the table to the wrapper width and
+   crushes the columns instead of overflowing — keep the natural width so the
+   wrapper above actually scrolls */
+@media (max-width: 760px) {
+  .tableScroll > table {
+    min-width: max-content;
+  }
 }
 
 .permissionsTable {

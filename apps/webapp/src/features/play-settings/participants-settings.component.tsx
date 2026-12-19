@@ -1,5 +1,4 @@
 import { useState } from "react";
-import classNames from "classnames";
 import { useTranslation } from "react-i18next";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import type { PlayPermission, PlayPermissions } from "@marivo/utils";
@@ -8,6 +7,7 @@ import { usePlayContext } from "../play-admin/play.context";
 import styles from "./participants-settings.module.css";
 import Button from "../../components/button.component";
 import Flex from "../../components/flex.component";
+import { Form, FormSection } from "../../components/form.component";
 
 const PERMISSION_LABELS: Record<PlayPermission, string> = {
   scriptRead: "view",
@@ -124,10 +124,9 @@ function ParticipantsSettings() {
   };
 
   return (
-    <div className={styles.container}>
-      <div className={classNames([styles.section])}>
-        <div className={classNames([styles.sectionTitle])}>{t("participants.title")}</div>
-        <div className={styles.line}>
+    <Form>
+      <FormSection title={t("participants.title")}>
+        <div className={styles.tableScroll}>
           <table className={styles.participantsTable}>
             <thead>
               <tr>
@@ -167,9 +166,8 @@ function ParticipantsSettings() {
             </tbody>
           </table>
         </div>
-      </div>
-      <div className={classNames([styles.section])}>
-        <div className={classNames([styles.sectionTitle])}>{t("participants.matrixTitle")}</div>
+      </FormSection>
+      <FormSection title={t("participants.matrixTitle")}>
         {canManage ? (
           <Flex gap={10} justify="flex-end">
             <input
@@ -185,44 +183,46 @@ function ParticipantsSettings() {
             </Button>
           </Flex>
         ) : null}
-        <table className={styles.permissionsTable}>
-          <thead>
-            <tr>
-              <th></th>
-              {roles.map((role) => (
-                <th key={role.id}>
-                  {role.builtin ? t("participants.owner") : role.name}
-                  {canManage && !role.builtin ? (
-                    <button
-                      className={styles.deleteFunctionBtn}
-                      aria-label={t("participants.removeRole", {
-                        role: role.name,
-                      })}
-                      disabled={removePending}
-                      onClick={() =>
-                        details && removeRole({ uri: details.uri, roleName: role.name })
-                      }
-                    />
-                  ) : null}
-                </th>
+        <div className={styles.tableScroll}>
+          <table className={styles.permissionsTable}>
+            <thead>
+              <tr>
+                <th></th>
+                {roles.map((role) => (
+                  <th key={role.id}>
+                    {role.builtin ? t("participants.owner") : role.name}
+                    {canManage && !role.builtin ? (
+                      <button
+                        className={styles.deleteFunctionBtn}
+                        aria-label={t("participants.removeRole", {
+                          role: role.name,
+                        })}
+                        disabled={removePending}
+                        onClick={() =>
+                          details && removeRole({ uri: details.uri, roleName: role.name })
+                        }
+                      />
+                    ) : null}
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {PERMISSION_GROUPS.map((group) => (
+                <GroupRows
+                  key={group.labelKey}
+                  group={group}
+                  roles={roles}
+                  canManage={canManage}
+                  pending={permissionsPending}
+                  onToggle={handlePermissionToggle}
+                />
               ))}
-            </tr>
-          </thead>
-          <tbody>
-            {PERMISSION_GROUPS.map((group) => (
-              <GroupRows
-                key={group.labelKey}
-                group={group}
-                roles={roles}
-                canManage={canManage}
-                pending={permissionsPending}
-                onToggle={handlePermissionToggle}
-              />
-            ))}
-          </tbody>
-        </table>
-      </div>
-    </div>
+            </tbody>
+          </table>
+        </div>
+      </FormSection>
+    </Form>
   );
 }
 

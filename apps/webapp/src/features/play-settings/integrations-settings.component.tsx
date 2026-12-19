@@ -1,40 +1,32 @@
 import { useTranslation } from "react-i18next";
-import classNames from "classnames";
-import styles from "./general-settings.module.css";
+import { Form, FormInput, FormRow, FormSection } from "../../components/form.component";
 
 function IntegrationsSettings() {
   const { t } = useTranslation("settings");
   return (
-    <div className={styles.container}>
-      <div className={classNames([styles.section])}>
-        <div className={classNames([styles.sectionTitle])}>Notifications</div>
-        <div className={styles.line}>
-          <label>{t("integrations.notifyWhatsapp")}</label>
+    <Form>
+      <FormSection title="Notifications">
+        <FormRow label={t("integrations.notifyWhatsapp")}>
           <input type="checkbox" />
-          <input type="text" size={36} defaultValue="WhatsApp Group ID" disabled={true} />
-        </div>
-        <div className={styles.line}>
-          <label>{t("integrations.scriptUpdates")}</label>
+          <FormInput type="text" size={36} defaultValue="WhatsApp Group ID" disabled={true} />
+        </FormRow>
+        <FormRow label={t("integrations.scriptUpdates")}>
           <input type="checkbox" />
-        </div>
-        <div className={styles.line}>
-          <label>Director's notebook updates</label>
+        </FormRow>
+        <FormRow label="Director's notebook updates">
           <input type="checkbox" />
-        </div>
-        <div className={styles.line}>
-          <label>{t("integrations.blockingUpdates")}</label>
+        </FormRow>
+        <FormRow label={t("integrations.blockingUpdates")}>
           <input type="checkbox" />
-        </div>
-        <div className={styles.line}>
-          <label>{t("integrations.planningUpdates")}</label>
+        </FormRow>
+        <FormRow label={t("integrations.planningUpdates")}>
           <input type="checkbox" />
-        </div>
-        <div className={styles.line}>
-          <label>{t("integrations.planningReminders")}</label>
+        </FormRow>
+        <FormRow label={t("integrations.planningReminders")}>
           <input type="checkbox" />
-        </div>
-      </div>
-    </div>
+        </FormRow>
+      </FormSection>
+    </Form>
   );
 }
 
