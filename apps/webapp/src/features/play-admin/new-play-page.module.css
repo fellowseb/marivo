@@ -129,9 +129,31 @@
   justify-self: flex-start;
 }
 
+/* issue 325: "?" button on each card — hidden on desktop (hover tooltips
+   work there), shown on phones where it opens the description dialog */
+.cardHelpButton {
+  display: none;
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  z-index: 2;
+}
+
+/* the card is dark: the discrete button's secondary icon would be invisible */
+.cardHelpIcon {
+  background-color: var(--color-white);
+}
+
+.helpText {
+  margin: 0;
+  font-size: var(--font-size-sm);
+  line-height: 1.5;
+  text-align: left;
+}
+
 /* issue 325: on phones the three creation cards stack vertically at full
-   width, and the hover tooltips become static subtitles below each card —
-   there is no hover on touch, so the descriptions were unreachable */
+   width; the hover tooltips are hidden (no hover on touch) and the "?"
+   button opens the description in a dialog instead */
 @media (max-width: 760px) {
   .cardsRow {
     flex-direction: column;
@@ -144,18 +166,10 @@
   }
 
   .cardTooltip {
-    position: static;
-    transform: none;
-    opacity: 1;
-    visibility: visible;
-    width: auto;
-    max-width: 100%;
-    margin-top: 8px;
-    box-shadow: none;
+    display: none;
   }
 
-  .cardTooltip::before,
-  .cardTooltip::after {
-    display: none;
+  .cardHelpButton {
+    display: flex;
   }
 }
