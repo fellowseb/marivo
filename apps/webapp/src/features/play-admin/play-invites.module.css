@@ -61,3 +61,18 @@
   font-weight: bold;
   margin-bottom: 0.5rem;
 }
+
+/* issue 325: invite cards must fit a phone screen, buttons reachable */
+@media (max-width: 760px) {
+  .invite {
+    width: 100%;
+    height: auto;
+    min-height: 125px;
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .inviteActions {
+    flex-direction: row;
+  }
+}
