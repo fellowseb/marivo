@@ -739,11 +739,13 @@ function ScriptTab() {
           {
             id: "search",
             title: t("panels.search"),
+            icon: "search" as const,
             el: <ScriptSearchPanel onClose={handleCloseSearchPanel} />,
           },
           {
             id: "characters",
             title: t("panels.characters"),
+            icon: "characterLine" as const,
             el: (
               <ScriptCharactersPanel
                 onClose={handleCloseCharactersPanel}
@@ -754,6 +756,7 @@ function ScriptTab() {
           {
             id: "annotations",
             title: t("panels.annotations"),
+            icon: "info" as const,
             el: (
               <ScriptAnnotationsPanel
                 count={sortedAnnotations.length}

@@ -2,7 +2,7 @@ import { cloneElement, isValidElement, useRef, useState, type ReactElement } fro
 import classNames from "classnames";
 import { useTranslation } from "react-i18next";
 import FloatingPanel from "./floating-panel.component";
-import Icon from "./icon.component";
+import Icon, { type IconValue } from "./icon.component";
 import { defaultFloatPosition, type SidePanelsContextValue } from "./side-panels.context";
 import styles from "./side-panels.module.css";
 
@@ -12,6 +12,8 @@ export interface SidePanelSlot {
   el: ReactElement;
   /** label used by the phone sheet chooser (issue 325); falls back to the id */
   title?: string;
+  /** panel icon shown in the phone sheet header and chooser menu (issue 325) */
+  icon?: IconValue;
 }
 
 interface SidePanelsProps {
@@ -86,6 +88,7 @@ export function SidePanels(props: SidePanelsProps) {
             aria-label={t("choosePanel")}
             onClick={() => setSheetMenuOpen((v) => !v)}
           >
+            {active?.icon ? <Icon value={active.icon} size="small" mode="primary" /> : null}
             <span className={styles.sheetTitle}>
               {active ? (active.title ?? active.id) : t("choosePanel")}
             </span>
@@ -122,6 +125,7 @@ export function SidePanels(props: SidePanelsProps) {
                     setSheetMenuOpen(false);
                   }}
                 >
+                  {p.icon ? <Icon value={p.icon} size="small" mode="primary" /> : null}
                   {p.title ?? p.id}
                 </button>
               ))}
