@@ -37,6 +37,31 @@
   text-transform: uppercase;
 }
 
+/* issue 325: the whole pages list collapses from the "Pages" header */
+.menuHeaderToggle {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0 4px;
+  border: none;
+  border-radius: var(--radius-sm);
+  background: none;
+  font: inherit;
+  cursor: pointer;
+}
+
+.menuHeaderToggle:hover {
+  background-color: var(--color-accent-a10);
+}
+
+.menuHeaderToggleIcon {
+  transition: transform 0.1s linear;
+}
+
+.menuHeaderToggleIconCollapsed {
+  transform: rotate(-90deg);
+}
+
 .menuSectionHeader {
   display: flex;
   align-items: center;
@@ -270,4 +295,34 @@
   left: auto;
   padding-right: 0;
   padding-left: 5px;
+}
+
+/* issue 325: on phones the notes menu stacks above the page (full width,
+   capped height, own scroll) instead of sitting beside it */
+@media (max-width: 900px) {
+  .tab {
+    flex-direction: column;
+    justify-content: flex-start;
+  }
+
+  .menu {
+    width: 100%;
+    flex: none;
+    max-height: 30%;
+  }
+
+  .main {
+    flex: 1 1 auto;
+    max-width: 100%;
+  }
+
+  .editorHolder {
+    --paper-margin: 16px;
+  }
+}
+
+@media (max-width: 600px) {
+  .editorHolder {
+    --paper-margin: 8px;
+  }
 }

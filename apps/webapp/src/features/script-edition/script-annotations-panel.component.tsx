@@ -4,6 +4,14 @@ import Panel, { type PanelDockProps } from "../../components/panel.component";
 import { ToggleButton } from "../../components/toggle-button.component";
 import styles from "./script-annotations-panel.module.css";
 
+export interface AnnotationPanelItem {
+  id: string;
+  text: string;
+  authorName: string;
+  lineId: string;
+  lineNumber: number;
+}
+
 export interface ScriptAnnotationsPanelProps extends PanelDockProps {
   /** total number of annotations in the script */
   count: number;
@@ -13,6 +21,10 @@ export interface ScriptAnnotationsPanelProps extends PanelDockProps {
   onPrevious: () => void;
   onNext: () => void;
   onClose?: () => void;
+  /** issue 325: on narrow screens the annotations of the active lines are
+   * listed here (there is no side space for bubbles); omit on desktop */
+  items?: AnnotationPanelItem[];
+  onSelectItem?: (lineId: string) => void;
 }
 
 /** Annotations side panel (#310): show-all toggle + Previous/Next navigation. */
@@ -50,6 +62,25 @@ export function ScriptAnnotationsPanel(props: ScriptAnnotationsPanelProps) {
           {t("annotations.next")}
         </Button>
       </div>
+      {props.items && props.items.length > 0 ? (
+        <ul className={styles.itemList}>
+          {props.items.map((item) => (
+            <li key={item.id}>
+              <button
+                type="button"
+                className={styles.item}
+                onClick={() => props.onSelectItem?.(item.lineId)}
+              >
+                <span className={styles.itemLine}>
+                  {t("annotations.line", { number: item.lineNumber })}
+                </span>
+                <span className={styles.itemText}>{item.text}</span>
+                <span className={styles.itemAuthor}>{item.authorName}</span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      ) : null}
     </Panel>
   );
 }

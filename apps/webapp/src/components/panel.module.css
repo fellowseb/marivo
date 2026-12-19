@@ -65,3 +65,10 @@
 .triangleUp {
   transform: rotate(180deg);
 }
+
+/* issue 325: inside the phone bottom sheet (.marivo-sheet) the panel's own
+   header is hidden — the sheet header row (title = chooser menu trigger +
+   collapse toggle) is the only header and never scrolls away */
+:global(.marivo-sheet) .header {
+  display: none;
+}

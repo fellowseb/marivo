@@ -43,3 +43,29 @@ describe("ScriptAnnotationsPanel (#310)", () => {
     expect((screen.getByRole("button", { name: "Next" }) as HTMLButtonElement).disabled).toBe(true);
   });
 });
+
+describe("ScriptAnnotationsPanel items (issue 325, phones)", () => {
+  afterEach(() => cleanup());
+
+  it("lists the active annotations' text, line and author, and reports selection", () => {
+    const onSelectItem = vi.fn();
+    renderPanel({
+      items: [
+        { id: "a1", text: "Watch the trapdoor", authorName: "Alice", lineId: "l1", lineNumber: 12 },
+        { id: "a2", text: "Slower here", authorName: "Bob", lineId: "l2", lineNumber: 15 },
+      ],
+      onSelectItem,
+    });
+    expect(screen.getByText("Watch the trapdoor")).toBeTruthy();
+    expect(screen.getByText("Slower here")).toBeTruthy();
+    expect(screen.getByText("Line 12")).toBeTruthy();
+    expect(screen.getByText("Alice")).toBeTruthy();
+    fireEvent.click(screen.getByText("Watch the trapdoor"));
+    expect(onSelectItem).toHaveBeenCalledWith("l1");
+  });
+
+  it("renders no list when items are omitted (desktop bubbles stay the norm)", () => {
+    renderPanel();
+    expect(screen.queryByRole("list")).toBeNull();
+  });
+});

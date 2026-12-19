@@ -84,7 +84,8 @@
     "delete": "Delete annotation",
     "deleteTitle": "Delete annotation",
     "deleteConfirm": "Delete this annotation? This cannot be undone.",
-    "confirmDelete": "Delete"
+    "confirmDelete": "Delete",
+    "line": "Line {{number}}"
   },
   "navigate": {
     "outline": "Outline"

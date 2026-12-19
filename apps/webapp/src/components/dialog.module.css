@@ -39,3 +39,29 @@
   margin-bottom: 1ch;
   white-space: nowrap;
 }
+
+/* issue 325: dialogs must fit a phone screen (min-width 400px would overflow) */
+@media (max-width: 760px) {
+  .dialog {
+    min-width: 0;
+    width: calc(100vw - 24px);
+    max-width: 100%;
+  }
+
+  /* long titles wrap instead of overflowing the narrow dialog */
+  .header {
+    white-space: normal;
+    max-width: 100%;
+  }
+
+  .title {
+    overflow-wrap: break-word;
+  }
+
+  /* long action rows (e.g. delete + cancel + save) wrap instead of
+     overflowing the dialog width */
+  .actions {
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+}

@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, afterEach } from "vitest";
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router";
 import { NewPlayPage } from "./new-play-page.component";
 
@@ -42,6 +42,25 @@ describe("NewPlayPage (#316)", () => {
     expect(screen.getByText("Supported file formats: PDF, TXT.")).toBeTruthy();
     expect(screen.getByText(/most famous playwrights/i)).toBeTruthy();
     expect(screen.getByText("Ideal for playwrights !")).toBeTruthy();
+  });
+
+  it("opens a card's description in a dialog from its ? button (issue 325)", () => {
+    renderNewPlay();
+    expect(screen.queryByRole("dialog")).toBeNull();
+    const helpButtons = screen.getAllByRole("button", { name: "About this option" });
+    expect(helpButtons).toHaveLength(3);
+
+    fireEvent.click(helpButtons[0]);
+    const dialog = screen.getByRole("dialog");
+    expect(dialog.textContent).toContain("Import a script");
+    expect(dialog.textContent).toContain("Supported file formats: PDF, TXT.");
+
+    fireEvent.click(screen.getByRole("button", { name: "Close" }));
+    expect(screen.queryByRole("dialog")).toBeNull();
+
+    // the collection card's dialog carries its rich tooltip content
+    fireEvent.click(helpButtons[1]);
+    expect(screen.getByRole("dialog").textContent).toContain("most famous playwrights");
   });
 
   it("renders the ongoing imports section below the cards row", () => {

@@ -53,3 +53,26 @@
   background-color: var(--color-focus-a60);
   color: var(--color-accent);
 }
+
+/* issue 325: touch-friendly tab strip on phones — larger targets, no
+   hover-jump offsets, scrolls horizontally if the labels ever overflow */
+@media (max-width: 760px) {
+  .tabsContainer {
+    height: auto;
+    overflow-x: auto;
+  }
+
+  .tab {
+    display: flex;
+    align-items: center;
+    height: auto;
+    min-height: 2.5rem;
+    white-space: nowrap;
+  }
+
+  .tab.active,
+  .tab.inactive {
+    height: auto;
+    top: 0;
+  }
+}

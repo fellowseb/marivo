@@ -90,3 +90,67 @@
   margin: 0;
   color: var(--color-text-muted);
 }
+
+/* issue 325: on phones the two card columns stack vertically and the big
+   logo is hidden — the header already carries the brand, and the 400px
+   wordmark would dominate the small screen */
+@media (max-width: 760px) {
+  .columns {
+    flex-direction: column;
+  }
+
+  .logo {
+    display: none;
+  }
+
+  .container {
+    gap: 20px;
+    padding: 1rem;
+  }
+
+  /* issue 325: the recent plays list scrolls inside its own area instead of
+     pushing the page (more recents are listed on phones — see component).
+     No bottom padding: the fade/chevron overlay hides itself at maximum
+     scroll, so the last item is fully readable without extra space */
+  .recentPlaysList {
+    max-height: 240px;
+    overflow-y: auto;
+    scrollbar-width: thin;
+  }
+
+  /* a vertical rail on the left edge of the scrollable area, so it reads as
+     a distinct scrollable zone */
+  .recentPlaysScroll {
+    border-left: 2px solid var(--color-accent-a33);
+    padding-left: 10px;
+  }
+}
+
+/* wrapper around the list so the scroll affordance (fade + chevron) can stay
+   fixed at the bottom edge while the list scrolls beneath it */
+.recentPlaysScroll {
+  position: relative;
+}
+
+/* issue 325: mobile scroll affordance — a fade + chevron at the bottom edge
+   signals "more below"; only applied when the list actually overflows
+   (class set from the component when there are more than ~5 recents) */
+@media (max-width: 760px) {
+  .scrollFade::after {
+    content: "⌄";
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: 32px;
+    display: flex;
+    align-items: flex-end;
+    justify-content: center;
+    padding-bottom: 2px;
+    box-sizing: border-box;
+    background: linear-gradient(to bottom, transparent, var(--color-surface) 80%);
+    color: var(--color-text-muted);
+    font-size: var(--font-size-lg);
+    pointer-events: none;
+  }
+}

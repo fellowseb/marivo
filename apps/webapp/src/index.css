@@ -788,6 +788,14 @@ html {
   scrollbar-color: var(--color-accent) var(--color-bg-a00);
 }
 
+/* issue 325: play pages never scroll the body (main-layout pins them and
+   their content scrolls in inner containers), so they reclaim the reserved
+   gutter; body-scrolling pages keep it to avoid layout shift when the
+   scrollbar appears — main-layout toggles this class */
+html.noBodyScroll {
+  scrollbar-gutter: auto;
+}
+
 body {
   background-color: var(--color-surface);
   margin: 0;
@@ -801,13 +809,27 @@ body {
   flex-direction: column;
   align-items: center;
   width: 100%;
+  /* dvh: on mobile 100vh includes the browser chrome and makes the loader
+     overflow (issue 325) */
   min-height: calc(100vh - 8px);
+  min-height: calc(100dvh - 8px);
   justify-content: center;
   background-image: url("/loader.svg");
   background-repeat: no-repeat;
   background-position: center;
   /* never wider than the section, so the spinner is never cropped on narrow viewports */
   background-size: min(35rem, 100%);
+}
+
+/* issue 325: the big "M" wordmark initial at the center of the loading
+   circle — pre-rendered PNG of the Lobster Two glyph in the same petrol as
+   the circle stroke (loader.svg #1F313C) and the top-left wordmark; sized
+   in vmin so it fits the circle on laptop and mobile. An image, not live
+   text: no webfont load, hence no font-swap flicker on hard reload */
+.loader-mark {
+  width: clamp(4rem, 18vmin, 8rem);
+  height: auto;
+  transform: translateY(-0.04em);
 }
 
 .hidden {

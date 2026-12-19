@@ -216,9 +216,11 @@ describe("StagingNotesTab (#320)", () => {
     // Archived is a section header, not a page link
     expect(screen.getByText("Archived")).toBeTruthy();
     expect(screen.queryByRole("link", { name: "Archived" })).toBeNull();
-    // archive "Characters": first action button of its row
+    // archive "Characters": first button of the row's actions span (the row's
+    // first button is the collapse toggle, added in issue 325)
     const row = screen.getByRole("link", { name: /Characters/ }).parentElement as HTMLElement;
-    const buttons = Array.from(row.querySelectorAll("button"));
+    const actions = row.lastElementChild as HTMLElement;
+    const buttons = Array.from(actions.querySelectorAll("button"));
     fireEvent.click(buttons[0]);
     await waitFor(() => expect(updateCalls.length).toBe(1));
     expect(updateCalls[0]).toMatchObject({
@@ -227,6 +229,34 @@ describe("StagingNotesTab (#320)", () => {
       parentId: "p-archived",
       position: 0,
     });
+  });
+
+  it("the pages list and the Archived section collapse from the Pages header (issue 325)", async () => {
+    renderTab();
+    await screen.findByRole("link", { name: /Home/ });
+    expect(screen.getByText("Archived")).toBeTruthy();
+    const toggle = screen.getByRole("button", { name: "Collapse the pages list" });
+    expect(toggle.getAttribute("aria-expanded")).toBe("true");
+    fireEvent.click(toggle);
+    // the entire menu content is hidden: pages list and Archived section
+    expect(screen.queryByRole("link", { name: /Home/ })).toBeNull();
+    expect(screen.queryByRole("link", { name: /Characters/ })).toBeNull();
+    expect(screen.queryByRole("link", { name: /DORANTE/ })).toBeNull();
+    expect(screen.queryByText("Archived")).toBeNull();
+    const expand = screen.getByRole("button", { name: "Expand the pages list" });
+    expect(expand.getAttribute("aria-expanded")).toBe("false");
+    fireEvent.click(expand);
+    expect(screen.getByRole("link", { name: /Home/ })).toBeTruthy();
+    expect(screen.getByRole("link", { name: /DORANTE/ })).toBeTruthy();
+    expect(screen.getByText("Archived")).toBeTruthy();
+  });
+
+  it("the new-page button opens the create row without collapsing the list (issue 325)", async () => {
+    renderTab();
+    await screen.findByRole("link", { name: /Home/ });
+    fireEvent.click(screen.getByRole("button", { name: "New page" }));
+    expect(screen.getByPlaceholderText("New page title…")).toBeTruthy();
+    expect(screen.getByRole("link", { name: /Home/ })).toBeTruthy();
   });
 
   it("index redirects to the home slug", async () => {

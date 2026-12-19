@@ -113,6 +113,7 @@ export function StagingNotesMenu() {
   const uri = playContext?.dataOr(undefined)?.details.uri ?? "";
   const [creating, setCreating] = useState(false);
   const [newTitle, setNewTitle] = useState("");
+  const [listCollapsed, setListCollapsed] = useState(false);
 
   const handleCreate = async () => {
     if (!newTitle.trim()) return;
@@ -133,9 +134,32 @@ export function StagingNotesMenu() {
   return (
     <nav className={styles.menu} aria-label={t("menu.ariaLabel")}>
       <div className={styles.menuHeader}>
-        <span className={styles.menuHeaderTitle}>{t("menu.title")}</span>
+        <button
+          type="button"
+          className={styles.menuHeaderToggle}
+          aria-expanded={!listCollapsed}
+          aria-label={listCollapsed ? t("menu.expandList") : t("menu.collapseList")}
+          title={listCollapsed ? t("menu.expandList") : t("menu.collapseList")}
+          onClick={() => setListCollapsed((v) => !v)}
+        >
+          <Icon
+            value="triangleDown"
+            size="small"
+            mode="primary"
+            customClassNames={[
+              styles.menuHeaderToggleIcon,
+              ...(listCollapsed ? [styles.menuHeaderToggleIconCollapsed] : []),
+            ]}
+          />
+          <span className={styles.menuHeaderTitle}>{t("menu.title")}</span>
+        </button>
         {canAdmin ? (
-          <Button size="small" icon="new" onClick={() => setCreating((v) => !v)} />
+          <Button
+            size="small"
+            icon="new"
+            ariaLabel={t("menu.newPage")}
+            onClick={() => setCreating((v) => !v)}
+          />
         ) : null}
       </div>
       {creating ? (
@@ -156,23 +180,27 @@ export function StagingNotesMenu() {
           </Button>
         </div>
       ) : null}
-      <ol className={styles.menuList}>
-        {visibleTree.map((node) => (
-          <MenuNode key={node.id} node={node} />
-        ))}
-      </ol>
-      {archivedRoot ? (
+      {listCollapsed ? null : (
         <>
-          <div className={styles.menuSectionHeader}>
-            <span className={styles.menuHeaderTitle}>{t("menu.archivedSection")}</span>
-          </div>
           <ol className={styles.menuList}>
-            {archivedRoot.children.map((child) => (
-              <MenuNode key={child.id} node={child} />
+            {visibleTree.map((node) => (
+              <MenuNode key={node.id} node={node} />
             ))}
           </ol>
+          {archivedRoot ? (
+            <>
+              <div className={styles.menuSectionHeader}>
+                <span className={styles.menuHeaderTitle}>{t("menu.archivedSection")}</span>
+              </div>
+              <ol className={styles.menuList}>
+                {archivedRoot.children.map((child) => (
+                  <MenuNode key={child.id} node={child} />
+                ))}
+              </ol>
+            </>
+          ) : null}
         </>
-      ) : null}
+      )}
     </nav>
   );
 }

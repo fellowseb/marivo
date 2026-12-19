@@ -12,7 +12,10 @@
     "deleteCancel": "Cancel",
     "deleteWarning": "This page will be permanently deleted. Its slug becomes reusable.",
     "deleteWarningWithChildren": "This page and its {{count}} subpage(s) will be permanently deleted. Their slugs become reusable.",
-    "archivedSection": "Archived"
+    "archivedSection": "Archived",
+    "collapseList": "Collapse the pages list",
+    "expandList": "Expand the pages list",
+    "newPage": "New page"
   },
   "page": {
     "notFound": "This page does not exist (or is archived).",

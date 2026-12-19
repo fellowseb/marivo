@@ -16,7 +16,8 @@
   width: 100%;
 }
 
-/* pill-shaped bar (rounded ends) */
+/* pill-shaped bar (rounded ends); issue 325: 1rem UI font, not the
+   script's heading font */
 .bar {
   display: flex;
   flex-direction: row;
@@ -24,6 +25,7 @@
   gap: 8px;
   padding: 8px 18px;
   font: inherit;
+  font-size: var(--font-size-base);
   color: var(--color-text);
   background-color: var(--color-white);
   border: 1px solid var(--color-bg);
@@ -53,7 +55,6 @@
 .chevron {
   flex: none;
   color: var(--color-text-muted);
-  font-size: 1.2rem;
 }
 
 /* custom dropdown under the pill, as wide as the script page content
@@ -80,6 +81,7 @@
   width: 100%;
   text-align: left;
   font: inherit;
+  font-size: var(--font-size-base);
   color: var(--color-text);
   background: none;
   border: none;
@@ -97,35 +99,4 @@
 
 .itemActive {
   background-color: var(--color-accent-a13);
-}
-
-/* heading fonts, same as the script itself: Cutive Mono with the per-level
-   size of the script's partNameDepth* classes */
-.headingFont {
-  font-family: "Cutive Mono", monospace;
-  font-optical-sizing: auto;
-}
-
-.depth0 {
-  font-size: var(--font-size-hero);
-}
-
-.depth1 {
-  font-size: var(--font-size-3xl);
-}
-
-.depth2 {
-  font-size: var(--font-size-2xl);
-}
-
-.depth3 {
-  font-size: var(--font-size-xl);
-}
-
-.depth4 {
-  font-size: 1.15rem;
-}
-
-.depth5 {
-  font-size: var(--font-size-lg);
 }

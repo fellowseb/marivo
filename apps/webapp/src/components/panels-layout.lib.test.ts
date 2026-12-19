@@ -62,3 +62,23 @@ describe("panels-layout.lib", () => {
     expect(loadPanelsLayout("marivo:other", IDS).dockMode).toBe("float");
   });
 });
+
+describe("panels-layout.lib activePanel (issue 325, phone sheet accordion)", () => {
+  afterEach(() => localStorage.clear());
+
+  it("defaults to null (all panels collapsed to headers)", () => {
+    expect(loadPanelsLayout(KEY, IDS).activePanel).toBeNull();
+  });
+
+  it("roundtrips the active panel through localStorage", () => {
+    const layout = defaultPanelsLayout(IDS);
+    savePanelsLayout(KEY, { ...layout, activePanel: "search" });
+    expect(loadPanelsLayout(KEY, IDS).activePanel).toBe("search");
+  });
+
+  it("falls back to null for an unknown panel id", () => {
+    const layout = defaultPanelsLayout(IDS);
+    savePanelsLayout(KEY, { ...layout, activePanel: "nope" });
+    expect(loadPanelsLayout(KEY, IDS).activePanel).toBeNull();
+  });
+});

@@ -5,6 +5,9 @@
   justify-content: stretch;
   flex: 1;
   min-height: calc(100vh - 8px);
+  /* issue 325: dvh on mobile — 100vh includes the area behind the browser
+     URL bar, which made the page scroll even when everything fits */
+  min-height: calc(100dvh - 8px);
 }
 
 input,

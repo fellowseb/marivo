@@ -43,11 +43,26 @@ function renderLayout(contextValue: PlayContextResult, child = <div>page content
 }
 
 describe("PlayPageLayout", () => {
-  afterEach(() => cleanup());
+  afterEach(() => {
+    cleanup();
+    // jsdom has no matchMedia by default: restore that after mobile tests
+    Object.defineProperty(window, "matchMedia", { configurable: true, value: undefined });
+    document.documentElement.classList.remove("noBodyScroll");
+  });
 
   it("renders the status bar at the bottom (#290)", () => {
     renderLayout(okContext);
     expect(screen.getByRole("status")).toBeTruthy();
+  });
+
+  it("marks the root as no-body-scroll so the page reclaims the scrollbar gutter (issue 325)", () => {
+    // play pages never scroll the body: their content scrolls in inner
+    // containers, so the reserved viewport gutter is reclaimed (index.css)
+    expect(document.documentElement.classList.contains("noBodyScroll")).toBe(false);
+    const { unmount } = renderLayout(okContext);
+    expect(document.documentElement.classList.contains("noBodyScroll")).toBe(true);
+    unmount();
+    expect(document.documentElement.classList.contains("noBodyScroll")).toBe(false);
   });
 
   it("keeps the header mounted while play details are loading", () => {
@@ -78,5 +93,26 @@ describe("PlayPageLayout", () => {
     renderLayout(Result.failure(new Error("not found")) as unknown as PlayContextResult);
     expect(screen.getByRole("banner")).toBeTruthy();
     expect(screen.queryByText("page content")).toBeNull();
+  });
+
+  it("on mobile (issue 325) shows burger + play title + compact tab bar, no menubar links", () => {
+    Object.defineProperty(window, "matchMedia", {
+      configurable: true,
+      value: (query: string) => ({
+        matches: query === "(max-width: 760px)",
+        media: query,
+        addEventListener: () => {},
+        removeEventListener: () => {},
+      }),
+    });
+    renderLayout(okContext);
+    // burger menu button + play title in the header
+    expect(screen.getByRole("button", { name: "Menu" })).toBeTruthy();
+    expect(screen.getByText("My Play")).toBeTruthy();
+    // compact tab bar: current tab (route is /settings) + three-dots switcher
+    expect(screen.getByRole("button", { name: "Switch page" })).toBeTruthy();
+    expect(screen.getByText("Settings")).toBeTruthy();
+    // the desktop menubar links are not rendered
+    expect(screen.queryByRole("link", { name: /^script$/i })).toBeNull();
   });
 });

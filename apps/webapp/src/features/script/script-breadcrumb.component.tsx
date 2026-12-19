@@ -12,26 +12,12 @@ interface BlockingScriptBreadcrumbProps {
   onSelect: (lineId: string) => void;
 }
 
-/** per-level heading font size class, mirroring the script's partNameDepth* */
-const DEPTH_CLASSES = [
-  styles.depth0,
-  styles.depth1,
-  styles.depth2,
-  styles.depth3,
-  styles.depth4,
-  styles.depth5,
-];
-
-function depthClass(headingLevel: number): string {
-  return DEPTH_CLASSES[Math.min(Math.max(headingLevel, 0), DEPTH_CLASSES.length - 1)];
-}
-
 /**
  * Breadcrumb overlay centered above the script view (#312): a pill showing
- * the ancestor-heading chain of the current line (title heading skipped),
- * each segment in the font/size of its heading level as in the script itself.
- * Clicking the pill opens a custom dropdown with the full outline — every
- * entry in its own level's heading font — to jump to any header.
+ * the ancestor-heading chain of the current line (title heading skipped).
+ * Clicking the pill opens a custom dropdown with the full outline to jump
+ * to any header. issue 325: 1rem UI font, not the script's heading font —
+ * the outline hierarchy is shown by indentation.
  */
 export function BlockingScriptBreadcrumb(props: BlockingScriptBreadcrumbProps) {
   const { t } = useTranslation("script");
@@ -84,9 +70,7 @@ export function BlockingScriptBreadcrumb(props: BlockingScriptBreadcrumbProps) {
                 ? chain.map((h, i) => (
                     <span key={h.lineId}>
                       {i > 0 ? <span className={styles.separator}> › </span> : null}
-                      <span className={classNames(styles.headingFont, depthClass(h.headingLevel))}>
-                        {h.heading}
-                      </span>
+                      <span>{h.heading}</span>
                     </span>
                   ))
                 : t("breadcrumb.empty")}
@@ -103,7 +87,7 @@ export function BlockingScriptBreadcrumb(props: BlockingScriptBreadcrumbProps) {
               <li key={lineId}>
                 <button
                   type="button"
-                  className={classNames(styles.item, styles.headingFont, depthClass(headingLevel), {
+                  className={classNames(styles.item, {
                     [styles.itemActive]: lineId === currentHeadingId,
                   })}
                   style={{ paddingLeft: `${6 + headingLevel * 14}px` } as CSSProperties}

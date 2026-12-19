@@ -172,6 +172,7 @@ export function MeetingDialog(props: MeetingDialogProps) {
       title={editing ? t("form.editTitle") : t("form.createTitle")}
       icon="planning"
       onBackdropClick={props.onClose}
+      customClassNames={[styles.meetingDialog]}
       actions={
         <>
           {editing ? (

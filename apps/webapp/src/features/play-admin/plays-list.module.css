@@ -67,3 +67,15 @@
   margin-left: auto;
   margin-right: auto;
 }
+
+/* issue 325: on phones overlay scrollbars reserve no gutter, so without an
+g explicit right padding the cards would touch the container's right border */
+@media (max-width: 760px) {
+  .playsListContainer {
+    padding-right: 10px;
+  }
+
+  .playSkeleton {
+    min-width: 0;
+  }
+}

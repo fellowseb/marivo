@@ -1,0 +1,127 @@
+/* issue 325: phone bottom sheet — a single header row (title = panel
+   chooser menu trigger, collapse toggle at the right) above the scrollable
+   panel body. No permanent extra bar: the header row is the chooser. */
+
+.sheetRoot {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.sheetBar {
+  position: relative;
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 6px;
+  border-bottom: 1px solid var(--color-bg);
+  background-color: var(--color-surface-deep);
+}
+
+.sheetTitleButton {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 6px;
+  padding: 4px 6px;
+  border: none;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--color-text);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.sheetTitleButton:hover {
+  background-color: var(--color-highlight);
+}
+
+.sheetTitle {
+  flex: 1;
+  min-width: 0;
+  text-align: left;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sheetCollapseButton {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border: none;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  cursor: pointer;
+}
+
+.sheetCollapseButton:hover {
+  background-color: var(--color-highlight);
+}
+
+.chevronCollapsed {
+  transform: rotate(180deg);
+}
+
+/* the chooser menu opens upward: the sheet sits at the bottom of the screen */
+.sheetMenu {
+  position: absolute;
+  bottom: calc(100% + 4px);
+  left: 4px;
+  right: 4px;
+  z-index: 1100;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  max-height: 50vh;
+  overflow-y: auto;
+  padding: 6px;
+  background-color: var(--color-surface-deep);
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-md);
+  box-shadow: 0 -4px 12px rgb(0 0 0 / 0.18);
+}
+
+.sheetMenuItem {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  text-align: left;
+  padding: 6px 8px;
+  border: none;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--color-text);
+  font: inherit;
+  cursor: pointer;
+}
+
+.sheetMenuItem:hover {
+  background-color: var(--color-highlight);
+}
+
+.sheetMenuItemActive {
+  background-color: var(--color-accent-a13);
+}
+
+/* issue 325: touch devices have no hover, and the menu unmounts on
+   selection before a hover flash could paint — :active applies from
+   touchstart, so the press itself gives the visual feedback */
+.sheetMenuItem:active,
+.sheetTitleButton:active,
+.sheetCollapseButton:active {
+  background-color: var(--color-accent-a33);
+}
+
+.sheetBody {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+}

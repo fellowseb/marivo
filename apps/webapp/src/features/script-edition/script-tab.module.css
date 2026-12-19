@@ -5,6 +5,31 @@
   position: relative;
 }
 
+/* issue 325: the script sheet scrolls inside this container instead of
+   scrolling the whole play page. Mirrors .main's centering (column flex,
+   align-items: center) so .container keeps its exact shrink-wrapped box —
+   annotation bubble geometry is measured against it */
+.sheetScroll {
+  flex: 1;
+  min-height: 0;
+  width: 100%;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+/* issue 325: on phones only — .main centers its children (align-items:
+   center), so without full width the container shrink-wraps to the script's
+   intrinsic width (longest unwrapped line) and the sheet's width:100%
+   resolves against that, causing horizontal scrolling. Desktop keeps the
+   shrink-wrapped container (bubble geometry is measured against it). */
+@media (max-width: 900px) {
+  .container {
+    width: 100%;
+  }
+}
+
 .modalContainer {
   position: fixed;
   top: 80px;
@@ -147,4 +172,31 @@
   stroke: var(--color-info);
   stroke-width: 2;
   opacity: 0.6;
+}
+
+/* issue 325: on phones the panels dock BELOW the script in a split view
+   instead of overlaying it: the sheet is an in-flow flex item of .main, so
+   the script scroll area (.sheetScroll, flex: 1) shrinks while a panel is
+   open and the panel body scrolls inside the sheet (.sheetBody). The bar
+   stays docked above the status bar; no overlap with the script ever. */
+@media (max-width: 900px) {
+  .panelsContainer {
+    position: relative;
+    top: auto;
+    right: auto;
+    bottom: auto;
+    left: auto;
+    width: 100%;
+    height: auto;
+    max-height: 50%;
+    flex: none;
+    /* the chooser menu opens upward past the sheet's top edge: the desktop
+       dock's overflow-y:auto would clip it. The body scrolls itself
+       (.sheetBody), so the container must not clip */
+    overflow: visible;
+    /* above the script content so the menu is never painted over */
+    z-index: 600;
+    border-top: 1px solid var(--color-border-strong);
+    box-shadow: 0 -6px 20px rgb(0 0 0 / 0.2);
+  }
 }

@@ -70,44 +70,49 @@ function MemorizeTab() {
   );
 
   return (
-    <div className={styles.container}>
-      {/* scriptWrap shrink-wraps the 21cm script so the modalContainer overlay
+    // issue 325: the sheet scrolls inside its own container so the play page
+    // never scrolls; .container/.scriptWrap keep their exact boxes (the modal
+    // overlay blurs precisely the script area)
+    <div className={styles.sheetScroll}>
+      <div className={styles.container}>
+        {/* scriptWrap shrink-wraps the 21cm script so the modalContainer overlay
           blurs exactly the script area, not the whole screen (issue 326) */}
-      <div className={styles.scriptWrap}>
-        <Script
-          scriptContext={scriptContext}
-          isEditable={false}
-          hiddenTextLineIds={session === "playing" ? hiddenIds : undefined}
-          currentLineId={session === "playing" ? currentLineId : null}
-          highlightCurrentLine={session === "playing"}
-        />
-        {session !== "playing" && (
-          <div className={styles.modalContainer}>
-            <MemorizeCommands
-              uri={uri}
-              characters={scriptContext.characters}
-              outline={outline}
-              linesInOrder={linesInOrder}
-              onStart={(opts) => {
-                setOptions(opts);
-                setSession("playing");
-              }}
-            />
-          </div>
-        )}
+        <div className={styles.scriptWrap}>
+          <Script
+            scriptContext={scriptContext}
+            isEditable={false}
+            hiddenTextLineIds={session === "playing" ? hiddenIds : undefined}
+            currentLineId={session === "playing" ? currentLineId : null}
+            highlightCurrentLine={session === "playing"}
+          />
+          {session !== "playing" && (
+            <div className={styles.modalContainer}>
+              <MemorizeCommands
+                uri={uri}
+                characters={scriptContext.characters}
+                outline={outline}
+                linesInOrder={linesInOrder}
+                onStart={(opts) => {
+                  setOptions(opts);
+                  setSession("playing");
+                }}
+              />
+            </div>
+          )}
+        </div>
+        {session === "playing" && options ? (
+          <MemorizePlayerBar
+            uri={uri}
+            lines={lines}
+            onCurrentLine={setCurrentLineId}
+            onClose={() => {
+              setSession("idle");
+              setOptions(null);
+              setCurrentLineId(null);
+            }}
+          />
+        ) : null}
       </div>
-      {session === "playing" && options ? (
-        <MemorizePlayerBar
-          uri={uri}
-          lines={lines}
-          onCurrentLine={setCurrentLineId}
-          onClose={() => {
-            setSession("idle");
-            setOptions(null);
-            setCurrentLineId(null);
-          }}
-        />
-      ) : null}
     </div>
   );
 }

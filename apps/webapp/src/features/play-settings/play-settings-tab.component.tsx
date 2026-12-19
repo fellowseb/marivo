@@ -24,6 +24,7 @@ function PlaySettingsTab() {
       <Tabs
         onTabChange={handleTabChange}
         containerClass={styles.tabs}
+        contentClass={styles.content}
         activeTab={activeTab}
         tabs={[
           {

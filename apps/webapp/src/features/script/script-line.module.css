@@ -36,6 +36,10 @@
 .replique {
   border: 1px solid transparent;
   position: relative;
+  /* issue 325: leave room for the sticky section pill (8px top + ~45px
+     height) when a section jump scrolls this line to the top of the scroll
+     port (scrollIntoView) */
+  scroll-margin-top: 60px;
 }
 
 .indicatorDisabled {
@@ -434,4 +438,42 @@
 .hiddenText {
   filter: blur(5px);
   user-select: none;
+}
+
+/* issue 325: smaller script text on phones so a replique fits the screen
+   width; heading hierarchy is kept but compressed */
+@media (max-width: 900px) {
+  /* the per-line annotations button sits at right:-72px on desktop, which
+     overflows the narrow phone margin and causes horizontal scrolling; on
+     phones annotations are surfaced from the docked Annotations panel
+     (auto-opens and lists the visible lines' annotations), the line menu,
+     and the line-number toggle on dialogue lines */
+  .annotationsIndicator {
+    display: none;
+  }
+
+  .repliqueCharacter,
+  .repliqueText,
+  .replique,
+  .partName,
+  .freetextLine {
+    font-size: var(--font-size-sm);
+  }
+
+  .partNameDepth0 {
+    font-size: var(--font-size-2xl);
+    margin-bottom: 1.5rem;
+  }
+
+  .partNameDepth1 {
+    font-size: var(--font-size-xl);
+    margin-bottom: 1rem;
+  }
+
+  .partNameDepth2,
+  .partNameDepth3,
+  .partNameDepth4 {
+    font-size: var(--font-size-md);
+    margin-bottom: 0.75rem;
+  }
 }

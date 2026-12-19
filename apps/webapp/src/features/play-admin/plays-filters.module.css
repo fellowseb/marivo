@@ -54,3 +54,26 @@
 .arrowDown {
   transform: rotate(270deg);
 }
+
+/* issue 325: on phones the fixed min-width made the whole page scroll
+   horizontally — let the filters fit the screen and stack the form */
+@media (max-width: 760px) {
+  .playFilters {
+    min-width: 0;
+    align-self: stretch;
+  }
+
+  .playFilters label {
+    text-align: left;
+  }
+
+  .formGrid {
+    grid-template-columns: 1fr;
+  }
+
+  .formGrid input[type="text"],
+  .formGrid select {
+    width: 100%;
+    min-width: 0;
+  }
+}

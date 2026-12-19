@@ -1,10 +1,10 @@
 import { useTranslation } from "react-i18next";
-import classNames from "classnames";
-import styles from "./general-settings.module.css";
-import Button from "../../components/button.component";
-import { usePlayContext } from "../play-admin/play.context";
 import { useState } from "react";
+import Button from "../../components/button.component";
+import { Form, FormInput, FormRow, FormSection } from "../../components/form.component";
+import { usePlayContext } from "../play-admin/play.context";
 import DeletePlayDialog from "./delete-play-dialog.component";
+import styles from "./general-settings.module.css";
 
 function GeneralSettings() {
   const { t } = useTranslation("settings");
@@ -24,33 +24,33 @@ function GeneralSettings() {
 
   return ready ? (
     <>
-      <div className={styles.container}>
-        <div className={styles.line}>
-          <label>{t("general.playTitle")}</label>
-          <input type="text" value={playDetails.dataOrThrow().details.title} size={40} readOnly />
-        </div>
-        <div className={styles.line}>
-          <label>{t("general.creationDate")}</label>
+      <Form>
+        <FormRow label={t("general.playTitle")} htmlFor="play-title">
+          <FormInput
+            id="play-title"
+            type="text"
+            value={playDetails.dataOrThrow().details.title}
+            size={40}
+            readOnly
+          />
+        </FormRow>
+        <FormRow label={t("general.creationDate")}>
           <span>{playDetails.dataOrThrow().details.createdDate.toLocaleString()}</span>
-        </div>
-        <div className={styles.line}>
-          <label>{t("general.lastModificationDate")}</label>
+        </FormRow>
+        <FormRow label={t("general.lastModificationDate")}>
           <span>{playDetails.dataOrThrow().details.lastModifiedDate.toLocaleString()}</span>
-        </div>
-        <div className={styles.line}>
-          <label>{t("general.archive")}</label>
+        </FormRow>
+        <FormRow label={t("general.archive")}>
           <Button icon="archive">Archive</Button>
-        </div>
-        <div className={classNames([styles.section, styles.sectionDanger])}>
-          <div className={classNames([styles.sectionTitle])}>Danger zone</div>
-          <div className={styles.line}>
-            <label>{t("general.delete")}</label>
+        </FormRow>
+        <FormSection title="Danger zone" variant="danger">
+          <FormRow label={t("general.delete")}>
             <Button icon="delete" onClick={handleDelete}>
               Delete
             </Button>
-          </div>
-        </div>
-      </div>
+          </FormRow>
+        </FormSection>
+      </Form>
       {showDeleteConfirmDialog && playUri && (
         <div className={styles.modalContainer}>
           <DeletePlayDialog playTitle={playTitle} playUri={playUri} onClose={handleCloseDialog} />

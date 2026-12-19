@@ -52,3 +52,27 @@
   border: 2px solid var(--color-focus);
   text-decoration: none;
 }
+
+.tabLabel {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* issue 325: on phones the play menu becomes icon-only and scrolls
+   horizontally if it still does not fit */
+@media (max-width: 760px) {
+  .container {
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  .tab {
+    padding-left: 8px;
+    padding-right: 8px;
+    justify-content: center;
+  }
+
+  .tabLabel {
+    display: none;
+  }
+}

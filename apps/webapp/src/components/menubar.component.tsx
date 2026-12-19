@@ -14,9 +14,10 @@ interface MenuBarItemProps {
 
 function MenuBarItem(props: MenuBarItemProps) {
   return (
-    <NavLink to={props.path} relative="path" className={styles.tab}>
+    <NavLink to={props.path} relative="path" className={styles.tab} title={props.label}>
       <Icon value={props.icon} size="small" mode="primary" />
-      {props.label}
+      {/* span (not bare text) so the label can collapse to icon-only on phones — issue 325 */}
+      <span className={styles.tabLabel}>{props.label}</span>
     </NavLink>
   );
 }

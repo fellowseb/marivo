@@ -1,4 +1,4 @@
-import type { PropsWithChildren, ReactNode } from "react";
+import { useEffect, type PropsWithChildren, type ReactNode } from "react";
 import { Outlet } from "react-router";
 import Header from "./header.component";
 import styles from "./main-layout.module.css";
@@ -15,6 +15,15 @@ interface MainLayoutBaseProps {
 
 export function MainLayoutBase(props: PropsWithChildren<MainLayoutBaseProps>) {
   useNetworkStatusNotifier();
+  // issue 325: play pages (StatusBar) never scroll the body — their content
+  // scrolls in inner containers — so they reclaim the viewport's reserved
+  // scrollbar gutter (see index.css); body-scrolling pages keep it
+  useEffect(() => {
+    if (!props.StatusBar) return;
+    const root = document.documentElement;
+    root.classList.add("noBodyScroll");
+    return () => root.classList.remove("noBodyScroll");
+  }, [props.StatusBar]);
   return (
     <div
       className={

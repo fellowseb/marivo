@@ -1,8 +1,39 @@
 .dialog {
-  width: 21cm;
   max-height: calc(100% - 2ch);
   display: flex;
   flex-direction: column;
+}
+
+/* issue 325: the 21cm print width only fits desktop */
+@media (min-width: 761px) {
+  .dialog {
+    width: 21cm;
+  }
+}
+
+@media (max-width: 760px) {
+  .dialog {
+    width: calc(100vw - 24px);
+    max-height: calc(100dvh - 24px);
+  }
+
+  /* absorb the script line drag handle (left:-20px) rendered inside the
+     version previews so it cannot overflow the narrow dialog */
+  .lineVersionContent {
+    padding-left: 24px;
+  }
+}
+
+/* issue 325: scrollable middle section so the header and the OK action stay
+   visible when the versions list is taller than the dialog */
+.body {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  width: 100%;
+  min-height: 0;
+  overflow-y: auto;
+  flex: 0 1 auto;
 }
 
 .contentContainer {
@@ -11,12 +42,6 @@
   justify-content: stretch;
   width: 100%;
   gap: 4px;
-  overflow-y: auto;
-  flex: 0;
-}
-
-.currentContentContainer {
-  flex: auto;
 }
 
 .sectionTitle {

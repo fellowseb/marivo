@@ -12,7 +12,6 @@
 
 .container {
   width: 100%;
-  min-width: 800px;
   display: flex;
   flex-direction: column;
   justify-content: stretch;
@@ -24,6 +23,14 @@
      box into a scroll container (absolutely positioned children hanging below
      the content, e.g. card tooltips, would then make it scrollable) */
   overflow-x: clip;
+}
+
+/* issue 325: the 800px minimum is a desktop layout constraint — on phones it
+   forced horizontal scrolling on every flow-step page */
+@media (min-width: 761px) {
+  .container {
+    min-width: 800px;
+  }
 }
 
 .actions {

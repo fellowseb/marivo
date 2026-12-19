@@ -1,0 +1,66 @@
+.form {
+  padding: 10px;
+  padding-top: 20px;
+}
+
+.section {
+  margin-top: 10px;
+  border: 1px solid var(--color-accent-a33);
+  padding: 10px;
+  border-radius: var(--radius-sm);
+}
+
+.sectionDanger {
+  border-color: var(--color-danger);
+}
+
+.sectionTitle {
+  font-weight: bolder;
+  font-size: var(--font-size-sm);
+  color: var(--color-accent-a33);
+}
+
+.sectionDanger > .sectionTitle {
+  color: var(--color-danger);
+}
+
+.sectionDanger button {
+  background-color: var(--color-danger);
+  border-color: var(--color-danger);
+}
+
+.row {
+  min-height: 2rem;
+  display: flex;
+  flex-direction: row;
+  gap: 10px;
+  align-items: center;
+}
+
+.label {
+  display: inline-block;
+  text-align: right;
+  min-width: 14rem;
+}
+
+/* issue 325: on phones, stack the label above a full-width control */
+@media (max-width: 760px) {
+  .row {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 4px;
+    padding: 4px 0;
+  }
+
+  .label {
+    min-width: 0;
+    text-align: left;
+  }
+
+  .row input[type="text"],
+  .row input:not([type]),
+  .row select {
+    width: 100%;
+    box-sizing: border-box;
+  }
+}
