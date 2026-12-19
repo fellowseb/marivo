@@ -1,3 +1,4 @@
+import { useState, type UIEvent } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { NavLink } from "react-router";
@@ -16,6 +17,13 @@ function HomePage() {
   const { t, i18n } = useTranslation("home");
   const trpc = useTRPC();
   const isMobile = useMediaQuery(MOBILE_QUERY);
+  // issue 325: hide the "more below" affordance once the list is scrolled to
+  // its end (CSS alone cannot detect the scroll position everywhere)
+  const [recentsAtBottom, setRecentsAtBottom] = useState(false);
+  const handleRecentsScroll = (event: UIEvent<HTMLUListElement>) => {
+    const el = event.currentTarget;
+    setRecentsAtBottom(el.scrollTop + el.clientHeight >= el.scrollHeight - 4);
+  };
   const query = useQuery(trpc.plays.list.queryOptions());
   const recentPlays = (query.data?.plays ?? [])
     .slice()
@@ -40,12 +48,12 @@ function HomePage() {
               recentPlays.length ? (
                 <div
                   className={
-                    isMobile && recentPlays.length > 5
+                    isMobile && recentPlays.length > 5 && !recentsAtBottom
                       ? `${styles.recentPlaysScroll} ${styles.scrollFade}`
                       : styles.recentPlaysScroll
                   }
                 >
-                  <ul className={styles.recentPlaysList}>
+                  <ul className={styles.recentPlaysList} onScroll={handleRecentsScroll}>
                     {recentPlays.map((play) => (
                       <li key={play.uri}>
                         <NavLink
