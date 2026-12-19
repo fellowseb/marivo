@@ -19,5 +19,6 @@
     "statusUnsaved": "Unsaved changes",
     "statusSaving": "Saving",
     "statusError": "Failed saving"
-  }
+  },
+  "choosePanel": "Choose a panel…"
 }

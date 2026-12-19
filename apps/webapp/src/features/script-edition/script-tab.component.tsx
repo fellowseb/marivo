@@ -738,10 +738,12 @@ function ScriptTab() {
         slots={[
           {
             id: "search",
+            title: t("panels.search"),
             el: <ScriptSearchPanel onClose={handleCloseSearchPanel} />,
           },
           {
             id: "characters",
+            title: t("panels.characters"),
             el: (
               <ScriptCharactersPanel
                 onClose={handleCloseCharactersPanel}
@@ -751,6 +753,7 @@ function ScriptTab() {
           },
           {
             id: "annotations",
+            title: t("panels.annotations"),
             el: (
               <ScriptAnnotationsPanel
                 count={sortedAnnotations.length}

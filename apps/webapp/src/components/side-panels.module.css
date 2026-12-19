@@ -1,0 +1,35 @@
+/* issue 325: phone bottom sheet — chooser bar + scrollable panel body */
+
+.sheetRoot {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.sheetBar {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 6px;
+  border-bottom: 1px solid var(--color-bg);
+  background-color: var(--color-surface-deep);
+}
+
+.sheetSelect {
+  flex: 1;
+  min-width: 0;
+  font: inherit;
+  font-size: var(--font-size-sm);
+  padding: 4px 6px;
+  border: 1px solid var(--color-bg);
+  border-radius: var(--radius-sm);
+  background-color: var(--color-white);
+  color: var(--color-text);
+}
+
+.sheetBody {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+}

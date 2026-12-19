@@ -1201,6 +1201,7 @@ function BlockingTab() {
             ? [
                 {
                   id: "stageDirections" as const,
+                  title: t("panels.stageDirections"),
                   el: (
                     <BlockingStageDirectionsPanel
                       disabled={focusMovementCue !== null}
@@ -1226,6 +1227,7 @@ function BlockingTab() {
             : []),
           {
             id: "cues",
+            title: t("panels.cues"),
             el: (
               <BlockingCuesPanel
                 movementTracks={movementTracks}

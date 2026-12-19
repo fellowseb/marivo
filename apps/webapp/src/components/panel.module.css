@@ -65,3 +65,11 @@
 .triangleUp {
   transform: rotate(180deg);
 }
+
+/* issue 325: inside the phone bottom sheet (.marivo-sheet), the active
+   panel's header stays visible at the top while the panel body scrolls */
+:global(.marivo-sheet) .header {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+}

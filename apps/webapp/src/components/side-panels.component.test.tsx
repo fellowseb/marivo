@@ -153,12 +153,14 @@ describe("SidePanels sheet mode (issue 325, phones)", () => {
         slots={[
           {
             id: "search",
+            title: "Search",
             el: (
               <TestPanel title="Search" onClose={() => panels.setPanelVisible("search", false)} />
             ),
           },
           {
             id: "navigate",
+            title: "Navigate",
             el: (
               <TestPanel
                 title="Navigate"
@@ -183,31 +185,49 @@ describe("SidePanels sheet mode (issue 325, phones)", () => {
     );
   }
 
-  it("accordion: all headers rendered as the chooser, one body at a time, persisted", () => {
-    const { container } = renderSheet();
-    // the sheet is always present: its headers are the panel chooser (the
-    // toolbar that toggles visibility is hidden on phones)
-    expect(container.querySelector(".sheet")).not.toBeNull();
-    // nothing expanded initially: no panel body
+  it("chooser bar lists the panels; no body while none is selected", () => {
+    renderSheet();
+    const select = screen.getByRole("combobox", { name: "Choose a panel…" });
+    const options = Array.from(select.querySelectorAll("option")).map((o) => o.textContent);
+    expect(options).toEqual(["Choose a panel…", "Search", "Navigate"]);
     expect(screen.queryByText("Search body")).toBeNull();
     expect(screen.queryByText("Navigate body")).toBeNull();
+  });
 
-    // expand the first panel (Search) via its header
-    fireEvent.click(screen.getAllByRole("button", { name: "Expand panel" })[0]);
+  it("selecting a panel shows only its body and persists the choice", () => {
+    renderSheet();
+    const select = screen.getByRole("combobox");
+    fireEvent.change(select, { target: { value: "search" } });
     expect(screen.getByText("Search body")).toBeTruthy();
     expect(screen.queryByText("Navigate body")).toBeNull();
     expect(savedLayout().activePanel).toBe("search");
 
-    // expanding the other panel collapses the first: one body at a time
-    fireEvent.click(screen.getByRole("button", { name: "Expand panel" }));
+    // switching panels shows only the new one
+    fireEvent.change(select, { target: { value: "navigate" } });
     expect(screen.queryByText("Search body")).toBeNull();
     expect(screen.getByText("Navigate body")).toBeTruthy();
     expect(savedLayout().activePanel).toBe("navigate");
 
-    // collapsing the expanded header leaves every panel collapsed
-    fireEvent.click(screen.getByRole("button", { name: "Collapse panel" }));
+    // back to the placeholder hides the body
+    fireEvent.change(select, { target: { value: "" } });
     expect(screen.queryByText("Navigate body")).toBeNull();
     expect(savedLayout().activePanel).toBeNull();
+  });
+
+  it("the active panel can be collapsed/expanded, persisted independently", () => {
+    renderSheet();
+    fireEvent.change(screen.getByRole("combobox"), { target: { value: "search" } });
+    expect(screen.getByText("Search body")).toBeTruthy();
+
+    fireEvent.click(screen.getByRole("button", { name: "Collapse panel" }));
+    expect(screen.queryByText("Search body")).toBeNull();
+    expect(savedLayout().collapsed.search).toBe(true);
+    // the panel stays selected while collapsed
+    expect(savedLayout().activePanel).toBe("search");
+
+    fireEvent.click(screen.getByRole("button", { name: "Expand panel" }));
+    expect(screen.getByText("Search body")).toBeTruthy();
+    expect(savedLayout().collapsed.search).toBe(false);
   });
 
   it("restores the persisted active panel on mount", () => {
@@ -216,5 +236,6 @@ describe("SidePanels sheet mode (issue 325, phones)", () => {
     renderSheet();
     expect(screen.getByText("Navigate body")).toBeTruthy();
     expect(screen.queryByText("Search body")).toBeNull();
+    expect((screen.getByRole("combobox") as HTMLSelectElement).value).toBe("navigate");
   });
 });

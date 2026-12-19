@@ -1,12 +1,16 @@
 import { cloneElement, isValidElement, type ReactElement } from "react";
 import classNames from "classnames";
+import { useTranslation } from "react-i18next";
 import FloatingPanel from "./floating-panel.component";
 import { defaultFloatPosition, type SidePanelsContextValue } from "./side-panels.context";
+import styles from "./side-panels.module.css";
 
 export interface SidePanelSlot {
   id: string;
   /** the panel element; it must forward `collapsed`/`onToggleCollapsed`/`headerRef` to its Panel */
   el: ReactElement;
+  /** label used by the phone sheet chooser (issue 325); falls back to the id */
+  title?: string;
 }
 
 interface SidePanelsProps {
@@ -34,6 +38,7 @@ interface SidePanelsProps {
  * with the cross), with per-mode persisted visibility and positions.
  */
 export function SidePanels(props: SidePanelsProps) {
+  const { t } = useTranslation("common");
   const {
     dockMode,
     isPanelVisible,
@@ -45,24 +50,41 @@ export function SidePanels(props: SidePanelsProps) {
 
   const visiblePanels = props.slots.filter((p) => isPanelVisible(p.id));
 
-  // issue 325: phones — accordion bottom sheet. Every slot header is rendered
-  // (the headers are the panel chooser — the toolbar that toggles panel
-  // visibility is hidden on phones), but at most ONE panel body is expanded
-  // at a time; the active panel id is persisted to localStorage by the
-  // panels context. Tapping an expanded header collapses it (activePanel null).
+  // issue 325: phones — bottom sheet with a compact chooser bar (a native
+  // select, one row instead of stacked collapsed headers) and at most one
+  // panel below it. The active panel keeps its own header, which stays
+  // sticky at the top while the body scrolls (.marivo-sheet rule in
+  // panel.module.css); collapse/expand goes through the persisted
+  // `collapsed` map. Both the active panel and its collapsed state are
+  // saved to localStorage by the panels context.
   if (props.sheetMode) {
-    const { activePanel, setActivePanel } = props.panels;
+    const { activePanel, setActivePanel, isPanelCollapsed, togglePanelCollapsed } = props.panels;
+    const active = props.slots.find((p) => p.id === activePanel) ?? null;
     return (
-      <div className={props.sheetClassName}>
-        {props.slots.map((p) =>
-          isValidElement(p.el)
-            ? cloneElement(p.el, {
-                key: p.id,
-                collapsed: p.id !== activePanel,
-                onToggleCollapsed: () => setActivePanel(p.id === activePanel ? null : p.id),
-              } as Partial<unknown>)
-            : p.el,
-        )}
+      <div className={classNames(props.sheetClassName, styles.sheetRoot, "marivo-sheet")}>
+        <div className={styles.sheetBar}>
+          <select
+            className={styles.sheetSelect}
+            aria-label={t("choosePanel")}
+            value={activePanel ?? ""}
+            onChange={(event) => setActivePanel(event.target.value || null)}
+          >
+            <option value="">{t("choosePanel")}</option>
+            {props.slots.map((p) => (
+              <option key={p.id} value={p.id}>
+                {p.title ?? p.id}
+              </option>
+            ))}
+          </select>
+        </div>
+        {active && isValidElement(active.el) ? (
+          <div className={styles.sheetBody}>
+            {cloneElement(active.el, {
+              collapsed: isPanelCollapsed(active.id),
+              onToggleCollapsed: () => togglePanelCollapsed(active.id),
+            } as Partial<unknown>)}
+          </div>
+        ) : null}
       </div>
     );
   }
