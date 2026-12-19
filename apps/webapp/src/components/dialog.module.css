@@ -47,4 +47,11 @@
     width: calc(100vw - 24px);
     max-width: 100%;
   }
+
+  /* long action rows (e.g. delete + cancel + save) wrap instead of
+     overflowing the dialog width */
+  .actions {
+    flex-wrap: wrap;
+    justify-content: center;
+  }
 }

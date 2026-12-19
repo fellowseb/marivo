@@ -328,3 +328,23 @@
   color: var(--color-danger);
   margin: 0;
 }
+
+/* issue 325: make the meeting dialog usable on phones — bounded height with
+   the form scrolling between the pinned header and the actions, no fixed
+   form min-width, and the start/end fields stacked instead of side by side */
+@media (max-width: 760px) {
+  .meetingDialog {
+    max-height: calc(100dvh - 24px);
+  }
+
+  .meetingDialog .form {
+    min-width: 0;
+    width: 100%;
+    min-height: 0;
+    overflow-y: auto;
+  }
+
+  .meetingDialog .fieldRow {
+    flex-direction: column;
+  }
+}
