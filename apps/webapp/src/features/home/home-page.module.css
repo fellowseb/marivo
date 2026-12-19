@@ -113,5 +113,35 @@
   .recentPlaysList {
     max-height: 240px;
     overflow-y: auto;
+    scrollbar-width: thin;
+  }
+}
+
+/* wrapper around the list so the scroll affordance (fade + chevron) can stay
+   fixed at the bottom edge while the list scrolls beneath it */
+.recentPlaysScroll {
+  position: relative;
+}
+
+/* issue 325: mobile scroll affordance — a fade + chevron at the bottom edge
+   signals "more below"; only applied when the list actually overflows
+   (class set from the component when there are more than ~5 recents) */
+@media (max-width: 760px) {
+  .scrollFade::after {
+    content: "⌄";
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: 32px;
+    display: flex;
+    align-items: flex-end;
+    justify-content: center;
+    padding-bottom: 2px;
+    box-sizing: border-box;
+    background: linear-gradient(to bottom, transparent, var(--color-surface) 80%);
+    color: var(--color-text-muted);
+    font-size: var(--font-size-lg);
+    pointer-events: none;
   }
 }

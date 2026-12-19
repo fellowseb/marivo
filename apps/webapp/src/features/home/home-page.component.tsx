@@ -38,25 +38,33 @@ function HomePage() {
             <h2 className={styles.recentPlaysTitle}>{t("recentPlays")}</h2>
             {query.data ? (
               recentPlays.length ? (
-                <ul className={styles.recentPlaysList}>
-                  {recentPlays.map((play) => (
-                    <li key={play.uri}>
-                      <NavLink
-                        to={PLAY_ROUTE_BASE.replace(`:${PLAY_URI_PARAM}`, play.uri)}
-                        className={styles.recentPlayLink}
-                      >
-                        <span className={styles.recentPlayTitle}>{play.title}</span>
-                        <span className={styles.recentPlayDate}>
-                          {t("lastModifiedOn", {
-                            date: (play.lastModifiedDate ?? play.createdDate).toLocaleString(
-                              i18n.language,
-                            ),
-                          })}
-                        </span>
-                      </NavLink>
-                    </li>
-                  ))}
-                </ul>
+                <div
+                  className={
+                    isMobile && recentPlays.length > 5
+                      ? `${styles.recentPlaysScroll} ${styles.scrollFade}`
+                      : styles.recentPlaysScroll
+                  }
+                >
+                  <ul className={styles.recentPlaysList}>
+                    {recentPlays.map((play) => (
+                      <li key={play.uri}>
+                        <NavLink
+                          to={PLAY_ROUTE_BASE.replace(`:${PLAY_URI_PARAM}`, play.uri)}
+                          className={styles.recentPlayLink}
+                        >
+                          <span className={styles.recentPlayTitle}>{play.title}</span>
+                          <span className={styles.recentPlayDate}>
+                            {t("lastModifiedOn", {
+                              date: (play.lastModifiedDate ?? play.createdDate).toLocaleString(
+                                i18n.language,
+                              ),
+                            })}
+                          </span>
+                        </NavLink>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
               ) : (
                 <p className={styles.noRecentPlays}>{t("noRecentPlays")}</p>
               )
