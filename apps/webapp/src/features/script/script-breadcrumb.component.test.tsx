@@ -47,15 +47,17 @@ describe("BlockingScriptBreadcrumb (#312)", () => {
     );
   });
 
-  it("renders each breadcrumb segment in its heading level's font class", () => {
+  it("uses a small UI font instead of the script's heading fonts (issue 325)", () => {
     renderBreadcrumb({ currentLineId: "l2" });
-    const bar = screen.getByRole("button", { name: "Script position" });
-    // Act I is level 1, Scene 1 is level 2
-    const act = bar.textContent?.includes("Act I") ? screen.getByText("Act I") : null;
-    expect(act?.className).toContain("depth1");
-    expect(screen.getByText("Scene 1").className).toContain("depth2");
-    // both use the heading font class
-    expect(act?.className).toContain("headingFont");
+    // crumb segments carry no heading-font/depth classes anymore
+    expect(screen.getByText("Act I").className).not.toContain("headingFont");
+    expect(screen.getByText("Act I").className).not.toContain("depth");
+    expect(screen.getByText("Scene 1").className).not.toContain("depth");
+    // the dropdown keeps the outline hierarchy through indentation
+    fireEvent.click(screen.getByRole("button", { name: "Script position" }));
+    // paddingLeft = 6 + headingLevel * 14
+    expect(screen.getByRole("button", { name: "Act I" }).style.paddingLeft).toBe("20px");
+    expect(screen.getByRole("button", { name: "Scene 3" }).style.paddingLeft).toBe("34px");
   });
 
   it("opens a custom dropdown with the full outline on click and seeks on select", () => {
@@ -64,13 +66,13 @@ describe("BlockingScriptBreadcrumb (#312)", () => {
     expect(bar.getAttribute("aria-expanded")).toBe("false");
     fireEvent.click(bar);
     expect(bar.getAttribute("aria-expanded")).toBe("true");
-    // dropdown lists every non-title heading, each in its level's heading font
-    // class (the root title heading is skipped)
+    // dropdown lists every non-title heading, indented by level (the root
+    // title heading is skipped)
     const list = screen.getByRole("list", { name: "Outline" });
     expect(list.textContent).not.toContain("Othello");
     expect(screen.queryByRole("button", { name: "Othello" })).toBeNull();
-    expect(screen.getByRole("button", { name: "Act I" }).className).toContain("depth1");
-    expect(screen.getByRole("button", { name: "Scene 3" }).className).toContain("depth2");
+    expect(screen.getByRole("button", { name: "Act I" }).style.paddingLeft).toBe("20px");
+    expect(screen.getByRole("button", { name: "Scene 3" }).style.paddingLeft).toBe("34px");
     // the current heading (Scene 1) is marked selected
     const selected = screen.getByRole("button", { name: "Scene 1" });
     expect(selected.getAttribute("aria-pressed")).toBe("true");
