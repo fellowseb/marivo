@@ -58,11 +58,13 @@
     width: 100%;
     min-width: 0;
     min-height: 0;
-    /* asymmetric padding leaves room for the absolutely-positioned line
-       furniture that desktop's 70px padding used to absorb: line number and
-       drag handle at left:-20px, and the menu handle holding the line status
-       dots at right:-40px — they must stay inside the sheet so they are
-       visible without horizontal scrolling */
-    padding: 12px 44px 12px 24px;
+    /* symmetric padding leaves room for the absolutely-positioned line
+       furniture that desktop's 70px padding used to absorb: on the left the
+       drag handle at left:-20px with the line number nested inside it (its
+       own left:-20px doubles the offset, so the stack needs ~40px), and on
+       the right the menu handle holding the line status dots at right:-40px
+       — they must stay inside the sheet so they are visible without
+       horizontal scrolling */
+    padding: 12px 44px;
   }
 }

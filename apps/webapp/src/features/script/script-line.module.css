@@ -439,6 +439,15 @@
 /* issue 325: smaller script text on phones so a replique fits the screen
    width; heading hierarchy is kept but compressed */
 @media (max-width: 900px) {
+  /* the per-line annotations button sits at right:-72px on desktop, which
+     overflows the narrow phone margin and causes horizontal scrolling; on
+     phones annotations are surfaced from the docked Annotations panel
+     (auto-opens and lists the visible lines' annotations), the line menu,
+     and the line-number toggle on dialogue lines */
+  .annotationsIndicator {
+    display: none;
+  }
+
   .repliqueCharacter,
   .repliqueText,
   .replique,
