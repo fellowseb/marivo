@@ -92,18 +92,18 @@ function Script(props: ScriptProps) {
     });
   };
   let lineCount = 0;
-  // breadcrumb select: blocking page seeks the playhead via onLineSeek; the
-  // Script page scrolls the window to the heading's line (as the old Navigate
-  // panel did)
+  // breadcrumb select: blocking page seeks the playhead via onLineSeek; other
+  // views scroll the heading's line into view. issue 325: the script scrolls
+  // inside its own container on play pages (not the window), so use
+  // scrollIntoView, which reaches whichever ancestor actually scrolls.
   const handleBreadcrumbSelect = (lineId: string) => {
     if (props.onLineSeek) {
       props.onLineSeek(lineId);
       return;
     }
-    const elem = document.getElementById(`script-line-${lineId}`);
-    if (elem) {
-      window.scrollBy({ top: elem.offsetTop - window.pageYOffset, left: 0, behavior: "instant" });
-    }
+    document
+      .getElementById(`script-line-${lineId}`)
+      ?.scrollIntoView({ block: "start", behavior: "instant" });
   };
   // outline entries carry the heading's lineId at runtime, even though the
   // context type omits it

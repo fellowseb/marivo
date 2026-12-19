@@ -36,6 +36,10 @@
 .replique {
   border: 1px solid transparent;
   position: relative;
+  /* issue 325: leave room for the sticky section pill (8px top + ~45px
+     height) when a section jump scrolls this line to the top of the scroll
+     port (scrollIntoView) */
+  scroll-margin-top: 60px;
 }
 
 .indicatorDisabled {
