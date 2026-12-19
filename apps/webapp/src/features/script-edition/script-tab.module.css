@@ -178,6 +178,12 @@
     width: 100%;
     height: auto;
     max-height: 50%;
+    /* the chooser menu opens upward past the sheet's top edge: the desktop
+       dock's overflow-y:auto would clip it. The body scrolls itself
+       (.sheetBody), so the container must not clip */
+    overflow: visible;
+    /* above the script content so the menu is never painted over */
+    z-index: 600;
     border-top: 1px solid var(--color-border-strong);
     box-shadow: 0 -6px 20px rgb(0 0 0 / 0.2);
     animation: panels-sheet-in 220ms ease-out;
