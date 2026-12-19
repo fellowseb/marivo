@@ -90,3 +90,21 @@
   margin: 0;
   color: var(--color-text-muted);
 }
+
+/* issue 325: on phones the two card columns stack vertically and the big
+   logo is hidden — the header already carries the brand, and the 400px
+   wordmark would dominate the small screen */
+@media (max-width: 760px) {
+  .columns {
+    flex-direction: column;
+  }
+
+  .logo {
+    display: none;
+  }
+
+  .container {
+    gap: 20px;
+    padding: 1rem;
+  }
+}
