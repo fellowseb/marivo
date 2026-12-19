@@ -37,6 +37,31 @@
   text-transform: uppercase;
 }
 
+/* issue 325: the whole pages list collapses from the "Pages" header */
+.menuHeaderToggle {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0 4px;
+  border: none;
+  border-radius: var(--radius-sm);
+  background: none;
+  font: inherit;
+  cursor: pointer;
+}
+
+.menuHeaderToggle:hover {
+  background-color: var(--color-accent-a10);
+}
+
+.menuHeaderToggleIcon {
+  transition: transform 0.1s linear;
+}
+
+.menuHeaderToggleIconCollapsed {
+  transform: rotate(-90deg);
+}
+
 .menuSectionHeader {
   display: flex;
   align-items: center;

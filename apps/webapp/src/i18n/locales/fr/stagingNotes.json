@@ -12,7 +12,10 @@
     "deleteCancel": "Annuler",
     "deleteWarning": "Cette page sera supprimée définitivement. Son slug pourra être réutilisé.",
     "deleteWarningWithChildren": "Cette page et ses {{count}} sous-page(s) seront supprimées définitivement. Leurs slugs pourront être réutilisés.",
-    "archivedSection": "Archivé"
+    "archivedSection": "Archivé",
+    "collapseList": "Réduire la liste des pages",
+    "expandList": "Déployer la liste des pages",
+    "newPage": "Nouvelle page"
   },
   "page": {
     "notFound": "Cette page n'existe pas (ou est archivée).",
