@@ -1,5 +1,6 @@
 .container {
   flex: 1;
+  min-height: 0;
   max-width: 800px;
   width: 100%;
   display: flex;
@@ -7,4 +8,12 @@
 
 .tabs {
   flex: 1;
+  min-height: 0;
+}
+
+/* issue 325: the settings forms scroll inside the tab content so the play
+   page itself never scrolls */
+.content {
+  min-height: 0;
+  overflow-y: auto;
 }

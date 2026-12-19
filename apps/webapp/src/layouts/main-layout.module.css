@@ -8,21 +8,27 @@
 }
 
 /* when a status bar is shown (play pages, status bar issue): pin the container to the
-   viewport (same calc as #root in app.css) and reserve the bar's fixed
-   height (--status-bar-height) as padding, so the fixed bar never augments
-   the document height — play pages must not scroll the body; anything taller
-   scrolls inside .main instead */
+   viewport and reserve the bar's fixed height (--status-bar-height) as padding,
+   so the fixed bar never augments the document height — play pages must not
+   scroll the body.
+   flex: none is required: .mainContainer's flex: 1 sets flex-basis: 0%, which
+   would override the height in #root's auto-height flex chain and the pinning
+   would silently not apply (the body would scroll on tall pages) */
 .withStatusBar {
-  height: calc(100vh - 8px);
+  flex: none;
+  height: 100vh;
   /* issue 325: dvh so the pinned container matches the visible viewport on
      mobile (100vh would overflow behind the browser URL bar) */
-  height: calc(100dvh - 8px);
+  height: 100dvh;
   padding-bottom: var(--status-bar-height);
 }
 
+/* issue 325: play pages never scroll at this level either — each page bounds
+   itself and scrolls its own content (script sheet, notes editor, settings
+   forms…), so the page chrome (header, menu, status bar) always stays put */
 .withStatusBar .main {
   min-height: 0;
-  overflow: auto;
+  overflow: hidden;
 }
 
 .main {

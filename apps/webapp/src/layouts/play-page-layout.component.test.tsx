@@ -47,11 +47,22 @@ describe("PlayPageLayout", () => {
     cleanup();
     // jsdom has no matchMedia by default: restore that after mobile tests
     Object.defineProperty(window, "matchMedia", { configurable: true, value: undefined });
+    document.documentElement.classList.remove("noBodyScroll");
   });
 
   it("renders the status bar at the bottom (#290)", () => {
     renderLayout(okContext);
     expect(screen.getByRole("status")).toBeTruthy();
+  });
+
+  it("marks the root as no-body-scroll so the page reclaims the scrollbar gutter (issue 325)", () => {
+    // play pages never scroll the body: their content scrolls in inner
+    // containers, so the reserved viewport gutter is reclaimed (index.css)
+    expect(document.documentElement.classList.contains("noBodyScroll")).toBe(false);
+    const { unmount } = renderLayout(okContext);
+    expect(document.documentElement.classList.contains("noBodyScroll")).toBe(true);
+    unmount();
+    expect(document.documentElement.classList.contains("noBodyScroll")).toBe(false);
   });
 
   it("keeps the header mounted while play details are loading", () => {

@@ -3,6 +3,20 @@
   justify-content: center;
 }
 
+/* issue 325: the script sheet scrolls inside this container instead of
+   scrolling the whole play page. Mirrors .main's centering so .container
+   keeps its exact shrink-wrapped box (the modal overlay is measured against
+   the script area) */
+.sheetScroll {
+  flex: 1;
+  min-height: 0;
+  width: 100%;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
 /* issue 325: on phones only — full width so the script sheet's width:100%
    resolves against the viewport, not a shrink-wrapped container. Desktop
    keeps the shrink-wrapped container around the 21cm sheet. */

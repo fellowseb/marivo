@@ -5,6 +5,20 @@
   position: relative;
 }
 
+/* issue 325: the script sheet scrolls inside this container instead of
+   scrolling the whole play page. Mirrors .main's centering (column flex,
+   align-items: center) so .container keeps its exact shrink-wrapped box —
+   annotation bubble geometry is measured against it */
+.sheetScroll {
+  flex: 1;
+  min-height: 0;
+  width: 100%;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
 /* issue 325: on phones only — .main centers its children (align-items:
    center), so without full width the container shrink-wraps to the script's
    intrinsic width (longest unwrapped line) and the sheet's width:100%

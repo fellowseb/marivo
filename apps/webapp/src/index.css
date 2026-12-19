@@ -788,6 +788,14 @@ html {
   scrollbar-color: var(--color-accent) var(--color-bg-a00);
 }
 
+/* issue 325: play pages never scroll the body (main-layout pins them and
+   their content scrolls in inner containers), so they reclaim the reserved
+   gutter; body-scrolling pages keep it to avoid layout shift when the
+   scrollbar appears — main-layout toggles this class */
+html.noBodyScroll {
+  scrollbar-gutter: auto;
+}
+
 body {
   background-color: var(--color-surface);
   margin: 0;

@@ -32,6 +32,8 @@ interface TabsProps {
     ContentComponent: ReactNode;
   }[];
   containerClass?: string;
+  /** extra class for the tab content area, e.g. to make it scroll (issue 325) */
+  contentClass?: string;
   onTabChange?: (tabIndex: number) => void;
   activeTab?: number;
 }
@@ -61,7 +63,9 @@ function Tabs(props: TabsProps) {
           );
         })}
       </div>
-      <div className={styles.contentContainer}>{props.tabs[activeTab].ContentComponent}</div>
+      <div className={classNames(styles.contentContainer, props.contentClass)}>
+        {props.tabs[activeTab].ContentComponent}
+      </div>
     </div>
   );
 }
