@@ -105,6 +105,15 @@
   background-color: var(--color-accent-a13);
 }
 
+/* issue 325: touch devices have no hover, and the menu unmounts on
+   selection before a hover flash could paint — :active applies from
+   touchstart, so the press itself gives the visual feedback */
+.sheetMenuItem:active,
+.sheetTitleButton:active,
+.sheetCollapseButton:active {
+  background-color: var(--color-accent-a33);
+}
+
 .sheetBody {
   flex: 1;
   min-height: 0;
