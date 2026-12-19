@@ -11,7 +11,7 @@
   display: flex;
   flex: 1;
   align-items: center;
-  justify-content: space-between;
+  justify-content: flex-start;
   gap: 8px;
   min-width: 0;
   padding: 4px 6px;
@@ -28,6 +28,9 @@
 }
 
 .currentTab {
+  flex: 1;
+  min-width: 0;
+  text-align: left;
   color: var(--color-accent);
   font-weight: 600;
   overflow: hidden;
@@ -71,4 +74,8 @@
 
 .menuItemActive {
   background-color: var(--color-accent-a13);
+}
+
+.tabIcon {
+  flex: none;
 }

@@ -44,8 +44,22 @@ function MobileTabBar(props: { definition: MenuBarDefinition }) {
         aria-expanded={open}
         onClick={() => setOpen((v) => !v)}
       >
+        {/* issue 325: the active tab's icon next to its name, like the menu items */}
+        {active ? (
+          <Icon
+            value={active.icon}
+            size="small"
+            mode="primary"
+            customClassNames={[styles.tabIcon]}
+          />
+        ) : null}
         <span className={styles.currentTab}>{active?.label ?? ""}</span>
-        <Icon value="dotsVertical" size="medium" mode="primary" />
+        <Icon
+          value="dotsVertical"
+          size="medium"
+          mode="primary"
+          customClassNames={[styles.tabIcon]}
+        />
       </button>
       {open ? (
         <div className={styles.menu} role="menu">
