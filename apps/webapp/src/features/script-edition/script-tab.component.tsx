@@ -640,307 +640,311 @@ function ScriptTab() {
     // issue 325: the sheet scrolls inside its own container so the play page
     // never scrolls; .container keeps its exact box (annotation bubble
     // geometry is measured against it) and just rides inside the scroller
-    <div className={styles.sheetScroll}>
-      <div
-        ref={containerRef}
-        className={styles.container}
-        onMouseUp={handleMouseUp}
-        onMouseDown={() => setSelectionAnnotate(null)}
-      >
-        <Script
-          scriptContext={scriptContext}
-          scriptEditionContext={scriptEditionContext}
-          isEditable={true}
-          currentLineId={currentLineId}
-          onLineMenuClicked={handleShowLineMenu}
-          onLineEdit={handleEdit}
-          onLineDraftInit={handleInitDraft}
-          onLineDraftTextEdit={handleEditLineText}
-          annotationsByLine={canReadAnnotations ? byLine : undefined}
-          annotationsActiveLines={activeLineIds}
-          onToggleLineAnnotations={canReadAnnotations ? handleToggleLineAnnotations : undefined}
-        />
-        {menuLineContent && !showModalDialog ? (
-          <MenuDropdown
-            positionAnchorName={`--menu-anchor-${lineIdForMenu}`}
-            ref={menuDialogRef}
-            onBlur={handleMenuBlur}
-          >
-            {menuLineContent.lineType === "heading" ? (
-              <Button icon="heading" onClick={handleChangeHeadingLevel}>
-                {t("lineMenu.changeHeadingLevel")}
-              </Button>
-            ) : null}
-            {menuLineContent.lineType === "chartext" ? (
-              <Button icon="characterLine" onClick={handleChangeCharacters}>
-                {t("lineMenu.changeCharacters")}
-              </Button>
-            ) : null}
-            {canWriteAnnotations && menuLine ? (
-              <Button icon="info" onClick={handleAnnotateLine}>
-                {t("lineMenu.annotate")}
-              </Button>
-            ) : null}
-            {!menuLineContent.deleted ? (
-              <Button icon="delete" onClick={handleDeleteLine}>
-                {t("lineMenu.removeLine")}
-              </Button>
-            ) : null}
-            {menuLineInfo.hasDraft ? (
-              menuLineInfo.isNewUnsaved ? (
-                <Button icon="save" onClick={handleSaveChangesAsNewVersion}>
-                  {t("lineMenu.save")}
+    <>
+      <div className={styles.sheetScroll}>
+        <div
+          ref={containerRef}
+          className={styles.container}
+          onMouseUp={handleMouseUp}
+          onMouseDown={() => setSelectionAnnotate(null)}
+        >
+          <Script
+            scriptContext={scriptContext}
+            scriptEditionContext={scriptEditionContext}
+            isEditable={true}
+            currentLineId={currentLineId}
+            onLineMenuClicked={handleShowLineMenu}
+            onLineEdit={handleEdit}
+            onLineDraftInit={handleInitDraft}
+            onLineDraftTextEdit={handleEditLineText}
+            annotationsByLine={canReadAnnotations ? byLine : undefined}
+            annotationsActiveLines={activeLineIds}
+            onToggleLineAnnotations={canReadAnnotations ? handleToggleLineAnnotations : undefined}
+          />
+          {menuLineContent && !showModalDialog ? (
+            <MenuDropdown
+              positionAnchorName={`--menu-anchor-${lineIdForMenu}`}
+              ref={menuDialogRef}
+              onBlur={handleMenuBlur}
+            >
+              {menuLineContent.lineType === "heading" ? (
+                <Button icon="heading" onClick={handleChangeHeadingLevel}>
+                  {t("lineMenu.changeHeadingLevel")}
                 </Button>
-              ) : (
-                <>
-                  <Button icon="save" onClick={handleSaveChanges}>
-                    {t("lineMenu.saveChanges")}
-                  </Button>
+              ) : null}
+              {menuLineContent.lineType === "chartext" ? (
+                <Button icon="characterLine" onClick={handleChangeCharacters}>
+                  {t("lineMenu.changeCharacters")}
+                </Button>
+              ) : null}
+              {canWriteAnnotations && menuLine ? (
+                <Button icon="info" onClick={handleAnnotateLine}>
+                  {t("lineMenu.annotate")}
+                </Button>
+              ) : null}
+              {!menuLineContent.deleted ? (
+                <Button icon="delete" onClick={handleDeleteLine}>
+                  {t("lineMenu.removeLine")}
+                </Button>
+              ) : null}
+              {menuLineInfo.hasDraft ? (
+                menuLineInfo.isNewUnsaved ? (
                   <Button icon="save" onClick={handleSaveChangesAsNewVersion}>
-                    {t("lineMenu.saveAsNewVersion")}
+                    {t("lineMenu.save")}
                   </Button>
-                  <Button icon="save" onClick={handleSaveChangesAsSharedDraft}>
-                    {t("lineMenu.saveAsSharedDraft")}
+                ) : (
+                  <>
+                    <Button icon="save" onClick={handleSaveChanges}>
+                      {t("lineMenu.saveChanges")}
+                    </Button>
+                    <Button icon="save" onClick={handleSaveChangesAsNewVersion}>
+                      {t("lineMenu.saveAsNewVersion")}
+                    </Button>
+                    <Button icon="save" onClick={handleSaveChangesAsSharedDraft}>
+                      {t("lineMenu.saveAsSharedDraft")}
+                    </Button>
+                    <Button icon="clear" onClick={handleDiscardChanges}>
+                      {t("lineMenu.discardChanges")}
+                    </Button>
+                  </>
+                )
+              ) : null}
+              {menuLineInfo.hasPreviousVersions ? (
+                <Button
+                  icon="versions"
+                  onClick={handleShowPreviousVersions}
+                  customClassNames={[styles.previousVersionsButton]}
+                  iconCustomClassNames={[styles.previousVersionsButtonIcon]}
+                >
+                  {t("lineMenu.showPreviousVersions")}
+                </Button>
+              ) : null}
+              {menuLineInfo.hasSharedDraft ? (
+                <Button
+                  icon="user"
+                  onClick={handleShowSharedDrafts}
+                  customClassNames={[styles.sharedDraftsButton]}
+                  iconCustomClassNames={[styles.sharedDraftsButtonIcon]}
+                >
+                  {t("lineMenu.showSharedDrafts")}
+                </Button>
+              ) : null}
+            </MenuDropdown>
+          ) : null}
+          {annotating ? (
+            <ScriptAnnotationDialog
+              selection={
+                annotating.startChar !== undefined && annotating.endChar !== undefined
+                  ? { startChar: annotating.startChar, endChar: annotating.endChar }
+                  : null
+              }
+              onClose={() => setAnnotating(null)}
+              onSave={(text) =>
+                createAnnotation.mutate({
+                  uri: playUri,
+                  lineId: annotating.lineId,
+                  text,
+                  ...(annotating.startChar !== undefined && annotating.endChar !== undefined
+                    ? { startChar: annotating.startChar, endChar: annotating.endChar }
+                    : {}),
+                })
+              }
+            />
+          ) : null}
+          {deletingAnnotation ? (
+            <Dialog
+              title={t("annotations.deleteTitle")}
+              icon="delete"
+              onBackdropClick={() => setDeletingAnnotation(null)}
+              actions={
+                <>
+                  <Button onClick={() => setDeletingAnnotation(null)}>
+                    {t("annotations.cancel")}
                   </Button>
-                  <Button icon="clear" onClick={handleDiscardChanges}>
-                    {t("lineMenu.discardChanges")}
+                  <Button
+                    customClassNames={[styles.dangerButton]}
+                    onClick={() => {
+                      deleteAnnotation.mutate({
+                        uri: playUri,
+                        annotationId: deletingAnnotation.id,
+                      });
+                      setDeletingAnnotation(null);
+                    }}
+                  >
+                    {t("annotations.confirmDelete")}
                   </Button>
                 </>
-              )
-            ) : null}
-            {menuLineInfo.hasPreviousVersions ? (
-              <Button
-                icon="versions"
-                onClick={handleShowPreviousVersions}
-                customClassNames={[styles.previousVersionsButton]}
-                iconCustomClassNames={[styles.previousVersionsButtonIcon]}
-              >
-                {t("lineMenu.showPreviousVersions")}
-              </Button>
-            ) : null}
-            {menuLineInfo.hasSharedDraft ? (
-              <Button
-                icon="user"
-                onClick={handleShowSharedDrafts}
-                customClassNames={[styles.sharedDraftsButton]}
-                iconCustomClassNames={[styles.sharedDraftsButtonIcon]}
-              >
-                {t("lineMenu.showSharedDrafts")}
-              </Button>
-            ) : null}
-          </MenuDropdown>
-        ) : null}
-        <SidePanels
-          panels={scriptPanels}
-          dockClassName={styles.panelsContainer}
-          dockLeftClassName={styles.panelsContainerLeft}
-          overlayClassName={styles.panelsFloating}
-          /* issue 325: on phones the panels render as a bottom sheet (the
-           panelsContainer media query styles it), not as floating panels */
-          sheetMode={isNarrow}
-          sheetClassName={styles.panelsContainer}
-          slots={[
-            {
-              id: "search",
-              title: t("panels.search"),
-              icon: "search" as const,
-              el: <ScriptSearchPanel onClose={handleCloseSearchPanel} />,
-            },
-            {
-              id: "characters",
-              title: t("panels.characters"),
-              icon: "characterLine" as const,
-              el: (
-                <ScriptCharactersPanel
-                  onClose={handleCloseCharactersPanel}
-                  characters={scriptContext?.characters ?? {}}
-                />
-              ),
-            },
-            {
-              id: "annotations",
-              title: t("panels.annotations"),
-              icon: "info" as const,
-              el: (
-                <ScriptAnnotationsPanel
-                  count={sortedAnnotations.length}
-                  showAll={showAllAnnotations}
-                  onToggleShowAll={handleToggleShowAll}
-                  onPrevious={jumpToPreviousAnnotation}
-                  onNext={jumpToNextAnnotation}
-                  onClose={() => setShowAnnotationsPanel(false)}
-                  items={activeAnnotationItems}
-                  onSelectItem={(lineId) =>
-                    document
-                      .getElementById(`script-line-${lineId}`)
-                      ?.scrollIntoView({ block: "center" })
-                  }
-                />
-              ),
-            },
-          ]}
-        />
-        {annotating ? (
-          <ScriptAnnotationDialog
-            selection={
-              annotating.startChar !== undefined && annotating.endChar !== undefined
-                ? { startChar: annotating.startChar, endChar: annotating.endChar }
-                : null
-            }
-            onClose={() => setAnnotating(null)}
-            onSave={(text) =>
-              createAnnotation.mutate({
-                uri: playUri,
-                lineId: annotating.lineId,
-                text,
-                ...(annotating.startChar !== undefined && annotating.endChar !== undefined
-                  ? { startChar: annotating.startChar, endChar: annotating.endChar }
-                  : {}),
-              })
-            }
-          />
-        ) : null}
-        {deletingAnnotation ? (
-          <Dialog
-            title={t("annotations.deleteTitle")}
-            icon="delete"
-            onBackdropClick={() => setDeletingAnnotation(null)}
-            actions={
-              <>
-                <Button onClick={() => setDeletingAnnotation(null)}>
-                  {t("annotations.cancel")}
-                </Button>
-                <Button
-                  customClassNames={[styles.dangerButton]}
-                  onClick={() => {
-                    deleteAnnotation.mutate({
-                      uri: playUri,
-                      annotationId: deletingAnnotation.id,
-                    });
-                    setDeletingAnnotation(null);
-                  }}
-                >
-                  {t("annotations.confirmDelete")}
-                </Button>
-              </>
-            }
-          >
-            <p>{t("annotations.deleteConfirm")}</p>
-          </Dialog>
-        ) : null}
-        {/* issue 325: no bubbles on narrow screens — annotations are listed in
-          the annotations panel instead */}
-        {canReadAnnotations && !isNarrow
-          ? laidOutBubbles.map((b) => (
-              <div
-                key={b.annotation.id}
-                ref={(el) => {
-                  if (el) bubbleRefs.current.set(b.annotation.id, el);
-                  else bubbleRefs.current.delete(b.annotation.id);
-                }}
-                className={styles.annotationBubble}
-                style={{ top: b.top, left: b.left }}
-              >
-                <div className={styles.annotationBubbleText}>{b.annotation.text}</div>
-                <div className={styles.annotationBubbleMeta}>
-                  {b.annotation.createdDate.toLocaleDateString()}{" "}
-                  {b.annotation.createdDate.toLocaleTimeString([], {
-                    hour: "2-digit",
-                    minute: "2-digit",
-                  })}
-                </div>
-                <div className={styles.annotationBubbleAuthor}>{b.annotation.authorName}</div>
-                {canDeleteAnnotations ? (
-                  <button
-                    type="button"
-                    className={styles.annotationBubbleDelete}
-                    title={t("annotations.delete")}
-                    aria-label={t("annotations.delete")}
-                    onClick={() => setDeletingAnnotation(b.annotation)}
-                  >
-                    <Icon
-                      value="delete"
-                      size="small"
-                      mode="primary"
-                      customClassNames={[styles.annotationBubbleDeleteIcon]}
-                    />
-                  </button>
-                ) : null}
-              </div>
-            ))
-          : null}
-        {canReadAnnotations && !isNarrow ? (
-          <svg className={styles.annotationConnectors}>
-            {laidOutBubbles.map((b) =>
-              b.connector ? (
-                <line
-                  key={b.annotation.id}
-                  x1={b.connector.x1}
-                  y1={b.connector.y1}
-                  x2={b.connector.x2}
-                  y2={b.connector.y2}
-                />
-              ) : null,
-            )}
-          </svg>
-        ) : null}
-        {selectionAnnotate ? (
-          <div
-            className={styles.selectionAnnotateBtn}
-            style={{ left: selectionAnnotate.x, top: selectionAnnotate.y }}
-            // keep the container's onMouseDown (which clears the selection
-            // popup) from unmounting the button before its onClick fires
-            onMouseDown={(e) => e.stopPropagation()}
-          >
-            <Button
-              icon="info"
-              onClick={() => {
-                setAnnotating({
-                  lineId: selectionAnnotate.lineId,
-                  startChar: selectionAnnotate.startChar,
-                  endChar: selectionAnnotate.endChar,
-                });
-                setSelectionAnnotate(null);
-              }}
+              }
             >
-              {t("lineMenu.annotate")}
-            </Button>
-          </div>
-        ) : null}
-        {showModalDialog && menuLineContent ? (
-          <div className={styles.modalContainer} onClick={handleDialogOutsideClick}>
-            {showChangeHeadingDialog ? (
-              <ScriptChangeHeadingDialog
-                onOK={handleDialogOK}
-                lineContent={menuLineContent}
-                onHeadingLevelChange={handleHeadingLevelChanged}
-              />
-            ) : showChangeCharactersDialog ? (
-              <ScriptChangeCharactersDialog
-                onOK={handleDialogOK}
-                lineContent={menuLineContent}
-                characters={scriptContext?.characters ?? {}}
-                onCharactersChange={handleCharactersChanged}
-              />
-            ) : showPreviousVersionsDialog || showSharedDraftsDialog ? (
-              <ScriptLineVersionsDialog
-                currentContent={menuLineContent}
-                line={menuLine}
-                lineInfo={menuLineInfo}
-                characters={scriptContext?.characters ?? {}}
-                sharedDraftContents={sharedDraftContents}
-                previousVersionsContents={previousVersionsContents}
-                onOK={handleDialogOK}
-                onDeleteSharedDraft={handleDeleteSharedDraft}
-                onDeletePreviousVersion={handleDeletePreviousVersion}
-                onApplySharedDraftAsNewVersion={handleApplySharedDraftAsNewVersion}
-                onApplyPreviousVersionAsNewVersion={handleApplyPreviousVersionAsNewVersion}
-              />
-            ) : null}
-          </div>
-        ) : null}
+              <p>{t("annotations.deleteConfirm")}</p>
+            </Dialog>
+          ) : null}
+          {/* issue 325: no bubbles on narrow screens — annotations are listed in
+          the annotations panel instead */}
+          {canReadAnnotations && !isNarrow
+            ? laidOutBubbles.map((b) => (
+                <div
+                  key={b.annotation.id}
+                  ref={(el) => {
+                    if (el) bubbleRefs.current.set(b.annotation.id, el);
+                    else bubbleRefs.current.delete(b.annotation.id);
+                  }}
+                  className={styles.annotationBubble}
+                  style={{ top: b.top, left: b.left }}
+                >
+                  <div className={styles.annotationBubbleText}>{b.annotation.text}</div>
+                  <div className={styles.annotationBubbleMeta}>
+                    {b.annotation.createdDate.toLocaleDateString()}{" "}
+                    {b.annotation.createdDate.toLocaleTimeString([], {
+                      hour: "2-digit",
+                      minute: "2-digit",
+                    })}
+                  </div>
+                  <div className={styles.annotationBubbleAuthor}>{b.annotation.authorName}</div>
+                  {canDeleteAnnotations ? (
+                    <button
+                      type="button"
+                      className={styles.annotationBubbleDelete}
+                      title={t("annotations.delete")}
+                      aria-label={t("annotations.delete")}
+                      onClick={() => setDeletingAnnotation(b.annotation)}
+                    >
+                      <Icon
+                        value="delete"
+                        size="small"
+                        mode="primary"
+                        customClassNames={[styles.annotationBubbleDeleteIcon]}
+                      />
+                    </button>
+                  ) : null}
+                </div>
+              ))
+            : null}
+          {canReadAnnotations && !isNarrow ? (
+            <svg className={styles.annotationConnectors}>
+              {laidOutBubbles.map((b) =>
+                b.connector ? (
+                  <line
+                    key={b.annotation.id}
+                    x1={b.connector.x1}
+                    y1={b.connector.y1}
+                    x2={b.connector.x2}
+                    y2={b.connector.y2}
+                  />
+                ) : null,
+              )}
+            </svg>
+          ) : null}
+          {selectionAnnotate ? (
+            <div
+              className={styles.selectionAnnotateBtn}
+              style={{ left: selectionAnnotate.x, top: selectionAnnotate.y }}
+              // keep the container's onMouseDown (which clears the selection
+              // popup) from unmounting the button before its onClick fires
+              onMouseDown={(e) => e.stopPropagation()}
+            >
+              <Button
+                icon="info"
+                onClick={() => {
+                  setAnnotating({
+                    lineId: selectionAnnotate.lineId,
+                    startChar: selectionAnnotate.startChar,
+                    endChar: selectionAnnotate.endChar,
+                  });
+                  setSelectionAnnotate(null);
+                }}
+              >
+                {t("lineMenu.annotate")}
+              </Button>
+            </div>
+          ) : null}
+          {showModalDialog && menuLineContent ? (
+            <div className={styles.modalContainer} onClick={handleDialogOutsideClick}>
+              {showChangeHeadingDialog ? (
+                <ScriptChangeHeadingDialog
+                  onOK={handleDialogOK}
+                  lineContent={menuLineContent}
+                  onHeadingLevelChange={handleHeadingLevelChanged}
+                />
+              ) : showChangeCharactersDialog ? (
+                <ScriptChangeCharactersDialog
+                  onOK={handleDialogOK}
+                  lineContent={menuLineContent}
+                  characters={scriptContext?.characters ?? {}}
+                  onCharactersChange={handleCharactersChanged}
+                />
+              ) : showPreviousVersionsDialog || showSharedDraftsDialog ? (
+                <ScriptLineVersionsDialog
+                  currentContent={menuLineContent}
+                  line={menuLine}
+                  lineInfo={menuLineInfo}
+                  characters={scriptContext?.characters ?? {}}
+                  sharedDraftContents={sharedDraftContents}
+                  previousVersionsContents={previousVersionsContents}
+                  onOK={handleDialogOK}
+                  onDeleteSharedDraft={handleDeleteSharedDraft}
+                  onDeletePreviousVersion={handleDeletePreviousVersion}
+                  onApplySharedDraftAsNewVersion={handleApplySharedDraftAsNewVersion}
+                  onApplyPreviousVersionAsNewVersion={handleApplyPreviousVersionAsNewVersion}
+                />
+              ) : null}
+            </div>
+          ) : null}
+        </div>
       </div>
-    </div>
+      {/* issue 325: the panels are fixed overlays (bottom sheet on phones,
+        dock on desktop) — keep them outside the sheet scroll container */}
+      <SidePanels
+        panels={scriptPanels}
+        dockClassName={styles.panelsContainer}
+        dockLeftClassName={styles.panelsContainerLeft}
+        overlayClassName={styles.panelsFloating}
+        /* issue 325: on phones the panels render as a bottom sheet (the
+           panelsContainer media query styles it), not as floating panels */
+        sheetMode={isNarrow}
+        sheetClassName={styles.panelsContainer}
+        slots={[
+          {
+            id: "search",
+            title: t("panels.search"),
+            icon: "search" as const,
+            el: <ScriptSearchPanel onClose={handleCloseSearchPanel} />,
+          },
+          {
+            id: "characters",
+            title: t("panels.characters"),
+            icon: "characterLine" as const,
+            el: (
+              <ScriptCharactersPanel
+                onClose={handleCloseCharactersPanel}
+                characters={scriptContext?.characters ?? {}}
+              />
+            ),
+          },
+          {
+            id: "annotations",
+            title: t("panels.annotations"),
+            icon: "info" as const,
+            el: (
+              <ScriptAnnotationsPanel
+                count={sortedAnnotations.length}
+                showAll={showAllAnnotations}
+                onToggleShowAll={handleToggleShowAll}
+                onPrevious={jumpToPreviousAnnotation}
+                onNext={jumpToNextAnnotation}
+                onClose={() => setShowAnnotationsPanel(false)}
+                items={activeAnnotationItems}
+                onSelectItem={(lineId) =>
+                  document
+                    .getElementById(`script-line-${lineId}`)
+                    ?.scrollIntoView({ block: "center" })
+                }
+              />
+            ),
+          },
+        ]}
+      />
+    </>
   );
 }
 
