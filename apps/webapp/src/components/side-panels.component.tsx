@@ -1,7 +1,8 @@
-import { cloneElement, isValidElement, type ReactElement } from "react";
+import { cloneElement, isValidElement, useRef, useState, type ReactElement } from "react";
 import classNames from "classnames";
 import { useTranslation } from "react-i18next";
 import FloatingPanel from "./floating-panel.component";
+import Icon from "./icon.component";
 import { defaultFloatPosition, type SidePanelsContextValue } from "./side-panels.context";
 import styles from "./side-panels.module.css";
 
@@ -47,43 +48,88 @@ export function SidePanels(props: SidePanelsProps) {
     getPanelPosition,
     setPanelPosition,
   } = props.panels;
+  // issue 325: phone sheet — the panel chooser menu state (hooks stay
+  // unconditional; only used in sheet mode)
+  const [sheetMenuOpen, setSheetMenuOpen] = useState(false);
+  const sheetRef = useRef<HTMLDivElement>(null);
 
   const visiblePanels = props.slots.filter((p) => isPanelVisible(p.id));
 
-  // issue 325: phones — bottom sheet with a compact chooser bar (a native
-  // select, one row instead of stacked collapsed headers) and at most one
-  // panel below it. The active panel keeps its own header, which stays
-  // sticky at the top while the body scrolls (.marivo-sheet rule in
-  // panel.module.css); collapse/expand goes through the persisted
-  // `collapsed` map. Both the active panel and its collapsed state are
-  // saved to localStorage by the panels context.
+  // issue 325: phones — bottom sheet reduced to a single header row. The
+  // row IS the chooser: its title button opens a menu listing the panels
+  // (no permanent extra bar, no stacked collapsed headers), and the
+  // collapse/expand toggle sits at its right. The active panel renders
+  // below with its own header hidden (.marivo-sheet rule in
+  // panel.module.css) so the sheet header is the only header — it never
+  // scrolls away since the body scrolls beneath it. Active panel and
+  // collapsed state are persisted to localStorage by the panels context.
   if (props.sheetMode) {
-    const { activePanel, setActivePanel, isPanelCollapsed, togglePanelCollapsed } = props.panels;
+    const { activePanel, setActivePanel } = props.panels;
     const active = props.slots.find((p) => p.id === activePanel) ?? null;
+    const collapsed = active ? isPanelCollapsed(active.id) : false;
     return (
-      <div className={classNames(props.sheetClassName, styles.sheetRoot, "marivo-sheet")}>
+      <div
+        ref={sheetRef}
+        className={classNames(props.sheetClassName, styles.sheetRoot, "marivo-sheet")}
+        onBlur={(event) => {
+          if (!sheetRef.current?.contains(event.relatedTarget as Node | null)) {
+            setSheetMenuOpen(false);
+          }
+        }}
+      >
         <div className={styles.sheetBar}>
-          <select
-            className={styles.sheetSelect}
+          <button
+            type="button"
+            className={styles.sheetTitleButton}
+            aria-haspopup="menu"
+            aria-expanded={sheetMenuOpen}
             aria-label={t("choosePanel")}
-            value={activePanel ?? ""}
-            onChange={(event) => setActivePanel(event.target.value || null)}
+            onClick={() => setSheetMenuOpen((v) => !v)}
           >
-            <option value="">{t("choosePanel")}</option>
-            {props.slots.map((p) => (
-              <option key={p.id} value={p.id}>
-                {p.title ?? p.id}
-              </option>
-            ))}
-          </select>
+            <span className={styles.sheetTitle}>
+              {active ? (active.title ?? active.id) : t("choosePanel")}
+            </span>
+            <Icon value="triangleDown" size="small" mode="primary" />
+          </button>
+          {active ? (
+            <button
+              type="button"
+              className={styles.sheetCollapseButton}
+              aria-label={collapsed ? t("expandPanel") : t("collapsePanel")}
+              title={collapsed ? t("expandPanel") : t("collapsePanel")}
+              onClick={() => togglePanelCollapsed(active.id)}
+            >
+              <Icon
+                value="triangleDown"
+                size="small"
+                mode="primary"
+                customClassNames={collapsed ? [styles.chevronCollapsed] : []}
+              />
+            </button>
+          ) : null}
+          {sheetMenuOpen ? (
+            <div className={styles.sheetMenu} role="menu">
+              {props.slots.map((p) => (
+                <button
+                  key={p.id}
+                  type="button"
+                  role="menuitem"
+                  className={classNames(styles.sheetMenuItem, {
+                    [styles.sheetMenuItemActive]: p.id === activePanel,
+                  })}
+                  onClick={() => {
+                    setActivePanel(p.id === activePanel ? null : p.id);
+                    setSheetMenuOpen(false);
+                  }}
+                >
+                  {p.title ?? p.id}
+                </button>
+              ))}
+            </div>
+          ) : null}
         </div>
-        {active && isValidElement(active.el) ? (
-          <div className={styles.sheetBody}>
-            {cloneElement(active.el, {
-              collapsed: isPanelCollapsed(active.id),
-              onToggleCollapsed: () => togglePanelCollapsed(active.id),
-            } as Partial<unknown>)}
-          </div>
+        {active && !collapsed && isValidElement(active.el) ? (
+          <div className={styles.sheetBody}>{cloneElement(active.el, { key: active.id })}</div>
         ) : null}
       </div>
     );
