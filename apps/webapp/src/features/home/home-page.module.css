@@ -110,13 +110,12 @@
 
   /* issue 325: the recent plays list scrolls inside its own area instead of
      pushing the page (more recents are listed on phones — see component).
-     The bottom padding lets the last item scroll clear of the fade/chevron
-     overlay (32px) so it is fully readable at maximum scroll */
+     No bottom padding: the fade/chevron overlay hides itself at maximum
+     scroll, so the last item is fully readable without extra space */
   .recentPlaysList {
     max-height: 240px;
     overflow-y: auto;
     scrollbar-width: thin;
-    padding-bottom: 32px;
   }
 
   /* a vertical rail on the left edge of the scrollable area, so it reads as
