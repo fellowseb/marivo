@@ -90,17 +90,23 @@ export function useNavigateToDefaultPlaySubpath(
   const navigate = useNavigate();
   useEffect(() => {
     if (opts.activate && playContext) {
+      // replace (not push): these are automatic redirects, so the intermediate
+      // URL must not stay in history — otherwise "back" lands on it and the
+      // redirect bounces the user forward again (dead back button)
       if (redirection) {
         navigate(
           {
             pathname: `${opts.fromIndex ? "." : ".."}/${redirection}`,
           },
-          { relative: "path" },
+          { relative: "path", replace: true },
         );
       } else {
-        navigate({
-          pathname: "/",
-        });
+        navigate(
+          {
+            pathname: "/",
+          },
+          { replace: true },
+        );
       }
     }
   }, [playContext, redirection, opts.activate, opts.fromIndex]);
