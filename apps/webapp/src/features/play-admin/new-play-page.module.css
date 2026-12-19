@@ -128,3 +128,34 @@
 .actionBack {
   justify-self: flex-start;
 }
+
+/* issue 325: on phones the three creation cards stack vertically at full
+   width, and the hover tooltips become static subtitles below each card —
+   there is no hover on touch, so the descriptions were unreachable */
+@media (max-width: 760px) {
+  .cardsRow {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 20px;
+  }
+
+  .newPlayCard {
+    max-width: none;
+  }
+
+  .cardTooltip {
+    position: static;
+    transform: none;
+    opacity: 1;
+    visibility: visible;
+    width: auto;
+    max-width: 100%;
+    margin-top: 8px;
+    box-shadow: none;
+  }
+
+  .cardTooltip::before,
+  .cardTooltip::after {
+    display: none;
+  }
+}
