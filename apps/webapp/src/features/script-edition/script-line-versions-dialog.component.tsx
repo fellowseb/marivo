@@ -25,6 +25,7 @@ const Header = ({
   collapsed,
   version,
 }: LineVersionHeaderProps) => {
+  const { t } = useTranslation("script");
   return (
     <div className={styles.lineVersionHeader}>
       <div
@@ -39,7 +40,7 @@ const Header = ({
         {version != null ? `v${version} by ` : `by `}
         <strong>
           {authorUsername
-            ? `${participants[authorUsername].fullName ?? ""} (@${authorUsername})`
+            ? `${participants[authorUsername]?.fullName ?? ""} (@${authorUsername})`
             : t("versions.someone")}
         </strong>
         , {formatDistanceToNow(lastModifiedDate)} ago
@@ -176,61 +177,64 @@ export function ScriptLineVersionsDialog(props: ScriptLineVersionsDialogProps) {
         </Button>
       }
       onKeyUp={handleKeyUp}
+      onBackdropClick={props.onOK}
       customClassNames={[styles.dialog]}
     >
-      <h2 className={styles.sectionTitle}>{t("versions.current")}</h2>
-      <div className={classNames([styles.contentContainer, styles.currentContentContainer])}>
-        <LineVersion
-          participants={playResult.dataOrThrow().participants}
-          content={props.currentContent}
-          characters={props.characters}
-          lineInfo={props.lineInfo}
-          line={props.line}
-          hideActions={true}
-          collapsed={false}
-        />
-      </div>
-      <h2 className={styles.sectionTitle}>{t("versions.previous")}</h2>
-      <div className={styles.contentContainer}>
-        {(props.previousVersionsContents?.length ?? 0 > 0) ? (
-          props.previousVersionsContents.map((sharedContent) => {
-            return (
-              <LineVersion
-                key={sharedContent.id}
-                participants={playResult.dataOrThrow().participants}
-                content={sharedContent}
-                characters={props.characters}
-                lineInfo={props.lineInfo}
-                line={props.line}
-                onApplyAsNewVersion={handleApplyPreviousVersionAsNewVersion(sharedContent)}
-                onDelete={handleDeletePreviousVersion(sharedContent.id)}
-              />
-            );
-          })
-        ) : (
-          <span>{t("versions.noPrevious")}</span>
-        )}
-      </div>
-      <h2 className={styles.sectionTitle}>{t("versions.sharedDrafts")}</h2>
-      <div className={styles.contentContainer}>
-        {(sortedSharedDrafts?.length ?? 0 > 0) ? (
-          sortedSharedDrafts.map((sharedContent) => {
-            return (
-              <LineVersion
-                key={sharedContent.id}
-                participants={playResult.dataOrThrow().participants}
-                content={sharedContent}
-                characters={props.characters}
-                lineInfo={props.lineInfo}
-                line={props.line}
-                onApplyAsNewVersion={handleApplySharedDraftAsNewVersion(sharedContent)}
-                onDelete={handleDeleteSharedDraft(sharedContent.id)}
-              />
-            );
-          })
-        ) : (
-          <span>{t("versions.noSharedDrafts")}</span>
-        )}
+      <div className={styles.body}>
+        <h2 className={styles.sectionTitle}>{t("versions.current")}</h2>
+        <div className={styles.contentContainer}>
+          <LineVersion
+            participants={playResult.dataOrThrow().participants}
+            content={props.currentContent}
+            characters={props.characters}
+            lineInfo={props.lineInfo}
+            line={props.line}
+            hideActions={true}
+            collapsed={false}
+          />
+        </div>
+        <h2 className={styles.sectionTitle}>{t("versions.previous")}</h2>
+        <div className={styles.contentContainer}>
+          {(props.previousVersionsContents?.length ?? 0 > 0) ? (
+            props.previousVersionsContents.map((sharedContent) => {
+              return (
+                <LineVersion
+                  key={sharedContent.id}
+                  participants={playResult.dataOrThrow().participants}
+                  content={sharedContent}
+                  characters={props.characters}
+                  lineInfo={props.lineInfo}
+                  line={props.line}
+                  onApplyAsNewVersion={handleApplyPreviousVersionAsNewVersion(sharedContent)}
+                  onDelete={handleDeletePreviousVersion(sharedContent.id)}
+                />
+              );
+            })
+          ) : (
+            <span>{t("versions.noPrevious")}</span>
+          )}
+        </div>
+        <h2 className={styles.sectionTitle}>{t("versions.sharedDrafts")}</h2>
+        <div className={styles.contentContainer}>
+          {(sortedSharedDrafts?.length ?? 0 > 0) ? (
+            sortedSharedDrafts.map((sharedContent) => {
+              return (
+                <LineVersion
+                  key={sharedContent.id}
+                  participants={playResult.dataOrThrow().participants}
+                  content={sharedContent}
+                  characters={props.characters}
+                  lineInfo={props.lineInfo}
+                  line={props.line}
+                  onApplyAsNewVersion={handleApplySharedDraftAsNewVersion(sharedContent)}
+                  onDelete={handleDeleteSharedDraft(sharedContent.id)}
+                />
+              );
+            })
+          ) : (
+            <span>{t("versions.noSharedDrafts")}</span>
+          )}
+        </div>
       </div>
     </Dialog>
   );
