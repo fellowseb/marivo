@@ -3,15 +3,19 @@ import { useTranslation } from "react-i18next";
 import { NavLink } from "react-router";
 import BigCard from "../../components/big-card.component";
 import { useTRPC } from "../../trpc";
+import { MOBILE_QUERY, useMediaQuery } from "../../lib/use-media-query";
 import { PLAY_ROUTE_BASE, PLAY_URI_PARAM } from "../play-admin/play-page.component";
 import logoFullUrl from "../../assets/marivo-app-logo-full-transparent.webp";
 import styles from "./home-page.module.css";
 
 const RECENT_PLAYS_COUNT = 3;
+/** issue 325: phones show more recents in a scrollable list (see module.css) */
+const RECENT_PLAYS_COUNT_MOBILE = 10;
 
 function HomePage() {
   const { t, i18n } = useTranslation("home");
   const trpc = useTRPC();
+  const isMobile = useMediaQuery(MOBILE_QUERY);
   const query = useQuery(trpc.plays.list.queryOptions());
   const recentPlays = (query.data?.plays ?? [])
     .slice()
@@ -20,7 +24,7 @@ function HomePage() {
         (b.lastModifiedDate ?? b.createdDate).getTime() -
         (a.lastModifiedDate ?? a.createdDate).getTime(),
     )
-    .slice(0, RECENT_PLAYS_COUNT);
+    .slice(0, isMobile ? RECENT_PLAYS_COUNT_MOBILE : RECENT_PLAYS_COUNT);
   return (
     <div className={styles.container}>
       <img src={logoFullUrl} width={400} className={styles.logo} alt="Marivo" />

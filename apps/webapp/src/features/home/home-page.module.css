@@ -107,4 +107,11 @@
     gap: 20px;
     padding: 1rem;
   }
+
+  /* issue 325: the recent plays list scrolls inside its own area instead of
+     pushing the page (more recents are listed on phones — see component) */
+  .recentPlaysList {
+    max-height: 240px;
+    overflow-y: auto;
+  }
 }

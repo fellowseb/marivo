@@ -35,3 +35,17 @@
   font-weight: normal;
   color: var(--color-white-a60);
 }
+
+/* issue 325: smaller cards on phones — 180px min-height + 2rem padding is
+   too tall for a small screen */
+@media (max-width: 760px) {
+  .card {
+    min-height: 110px;
+    padding: 1rem;
+    gap: 8px;
+  }
+
+  .cardTitle {
+    font-size: var(--font-size-xl);
+  }
+}
