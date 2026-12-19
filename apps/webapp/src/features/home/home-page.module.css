@@ -118,6 +118,13 @@
     scrollbar-width: thin;
     padding-bottom: 32px;
   }
+
+  /* a vertical rail on the left edge of the scrollable area, so it reads as
+     a distinct scrollable zone */
+  .recentPlaysScroll {
+    border-left: 2px solid var(--color-accent-a33);
+    padding-left: 10px;
+  }
 }
 
 /* wrapper around the list so the scroll affordance (fade + chevron) can stay
