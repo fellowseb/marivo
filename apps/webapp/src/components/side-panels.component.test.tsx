@@ -3,6 +3,7 @@ import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import Panel, { type PanelDockProps } from "./panel.component";
 import { SidePanels } from "./side-panels.component";
 import { createSidePanels } from "./side-panels.context";
+import { defaultPanelsLayout, savePanelsLayout } from "./panels-layout.lib";
 
 const api = createSidePanels();
 
@@ -131,5 +132,130 @@ describe("SidePanels (#253)", () => {
     // default cascade position for the first panel
     expect((floating as HTMLElement).style.left).toBe("16px");
     expect((floating as HTMLElement).style.top).toBe("16px");
+  });
+});
+
+describe("SidePanels sheet mode (issue 325, phones)", () => {
+  afterEach(() => {
+    cleanup();
+    localStorage.clear();
+  });
+
+  function SheetHarness() {
+    const panels = api.useSidePanels();
+    return (
+      <SidePanels
+        panels={panels}
+        dockClassName="dock"
+        overlayClassName="overlay"
+        sheetMode={true}
+        sheetClassName="sheet"
+        slots={[
+          {
+            id: "search",
+            title: "Search",
+            el: (
+              <TestPanel title="Search" onClose={() => panels.setPanelVisible("search", false)} />
+            ),
+          },
+          {
+            id: "navigate",
+            title: "Navigate",
+            el: (
+              <TestPanel
+                title="Navigate"
+                onClose={() => panels.setPanelVisible("navigate", false)}
+              />
+            ),
+          },
+        ]}
+      />
+    );
+  }
+
+  function renderSheet() {
+    return render(
+      <api.Provider
+        storageKey={KEY}
+        panelIds={IDS}
+        defaults={{ dockMode: "float", floatVisible: false }}
+      >
+        <SheetHarness />
+      </api.Provider>,
+    );
+  }
+
+  const titleButton = () => screen.getByRole("button", { name: "Choose a panel…" });
+
+  it("single header row: title is the chooser trigger, no body while none selected", () => {
+    renderSheet();
+    // one header row only: the title button, no panel body
+    expect(titleButton().textContent).toContain("Choose a panel…");
+    expect(screen.queryByRole("menu")).toBeNull();
+    expect(screen.queryByText("Search body")).toBeNull();
+    expect(screen.queryByText("Navigate body")).toBeNull();
+  });
+
+  it("the title button opens the panel menu; selecting shows only that panel and persists", () => {
+    renderSheet();
+    fireEvent.click(titleButton());
+    const menu = screen.getByRole("menu");
+    expect(menu.textContent).toContain("Search");
+    expect(menu.textContent).toContain("Navigate");
+
+    fireEvent.click(screen.getByRole("menuitem", { name: "Search" }));
+    expect(screen.queryByRole("menu")).toBeNull();
+    expect(screen.getByText("Search body")).toBeTruthy();
+    expect(screen.queryByText("Navigate body")).toBeNull();
+    expect(titleButton().textContent).toContain("Search");
+    expect(savedLayout().activePanel).toBe("search");
+
+    // switching through the menu shows only the new panel
+    fireEvent.click(titleButton());
+    fireEvent.click(screen.getByRole("menuitem", { name: "Navigate" }));
+    expect(screen.queryByText("Search body")).toBeNull();
+    expect(screen.getByText("Navigate body")).toBeTruthy();
+    expect(savedLayout().activePanel).toBe("navigate");
+
+    // re-selecting the active panel closes the sheet body
+    fireEvent.click(titleButton());
+    fireEvent.click(screen.getByRole("menuitem", { name: "Navigate" }));
+    expect(screen.queryByText("Navigate body")).toBeNull();
+    expect(savedLayout().activePanel).toBeNull();
+  });
+
+  it("the menu closes on outside blur", () => {
+    renderSheet();
+    fireEvent.click(titleButton());
+    expect(screen.getByRole("menu")).toBeTruthy();
+    fireEvent.blur(titleButton(), { relatedTarget: document.body });
+    expect(screen.queryByRole("menu")).toBeNull();
+  });
+
+  it("collapse/expand toggle hides the body and persists, keeping the panel selected", () => {
+    renderSheet();
+    fireEvent.click(titleButton());
+    fireEvent.click(screen.getByRole("menuitem", { name: "Search" }));
+    expect(screen.getByText("Search body")).toBeTruthy();
+
+    fireEvent.click(screen.getByRole("button", { name: "Collapse panel" }));
+    expect(screen.queryByText("Search body")).toBeNull();
+    expect(savedLayout().collapsed.search).toBe(true);
+    expect(savedLayout().activePanel).toBe("search");
+    // the header row still shows the selected panel
+    expect(titleButton().textContent).toContain("Search");
+
+    fireEvent.click(screen.getByRole("button", { name: "Expand panel" }));
+    expect(screen.getByText("Search body")).toBeTruthy();
+    expect(savedLayout().collapsed.search).toBe(false);
+  });
+
+  it("restores the persisted active panel on mount", () => {
+    const layout = defaultPanelsLayout(IDS, { dockMode: "float", floatVisible: false });
+    savePanelsLayout(KEY, { ...layout, activePanel: "navigate" });
+    renderSheet();
+    expect(titleButton().textContent).toContain("Navigate");
+    expect(screen.getByText("Navigate body")).toBeTruthy();
+    expect(screen.queryByText("Search body")).toBeNull();
   });
 });

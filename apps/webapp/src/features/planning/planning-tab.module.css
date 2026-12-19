@@ -185,9 +185,22 @@
   background: var(--color-bg-a20);
 }
 
+/* issue 325: on phones the calendar is hidden — the upcoming/past lists (with
+   the New meeting / Export actions) are sufficient and take the full height */
 @media (max-width: 900px) {
-  .sidePanel {
+  .calendarWrap {
     display: none;
+  }
+
+  .sidePanel {
+    flex: 1 1 auto;
+    width: auto;
+    min-height: 0;
+  }
+
+  .sideActions {
+    flex-direction: row;
+    justify-content: center;
   }
 }
 

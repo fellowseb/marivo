@@ -52,6 +52,43 @@ describe("sw.js", () => {
     expect(sw).toContain("APP_SHELL");
     expect(sw).toContain("/trpc");
   });
+
+  it("precaches only files that exist (cache.addAll rejects the whole install on a 404)", () => {
+    const shellBlock = sw.match(/const APP_SHELL = \[([\s\S]*?)\];/);
+    expect(shellBlock).toBeTruthy();
+    const entries = [...shellBlock![1].matchAll(/"(\/[^"]*)"/g)].map((m) => m[1]);
+    expect(entries.length).toBeGreaterThan(0);
+    for (const entry of entries) {
+      if (entry === "/") continue; // server route, not a file
+      const rel = entry === "/index.html" ? "../index.html" : entry.slice(1);
+      expect(existsSync(resolve(publicDir, rel)), `missing precache entry ${entry}`).toBe(true);
+    }
+  });
+});
+
+describe("self-hosted fonts (issue 325)", () => {
+  const fontsCss = readPublic("fonts/fonts.css");
+  const indexHtml = readFileSync(resolve(process.cwd(), "index.html"), "utf-8");
+
+  it("declares the three app font families", () => {
+    expect(fontsCss).toContain('"Montserrat"');
+    expect(fontsCss).toContain('"Cutive Mono"');
+    expect(fontsCss).toContain('"Lobster Two"');
+  });
+
+  it("references only font files that exist", () => {
+    const urls = [...fontsCss.matchAll(/url\("(\/fonts\/[^"]+)"\)/g)].map((m) => m[1]);
+    expect(urls.length).toBeGreaterThan(0);
+    for (const url of urls) {
+      expect(existsSync(resolve(publicDir, url.slice(1))), `missing font ${url}`).toBe(true);
+    }
+  });
+
+  it("index.html loads local fonts and no longer depends on Google Fonts", () => {
+    expect(indexHtml).toContain("/fonts/fonts.css");
+    expect(indexHtml).not.toContain("fonts.googleapis.com");
+    expect(indexHtml).not.toContain("fonts.gstatic.com");
+  });
 });
 
 describe("index.html", () => {

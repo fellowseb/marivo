@@ -84,5 +84,6 @@
       "period": "Period",
       "synopsis": "Synopsys"
     }
-  }
+  },
+  "cardHelp": "About this option"
 }

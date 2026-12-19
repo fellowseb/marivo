@@ -45,3 +45,24 @@
   align-items: center;
   padding: 20px;
 }
+
+/* issue 325: on phones the script sheet fills the viewport width instead of
+   keeping its 21cm print width (the .main scroll container would otherwise
+   scroll horizontally) */
+@media (max-width: 900px) {
+  .scriptContent {
+    /* border-box: width:100% must include padding and border, otherwise the
+       sheet overflows the viewport by padding+border (no global border-box
+       reset exists in this app) */
+    box-sizing: border-box;
+    width: 100%;
+    min-width: 0;
+    min-height: 0;
+    /* asymmetric padding leaves room for the absolutely-positioned line
+       furniture that desktop's 70px padding used to absorb: line number and
+       drag handle at left:-20px, and the menu handle holding the line status
+       dots at right:-40px — they must stay inside the sheet so they are
+       visible without horizontal scrolling */
+    padding: 12px 44px 12px 24px;
+  }
+}

@@ -5,6 +5,7 @@ import { useScriptContext } from "../script/script.context";
 import { useShortcuts } from "../shortcuts/shortcuts.context";
 import { isShortcutSuppressedTarget } from "../shortcuts/shortcut-event.utils";
 import { safeSetItem } from "../../lib/safe-storage";
+import { useMediaQuery } from "../../lib/use-media-query";
 import {
   currentReadWordIndex,
   findLineContentForDisplay,
@@ -1015,6 +1016,9 @@ function BlockingTab() {
   const { setUndoRedo, setShowStageDirectionsPanel, setShowCuesPanel, dockMode, timelinePosition } =
     useBlockingTabToolbar();
   const panels = useBlockingPanels();
+  // issue 325: on phones the panels render as an accordion bottom sheet (one
+  // expanded panel at a time, headers as the chooser, persisted active panel)
+  const isNarrow = useMediaQuery("(max-width: 900px)");
   useEffect(() => {
     setUndoRedo({
       undo: stage.undo,
@@ -1190,11 +1194,15 @@ function BlockingTab() {
         panels={panels}
         dockClassName={styles.panels}
         overlayClassName={styles.panelsFloating}
+        sheetMode={isNarrow}
+        sheetClassName={styles.panelsSheet}
         slots={[
           ...(stage.state
             ? [
                 {
                   id: "stageDirections" as const,
+                  title: t("panels.stageDirections"),
+                  icon: "staging" as const,
                   el: (
                     <BlockingStageDirectionsPanel
                       disabled={focusMovementCue !== null}
@@ -1220,6 +1228,8 @@ function BlockingTab() {
             : []),
           {
             id: "cues",
+            title: t("panels.cues"),
+            icon: "planning" as const,
             el: (
               <BlockingCuesPanel
                 movementTracks={movementTracks}

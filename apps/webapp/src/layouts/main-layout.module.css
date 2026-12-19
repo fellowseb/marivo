@@ -14,6 +14,9 @@
    scrolls inside .main instead */
 .withStatusBar {
   height: calc(100vh - 8px);
+  /* issue 325: dvh so the pinned container matches the visible viewport on
+     mobile (100vh would overflow behind the browser URL bar) */
+  height: calc(100dvh - 8px);
   padding-bottom: var(--status-bar-height);
 }
 

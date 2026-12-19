@@ -271,3 +271,33 @@
   padding-right: 0;
   padding-left: 5px;
 }
+
+/* issue 325: on phones the notes menu stacks above the page (full width,
+   capped height, own scroll) instead of sitting beside it */
+@media (max-width: 900px) {
+  .tab {
+    flex-direction: column;
+    justify-content: flex-start;
+  }
+
+  .menu {
+    width: 100%;
+    flex: none;
+    max-height: 30%;
+  }
+
+  .main {
+    flex: 1 1 auto;
+    max-width: 100%;
+  }
+
+  .editorHolder {
+    --paper-margin: 16px;
+  }
+}
+
+@media (max-width: 600px) {
+  .editorHolder {
+    --paper-margin: 8px;
+  }
+}

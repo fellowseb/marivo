@@ -5,6 +5,17 @@
   position: relative;
 }
 
+/* issue 325: on phones only — .main centers its children (align-items:
+   center), so without full width the container shrink-wraps to the script's
+   intrinsic width (longest unwrapped line) and the sheet's width:100%
+   resolves against that, causing horizontal scrolling. Desktop keeps the
+   shrink-wrapped container (bubble geometry is measured against it). */
+@media (max-width: 900px) {
+  .container {
+    width: 100%;
+  }
+}
+
 .modalContainer {
   position: fixed;
   top: 80px;
@@ -147,4 +158,43 @@
   stroke: var(--color-info);
   stroke-width: 2;
   opacity: 0.6;
+}
+
+/* issue 325: side panels must not cover the whole phone screen */
+@media (max-width: 760px) {
+  .panelsContainer {
+    width: min(300px, calc(100vw - 16px));
+  }
+}
+
+/* issue 325: on phones the side panels dock becomes a bottom sheet that
+   slides in from below instead of covering the right of the script */
+@media (max-width: 900px) {
+  .panelsContainer {
+    top: auto;
+    bottom: var(--status-bar-height);
+    left: 0;
+    right: 0;
+    width: 100%;
+    height: auto;
+    max-height: 50%;
+    /* the chooser menu opens upward past the sheet's top edge: the desktop
+       dock's overflow-y:auto would clip it. The body scrolls itself
+       (.sheetBody), so the container must not clip */
+    overflow: visible;
+    /* above the script content so the menu is never painted over */
+    z-index: 600;
+    border-top: 1px solid var(--color-border-strong);
+    box-shadow: 0 -6px 20px rgb(0 0 0 / 0.2);
+    animation: panels-sheet-in 220ms ease-out;
+  }
+}
+
+@keyframes panels-sheet-in {
+  from {
+    transform: translateY(100%);
+  }
+  to {
+    transform: translateY(0);
+  }
 }

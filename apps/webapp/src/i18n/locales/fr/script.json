@@ -84,7 +84,8 @@
     "delete": "Supprimer l'annotation",
     "deleteTitle": "Supprimer l'annotation",
     "deleteConfirm": "Supprimer cette annotation ? Cette action est irréversible.",
-    "confirmDelete": "Supprimer"
+    "confirmDelete": "Supprimer",
+    "line": "Ligne {{number}}"
   },
   "navigate": {
     "outline": "Plan"
