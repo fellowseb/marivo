@@ -1121,13 +1121,18 @@ function BlockingTab() {
                     snapEnabled={stage.snapEnabled}
                     gridMm={stage.gridMm}
                     showGrid={stage.showGrid}
+                    simplifiedView={stage.simplifiedView}
                     focusMovementCue={focusMovementCue}
                     poseByElement={poseByElement}
                     speakingElementIds={speakingElementIds}
                     onGhostMove={handleGhostMove}
                   />
                 ) : (
-                  <BlockingStageViewer state={stage.state} showGrid={stage.showGrid} />
+                  <BlockingStageViewer
+                    state={stage.state}
+                    showGrid={stage.showGrid}
+                    simplifiedView={stage.simplifiedView}
+                  />
                 )
               ) : (
                 <DotLoader size="large" />
@@ -1137,6 +1142,8 @@ function BlockingTab() {
                 onToggleSnap={stage.toggleSnap}
                 showGrid={stage.showGrid}
                 onToggleShowGrid={stage.toggleShowGrid}
+                simplifiedView={stage.simplifiedView}
+                onToggleSimplifiedView={stage.toggleSimplifiedView}
                 onChangeFloorplan={canWriteStage ? () => setLibraryOpen(true) : undefined}
                 onEditFloorplan={canWriteStage ? () => setFloorplanEditOpen(true) : undefined}
               />

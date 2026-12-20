@@ -8,6 +8,8 @@ interface BlockingStageViewerProps {
   state: StagePlanState;
   /** show the snap-grid overlay on the plan (#312) */
   showGrid?: boolean;
+  /** simplified B&W render mode (#330 phase 3) */
+  simplifiedView?: boolean;
 }
 
 /**
@@ -26,6 +28,7 @@ export function BlockingStageViewer(props: BlockingStageViewerProps) {
         snapEnabled={false}
         gridMm={DEFAULT_STAGE_GRID_MM}
         showGrid={props.showGrid}
+        simplified={props.simplifiedView}
         selectedId={null}
         onSelect={() => undefined}
         onMove={() => undefined}

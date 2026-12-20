@@ -93,6 +93,8 @@ export interface StageCanvasProps {
   gridMm: number;
   /** show the snap-grid overlay on the plan (#312) */
   showGrid?: boolean;
+  /** simplified B&W render mode (#330 phase 3): boxes/circles instead of catalog visuals */
+  simplified?: boolean;
   /** edit mode: drag & drop, selection, transformer */
   editable: boolean;
   /** items are draggable only in stage-item-selected mode (#293) */
@@ -339,7 +341,7 @@ export function BlockingStageCanvas(props: StageCanvasProps) {
           );
         })}
         {fp.objects.map((obj) => (
-          <SeatShapeNodes key={obj.id} obj={obj} />
+          <SeatShapeNodes key={obj.id} obj={obj} simplified={props.simplified} />
         ))}
       </>
     );
@@ -469,6 +471,7 @@ export function BlockingStageCanvas(props: StageCanvasProps) {
             accessory={accessory}
             stroke={stroke}
             strokeWidth={strokeWidth}
+            simplified={props.simplified}
           />
           {/* orientation arrow: scene-graph overlay added a posteriori, not
               part of the character visual itself — points downstage (+y) at
@@ -504,6 +507,7 @@ export function BlockingStageCanvas(props: StageCanvasProps) {
           stroke={stroke}
           strokeWidth={strokeWidth}
           params={cfg?.params}
+          simplified={props.simplified}
         />
         {showLabel ? (
           <Text
@@ -643,6 +647,7 @@ export function BlockingStageCanvas(props: StageCanvasProps) {
             accessory={findVisual(cfg?.visualId ?? "")?.accessory}
             stroke={ghostColor}
             strokeWidth={60}
+            simplified={props.simplified}
           />
         ) : (
           <PropShapeNodes
@@ -653,6 +658,7 @@ export function BlockingStageCanvas(props: StageCanvasProps) {
             stroke={ghostColor}
             strokeWidth={60}
             params={cfg?.params}
+            simplified={props.simplified}
           />
         )}
       </KonvaGroup>

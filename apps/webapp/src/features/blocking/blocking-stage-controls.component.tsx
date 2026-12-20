@@ -10,6 +10,9 @@ export interface BlockingStageControlsProps {
   /** show the snap-grid overlay on the 2D view */
   showGrid: boolean;
   onToggleShowGrid: () => void;
+  /** simplified B&W render mode (#330 phase 3) */
+  simplifiedView: boolean;
+  onToggleSimplifiedView: () => void;
   /** opens the floorplan library; menu item hidden when not provided (read-only) */
   onChangeFloorplan?: () => void;
   /** opens the topology floorplan editor (#330); hidden when not provided */
@@ -71,6 +74,18 @@ export function BlockingStageControls(props: BlockingStageControlsProps) {
               {props.snapEnabled ? <Icon value="accept" size="small" mode="primary" /> : null}
             </span>
             {t("panels.snapToGrid")}
+          </button>
+          <button
+            type="button"
+            role="menuitemcheckbox"
+            aria-checked={props.simplifiedView}
+            className={styles.menuItem}
+            onClick={() => props.onToggleSimplifiedView()}
+          >
+            <span className={styles.check}>
+              {props.simplifiedView ? <Icon value="accept" size="small" mode="primary" /> : null}
+            </span>
+            {t("controls.simplifiedView")}
           </button>
           {props.onChangeFloorplan ? (
             <button

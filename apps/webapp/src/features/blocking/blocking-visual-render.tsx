@@ -5,6 +5,24 @@ import { STAGE_COLORS } from "./blocking.config";
 import type { PlanObject } from "./stage-plan.models";
 
 /**
+ * Simplified black & white render mode (#330 phase 3): pure line art —
+ * white fills, black strokes, props as boxes with a cross, characters as
+ * circles, seats as plain boxes. Selection/hover/speaking feedback keeps
+ * working: when the canvas passes a highlight stroke, it wins over the
+ * default black outline.
+ */
+const SIMPLIFIED_STROKE = "#000000";
+const SIMPLIFIED_FILL = "#ffffff";
+const SIMPLIFIED_STROKE_WIDTH = 20; // mm
+const SIMPLIFIED_CROSS_WIDTH = 15; // mm
+
+/** highlight stroke from the canvas wins; otherwise the B&W default */
+const simplifiedStroke = (stroke: string, strokeWidth: number) =>
+  strokeWidth > 0 ? stroke : SIMPLIFIED_STROKE;
+const simplifiedStrokeWidth = (strokeWidth: number) =>
+  Math.max(strokeWidth, SIMPLIFIED_STROKE_WIDTH);
+
+/**
  * Konva node renderers for the 2D visual library (#238). Shared by the stage
  * canvas and the small preview in the Details pane. All shapes are drawn in
  * local coordinates around the element center (origin = center).
@@ -17,11 +35,29 @@ export interface CharacterMarkerNodeProps {
   accessory?: CharacterAccessory;
   stroke: string;
   strokeWidth: number;
+  /** simplified B&W mode (#330 phase 3): single circle instead of the catalog marker */
+  simplified?: boolean;
 }
 
 /** Top-view character marker: pill shoulders + head + orientation arrow, plus an optional costume accessory. */
 export function CharacterMarkerNodes(props: CharacterMarkerNodeProps): ReactNode {
   const { r, color, accessory, stroke, strokeWidth } = props;
+  if (props.simplified) {
+    return (
+      <>
+        {/* same invisible bbox rect as the catalog marker: rotation pivot */}
+        <Rect x={-r} y={-r} width={2 * r} height={2 * r} fill="transparent" listening={false} />
+        <Circle
+          x={0}
+          y={0}
+          radius={r}
+          fill={SIMPLIFIED_FILL}
+          stroke={simplifiedStroke(stroke, strokeWidth)}
+          strokeWidth={simplifiedStrokeWidth(strokeWidth)}
+        />
+      </>
+    );
+  }
   return (
     <>
       {/* invisible symmetric rect: keeps the group bbox centered on the
@@ -102,11 +138,41 @@ export interface PropShapeNodeProps {
   strokeWidth: number;
   /** data-driven catalog parameters of the active configuration (#247) */
   params?: Record<string, string | number>;
+  /** simplified B&W mode (#330 phase 3): box with a cross, ignoring the catalog visual */
+  simplified?: boolean;
 }
 
 /** Prop glyph for a library visual id (#238, catalog #247). */
 export function PropShapeNodes(props: PropShapeNodeProps): ReactNode {
   const { w, h, color, visualId, stroke, strokeWidth, params } = props;
+  if (props.simplified) {
+    return (
+      <>
+        <Rect
+          x={-w / 2}
+          y={-h / 2}
+          width={w}
+          height={h}
+          fill={SIMPLIFIED_FILL}
+          stroke={simplifiedStroke(stroke, strokeWidth)}
+          strokeWidth={simplifiedStrokeWidth(strokeWidth)}
+        />
+        {/* cross: two diagonals corner to corner; the box is the hit area */}
+        <Line
+          points={[-w / 2, -h / 2, w / 2, h / 2]}
+          stroke={SIMPLIFIED_STROKE}
+          strokeWidth={SIMPLIFIED_CROSS_WIDTH}
+          listening={false}
+        />
+        <Line
+          points={[-w / 2, h / 2, w / 2, -h / 2]}
+          stroke={SIMPLIFIED_STROKE}
+          strokeWidth={SIMPLIFIED_CROSS_WIDTH}
+          listening={false}
+        />
+      </>
+    );
+  }
   const paramColor = (key: string, fallback: string) => {
     const v = params?.[key];
     return typeof v === "string" && v ? v : fallback;
@@ -294,8 +360,23 @@ export function PropShapeNodes(props: PropShapeNodeProps): ReactNode {
  * side, since the audience faces upstage). Position is the object's top-left
  * corner; rotation is around the center, like props.
  */
-export function SeatShapeNodes(props: { obj: PlanObject }): ReactNode {
+export function SeatShapeNodes(props: { obj: PlanObject; simplified?: boolean }): ReactNode {
   const { obj } = props;
+  if (props.simplified) {
+    return (
+      <KonvaGroup x={obj.xMm} y={obj.yMm} rotation={obj.rotationDeg ?? 0} listening={false}>
+        <Rect
+          x={0}
+          y={0}
+          width={obj.widthMm}
+          height={obj.heightMm}
+          fill={SIMPLIFIED_FILL}
+          stroke={SIMPLIFIED_STROKE}
+          strokeWidth={SIMPLIFIED_STROKE_WIDTH}
+        />
+      </KonvaGroup>
+    );
+  }
   if (obj.visualId) {
     return (
       <KonvaGroup
