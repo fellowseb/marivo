@@ -72,6 +72,13 @@ const mouseUp = () => {
   act(() => fn());
 };
 
+/** CSS cursor of the canvas wrapper div (parent of the mocked Stage div). */
+function canvasCursor(): string {
+  const stage = document.querySelector('[data-konva="Stage"]');
+  const box = stage?.parentElement as HTMLElement | null;
+  return box?.style.cursor ?? "";
+}
+
 function renderDialog(state: StagePlanState = baseState()) {
   const props = { state, onClose: vi.fn(), onSave: vi.fn() };
   render(<FloorplanEditorDialog {...props} />);
@@ -305,6 +312,48 @@ describe("FloorplanEditorDialog (#330)", () => {
     expect(screen.getByText(/Snapping: off/)).toBeTruthy();
     fireEvent.keyUp(document, { key: "Alt" });
     expect(screen.getByText(/Snapping: on/)).toBeTruthy();
+  });
+
+  it("hovering a wall shows a halo and a grab cursor; moving away clears them", () => {
+    const state = baseState();
+    state.plan.floorplan.walls = [
+      { id: "w1", a: { x: 0, y: 0 }, b: { x: 3000, y: 0 }, thickness: 100 },
+    ];
+    renderDialog(state);
+    expect(canvasCursor()).toBe("default");
+    mouseMoveAtMm(1500, 50); // 50mm from the wall -> within hit tolerance
+    expect(canvasCursor()).toBe("grab");
+    const halo = [...lineProps.current].reverse().find((p) => p.opacity === 0.3);
+    expect(halo?.points).toEqual([0, 0, 3000, 0]);
+
+    lineProps.current = [];
+    mouseMoveAtMm(1500, 2000); // far from the wall
+    expect(canvasCursor()).toBe("default");
+    expect(lineProps.current.some((p) => p.opacity === 0.3)).toBe(false);
+  });
+
+  it("shows a grabbing cursor while dragging a wall, grab again on release", () => {
+    const state = baseState();
+    state.plan.floorplan.walls = [
+      { id: "w1", a: { x: 0, y: 0 }, b: { x: 3000, y: 0 }, thickness: 100 },
+    ];
+    renderDialog(state);
+    mouseDownAtMm(1500, 0);
+    expect(canvasCursor()).toBe("grabbing");
+    mouseMoveAtMm(1500, 300);
+    mouseUp();
+    // the wall moved to y=250 (orthogonal + grid snap); the cursor is still over it
+    expect(canvasCursor()).toBe("grab");
+  });
+
+  it("shows a crosshair cursor in the draw and seat-placement modes", () => {
+    renderDialog();
+    fireEvent.click(screen.getByRole("button", { name: "Draw wall" }));
+    expect(canvasCursor()).toBe("crosshair");
+    fireEvent.click(screen.getByRole("button", { name: "Draw wall" })); // toggle back
+    expect(canvasCursor()).toBe("default");
+    fireEvent.click(screen.getByRole("button", { name: "Seat" }));
+    expect(canvasCursor()).toBe("crosshair");
   });
 
   it("undo/redo cover wall edits", () => {

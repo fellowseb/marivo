@@ -35,11 +35,15 @@ import styles from "./blocking-floorplan-editor-dialog.module.css";
  * floor material and dragged as a unit (neighbouring rooms stretch). Seats are
  * placed as floorplan objects. Changes are local until "Save".
  * Snapping (grid, existing vertices, orthogonal wall/room moves) is on by
- * default; holding Alt bypasses it.
+ * default; holding Alt bypasses it. Hovering a wall highlights it with a
+ * halo and shows a grab cursor (grabbing while dragging, crosshair in the
+ * draw/place tools).
  */
 
 type EditMode = "select" | "drawWall" | "drawSeparator" | "placeSeat";
 type Selection = { kind: "wall" | "room" | "object"; id: string } | null;
+/** what the cursor hovers in select mode (drives halo + grab cursor) */
+type HoverTarget = { kind: "wall" | "vertex" | "object"; id: string } | null;
 
 export interface FloorplanEditorDialogProps {
   state: StagePlanState;
@@ -89,6 +93,8 @@ export function FloorplanEditorDialog(props: FloorplanEditorDialogProps) {
   const [drawStart, setDrawStart] = useState<Vec2 | null>(null);
   const [cursor, setCursor] = useState<Vec2 | null>(null);
   const [roomNameDraft, setRoomNameDraft] = useState<string | null>(null);
+  const [hoverTarget, setHoverTarget] = useState<HoverTarget>(null);
+  const [dragging, setDragging] = useState(false);
   const drag = useRef<{
     kind: "wall" | "vertex" | "room" | "object";
     id: string;
@@ -219,6 +225,39 @@ export function FloorplanEditorDialog(props: FloorplanEditorDialogProps) {
     setRoomNameDraft(null);
   }, [selection?.kind, selection?.id]);
 
+  // Hover affordances only apply to select mode.
+  useEffect(() => {
+    setHoverTarget(null);
+  }, [mode]);
+
+  /** Topmost seat object whose box (plus tolerance) contains `p`, or null. */
+  const objectAt = (p: Vec2): PlanObject | null =>
+    [...objects]
+      .reverse()
+      .find(
+        (o) =>
+          p.x >= o.xMm - HIT_TOL_MM &&
+          p.x <= o.xMm + o.widthMm + HIT_TOL_MM &&
+          p.y >= o.yMm - HIT_TOL_MM &&
+          p.y <= o.yMm + o.heightMm + HIT_TOL_MM,
+      ) ?? null;
+
+  /** What the cursor hovers in select mode: vertex handle, wall body or seat. */
+  const computeHover = (p: Vec2): HoverTarget => {
+    if (selectedWall) {
+      const vertex = [selectedWall.a, selectedWall.b].find((pt) => dist(pt, p) <= NODE_TOL_MM);
+      if (vertex) return { kind: "vertex", id: selectedWall.id };
+    }
+    const wall = fp.wallAt(p, HIT_TOL_MM);
+    if (wall) return { kind: "wall", id: wall.id };
+    const obj = objectAt(p);
+    if (obj) return { kind: "object", id: obj.id };
+    return null;
+  };
+
+  const sameHover = (a: HoverTarget, b: HoverTarget): boolean =>
+    a === b || (a !== null && b !== null && a.kind === b.kind && a.id === b.id);
+
   const handleMouseDown = (e: Konva.KonvaEventObject<MouseEvent>) => {
     const raw = toMm(e);
     if (mode === "drawWall" || mode === "drawSeparator") {
@@ -266,6 +305,7 @@ export function FloorplanEditorDialog(props: FloorplanEditorDialogProps) {
           snapshot: fp.snapshot(),
           moved: false,
         };
+        setDragging(true);
         return;
       }
     }
@@ -279,17 +319,10 @@ export function FloorplanEditorDialog(props: FloorplanEditorDialogProps) {
         snapshot: fp.snapshot(),
         moved: false,
       };
+      setDragging(true);
       return;
     }
-    const obj = [...objects]
-      .reverse()
-      .find(
-        (o) =>
-          p.x >= o.xMm - HIT_TOL_MM &&
-          p.x <= o.xMm + o.widthMm + HIT_TOL_MM &&
-          p.y >= o.yMm - HIT_TOL_MM &&
-          p.y <= o.yMm + o.heightMm + HIT_TOL_MM,
-      );
+    const obj = objectAt(p);
     if (obj) {
       setSelection({ kind: "object", id: obj.id });
       drag.current = {
@@ -300,6 +333,7 @@ export function FloorplanEditorDialog(props: FloorplanEditorDialogProps) {
         origObject: { ...obj },
         moved: false,
       };
+      setDragging(true);
       return;
     }
     const room = roomAtPoint(fp, p);
@@ -312,6 +346,7 @@ export function FloorplanEditorDialog(props: FloorplanEditorDialogProps) {
         snapshot: fp.snapshot(),
         moved: false,
       };
+      setDragging(true);
       return;
     }
     setSelection(null);
@@ -321,7 +356,13 @@ export function FloorplanEditorDialog(props: FloorplanEditorDialogProps) {
     const p = toMm(e);
     setCursor(p);
     const d = drag.current;
-    if (!d) return;
+    if (!d) {
+      if (mode === "select") {
+        const next = computeHover(p);
+        setHoverTarget((prev) => (sameHover(prev, next) ? prev : next));
+      }
+      return;
+    }
     d.moved = true;
     if (d.kind === "object" && d.origObject) {
       const target = {
@@ -356,9 +397,14 @@ export function FloorplanEditorDialog(props: FloorplanEditorDialogProps) {
   const handleMouseUp = () => {
     const d = drag.current;
     drag.current = null;
+    setDragging(false);
     if (d?.moved) {
       history.record();
       bump();
+    }
+    // refresh the hover affordance at the released position
+    if (mode === "select" && cursor) {
+      setHoverTarget(computeHover(cursor));
     }
   };
 
@@ -393,6 +439,16 @@ export function FloorplanEditorDialog(props: FloorplanEditorDialogProps) {
     cursor && (mode === "drawWall" || mode === "drawSeparator") ? snapDraw(cursor) : null;
   const hoverVertex =
     cursor && mode === "select" && snappingUi ? vertexNear(fp, cursor, VERTEX_SNAP_MM) : null;
+  const hoverWallId = mode === "select" && hoverTarget?.kind === "wall" ? hoverTarget.id : null;
+  // cursor affordance: grabbing while dragging, crosshair in tool modes,
+  // grab over anything draggable (wall, vertex handle, seat)
+  const cursorKind = dragging
+    ? "grabbing"
+    : mode !== "select"
+      ? "crosshair"
+      : hoverTarget
+        ? "grab"
+        : "default";
 
   return (
     <Dialog
@@ -408,13 +464,19 @@ export function FloorplanEditorDialog(props: FloorplanEditorDialogProps) {
       }
     >
       <div className={styles.body}>
-        <div className={styles.canvasBox}>
+        <div className={styles.canvasBox} style={{ cursor: cursorKind }}>
           <Stage
             width={EDITOR_CANVAS_W}
             height={EDITOR_CANVAS_H}
             onMouseDown={handleMouseDown}
             onMouseMove={handleMouseMove}
             onMouseUp={handleMouseUp}
+            onMouseLeave={() => {
+              if (!drag.current) {
+                setHoverTarget(null);
+                setCursor(null);
+              }
+            }}
             onDblClick={() => {
               if (drawStart) endDrawChain();
             }}
@@ -452,34 +514,51 @@ export function FloorplanEditorDialog(props: FloorplanEditorDialogProps) {
                 {walls.map((w) => {
                   const role = w.data?.style?.role;
                   const isSel = selection?.kind === "wall" && selection.id === w.id;
+                  const isHover = hoverWallId === w.id && !isSel;
                   const points = [w.a.x, w.a.y, w.b.x, w.b.y];
+                  // hover halo: a soft accent glow under the wall body
+                  const halo = isHover ? (
+                    <Line
+                      points={points}
+                      stroke={STAGE_COLORS.current}
+                      strokeWidth={w.thickness + 80}
+                      opacity={0.3}
+                      lineCap="round"
+                      listening={false}
+                    />
+                  ) : null;
                   if (role === "stageFront") {
                     return (
-                      <Line
-                        key={w.id}
-                        points={points}
-                        stroke={isSel ? STAGE_COLORS.current : STAGE_COLORS.wallStroke}
-                        strokeWidth={isSel ? 80 : 50}
-                        listening={false}
-                      />
+                      <KonvaGroup key={w.id}>
+                        {halo}
+                        <Line
+                          points={points}
+                          stroke={isSel ? STAGE_COLORS.current : STAGE_COLORS.wallStroke}
+                          strokeWidth={isSel ? 80 : 50}
+                          listening={false}
+                        />
+                      </KonvaGroup>
                     );
                   }
                   if (role === "roomSeparator") {
                     return (
-                      <Line
-                        key={w.id}
-                        points={points}
-                        stroke={isSel ? STAGE_COLORS.current : STAGE_COLORS.backgroundStroke}
-                        strokeWidth={isSel ? 80 : 50}
-                        dash={[300, 150]}
-                        lineCap="round"
-                        listening={false}
-                      />
+                      <KonvaGroup key={w.id}>
+                        {halo}
+                        <Line
+                          points={points}
+                          stroke={isSel ? STAGE_COLORS.current : STAGE_COLORS.backgroundStroke}
+                          strokeWidth={isSel ? 80 : 50}
+                          dash={[300, 150]}
+                          lineCap="round"
+                          listening={false}
+                        />
+                      </KonvaGroup>
                     );
                   }
                   const semantics = w.data?.semantics?.type ?? "wall";
                   return (
                     <KonvaGroup key={w.id}>
+                      {halo}
                       <Line
                         points={points}
                         stroke={isSel ? STAGE_COLORS.current : STAGE_COLORS.wallStroke}
