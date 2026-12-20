@@ -28,20 +28,24 @@ describe("collection stage library (real Postgres)", () => {
   let playUri: string;
 
   const sampleState: StagePlanState = {
-    schemaVersion: 1,
+    schemaVersion: 2,
     plan: {
       collectionStagePlanId: 1,
       name: "Proscenium 12x8 m",
       dimensionsMm: { width: 12000, height: 8000 },
-      background: {
-        locked: true,
-        elements: [
+      floorplan: {
+        version: 1,
+        walls: [
           {
             id: "bg-wall",
-            semantics: { type: "wall" },
-            geometry: { kind: "rect", xMm: 0, yMm: 0, widthMm: 12000, heightMm: 400 },
+            a: { x: 0, y: 200 },
+            b: { x: 12000, y: 200 },
+            thickness: 400,
+            data: { semantics: { type: "wall" } },
           },
         ],
+        rooms: [],
+        objects: [],
       },
     },
     elements: [

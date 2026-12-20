@@ -7,20 +7,24 @@ import {
 } from "./stage-plan-rescale.lib.ts";
 
 const baseState: StagePlanState = {
-  schemaVersion: 1,
+  schemaVersion: 2,
   plan: {
     collectionStagePlanId: 1,
     name: "Proscenium 12x8 m",
     dimensionsMm: { width: 12000, height: 8000 },
-    background: {
-      locked: true,
-      elements: [
+    floorplan: {
+      version: 1,
+      walls: [
         {
           id: "bg-wall",
-          semantics: { type: "wall" },
-          geometry: { kind: "rect", xMm: 0, yMm: 0, widthMm: 12000, heightMm: 400 },
+          a: { x: 0, y: 200 },
+          b: { x: 12000, y: 200 },
+          thickness: 400,
+          data: { semantics: { type: "wall" } },
         },
       ],
+      rooms: [],
+      objects: [{ id: "seat-1", kind: "seat", xMm: 1000, yMm: 7000, widthMm: 600, heightMm: 450 }],
     },
   },
   elements: [
@@ -72,20 +76,22 @@ describe("rescaleMmFields", () => {
 });
 
 describe("rescaleStagePlanState", () => {
-  it("rescales elements and background geometry and replaces dimensionsMm", () => {
+  it("rescales elements, wall center-lines and objects, and replaces dimensionsMm", () => {
     // 12000x8000 -> 6000x4000: fx = 0.5, fy = 0.5
     const { state, outOfBoundsElementIds } = rescaleStagePlanState(baseState, {
       width: 6000,
       height: 4000,
     });
     expect(state.plan.dimensionsMm).toEqual({ width: 6000, height: 4000 });
-    expect(state.plan.background.elements[0].geometry).toEqual({
-      kind: "rect",
-      xMm: 0,
-      yMm: 0,
-      widthMm: 6000,
-      heightMm: 200,
-    });
+    const wall = state.plan.floorplan.walls[0];
+    expect(wall.a).toEqual({ x: 0, y: 100 });
+    expect(wall.b).toEqual({ x: 6000, y: 100 });
+    expect(wall.thickness).toBe(400); // absolute mm, not rescaled
+    expect(wall.data).toEqual({ semantics: { type: "wall" } }); // payload untouched
+    const seat = state.plan.floorplan.objects[0];
+    expect(seat.xMm).toBe(500);
+    expect(seat.yMm).toBe(3500);
+    expect(seat.widthMm).toBe(300);
     const c1 = state.elements.find((e) => e.id === "c1")!;
     expect(c1.xMm).toBe(3000);
     expect(c1.yMm).toBe(2000);

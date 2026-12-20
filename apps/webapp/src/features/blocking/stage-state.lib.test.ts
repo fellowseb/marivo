@@ -7,7 +7,7 @@ import {
   addCharacter,
   addElement,
   commitHistory,
-  createDefaultBackground,
+  createDefaultFloorplan,
   createEmptyStagePlanState,
   createGroup,
   createProp,
@@ -54,47 +54,43 @@ const char = (id: string, refId: string): StageElement => ({
 });
 
 describe("stage-state lib (#210)", () => {
-  it("createEmptyStagePlanState: schemaVersion 1, default 7m x 7m plan (5m stage + 2m audience), locked default background", () => {
+  it("createEmptyStagePlanState: schemaVersion 2, default 7m x 7m plan (5m stage + 2m audience) with the default floorplan (#330)", () => {
     const s = createEmptyStagePlanState("Acte I");
-    expect(s.schemaVersion).toBe(1);
+    expect(s.schemaVersion).toBe(2);
     expect(s.plan.name).toBe("Acte I");
     expect(s.plan.dimensionsMm).toEqual({ width: 7_000, height: 7_000 });
-    expect(s.plan.background.locked).toBe(true);
+    expect(s.plan.floorplan.walls.length).toBeGreaterThan(0);
     expect(s.elements).toEqual([]);
   });
 
-  it("createDefaultBackground: 3 thick walls (no front wall) + 3 rows of armchairs in the audience strip", () => {
-    const bg = createDefaultBackground({ width: 7_000, height: 7_000 });
-    const walls = bg.filter((el) => el.semantics.type === "wall");
-    // downstage edge is open: back + left + right only, no wall-front
-    expect(walls.map((w) => w.id).sort()).toEqual(["wall-back", "wall-left", "wall-right"]);
-    // but a line delimits the front of the stage at the downstage edge
-    const frontLine = bg.find((el) => el.style?.role === "stageFront");
-    expect(frontLine?.geometry).toEqual({
-      kind: "path",
-      points: [
-        { xMm: 0, yMm: 5_000 },
-        { xMm: 7_000, yMm: 5_000 },
-      ],
-    });
-    // walls are thick and frame the stage area (audience strip excluded)
-    for (const w of walls) {
-      const g = w.geometry;
-      expect(g.kind).toBe("rect");
-      if (g.kind === "rect") {
-        expect(Math.min(g.widthMm, g.heightMm)).toBe(WALL_THICKNESS_MM);
-      }
+  it("createDefaultFloorplan: center-line walls + stage-front line + 3 rows of armchair objects (#330)", () => {
+    const fp = createDefaultFloorplan({ width: 7_000, height: 7_000 });
+    // back + left + right walls, plus the stage-front line that closes the
+    // stage topology (the downstage edge stays visually open)
+    expect(fp.walls.map((w) => w.id).sort()).toEqual([
+      "stage-front",
+      "wall-back",
+      "wall-left",
+      "wall-right",
+    ]);
+    const front = fp.walls.find((w) => w.id === "stage-front")!;
+    expect(front.data?.style?.role).toBe("stageFront");
+    expect(front.a.y).toBe(5_000);
+    expect(front.b.y).toBe(5_000);
+    // walls are center-lines with an absolute thickness
+    for (const w of fp.walls) {
+      expect(w.thickness).toBe(WALL_THICKNESS_MM);
     }
-    // 3 rows of armchairs in the audience strip, with an aisle gap below the
-    // stage-front line (first row at y=5400), none on the stage
-    const chairs = bg.filter((el) => el.style?.role === "armchair");
+    // 3 rows of armchair objects in the audience strip, with an aisle gap
+    // below the stage-front line (first row at y=5400), none on the stage
+    const chairs = fp.objects;
+    expect(chairs.every((o) => o.kind === "seat")).toBe(true);
     expect(chairs.length).toBe(ARMCHAIR_ROWS * 8); // 8 chairs fit in 7m at 800mm pitch
-    const rows = new Set(chairs.map((c) => (c.geometry as { yMm: number }).yMm));
+    const rows = new Set(chairs.map((c) => c.yMm));
     expect(rows.size).toBe(ARMCHAIR_ROWS);
     for (const c of chairs) {
-      const g = c.geometry as { yMm: number; heightMm: number };
-      expect(g.yMm).toBeGreaterThanOrEqual(5_400);
-      expect(g.yMm + g.heightMm).toBeLessThanOrEqual(7_000);
+      expect(c.yMm).toBeGreaterThanOrEqual(5_400);
+      expect(c.yMm + c.heightMm).toBeLessThanOrEqual(7_000);
     }
   });
 

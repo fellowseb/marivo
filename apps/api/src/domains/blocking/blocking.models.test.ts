@@ -126,11 +126,11 @@ describe("StageElementSchema configurations (#238)", () => {
 describe("StagePlanStateSchema tracks (#249)", () => {
   it("accepts a movement track with cues and still parses plans without tracks", () => {
     const withTracks = StagePlanStateSchema.safeParse({
-      schemaVersion: 1,
+      schemaVersion: 2,
       plan: {
         name: "Blocking",
         dimensionsMm: { width: 7000, height: 7000 },
-        background: { locked: true, elements: [] },
+        floorplan: { version: 1, walls: [], rooms: [], objects: [] },
       },
       elements: [],
       tracks: [
@@ -162,11 +162,11 @@ describe("StagePlanStateSchema tracks (#249)", () => {
     if (withTracks.success) expect(withTracks.data.tracks?.[0].cues).toHaveLength(1);
 
     const legacy = StagePlanStateSchema.safeParse({
-      schemaVersion: 1,
+      schemaVersion: 2,
       plan: {
         name: "Blocking",
         dimensionsMm: { width: 7000, height: 7000 },
-        background: { locked: true, elements: [] },
+        floorplan: { version: 1, walls: [], rooms: [], objects: [] },
       },
       elements: [],
     });
@@ -177,11 +177,11 @@ describe("StagePlanStateSchema tracks (#249)", () => {
 
 describe("StagePlanStateSchema lineTimings (#211)", () => {
   const base = {
-    schemaVersion: 1,
+    schemaVersion: 2,
     plan: {
       name: "Blocking",
       dimensionsMm: { width: 7000, height: 7000 },
-      background: { locked: true, elements: [] },
+      floorplan: { version: 1, walls: [], rooms: [], objects: [] },
     },
     elements: [],
   };

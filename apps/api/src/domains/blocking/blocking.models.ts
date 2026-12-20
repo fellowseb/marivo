@@ -46,7 +46,72 @@ export const GeometrySchema = z.discriminatedUnion("kind", [
   }),
 ]);
 
+/**
+ * Floorplan coordinates mirror @marivo/floorplan `Vec2` exactly ({ x, y })
+ * so a FloorplanJSON maps 1:1 onto the persisted walls/rooms (#330).
+ * Integer millimeters; negative values are allowed because topology edits
+ * can transiently push geometry outside the stage bounds (renderers clip).
+ */
+const coordinateSchema = z.number().int();
+export const Vec2Schema = z.object({ x: coordinateSchema, y: coordinateSchema });
+
 const styleSchema = z.record(z.string(), z.unknown());
+
+/** Marivo semantics carried by a wall payload (#330): door/window/... plus render hints. */
+export const WallDataSchema = z.object({
+  semantics: StageSemanticsSchema.optional(),
+  style: styleSchema.optional(),
+});
+
+export const FloorplanWallSchema = z.object({
+  id: z.string().min(1),
+  a: Vec2Schema,
+  b: Vec2Schema,
+  thickness: z.number().int().positive(),
+  /** kept for 3D extrusion (#330 / ISOMETRIC_3D_PLAN) */
+  height: z.number().int().positive().optional(),
+  data: WallDataSchema.optional(),
+});
+
+/** Marivo semantics carried by a room payload (#330). */
+export const RoomDataSchema = z.object({
+  name: z.string().max(100).optional(),
+  floorMaterial: z.string().max(50).optional(),
+  style: styleSchema.optional(),
+});
+
+export const FloorplanRoomSchema = z.object({
+  id: z.string().min(1),
+  wallIds: z.array(z.string().min(1)),
+  data: RoomDataSchema.optional(),
+});
+
+/**
+ * Non-wall plan items (#330): audience seating and similar rectangular
+ * furniture, which cannot be center-line walls. `row` labels a seat row.
+ */
+export const PlanObjectSchema = z.object({
+  id: z.string().min(1),
+  kind: z.enum(["seat"]),
+  xMm: mmInt,
+  yMm: mmInt,
+  widthMm: mmInt,
+  heightMm: mmInt,
+  rotationDeg: z.number().optional(),
+  row: z.string().optional(),
+});
+
+/**
+ * Persisted floorplan (#330): center-line walls + derived rooms, mirroring
+ * @marivo/floorplan FloorplanJSON, plus non-wall objects. Rooms carry no
+ * geometry — their polygons are derived from the walls client-side.
+ */
+export const FloorplanSchema = z.object({
+  version: z.literal(1),
+  walls: z.array(FloorplanWallSchema),
+  rooms: z.array(FloorplanRoomSchema),
+  objects: z.array(PlanObjectSchema),
+});
 
 /**
  * A named variant of a stage element (#238): a prop variant (e.g. "TABLE
@@ -69,13 +134,6 @@ export const ElementConfigurationSchema = z.object({
    * so configurations persisted before #247 still parse.
    */
   params: z.record(z.string(), z.union([z.string(), z.number()])).optional(),
-});
-
-export const BackgroundElementSchema = z.object({
-  id: z.string().min(1),
-  semantics: StageSemanticsSchema,
-  geometry: GeometrySchema,
-  style: styleSchema.optional(),
 });
 
 export const StageElementSchema = z.object({
@@ -144,17 +202,15 @@ export const TrackSchema = z.object({
 });
 
 export const StagePlanStateSchema = z.object({
-  schemaVersion: z.literal(1),
+  schemaVersion: z.literal(2),
   plan: z.object({
-    /** provenance only; the resolved background is inlined (copy-on-write).
+    /** provenance only; the resolved floorplan is inlined (copy-on-write).
      *  References collection_stage_plans.id (#230) */
     collectionStagePlanId: z.number().int().positive().nullable().optional(),
     name: z.string().max(100),
     dimensionsMm: z.object({ width: mmInt, height: mmInt }),
-    background: z.object({
-      locked: z.boolean(),
-      elements: z.array(BackgroundElementSchema),
-    }),
+    /** topology-based floorplan (#330); replaces the v1 background elements */
+    floorplan: FloorplanSchema,
   }),
   /** base/initial placements — what the stage shows at t=0 */
   elements: z.array(StageElementSchema),
@@ -187,7 +243,12 @@ export const StagePlanStateSchema = z.object({
 export type PtMm = z.infer<typeof PtMmSchema>;
 export type StageSemantics = z.infer<typeof StageSemanticsSchema>;
 export type Geometry = z.infer<typeof GeometrySchema>;
-export type BackgroundElement = z.infer<typeof BackgroundElementSchema>;
+export type WallData = z.infer<typeof WallDataSchema>;
+export type FloorplanWall = z.infer<typeof FloorplanWallSchema>;
+export type RoomData = z.infer<typeof RoomDataSchema>;
+export type FloorplanRoom = z.infer<typeof FloorplanRoomSchema>;
+export type PlanObject = z.infer<typeof PlanObjectSchema>;
+export type Floorplan = z.infer<typeof FloorplanSchema>;
 export type ElementConfiguration = z.infer<typeof ElementConfigurationSchema>;
 export type StageElement = z.infer<typeof StageElementSchema>;
 export type StageGroup = z.infer<typeof StageGroupSchema>;
@@ -249,8 +310,28 @@ export interface CollectionStagePlan extends CollectionStagePlanMeta {
   widthMm: number;
   /** derived from state.plan (#307): stage depth in mm */
   heightMm: number;
-  /** derived from state.plan (#307): count of `seat` background elements */
+  /** derived from state.plan (#307): count of seat objects in the floorplan */
   seatCount: number;
 }
 
 export type CollectionStagePlanSummary = Omit<CollectionStagePlan, "state">;
+
+/** Default stage size served for legacy (pre-#330) rows whose data is scrapped. */
+export const DEFAULT_STAGE_DIMENSIONS_MM = { width: 7_000, height: 7_000 };
+
+/**
+ * Fresh empty v2 state (#330). Used as the fallback when a stored row holds
+ * a legacy schemaVersion: that data is scrapped by design, and the play must
+ * keep working so the plan can be rebuilt.
+ */
+export function emptyStagePlanState(name: string): StagePlanState {
+  return {
+    schemaVersion: 2,
+    plan: {
+      name,
+      dimensionsMm: { ...DEFAULT_STAGE_DIMENSIONS_MM },
+      floorplan: { version: 1, walls: [], rooms: [], objects: [] },
+    },
+    elements: [],
+  };
+}

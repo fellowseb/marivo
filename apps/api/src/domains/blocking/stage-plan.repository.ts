@@ -1,12 +1,8 @@
 import { Result } from "@marivo/utils";
 import { AppError, InternalServerError } from "../../shared/error.ts";
 import { UserRepositoryBase } from "../../shared/user-repository-base.ts";
-import {
-  StagePlanStateSchema,
-  type StagePlan,
-  type StagePlanState,
-  type StagePlanSummary,
-} from "./blocking.models.ts";
+import { type StagePlan, type StagePlanState, type StagePlanSummary } from "./blocking.models.ts";
+import { parseStoredStagePlanState } from "./stage-plan-state.lib.ts";
 import {
   rescaleCueData,
   rescaleStagePlanState,
@@ -57,20 +53,12 @@ function parseJsonb(raw: unknown): unknown {
   return typeof raw === "string" ? JSON.parse(raw) : raw;
 }
 
-function parseState(raw: unknown): StagePlanState {
-  const parsed = StagePlanStateSchema.safeParse(parseJsonb(raw));
-  if (!parsed.success) {
-    throw new InternalServerError(`Stored stage plan state is invalid: ${parsed.error.message}`);
-  }
-  return parsed.data;
-}
-
 function rowToStagePlan(row: StagePlanRow): StagePlan {
   return {
     id: row.id,
     playId: row.play_id,
     name: row.name,
-    state: parseState(row.state),
+    state: parseStoredStagePlanState(row.state, row.name),
     version: row.version,
     description: row.description,
     stageLabel: row.stage_label,
@@ -271,13 +259,8 @@ export class StagePlanRepository extends UserRepositoryBase {
     `;
     if (taken) return Result.failure(new StagePlanNameTaken(params.newName));
 
-    const parsed = StagePlanStateSchema.safeParse(parseJsonb(template.state));
-    if (!parsed.success) {
-      throw new InternalServerError(
-        `Collection stage plan state is invalid: ${parsed.error.message}`,
-      );
-    }
-    let newState = parsed.data;
+    const parsed = parseStoredStagePlanState(template.state, template.name);
+    let newState = parsed;
     let outOfBoundsElementIds: string[] = [];
     if (params.newDimensionsMm) {
       const rescaled = rescaleStagePlanState(newState, params.newDimensionsMm);

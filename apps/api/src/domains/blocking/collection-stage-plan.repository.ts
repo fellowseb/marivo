@@ -3,12 +3,12 @@ import { AppError, InternalServerError } from "../../shared/error.ts";
 import { UserRepositoryBase } from "../../shared/user-repository-base.ts";
 import {
   CollectionStagePlanMetaSchema,
-  StagePlanStateSchema,
   type CollectionStagePlan,
   type CollectionStagePlanMeta,
   type CollectionStagePlanSummary,
   type StagePlanState,
 } from "./blocking.models.ts";
+import { parseStoredStagePlanState } from "./stage-plan-state.lib.ts";
 import { summarizePlanState } from "./collection-stage-plan.lib.ts";
 
 export class CollectionStagePlanNotFound extends AppError {
@@ -24,10 +24,6 @@ export class CollectionStagePlanConflict extends AppError {
       "BAD_REQUEST",
     );
   }
-}
-
-function parseJsonb(raw: unknown): unknown {
-  return typeof raw === "string" ? JSON.parse(raw) : raw;
 }
 
 interface CollectionStagePlanRow {
@@ -47,12 +43,7 @@ interface CollectionStagePlanRow {
 }
 
 function rowToModel(row: CollectionStagePlanRow): CollectionStagePlan {
-  const parsedState = StagePlanStateSchema.safeParse(parseJsonb(row.state));
-  if (!parsedState.success) {
-    throw new InternalServerError(
-      `Stored collection stage plan state is invalid: ${parsedState.error.message}`,
-    );
-  }
+  const state = parseStoredStagePlanState(row.state, row.name);
   const meta = CollectionStagePlanMetaSchema.safeParse({
     name: row.name,
     isGeneric: row.is_generic,
@@ -69,24 +60,21 @@ function rowToModel(row: CollectionStagePlanRow): CollectionStagePlan {
   return {
     ...meta.data,
     id: row.id,
-    state: parsedState.data,
+    state,
     version: row.version,
     archived: row.archived,
     createdBy: row.created_by,
     lastModifiedDate: row.last_modified_date,
     createdDate: row.created_date,
     // derived, so the get output matches the list summary shape (#307)
-    ...summarizePlanState(parsedState.data),
+    ...summarizePlanState(state),
   };
 }
 
 function rowToSummary(row: CollectionStagePlanRow): CollectionStagePlanSummary {
   // the list query selects `state` too, so dimensions/seat count are derived
   // here without an extra round-trip (#307)
-  const parsedState = StagePlanStateSchema.safeParse(parseJsonb(row.state));
-  const dims = parsedState.success
-    ? summarizePlanState(parsedState.data)
-    : { widthMm: 0, heightMm: 0, seatCount: 0 };
+  const dims = summarizePlanState(parseStoredStagePlanState(row.state, row.name));
   return {
     id: row.id,
     name: row.name,

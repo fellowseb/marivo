@@ -49,11 +49,11 @@ const SIZE_FILTERS: { id: SizeFilter; test: (wMm: number) => boolean }[] = [
   { id: "large", test: (w) => w > 15000 },
 ];
 
-/** Mini 2D preview of a floorplan's background (rect geometries), in an SVG box. */
+/** Mini 2D preview of a floorplan (#330): walls as lines, seat objects as rects. */
 function FloorplanPreview(props: { state: StagePlanState }) {
   const { t } = useTranslation("blocking");
   const { width, height } = props.state.plan.dimensionsMm;
-  const elements = props.state.plan.background.elements;
+  const fp = props.state.plan.floorplan;
   const boxW = 160;
   const boxH = 110;
   const scale = Math.min(boxW / width, boxH / height);
@@ -71,47 +71,29 @@ function FloorplanPreview(props: { state: StagePlanState }) {
         height={height * scale}
         className={styles.previewStage}
       />
-      {elements
-        .filter((el) => el.geometry.kind === "rect")
-        .map((el) => {
-          const g = el.geometry as {
-            kind: "rect";
-            xMm: number;
-            yMm: number;
-            widthMm: number;
-            heightMm: number;
-          };
-          return (
-            <rect
-              key={el.id}
-              x={g.xMm * scale}
-              y={g.yMm * scale}
-              width={Math.max(1, g.widthMm * scale)}
-              height={Math.max(1, g.heightMm * scale)}
-              className={
-                el.semantics.type === "wall"
-                  ? styles.previewWall
-                  : el.semantics.type === "seat"
-                    ? styles.previewSeat
-                    : styles.previewGeneric
-              }
-            />
-          );
-        })}
-      {elements
-        .filter((el) => el.geometry.kind === "path")
-        .map((el) => {
-          const g = el.geometry as { kind: "path"; points: { xMm: number; yMm: number }[] };
-          return (
-            <polyline
-              key={el.id}
-              points={g.points.map((p) => `${p.xMm * scale},${p.yMm * scale}`).join(" ")}
-              className={
-                el.semantics.type === "wall" ? styles.previewWallLine : styles.previewGenericLine
-              }
-            />
-          );
-        })}
+      {fp.walls.map((w) => (
+        <line
+          key={w.id}
+          x1={w.a.x * scale}
+          y1={w.a.y * scale}
+          x2={w.b.x * scale}
+          y2={w.b.y * scale}
+          strokeWidth={Math.max(1, w.thickness * scale)}
+          className={
+            w.data?.semantics?.type === "wall" ? styles.previewWallLine : styles.previewGenericLine
+          }
+        />
+      ))}
+      {fp.objects.map((o) => (
+        <rect
+          key={o.id}
+          x={o.xMm * scale}
+          y={o.yMm * scale}
+          width={Math.max(1, o.widthMm * scale)}
+          height={Math.max(1, o.heightMm * scale)}
+          className={styles.previewSeat}
+        />
+      ))}
     </svg>
   );
 }

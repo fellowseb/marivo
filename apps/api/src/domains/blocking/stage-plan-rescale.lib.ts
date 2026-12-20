@@ -48,7 +48,7 @@ export interface RescaledState {
 
 /**
  * Returns a copy of `state` adapted to `newDims`. The caller is responsible for
- * swapping `collectionStagePlanId` / background if a new library plan is chosen.
+ * swapping `collectionStagePlanId` / floorplan if a new library plan is chosen.
  */
 export function rescaleStagePlanState(
   state: StagePlanState,
@@ -58,6 +58,14 @@ export function rescaleStagePlanState(
   const fx = newDims.width / old.width;
   const fy = newDims.height / old.height;
   const rescaled = rescaleMmFields(state, fx, fy) as StagePlanState;
+  // Wall center-lines use plain { x, y } keys (#330), which the generic pass
+  // above does not match: rescale them explicitly from the original state.
+  // Thickness and height are absolute millimeters and are NOT rescaled.
+  rescaled.plan.floorplan.walls = state.plan.floorplan.walls.map((wall) => ({
+    ...wall,
+    a: { x: Math.round(wall.a.x * fx), y: Math.round(wall.a.y * fy) },
+    b: { x: Math.round(wall.b.x * fx), y: Math.round(wall.b.y * fy) },
+  }));
   rescaled.plan.dimensionsMm = { width: newDims.width, height: newDims.height };
   const outOfBoundsElementIds = rescaled.elements
     .filter((el) => el.xMm < 0 || el.yMm < 0 || el.xMm > newDims.width || el.yMm > newDims.height)

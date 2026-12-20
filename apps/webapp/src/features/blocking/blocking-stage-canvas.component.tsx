@@ -13,7 +13,7 @@ import {
 import { findVisual } from "./blocking-visuals.lib";
 import { CharacterMarkerNodes, PropShapeNodes } from "./blocking-visual-render";
 import type { Pose } from "./blocking.models";
-import type { StagePlanState } from "./stage-plan.models";
+import type { PlanObject, StagePlanState } from "./stage-plan.models";
 import styles from "./blocking-stage-viewer.module.css";
 
 /**
@@ -273,43 +273,40 @@ export function BlockingStageCanvas(props: StageCanvasProps) {
    * (bottom of the rect, away from the stage) since the audience faces
    * upstage; seat cushion and two armrests in front of it.
    */
-  const renderArmchair = (
-    el: StagePlanState["plan"]["background"]["elements"][number],
-    g: { xMm: number; yMm: number; widthMm: number; heightMm: number },
-  ) => (
-    <KonvaGroup key={el.id} x={g.xMm} y={g.yMm} listening={false}>
+  const renderArmchair = (obj: PlanObject) => (
+    <KonvaGroup key={obj.id} x={obj.xMm} y={obj.yMm} listening={false}>
       {/* seat cushion */}
       <Rect
-        x={g.widthMm * 0.14}
-        y={g.heightMm * 0.18}
-        width={g.widthMm * 0.72}
-        height={g.heightMm * 0.55}
+        x={obj.widthMm * 0.14}
+        y={obj.heightMm * 0.18}
+        width={obj.widthMm * 0.72}
+        height={obj.heightMm * 0.55}
         fill={STAGE_COLORS.armchairSeat}
         cornerRadius={50}
       />
       {/* armrests */}
       <Rect
         x={0}
-        y={g.heightMm * 0.18}
-        width={g.widthMm * 0.14}
-        height={g.heightMm * 0.62}
+        y={obj.heightMm * 0.18}
+        width={obj.widthMm * 0.14}
+        height={obj.heightMm * 0.62}
         fill={STAGE_COLORS.armchairBack}
         cornerRadius={30}
       />
       <Rect
-        x={g.widthMm * 0.86}
-        y={g.heightMm * 0.18}
-        width={g.widthMm * 0.14}
-        height={g.heightMm * 0.62}
+        x={obj.widthMm * 0.86}
+        y={obj.heightMm * 0.18}
+        width={obj.widthMm * 0.14}
+        height={obj.heightMm * 0.62}
         fill={STAGE_COLORS.armchairBack}
         cornerRadius={30}
       />
       {/* backrest on the downstage side (bottom) */}
       <Rect
-        x={g.widthMm * 0.05}
-        y={g.heightMm * 0.72}
-        width={g.widthMm * 0.9}
-        height={g.heightMm * 0.28}
+        x={obj.widthMm * 0.05}
+        y={obj.heightMm * 0.72}
+        width={obj.widthMm * 0.9}
+        height={obj.heightMm * 0.28}
         fill={STAGE_COLORS.armchairBack}
         cornerRadius={40}
         stroke={STAGE_COLORS.wallStroke}
@@ -318,110 +315,62 @@ export function BlockingStageCanvas(props: StageCanvasProps) {
     </KonvaGroup>
   );
 
-  const renderBackground = () =>
-    state.plan.background.elements.map((el) => {
-      const g = el.geometry;
-      if (el.style?.role === "armchair" && g.kind === "rect") return renderArmchair(el, g);
-      if (el.semantics.type === "wall" && g.kind === "rect") {
-        return (
-          <Rect
-            key={el.id}
-            x={g.xMm}
-            y={g.yMm}
-            width={g.widthMm}
-            height={g.heightMm}
-            stroke={STAGE_COLORS.wallStroke}
-            fill={STAGE_COLORS.wallFill}
-            strokeWidth={20}
-            listening={false}
-          />
-        );
-      }
-      if (g.kind === "rect") {
-        return (
-          <Rect
-            key={el.id}
-            x={g.xMm}
-            y={g.yMm}
-            width={g.widthMm}
-            height={g.heightMm}
-            stroke={STAGE_COLORS.backgroundStroke}
-            fill={STAGE_COLORS.backgroundFill}
-            listening={false}
-          />
-        );
-      }
-      if (g.kind === "path") {
-        // a wall drawn as an edge (polyline) by the floorplan editor (#308):
-        // open, thick, black like rect walls
-        if (el.semantics.type === "wall") {
+  /**
+   * Floorplan renderer (#330): center-line walls drawn as thick lines
+   * (square caps cover the butt joints at corners), role-tagged walls keep
+   * their special look (stage-front line, dashed room separators), and
+   * non-wall objects (audience seating) keep the armchair glyph. Room floor
+   * polygons are derived client-side and rendered by the #330 editor.
+   */
+  const renderFloorplan = () => {
+    const fp = state.plan.floorplan;
+    return (
+      <>
+        {fp.walls.map((w) => {
+          const role = w.data?.style?.role;
+          const points = [w.a.x, w.a.y, w.b.x, w.b.y];
+          if (role === "stageFront") {
+            // non-wall delimitation of the downstage edge: 5 cm thick line
+            return (
+              <Line
+                key={w.id}
+                points={points}
+                stroke={STAGE_COLORS.wallStroke}
+                strokeWidth={50}
+                listening={false}
+              />
+            );
+          }
+          if (role === "roomSeparator") {
+            // non-structural, dashed
+            return (
+              <Line
+                key={w.id}
+                points={points}
+                stroke={STAGE_COLORS.backgroundStroke}
+                strokeWidth={50}
+                dash={[300, 150]}
+                lineCap="round"
+                listening={false}
+              />
+            );
+          }
+          const isWall = w.data?.semantics?.type === "wall";
           return (
             <Line
-              key={el.id}
-              points={g.points.flatMap((p) => [p.xMm, p.yMm])}
-              closed={false}
-              stroke={STAGE_COLORS.wallStroke}
-              strokeWidth={100}
-              lineCap="round"
-              lineJoin="round"
+              key={w.id}
+              points={points}
+              stroke={isWall ? STAGE_COLORS.wallStroke : STAGE_COLORS.backgroundStroke}
+              strokeWidth={w.thickness}
+              lineCap="square"
               listening={false}
             />
           );
-        }
-        // room separator (#308): non-structural, dashed
-        if (el.style?.role === "roomSeparator") {
-          return (
-            <Line
-              key={el.id}
-              points={g.points.flatMap((p) => [p.xMm, p.yMm])}
-              closed={false}
-              stroke={STAGE_COLORS.backgroundStroke}
-              strokeWidth={50}
-              dash={[300, 150]}
-              lineCap="round"
-              listening={false}
-            />
-          );
-        }
-        // the stage-front line delimits the downstage edge: open, thick, dark
-        if (el.style?.role === "stageFront") {
-          // non-wall delimitation: 5 cm thick line
-          return (
-            <Line
-              key={el.id}
-              points={g.points.flatMap((p) => [p.xMm, p.yMm])}
-              closed={false}
-              stroke={STAGE_COLORS.wallStroke}
-              strokeWidth={50}
-              listening={false}
-            />
-          );
-        }
-        return (
-          <Line
-            key={el.id}
-            points={g.points.flatMap((p) => [p.xMm, p.yMm])}
-            closed
-            stroke={STAGE_COLORS.backgroundStroke}
-            fill={STAGE_COLORS.backgroundFill}
-            listening={false}
-          />
-        );
-      }
-      // image background: placeholder outline until image loading lands
-      return (
-        <Rect
-          key={el.id}
-          x={g.xMm}
-          y={g.yMm}
-          width={g.widthMm}
-          height={g.heightMm}
-          stroke={STAGE_COLORS.backgroundStroke}
-          dash={[8, 4]}
-          listening={false}
-        />
-      );
-    });
+        })}
+        {fp.objects.map((obj) => renderArmchair(obj))}
+      </>
+    );
+  };
 
   const renderElement = (el: StagePlanState["elements"][number]) => {
     const isSelected = el.id === selectedId;
@@ -602,11 +551,8 @@ export function BlockingStageCanvas(props: StageCanvasProps) {
   };
 
   // y of the stage-front line: separates the grey stage area from the audience
-  const frontEl = state.plan.background.elements.find((el) => el.style?.role === "stageFront");
-  const stageFrontY =
-    frontEl && frontEl.geometry.kind === "path"
-      ? (frontEl.geometry.points[0]?.yMm ?? planH)
-      : planH;
+  const frontWall = state.plan.floorplan.walls.find((w) => w.data?.style?.role === "stageFront");
+  const stageFrontY = frontWall ? frontWall.a.y : planH;
 
   // off-stage elements (onStage === false, #238) are not rendered in the 2D
   const onStageElements = state.elements.filter((el) => el.onStage !== false);
@@ -785,7 +731,7 @@ export function BlockingStageCanvas(props: StageCanvasProps) {
                     />
                   ))
                 : null}
-              {renderBackground()}
+              {renderFloorplan()}
               {propsLayer.map(renderElement)}
               {charactersLayer.map(renderElement)}
               {/* from/to ghosts + trajectory of the selected movement cue

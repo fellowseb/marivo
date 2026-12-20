@@ -1,6 +1,8 @@
 import type {
-  BackgroundElement,
   ElementConfiguration,
+  FloorplanWall,
+  PlanFloorplan,
+  PlanObject,
   StageElement,
   StagePlanState,
 } from "./stage-plan.models";
@@ -29,64 +31,55 @@ export function stageDepthMm(heightMm: number): number {
 }
 
 /**
- * Default floor plan: thick walls at the back and on both sides (the
- * downstage edge is open — no front wall), then 3 rows of spectator
- * armchairs in the audience area.
+ * Default floor plan (#330): center-line walls at the back and on both sides
+ * (the downstage edge is open visually, but the stage-front line closes the
+ * topology so the stage area is a derived room that can carry a floor
+ * material), then 3 rows of spectator armchairs in the audience area.
  */
-export function createDefaultBackground(dims: {
-  width: number;
-  height: number;
-}): BackgroundElement[] {
+export function createDefaultFloorplan(dims: { width: number; height: number }): PlanFloorplan {
   const { width, height } = dims;
   const depth = stageDepthMm(height);
+  const t = WALL_THICKNESS_MM;
+  const half = t / 2;
   const wall = (
     id: string,
-    xMm: number,
-    yMm: number,
-    widthMm: number,
-    heightMm: number,
-  ): BackgroundElement => ({
+    a: { x: number; y: number },
+    b: { x: number; y: number },
+    role?: string,
+  ): FloorplanWall => ({
     id,
-    semantics: { type: "wall" },
-    geometry: { kind: "rect", xMm, yMm, widthMm, heightMm },
-  });
-  // no front wall: the downstage edge is open, delimited by a line
-  const elements: BackgroundElement[] = [
-    wall("wall-back", 0, 0, width, WALL_THICKNESS_MM),
-    wall("wall-left", 0, 0, WALL_THICKNESS_MM, depth),
-    wall("wall-right", width - WALL_THICKNESS_MM, 0, WALL_THICKNESS_MM, depth),
-    {
-      id: "stage-front",
-      semantics: { type: "generic" },
-      geometry: {
-        kind: "path",
-        points: [
-          { xMm: 0, yMm: depth },
-          { xMm: width, yMm: depth },
-        ],
-      },
-      style: { role: "stageFront" },
+    a,
+    b,
+    thickness: t,
+    data: {
+      semantics: { type: role === "stageFront" ? "generic" : "wall" },
+      ...(role ? { style: { role } } : {}),
     },
+  });
+  // Butt joints at the corners: each wall spans between the center-lines of
+  // its neighbours, so endpoints weld without crossings.
+  const walls: FloorplanWall[] = [
+    wall("wall-back", { x: half, y: half }, { x: width - half, y: half }),
+    wall("wall-left", { x: half, y: half }, { x: half, y: depth }),
+    wall("wall-right", { x: width - half, y: half }, { x: width - half, y: depth }),
+    wall("stage-front", { x: half, y: depth }, { x: width - half, y: depth }, "stageFront"),
   ];
+  const objects: PlanObject[] = [];
   let n = 0;
   for (let row = 0; row < ARMCHAIR_ROWS; row++) {
     const yMm = depth + AUDIENCE_GAP_MM + row * ARMCHAIR_ROW_PITCH_MM;
     for (let xMm = 400; xMm + ARMCHAIR_SIZE_MM.width <= width - 400; xMm += ARMCHAIR_PITCH_MM) {
-      elements.push({
+      objects.push({
         id: `armchair-${n++}`,
-        semantics: { type: "generic" },
-        geometry: {
-          kind: "rect",
-          xMm,
-          yMm,
-          widthMm: ARMCHAIR_SIZE_MM.width,
-          heightMm: ARMCHAIR_SIZE_MM.height,
-        },
-        style: { role: "armchair" },
+        kind: "seat",
+        xMm,
+        yMm,
+        widthMm: ARMCHAIR_SIZE_MM.width,
+        heightMm: ARMCHAIR_SIZE_MM.height,
       });
     }
   }
-  return elements;
+  return { version: 1, walls, rooms: [], objects };
 }
 
 /** Stage snap grid in millimeters (25 cm). The 500 ms grid is timeline-only. */
@@ -104,11 +97,11 @@ export const DEFAULT_PLAN_NAME = "Blocking";
 
 export function createEmptyStagePlanState(name: string): StagePlanState {
   return {
-    schemaVersion: 1,
+    schemaVersion: 2,
     plan: {
       name,
       dimensionsMm: { ...DEFAULT_PLAN_DIMENSIONS_MM },
-      background: { locked: true, elements: createDefaultBackground(DEFAULT_PLAN_DIMENSIONS_MM) },
+      floorplan: createDefaultFloorplan(DEFAULT_PLAN_DIMENSIONS_MM),
     },
     elements: [],
     groups: [],
