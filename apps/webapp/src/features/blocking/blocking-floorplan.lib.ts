@@ -39,7 +39,7 @@ export function rescaleMmFields(value: unknown, fx: number, fy: number): unknown
 
 /**
  * Pure: build the new stage-plan state when the user picks `libraryId` from
- * the library. The library plan provides dimensions + background (copy-on-use,
+ * the library. The library plan provides dimensions + floorplan (copy-on-use,
  * provenance via `collectionStagePlanId`); the project keeps its plan name,
  * elements, groups and tracks, rescaled to the new stage dimensions.
  */
@@ -56,7 +56,7 @@ export function buildStateWithLibraryPlan(
   const plan = {
     ...current.plan,
     dimensionsMm: { width: newDims.width, height: newDims.height },
-    background: libraryState.plan.background,
+    floorplan: libraryState.plan.floorplan,
     collectionStagePlanId: libraryId,
   };
   const state = {

@@ -9,13 +9,12 @@ export interface PlanStateSummary {
 
 /**
  * Pure: summarize a stage-plan state for the library list — stage dimensions
- * and the number of seats (background elements with `seat` semantics).
+ * and the number of seats (floorplan objects of kind `seat`, #330).
  */
 export function summarizePlanState(state: StagePlanState): PlanStateSummary {
-  const elements = state.plan.background.elements;
   return {
     widthMm: state.plan.dimensionsMm.width,
     heightMm: state.plan.dimensionsMm.height,
-    seatCount: elements.filter((el) => el.semantics.type === "seat").length,
+    seatCount: state.plan.floorplan.objects.filter((o) => o.kind === "seat").length,
   };
 }

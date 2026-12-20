@@ -1,54 +1,50 @@
 import { describe, it, expect } from "vitest";
 import { summarizePlanState } from "./collection-stage-plan.lib.ts";
-import type { StagePlanState } from "./blocking.models.ts";
+import type { FloorplanWall, PlanObject, StagePlanState } from "./blocking.models.ts";
 
 function stateWith(
   width: number,
   height: number,
-  elements: StagePlanState["plan"]["background"]["elements"],
+  objects: PlanObject[],
+  walls: FloorplanWall[] = [],
 ): StagePlanState {
   return {
-    schemaVersion: 1,
+    schemaVersion: 2,
     plan: {
       name: "p",
       dimensionsMm: { width, height },
-      background: { locked: true, elements },
+      floorplan: { version: 1, walls, rooms: [], objects },
       collectionStagePlanId: null,
     },
     elements: [],
     groups: [],
     tracks: [],
-  } as unknown as StagePlanState;
+  };
 }
 
 describe("summarizePlanState (#307)", () => {
-  it("derives dimensions and counts only seat-semantics elements", () => {
-    const state = stateWith(12000, 8000, [
-      {
-        id: "w1",
-        semantics: { type: "wall" },
-        geometry: { kind: "rect", xMm: 0, yMm: 0, widthMm: 12000, heightMm: 200 },
-      },
-      {
-        id: "s1",
-        semantics: { type: "seat", row: "A" },
-        geometry: { kind: "rect", xMm: 100, yMm: 100, widthMm: 400, heightMm: 400 },
-      },
-      {
-        id: "s2",
-        semantics: { type: "seat" },
-        geometry: { kind: "rect", xMm: 600, yMm: 100, widthMm: 400, heightMm: 400 },
-      },
-      {
-        id: "g1",
-        semantics: { type: "generic" },
-        geometry: { kind: "rect", xMm: 0, yMm: 0, widthMm: 10, heightMm: 10 },
-      },
-    ]);
+  it("derives dimensions and counts seat objects (walls are not seats)", () => {
+    const state = stateWith(
+      12000,
+      8000,
+      [
+        { id: "s1", kind: "seat", xMm: 100, yMm: 100, widthMm: 400, heightMm: 400, row: "A" },
+        { id: "s2", kind: "seat", xMm: 600, yMm: 100, widthMm: 400, heightMm: 400 },
+      ],
+      [
+        {
+          id: "w1",
+          a: { x: 0, y: 100 },
+          b: { x: 12000, y: 100 },
+          thickness: 200,
+          data: { semantics: { type: "wall" } },
+        },
+      ],
+    );
     expect(summarizePlanState(state)).toEqual({ widthMm: 12000, heightMm: 8000, seatCount: 2 });
   });
 
-  it("returns zero seats when there are no background elements", () => {
+  it("returns zero seats when there are no objects", () => {
     expect(summarizePlanState(stateWith(7000, 7000, []))).toEqual({
       widthMm: 7000,
       heightMm: 7000,

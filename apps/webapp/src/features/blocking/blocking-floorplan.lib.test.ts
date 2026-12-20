@@ -4,20 +4,24 @@ import type { StagePlanState } from "./stage-plan.models";
 
 function makeState(width: number, height: number): StagePlanState {
   return {
-    schemaVersion: 1,
+    schemaVersion: 2,
     plan: {
       collectionStagePlanId: null,
       name: "My plan",
       dimensionsMm: { width, height },
-      background: {
-        locked: true,
-        elements: [
+      floorplan: {
+        version: 1,
+        walls: [
           {
             id: "wall-1",
-            semantics: { type: "wall" },
-            geometry: { kind: "rect", xMm: 0, yMm: 0, widthMm: width, heightMm: 200 },
+            a: { x: 0, y: 100 },
+            b: { x: width, y: 100 },
+            thickness: 200,
+            data: { semantics: { type: "wall" } },
           },
         ],
+        rooms: [],
+        objects: [],
       },
     },
     elements: [
@@ -64,20 +68,25 @@ describe("rescaleMmFields", () => {
 });
 
 describe("buildStateWithLibraryPlan (#307)", () => {
-  it("swaps dimensions + background, sets provenance, keeps the project name", () => {
+  it("swaps dimensions + floorplan, sets provenance, keeps the project name", () => {
     const current = makeState(10000, 8000);
     const library = makeState(20000, 8000);
     library.plan.name = "Théâtre du Soleil";
-    library.plan.background.elements.push({
+    library.plan.floorplan.objects.push({
       id: "seat-1",
-      semantics: { type: "seat", row: "A" },
-      geometry: { kind: "rect", xMm: 100, yMm: 7000, widthMm: 400, heightMm: 400 },
+      kind: "seat",
+      xMm: 100,
+      yMm: 7000,
+      widthMm: 400,
+      heightMm: 400,
+      row: "A",
     });
     const { state, outOfBoundsElementIds } = buildStateWithLibraryPlan(current, library, 42);
     expect(state.plan.dimensionsMm).toEqual({ width: 20000, height: 8000 });
     expect(state.plan.collectionStagePlanId).toBe(42);
     expect(state.plan.name).toBe("My plan"); // project name kept
-    expect(state.plan.background.elements.map((e) => e.id)).toEqual(["wall-1", "seat-1"]);
+    expect(state.plan.floorplan.walls.map((w) => w.id)).toEqual(["wall-1"]);
+    expect(state.plan.floorplan.objects.map((o) => o.id)).toEqual(["seat-1"]);
     // elements/tracks rescaled by fx=2, fy=1
     expect(state.elements[0].xMm).toBe(10000);
     expect(state.elements[0].yMm).toBe(4000);

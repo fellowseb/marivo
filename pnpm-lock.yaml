@@ -447,6 +447,21 @@ importers:
         specifier: 5.9.3
         version: 5.9.3
 
+  packages/floorplan:
+    devDependencies:
+      '@marivo/typescript-config':
+        specifier: workspace:*
+        version: link:../config-typescript
+      '@types/node':
+        specifier: ^26.6.6
+        version: 26.6.12
+      typescript:
+        specifier: 5.9.3
+        version: 5.9.3
+      vitest:
+        specifier: ^5.0.0
+        version: 5.1.2(@types/node@26.6.12)(jsdom@31.2.0(@noble/hashes@1.8.0))(vite@8.4.2(@types/node@26.6.12)(yaml@2.9.1))
+
   packages/ui:
     dependencies:
       '@types/react':

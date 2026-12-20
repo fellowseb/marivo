@@ -42,23 +42,34 @@ const plans = [
 ];
 
 const previewState = {
-  schemaVersion: 1,
+  schemaVersion: 2,
   plan: {
     collectionStagePlanId: 2,
     name: "Théâtre du Soleil",
     dimensionsMm: { width: 16000, height: 9000 },
-    background: {
-      locked: true,
-      elements: [
+    floorplan: {
+      version: 1,
+      walls: [
         {
           id: "w1",
-          semantics: { type: "wall" },
-          geometry: { kind: "rect", xMm: 0, yMm: 0, widthMm: 16000, heightMm: 200 },
+          a: { x: 0, y: 100 },
+          b: { x: 16000, y: 100 },
+          thickness: 200,
+          data: { semantics: { type: "wall" } },
         },
+      ],
+      rooms: [],
+      objects: [
         {
           id: "s1",
-          semantics: { type: "seat", row: "A" },
-          geometry: { kind: "rect", xMm: 1000, yMm: 8000, widthMm: 400, heightMm: 400 },
+          kind: "seat",
+          label: "Armchair A1",
+          xMm: 1000,
+          yMm: 8000,
+          widthMm: 400,
+          heightMm: 400,
+          row: "A",
+          visualId: "prop-armchair",
         },
       ],
     },
@@ -147,15 +158,16 @@ describe("StageLibraryDialog (#307)", () => {
     expect(screen.queryByRole("button", { name: /Proscenium/ })).toBeNull();
   });
 
-  it("selecting a plan shows its background preview and applies via onApply", () => {
+  it("selecting a plan shows its floorplan preview and applies via onApply", () => {
     const props = renderDialog();
     const useBtn = screen.getByRole("button", { name: "Use this floorplan" });
     expect(useBtn.disabled).toBe(true);
     fireEvent.click(screen.getByRole("button", { name: /Théâtre du Soleil/ }));
     expect(useBtn.disabled).toBe(false);
-    // preview pane renders the selected plan's walls/seats as SVG rects
+    // preview pane renders the selected plan: stage outline + seat rects, wall lines
     const preview = screen.getByRole("img", { name: "Floorplan preview" });
-    expect(preview.querySelectorAll("rect")).toHaveLength(3); // stage outline + wall + seat
+    expect(preview.querySelectorAll("rect")).toHaveLength(2); // stage outline + seat
+    expect(preview.querySelectorAll("line")).toHaveLength(1); // wall
     fireEvent.click(useBtn);
     expect(props.onApply).toHaveBeenCalledWith({ id: 2, state: previewState });
   });

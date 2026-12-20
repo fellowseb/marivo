@@ -12,7 +12,6 @@ describe("BlockingStageControls (#312)", () => {
       showGrid: true,
       onToggleShowGrid: vi.fn(),
       onChangeFloorplan: vi.fn(),
-      onEditFloorplan: vi.fn(),
       ...overrides,
     };
     render(<BlockingStageControls {...props} />);
@@ -33,7 +32,6 @@ describe("BlockingStageControls (#312)", () => {
     expect(screen.getByRole("menuitemcheckbox", { name: "Show grid" })).toBeTruthy();
     expect(screen.getByRole("menuitemcheckbox", { name: /Snap to grid/ })).toBeTruthy();
     expect(screen.getByRole("menuitem", { name: "Change floorplan" })).toBeTruthy();
-    expect(screen.getByRole("menuitem", { name: "Edit floorplan" })).toBeTruthy();
   });
 
   it("the Show grid item reflects and toggles the grid visibility", () => {
@@ -62,10 +60,6 @@ describe("BlockingStageControls (#312)", () => {
     fireEvent.click(screen.getByRole("menuitem", { name: "Change floorplan" }));
     expect(props.onChangeFloorplan).toHaveBeenCalledTimes(1);
     expect(screen.queryByRole("menu")).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: "Stage controls" }));
-    fireEvent.click(screen.getByRole("menuitem", { name: "Edit floorplan" }));
-    expect(props.onEditFloorplan).toHaveBeenCalledTimes(1);
-    expect(screen.queryByRole("menu")).toBeNull();
   });
 
   it("closes on outside mousedown and on Escape, dropping the open style", () => {
@@ -83,10 +77,9 @@ describe("BlockingStageControls (#312)", () => {
   });
 
   it("hides the floorplan items in read-only mode (no handlers)", () => {
-    renderControls({ onChangeFloorplan: undefined, onEditFloorplan: undefined });
+    renderControls({ onChangeFloorplan: undefined });
     fireEvent.click(screen.getByRole("button", { name: "Stage controls" }));
     expect(screen.getByRole("menuitemcheckbox", { name: /Snap to grid/ })).toBeTruthy();
     expect(screen.queryByRole("menuitem", { name: "Change floorplan" })).toBeNull();
-    expect(screen.queryByRole("menuitem", { name: "Edit floorplan" })).toBeNull();
   });
 });

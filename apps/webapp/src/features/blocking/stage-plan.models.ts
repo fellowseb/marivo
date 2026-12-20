@@ -11,7 +11,13 @@ export type StagePlanState = StagePlan["state"];
 export type StageElement = StagePlanState["elements"][number];
 export type ElementConfiguration = NonNullable<StageElement["configurations"]>[number];
 export type StageGroup = NonNullable<StagePlanState["groups"]>[number];
-export type BackgroundElement = StagePlanState["plan"]["background"]["elements"][number];
+/** Center-line wall of the persisted floorplan (#330) */
+export type FloorplanWall = StagePlanState["plan"]["floorplan"]["walls"][number];
+/** Derived room of the persisted floorplan (#330) — polygon recomputed client-side */
+export type FloorplanRoom = StagePlanState["plan"]["floorplan"]["rooms"][number];
+/** Non-wall plan item (audience seating) (#330) */
+export type PlanObject = StagePlanState["plan"]["floorplan"]["objects"][number];
+export type PlanFloorplan = StagePlanState["plan"]["floorplan"];
 export type PlanDimensionsMm = StagePlanState["plan"]["dimensionsMm"];
 
 export type StageElementKind = StageElement["kind"];
