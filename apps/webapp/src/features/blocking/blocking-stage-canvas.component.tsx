@@ -274,7 +274,13 @@ export function BlockingStageCanvas(props: StageCanvasProps) {
    * upstage; seat cushion and two armrests in front of it.
    */
   const renderArmchair = (obj: PlanObject) => (
-    <KonvaGroup key={obj.id} x={obj.xMm} y={obj.yMm} listening={false}>
+    <KonvaGroup
+      key={obj.id}
+      x={obj.xMm}
+      y={obj.yMm}
+      rotation={obj.rotationDeg ?? 0}
+      listening={false}
+    >
       {/* seat cushion */}
       <Rect
         x={obj.widthMm * 0.14}

@@ -60,7 +60,17 @@ const previewState = {
       ],
       rooms: [],
       objects: [
-        { id: "s1", kind: "seat", xMm: 1000, yMm: 8000, widthMm: 400, heightMm: 400, row: "A" },
+        {
+          id: "s1",
+          kind: "seat",
+          label: "Armchair A1",
+          xMm: 1000,
+          yMm: 8000,
+          widthMm: 400,
+          heightMm: 400,
+          row: "A",
+          visualId: "prop-armchair",
+        },
       ],
     },
   },

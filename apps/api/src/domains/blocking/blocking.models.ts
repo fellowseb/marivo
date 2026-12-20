@@ -87,18 +87,26 @@ export const FloorplanRoomSchema = z.object({
 });
 
 /**
- * Non-wall plan items (#330): audience seating and similar rectangular
- * furniture, which cannot be center-line walls. `row` labels a seat row.
+ * Non-wall plan items (#330): audience seating and similar furniture, which
+ * cannot be center-line walls. Prop-shaped on purpose (same fields as stage
+ * props) so rendering/editing code treats all furniture uniformly — but these
+ * live in the floorplan definition, not in the project's blocking elements:
+ * they travel with library plans and never get movement tracks. `row` labels
+ * a seat row; `visualId` references a catalog visual (rendered like a prop in
+ * the #330 editor, armchair glyph as fallback).
  */
 export const PlanObjectSchema = z.object({
   id: z.string().min(1),
   kind: z.enum(["seat"]),
+  label: z.string().max(100).optional(),
   xMm: mmInt,
   yMm: mmInt,
   widthMm: mmInt,
   heightMm: mmInt,
   rotationDeg: z.number().optional(),
   row: z.string().optional(),
+  visualId: z.string().min(1).optional(),
+  color: z.string().optional(),
 });
 
 /**

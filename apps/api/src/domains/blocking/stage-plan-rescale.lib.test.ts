@@ -24,7 +24,19 @@ const baseState: StagePlanState = {
         },
       ],
       rooms: [],
-      objects: [{ id: "seat-1", kind: "seat", xMm: 1000, yMm: 7000, widthMm: 600, heightMm: 450 }],
+      objects: [
+        {
+          id: "seat-1",
+          kind: "seat",
+          label: "Armchair",
+          xMm: 1000,
+          yMm: 7000,
+          widthMm: 600,
+          heightMm: 450,
+          rotationDeg: 90,
+          visualId: "prop-armchair",
+        },
+      ],
     },
   },
   elements: [
@@ -92,6 +104,10 @@ describe("rescaleStagePlanState", () => {
     expect(seat.xMm).toBe(500);
     expect(seat.yMm).toBe(3500);
     expect(seat.widthMm).toBe(300);
+    // prop-shaped fields are left untouched by the rescale
+    expect(seat.rotationDeg).toBe(90);
+    expect(seat.visualId).toBe("prop-armchair");
+    expect(seat.label).toBe("Armchair");
     const c1 = state.elements.find((e) => e.id === "c1")!;
     expect(c1.xMm).toBe(3000);
     expect(c1.yMm).toBe(2000);

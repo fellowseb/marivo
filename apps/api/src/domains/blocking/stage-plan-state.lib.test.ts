@@ -19,7 +19,21 @@ const v2State = {
         },
       ],
       rooms: [{ id: "r1", wallIds: ["w1"], data: { floorMaterial: "parquet" } }],
-      objects: [{ id: "s1", kind: "seat", xMm: 100, yMm: 100, widthMm: 600, heightMm: 450 }],
+      objects: [
+        {
+          id: "s1",
+          kind: "seat",
+          label: "Armchair A1",
+          xMm: 100,
+          yMm: 100,
+          widthMm: 600,
+          heightMm: 450,
+          rotationDeg: 15,
+          row: "A",
+          visualId: "prop-armchair",
+          color: "#b91c1c",
+        },
+      ],
     },
   },
   elements: [],
@@ -32,6 +46,13 @@ describe("parseStoredStagePlanState (#330)", () => {
     expect(state.plan.floorplan.walls[0].data).toEqual({ semantics: { type: "wall" } });
     expect(state.plan.floorplan.rooms[0].data).toEqual({ floorMaterial: "parquet" });
     expect(state.plan.floorplan.objects).toHaveLength(1);
+    expect(state.plan.floorplan.objects[0]).toMatchObject({
+      label: "Armchair A1",
+      rotationDeg: 15,
+      row: "A",
+      visualId: "prop-armchair",
+      color: "#b91c1c",
+    });
   });
 
   it("parses a jsonb raw string", () => {
