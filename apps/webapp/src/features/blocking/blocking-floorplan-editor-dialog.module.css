@@ -87,6 +87,21 @@
   color: var(--color-text-secondary);
 }
 
+.snappingOn,
+.snappingOff {
+  margin: 0;
+  font-size: 0.8rem;
+}
+
+.snappingOn {
+  color: var(--color-text-secondary);
+}
+
+.snappingOff {
+  color: var(--color-accent);
+  font-weight: 600;
+}
+
 /* issue 325: on phones the tools panel stacks below the canvas */
 @media (max-width: 760px) {
   .dialog {

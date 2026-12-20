@@ -115,6 +115,12 @@ export function FloorplanEditorDialog(props: FloorplanEditorDialogProps) {
   // moves); holding Alt bypasses it. A ref, not state: handlers read it at
   // event time and it must not trigger re-renders on its own.
   const snappingRef = useRef(true);
+  // display mirror of the ref, so the indicator and snap previews re-render
+  const [snappingUi, setSnappingUi] = useState(true);
+  const setSnapping = (on: boolean) => {
+    snappingRef.current = on;
+    setSnappingUi(on);
+  };
 
   const toMm = (e: Konva.KonvaEventObject<MouseEvent>): Vec2 => {
     const pos = e.target.getStage()?.getPointerPosition();
@@ -168,7 +174,7 @@ export function FloorplanEditorDialog(props: FloorplanEditorDialogProps) {
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Alt") {
-        snappingRef.current = false;
+        setSnapping(false);
         e.preventDefault();
         return;
       }
@@ -194,10 +200,10 @@ export function FloorplanEditorDialog(props: FloorplanEditorDialogProps) {
     };
     document.addEventListener("keydown", onKeyDown);
     const onKeyUp = (e: KeyboardEvent) => {
-      if (e.key === "Alt") snappingRef.current = true;
+      if (e.key === "Alt") setSnapping(true);
     };
     const onWindowBlur = () => {
-      snappingRef.current = true;
+      setSnapping(true);
     };
     document.addEventListener("keyup", onKeyUp);
     window.addEventListener("blur", onWindowBlur);
@@ -381,6 +387,13 @@ export function FloorplanEditorDialog(props: FloorplanEditorDialogProps) {
         ? t("floorplanEditor.hintPlaceSeat")
         : t("floorplanEditor.hintSelect");
 
+  // Render-time snap previews so the magnetic pull is visible while moving
+  // (the event handlers apply the same helpers at event time).
+  const snapCursor =
+    cursor && (mode === "drawWall" || mode === "drawSeparator") ? snapDraw(cursor) : null;
+  const hoverVertex =
+    cursor && mode === "select" && snappingUi ? vertexNear(fp, cursor, VERTEX_SNAP_MM) : null;
+
   return (
     <Dialog
       title={t("floorplanEditor.title")}
@@ -522,7 +535,8 @@ export function FloorplanEditorDialog(props: FloorplanEditorDialogProps) {
                     ) : null}
                   </KonvaGroup>
                 ))}
-                {/* draw chain preview */}
+                {/* draw chain preview: rubber band to the SNAPPED point, with an
+                    endpoint marker, so the magnetic pull is visible */}
                 {drawStart ? (
                   <Circle
                     x={drawStart.x}
@@ -532,13 +546,42 @@ export function FloorplanEditorDialog(props: FloorplanEditorDialogProps) {
                     listening={false}
                   />
                 ) : null}
-                {drawStart && cursor ? (
-                  <Line
-                    points={[drawStart.x, drawStart.y, cursor.x, cursor.y]}
+                {drawStart && snapCursor ? (
+                  <>
+                    <Line
+                      points={[drawStart.x, drawStart.y, snapCursor.x, snapCursor.y]}
+                      stroke={STAGE_COLORS.current}
+                      strokeWidth={50}
+                      dash={[200, 100]}
+                      lineCap="round"
+                      listening={false}
+                    />
+                    <Circle
+                      x={snapCursor.x}
+                      y={snapCursor.y}
+                      radius={100}
+                      fill={STAGE_COLORS.current}
+                      listening={false}
+                    />
+                  </>
+                ) : null}
+                {!drawStart && snapCursor ? (
+                  <Circle
+                    x={snapCursor.x}
+                    y={snapCursor.y}
+                    radius={100}
+                    fill={STAGE_COLORS.current}
+                    listening={false}
+                  />
+                ) : null}
+                {/* hover snap target: highlight an existing vertex within snap tolerance */}
+                {hoverVertex ? (
+                  <Circle
+                    x={hoverVertex.x}
+                    y={hoverVertex.y}
+                    radius={180}
                     stroke={STAGE_COLORS.current}
-                    strokeWidth={50}
-                    dash={[200, 100]}
-                    lineCap="round"
+                    strokeWidth={40}
                     listening={false}
                   />
                 ) : null}
@@ -698,7 +741,9 @@ export function FloorplanEditorDialog(props: FloorplanEditorDialogProps) {
             </Button>
           </div>
           <p className={styles.hint}>{hint}</p>
-          <p className={styles.hint}>{t("floorplanEditor.hintSnapping")}</p>
+          <p className={snappingUi ? styles.snappingOn : styles.snappingOff}>
+            {snappingUi ? t("floorplanEditor.snappingOn") : t("floorplanEditor.snappingOff")}
+          </p>
         </aside>
       </div>
     </Dialog>

@@ -13,10 +13,14 @@ import type { StagePlanState } from "./stage-plan.models";
 // Package geometry itself is covered by packages/floorplan tests and
 // floorplan-bridge.lib.test.ts.
 const stageProps = vi.hoisted(() => ({ current: null as Record<string, unknown> | null }));
+const lineProps = vi.hoisted(() => ({ current: [] as Record<string, unknown>[] }));
+const circleProps = vi.hoisted(() => ({ current: [] as Record<string, unknown>[] }));
 vi.mock("react-konva", async () => {
   const React = await import("react");
   const mk = (name: string) => (props: Record<string, unknown>) => {
     if (name === "Stage") stageProps.current = props;
+    if (name === "Line") lineProps.current.push(props);
+    if (name === "Circle") circleProps.current.push(props);
     return React.createElement("div", { "data-konva": name }, props.children as React.ReactNode);
   };
   return {
@@ -80,7 +84,11 @@ function savedFloorplan(props: { onSave: ReturnType<typeof vi.fn> }, call = 0) {
 }
 
 describe("FloorplanEditorDialog (#330)", () => {
-  afterEach(() => cleanup());
+  afterEach(() => {
+    cleanup();
+    lineProps.current = [];
+    circleProps.current = [];
+  });
 
   it("renders the tool sections with undo/redo disabled initially", () => {
     renderDialog();
@@ -264,6 +272,39 @@ describe("FloorplanEditorDialog (#330)", () => {
     const walls = savedFloorplan(props).walls;
     expect(walls).toHaveLength(1);
     expect(walls[0]).toMatchObject({ a: { x: 100, y: 300 }, b: { x: 3100, y: 300 } });
+  });
+
+  it("draw preview rubber-bands to the snapped point, not the raw cursor", () => {
+    renderDialog();
+    fireEvent.click(screen.getByRole("button", { name: "Draw wall" }));
+    mouseDownAtMm(500, 500); // chain start (on-grid)
+    mouseMoveAtMm(640, 480); // raw cursor off-grid
+    // the dashed preview line is the only Line with dash [200, 100]
+    const preview = [...lineProps.current]
+      .reverse()
+      .find((p) => JSON.stringify(p.dash) === "[200,100]");
+    // raw (640, 480) snaps to grid (750, 500)
+    expect(preview?.points).toEqual([500, 500, 750, 500]);
+  });
+
+  it("highlights an existing vertex within snap tolerance when hovering in select mode", () => {
+    const state = baseState();
+    state.plan.floorplan.walls = [
+      { id: "w1", a: { x: 0, y: 0 }, b: { x: 3000, y: 0 }, thickness: 100 },
+    ];
+    renderDialog(state);
+    mouseMoveAtMm(2990, 40); // ~41mm from w1's (3000,0) endpoint
+    const highlight = [...circleProps.current].reverse().find((p) => p.radius === 180);
+    expect(highlight).toMatchObject({ x: 3000, y: 0 });
+  });
+
+  it("shows a live snapping indicator that flips while Alt is held", () => {
+    renderDialog();
+    expect(screen.getByText(/Snapping: on/)).toBeTruthy();
+    fireEvent.keyDown(document, { key: "Alt" });
+    expect(screen.getByText(/Snapping: off/)).toBeTruthy();
+    fireEvent.keyUp(document, { key: "Alt" });
+    expect(screen.getByText(/Snapping: on/)).toBeTruthy();
   });
 
   it("undo/redo cover wall edits", () => {

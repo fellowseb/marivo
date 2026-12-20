@@ -253,6 +253,7 @@
     "hintSelect": "Cliquez sur un mur, une salle ou un siège pour le sélectionner ; faites glisser les murs et les salles pour les déplacer, ou les extrémités d'un mur pour le déformer. Suppr supprime la sélection.",
     "hintDrawWall": "Cliquez pour commencer un mur, cliquez à nouveau pour le terminer ; continuez à cliquer pour enchaîner les murs. Double-clic, Entrée ou Échap termine la chaîne.",
     "hintPlaceSeat": "Cliquez sur le plan pour placer un siège.",
-    "hintSnapping": "Aimantation active : grille, sommets existants, déplacements orthogonaux des murs et salles. Maintenez Alt pour la contourner."
+    "snappingOn": "Aimantation : active — grille, sommets, déplacements orthogonaux. Maintenez Alt pour la contourner.",
+    "snappingOff": "Aimantation : inactive — relâchez Alt pour la réactiver."
   }
 }

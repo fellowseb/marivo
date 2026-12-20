@@ -253,6 +253,7 @@
     "hintSelect": "Click a wall, room or seat to select it; drag walls and rooms to move them, drag a wall's endpoints to reshape it. Delete removes the selection.",
     "hintDrawWall": "Click to start a wall, click again to finish it; keep clicking to chain walls. Double-click, Enter or ESC ends the chain.",
     "hintPlaceSeat": "Click on the plan to place a seat.",
-    "hintSnapping": "Snapping is on: grid, existing vertices, orthogonal wall and room moves. Hold Alt to bypass."
+    "snappingOn": "Snapping: on — grid, vertices, orthogonal moves. Hold Alt to bypass.",
+    "snappingOff": "Snapping: off — release Alt to re-enable."
   }
 }
