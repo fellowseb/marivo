@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type Konva from "konva";
-import { Circle, Group as KonvaGroup, Layer, Line, Rect, Stage } from "react-konva";
+import { Circle, Group as KonvaGroup, Layer, Line, Rect, Stage, Text } from "react-konva";
 import { dist, type Vec2 } from "@marivo/floorplan";
 import Button from "../../components/button.component";
 import { Dialog } from "../../components/dialog.component";
@@ -16,6 +16,7 @@ import {
   roomAtPoint,
   toPackageFloorplan,
   vertexNear,
+  wallEndpointAtLength,
   wallMidpoint,
   type EditorFloorplan,
 } from "./floorplan-bridge.lib";
@@ -147,6 +148,8 @@ export function FloorplanEditorDialog(props: FloorplanEditorDialogProps) {
   const [drawStart, setDrawStart] = useState<Vec2 | null>(null);
   const [cursor, setCursor] = useState<Vec2 | null>(null);
   const [roomNameDraft, setRoomNameDraft] = useState<string | null>(null);
+  // wall length draft (#339): meters in the input, null = show the live value
+  const [wallLengthDraft, setWallLengthDraft] = useState<string | null>(null);
   const [hoverTarget, setHoverTarget] = useState<HoverTarget>(null);
   const [dragging, setDragging] = useState(false);
   const [showGrid, setShowGrid] = useState(true);
@@ -318,9 +321,10 @@ export function FloorplanEditorDialog(props: FloorplanEditorDialogProps) {
     };
   });
 
-  // Reset the room name draft when the selection changes.
+  // Reset the room name and wall length drafts when the selection changes.
   useEffect(() => {
     setRoomNameDraft(null);
+    setWallLengthDraft(null);
   }, [selection?.kind, selection?.id]);
 
   // Hover affordances only apply to select mode.
@@ -616,6 +620,24 @@ export function FloorplanEditorDialog(props: FloorplanEditorDialogProps) {
     });
   };
 
+  /**
+   * Apply the wall length input (#339): stretch/shrink the selected wall
+   * along its current direction, keeping endpoint `a` fixed and moving `b`
+   * (shared vertices stay welded, like an endpoint drag).
+   */
+  const commitWallLength = () => {
+    if (!selectedWall || wallLengthDraft === null) return;
+    const meters = parseFloat(wallLengthDraft);
+    setWallLengthDraft(null);
+    if (!Number.isFinite(meters)) return;
+    const mm = Math.min(100000, Math.max(100, Math.round(meters * 1000)));
+    if (mm === Math.round(wallLengthMm(selectedWall))) return;
+    const wall = selectedWall;
+    mutate(() => {
+      fp.dragVertex(wall.b, wallEndpointAtLength(wall, mm));
+    });
+  };
+
   const commitRoomName = () => {
     if (!selectedRoom || roomNameDraft === null) return;
     const name = roomNameDraft;
@@ -678,6 +700,21 @@ export function FloorplanEditorDialog(props: FloorplanEditorDialogProps) {
       thickness: wall.thickness,
     };
   })();
+  // length label of the selected wall (#339): live while dragging endpoints
+  const selectedWallLabel = selectedWall
+    ? (() => {
+        const mid = wallMidpoint(selectedWall);
+        const len = wallLengthMm(selectedWall);
+        const nx = len > 1e-9 ? -(selectedWall.b.y - selectedWall.a.y) / len : 0;
+        const ny = len > 1e-9 ? (selectedWall.b.x - selectedWall.a.x) / len : 0;
+        const off = selectedWall.thickness / 2 + 300;
+        return {
+          x: mid.x - 1000 + nx * off,
+          y: mid.y - 110 + ny * off,
+          text: `${(len / 1000).toFixed(2)} m`,
+        };
+      })()
+    : null;
   // opening markers (#330): jamb ticks at both span ends; windows keep a thin
   // center line; the selected/hovered opening gets an accent span line
   const openingMarkers = openings.flatMap((o) => {
@@ -973,6 +1010,19 @@ export function FloorplanEditorDialog(props: FloorplanEditorDialogProps) {
                       ) : null}
                     </KonvaGroup>
                   ))}
+                  {/* length label of the selected wall (#339) */}
+                  {selectedWallLabel ? (
+                    <Text
+                      x={selectedWallLabel.x}
+                      y={selectedWallLabel.y}
+                      width={2000}
+                      align="center"
+                      text={selectedWallLabel.text}
+                      fontSize={220}
+                      fill={STAGE_COLORS.current}
+                      listening={false}
+                    />
+                  ) : null}
                   {/* vertex handles of the selected wall */}
                   {selectedWall
                     ? [selectedWall.a, selectedWall.b].map((pt, i) => (
@@ -1163,22 +1213,41 @@ export function FloorplanEditorDialog(props: FloorplanEditorDialogProps) {
               />
             </div>
             {selectedWall ? (
-              <div className={styles.toolRow} style={{ marginTop: 4 }}>
-                <Button
-                  onClick={() => {
-                    const wall = selectedWall;
-                    mutate(() => {
-                      const halves = fp.splitWall(wall.id, wallMidpoint(wall));
-                      if (halves) reassignOpeningsAfterSplit(wall, halves);
-                    });
-                  }}
-                >
-                  {t("floorplanEditor.split")}
-                </Button>
-                <Button onClick={() => deleteWallEverywhere(selectedWall.id)}>
-                  {t("floorplanEditor.delete")}
-                </Button>
-              </div>
+              <>
+                <div className={styles.toolRow} style={{ marginTop: 4 }}>
+                  <Button
+                    onClick={() => {
+                      const wall = selectedWall;
+                      mutate(() => {
+                        const halves = fp.splitWall(wall.id, wallMidpoint(wall));
+                        if (halves) reassignOpeningsAfterSplit(wall, halves);
+                      });
+                    }}
+                  >
+                    {t("floorplanEditor.split")}
+                  </Button>
+                  <Button onClick={() => deleteWallEverywhere(selectedWall.id)}>
+                    {t("floorplanEditor.delete")}
+                  </Button>
+                </div>
+                {/* wall length (#339): shows the live length, edits stretch
+                    the wall along its direction (endpoint a stays fixed) */}
+                <label className={styles.field}>
+                  <span>{t("floorplanEditor.wallLength")}</span>
+                  <input
+                    type="number"
+                    min={0.1}
+                    max={100}
+                    step={0.01}
+                    value={wallLengthDraft ?? (wallLengthMm(selectedWall) / 1000).toFixed(2)}
+                    onChange={(e) => setWallLengthDraft(e.target.value)}
+                    onBlur={commitWallLength}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter") commitWallLength();
+                    }}
+                  />
+                </label>
+              </>
             ) : null}
           </section>
           {/* openings (#330): arm a door/window, click a wall to place it;

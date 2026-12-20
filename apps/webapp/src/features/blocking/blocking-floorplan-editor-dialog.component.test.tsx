@@ -19,6 +19,7 @@ const stageProps = vi.hoisted(() => ({ current: null as Record<string, unknown> 
 const lineProps = vi.hoisted(() => ({ current: [] as Record<string, unknown>[] }));
 const circleProps = vi.hoisted(() => ({ current: [] as Record<string, unknown>[] }));
 const rectProps = vi.hoisted(() => ({ current: [] as Record<string, unknown>[] }));
+const textProps = vi.hoisted(() => ({ current: [] as Record<string, unknown>[] }));
 vi.mock("react-konva", async () => {
   const React = await import("react");
   const mk = (name: string) => (props: Record<string, unknown>) => {
@@ -26,6 +27,7 @@ vi.mock("react-konva", async () => {
     if (name === "Line") lineProps.current.push(props);
     if (name === "Circle") circleProps.current.push(props);
     if (name === "Rect") rectProps.current.push(props);
+    if (name === "Text") textProps.current.push(props);
     return React.createElement("div", { "data-konva": name }, props.children as React.ReactNode);
   };
   return {
@@ -35,6 +37,7 @@ vi.mock("react-konva", async () => {
     Rect: mk("Rect"),
     Circle: mk("Circle"),
     Line: mk("Line"),
+    Text: mk("Text"),
   };
 });
 
@@ -624,5 +627,71 @@ describe("opening placement ghost (#330)", () => {
       offsetMm: 2000,
       widthMm: 900,
     });
+  });
+});
+
+describe("wall length (#339)", () => {
+  afterEach(() => {
+    cleanup();
+    lineProps.current = [];
+    circleProps.current = [];
+    rectProps.current = [];
+    textProps.current = [];
+  });
+
+  const wallState = (): StagePlanState => {
+    const s = baseState();
+    s.plan.floorplan.walls = [
+      {
+        id: "w1",
+        a: { x: 0, y: 0 },
+        b: { x: 4000, y: 0 },
+        thickness: 100,
+        data: { semantics: { type: "wall" } },
+      },
+    ];
+    return s;
+  };
+
+  it("shows the selected wall's length on the canvas and in the sidebar", () => {
+    renderDialog(wallState());
+    mouseDownAtMm(2000, 100);
+    mouseUp();
+    // sidebar input in meters
+    expect((screen.getByLabelText("Length (m)") as HTMLInputElement).value).toBe("4.00");
+    // on-canvas label
+    expect(textProps.current.some((p) => p.text === "4.00 m")).toBe(true);
+  });
+
+  it("stretches the wall along its direction when a new length is entered", () => {
+    const props = renderDialog(wallState());
+    mouseDownAtMm(2000, 100);
+    mouseUp();
+    const input = screen.getByLabelText("Length (m)");
+    fireEvent.change(input, { target: { value: "6" } });
+    fireEvent.blur(input);
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    const saved = props.onSave.mock.calls[0][0] as StagePlanState;
+    // endpoint a fixed, b moved along the wall direction
+    expect(saved.plan.floorplan.walls[0].a).toEqual({ x: 0, y: 0 });
+    expect(saved.plan.floorplan.walls[0].b).toEqual({ x: 6000, y: 0 });
+    expect(saved.plan.floorplan.walls[0].thickness).toBe(100);
+  });
+
+  it("ignores an unchanged length and clamps out-of-range values", () => {
+    const props = renderDialog(wallState());
+    mouseDownAtMm(2000, 100);
+    mouseUp();
+    const input = screen.getByLabelText("Length (m)");
+    // unchanged: no mutation recorded (undo stays disabled)
+    fireEvent.change(input, { target: { value: "4" } });
+    fireEvent.blur(input);
+    expect((screen.getByRole("button", { name: "Undo" }) as HTMLButtonElement).disabled).toBe(true);
+    // out of range: clamped to 0.1 m minimum
+    fireEvent.change(input, { target: { value: "0.01" } });
+    fireEvent.blur(input);
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    const saved = props.onSave.mock.calls[0][0] as StagePlanState;
+    expect(saved.plan.floorplan.walls[0].b).toEqual({ x: 100, y: 0 });
   });
 });

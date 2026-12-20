@@ -75,6 +75,20 @@ export function wallMidpoint(wall: Wall<WallPayload>): Vec2 {
   return { x: (wall.a.x + wall.b.x) / 2, y: (wall.a.y + wall.b.y) / 2 };
 }
 
+/**
+ * Endpoint `b` of a wall stretched/shrunk to `lengthMm` along its current
+ * direction, keeping `a` fixed (#339): the target point for the editor's
+ * wall-length input. Degenerate walls return `b` unchanged.
+ */
+export function wallEndpointAtLength(wall: { a: Vec2; b: Vec2 }, lengthMm: number): Vec2 {
+  const dx = wall.b.x - wall.a.x;
+  const dy = wall.b.y - wall.a.y;
+  const len = Math.hypot(dx, dy);
+  if (len < 1e-9) return { x: wall.b.x, y: wall.b.y };
+  const f = lengthMm / len;
+  return { x: Math.round(wall.a.x + dx * f), y: Math.round(wall.a.y + dy * f) };
+}
+
 /** Topmost derived room containing `p`, or null (rooms don't overlap). */
 export function roomAtPoint(fp: EditorFloorplan, p: Vec2): Room<RoomPayload> | null {
   const rooms = fp.getRooms();

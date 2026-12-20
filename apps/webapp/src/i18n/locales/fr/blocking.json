@@ -248,6 +248,7 @@
     "door": "Porte",
     "window": "Fenêtre",
     "split": "Scinder",
+    "wallLength": "Longueur (m)",
     "delete": "Supprimer",
     "undo": "Annuler",
     "redo": "Rétablir",

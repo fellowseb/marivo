@@ -248,6 +248,7 @@
     "door": "Door",
     "window": "Window",
     "split": "Split",
+    "wallLength": "Length (m)",
     "delete": "Delete",
     "undo": "Undo",
     "redo": "Redo",
