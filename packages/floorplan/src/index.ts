@@ -56,3 +56,19 @@ export {
 } from "./floorplan.ts";
 
 export { History, FloorplanHistory } from "./history.ts";
+
+export {
+  wallToPrism,
+  boxPrism,
+  cylinderPrism,
+  roomToFloor,
+  extrudeScene,
+  DEFAULT_WALL_HEIGHT_MM,
+  type Vec3,
+  type ExtrudedFace,
+  type ExtrudedFaceKind,
+  type WallPrismOptions,
+  type BoxPrismOptions,
+  type CylinderPrismOptions,
+  type ExtrudeSceneOptions,
+} from "./extrude.ts";

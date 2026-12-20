@@ -17,6 +17,9 @@ export interface BlockingStageControlsProps {
   onChangeFloorplan?: () => void;
   /** opens the topology floorplan editor (#330); hidden when not provided */
   onEditFloorplan?: () => void;
+  /** isometric 3D view (#330 phase 4); menu item hidden when not provided */
+  view3d?: boolean;
+  onToggleView3d?: () => void;
 }
 
 /**
@@ -87,6 +90,20 @@ export function BlockingStageControls(props: BlockingStageControlsProps) {
             </span>
             {t("controls.simplifiedView")}
           </button>
+          {props.onToggleView3d ? (
+            <button
+              type="button"
+              role="menuitemcheckbox"
+              aria-checked={props.view3d ?? false}
+              className={styles.menuItem}
+              onClick={() => props.onToggleView3d?.()}
+            >
+              <span className={styles.check}>
+                {props.view3d ? <Icon value="accept" size="small" mode="primary" /> : null}
+              </span>
+              {t("controls.view3d")}
+            </button>
+          ) : null}
           {props.onChangeFloorplan ? (
             <button
               type="button"
