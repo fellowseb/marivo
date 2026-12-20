@@ -12,7 +12,7 @@ import {
   rotatePlanVec,
   shade,
 } from "./blocking-3d.lib";
-import { createEmptyStagePlanState } from "./stage-state.lib";
+import { createEmptyStagePlanState, addCharacter, updateElement } from "./stage-state.lib";
 
 const v3 = (x: number, y: number, z: number): Vec3 => ({ x, y, z });
 
@@ -316,6 +316,44 @@ describe("buildScene3d (#330 phase 4)", () => {
     expect(at60.has("wall-left")).toBe(false);
     expect(at60.has("wall-right")).toBe(true);
     expect(at60.has("wall-back")).toBe(true);
+  });
+
+  it("draws room floors before the objects standing on them at any orientation (#330 clipping)", () => {
+    // regression: a large floor sorted by mean vertex depth (its center)
+    // used to draw AFTER objects standing in its far half, painting the
+    // floor over them; which half is "far" depends on the camera yaw, so
+    // the clipping appeared when the orientation changed. Floors are the
+    // ground plane (z = 0): they always draw first now.
+    const positions: [number, number][] = [
+      [500, 500],
+      [3500, 3500],
+      [6500, 6500],
+      [500, 6500],
+      [6500, 500],
+      [3500, 500],
+      [500, 3500],
+    ];
+    for (const deg of [0, 30, 45, 60, 90]) {
+      let state = createEmptyStagePlanState("Test");
+      positions.forEach(([x, y], i) => {
+        state = addCharacter(state, { id: `c${i}`, label: `C${i}` });
+        state = updateElement(state, `char-c${i}`, { xMm: x, yMm: y });
+      });
+      const scene = buildScene3d(state, undefined, deg);
+      const shapes = projectScene(scene.faces, scene.billboards, deg);
+      const lastFloorIdx = shapes.reduce(
+        (acc, s, i) => (s.kind === "polygon" && s.faceKind === "room-floor" ? i : acc),
+        -1,
+      );
+      expect(lastFloorIdx).toBeGreaterThanOrEqual(0);
+      // every character shape (body faces + head billboard) draws after
+      // every floor polygon, at any camera yaw
+      shapes.forEach((s, i) => {
+        if (s.id.startsWith("char-")) {
+          expect(i, `deg=${deg} ${s.id} draws before the floor`).toBeGreaterThan(lastFloorIdx);
+        }
+      });
+    }
   });
 
   it("keeps freestanding walls that occlude nothing", () => {

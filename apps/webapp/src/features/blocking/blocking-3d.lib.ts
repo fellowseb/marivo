@@ -136,7 +136,16 @@ export function projectScene(
       depth: depthOf(center),
     };
   });
-  return [...polygons, ...circles].sort((a, b) => a.depth - b.depth);
+  // Painter's algorithm: room floors are the ground plane (z = 0) and
+  // nothing renders below them, so they always draw FIRST; everything else
+  // sorts by depth. Sorting floors by their mean vertex depth instead made
+  // a large floor (mean = room center) draw AFTER objects standing in its
+  // far half, painting the floor over them — which objects land in the far
+  // half depends on the camera yaw, so the clipping appeared when the
+  // orientation changed (#330).
+  const rank = (s: ProjectedShape): number =>
+    s.kind === "polygon" && s.faceKind === "room-floor" ? 0 : 1;
+  return [...polygons, ...circles].sort((a, b) => rank(a) - rank(b) || a.depth - b.depth);
 }
 
 /** flat shading: ambient + diffuse against a fixed light, as an rgb() string */
