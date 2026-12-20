@@ -734,6 +734,13 @@ describe("wall length label orientation (#339)", () => {
     expect(labelRotation()).toBe(90);
   });
 
+  it("also faces right (+90°) for a vertical wall pointing up", () => {
+    renderDialog(stateWithWall({ x: 0, y: 4000 }, { x: 0, y: 0 }));
+    mouseDownAtMm(100, 2000);
+    mouseUp();
+    expect(labelRotation()).toBe(90);
+  });
+
   it("flips 180° so a leftward wall's label never reads upside down", () => {
     renderDialog(stateWithWall({ x: 4000, y: 0 }, { x: 0, y: 0 }));
     mouseDownAtMm(2000, 100);

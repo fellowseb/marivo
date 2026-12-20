@@ -714,8 +714,10 @@ export function FloorplanEditorDialog(props: FloorplanEditorDialogProps) {
         const ny = len > 1e-9 ? dx / len : 0;
         const off = selectedWall.thickness / 2 + 300;
         let angle = len > 1e-9 ? (Math.atan2(dy, dx) * 180) / Math.PI : 0;
+        // normalize to (-90, 90]: vertical walls always get +90 so the label
+        // faces right (letter tops toward +x), whatever the a→b direction
         if (angle > 90) angle -= 180;
-        else if (angle < -90) angle += 180;
+        else if (angle <= -90) angle += 180;
         return {
           x: mid.x + nx * off,
           y: mid.y + ny * off,
