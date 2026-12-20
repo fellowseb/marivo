@@ -34,6 +34,8 @@ import styles from "./blocking-floorplan-editor-dialog.module.css";
  * and their floor materials follow. Rooms can be selected, renamed, given a
  * floor material and dragged as a unit (neighbouring rooms stretch). Seats are
  * placed as floorplan objects. Changes are local until "Save".
+ * Snapping (grid, existing vertices, orthogonal wall/room moves) is on by
+ * default; holding Alt bypasses it.
  */
 
 type EditMode = "select" | "drawWall" | "drawSeparator" | "placeSeat";
@@ -109,17 +111,44 @@ export function FloorplanEditorDialog(props: FloorplanEditorDialogProps) {
   const selectedObject =
     selection?.kind === "object" ? (objects.find((o) => o.id === selection.id) ?? null) : null;
 
+  // Snapping is on by default (grid, existing vertices, orthogonal wall/room
+  // moves); holding Alt bypasses it. A ref, not state: handlers read it at
+  // event time and it must not trigger re-renders on its own.
+  const snappingRef = useRef(true);
+
   const toMm = (e: Konva.KonvaEventObject<MouseEvent>): Vec2 => {
     const pos = e.target.getStage()?.getPointerPosition();
     if (!pos) return { x: 0, y: 0 };
     return { x: (pos.x - offsetX) / scale, y: (pos.y - offsetY) / scale };
   };
-  const snap = (p: Vec2): Vec2 => ({
-    x: snapMmToGrid(p.x, DEFAULT_STAGE_GRID_MM),
-    y: snapMmToGrid(p.y, DEFAULT_STAGE_GRID_MM),
-  });
+  /** Integer-mm rounding, applied even when snapping is bypassed: persisted coordinates must be ints. */
+  const roundMm = (p: Vec2): Vec2 => ({ x: Math.round(p.x), y: Math.round(p.y) });
+  const snap = (p: Vec2): Vec2 =>
+    snappingRef.current
+      ? {
+          x: snapMmToGrid(p.x, DEFAULT_STAGE_GRID_MM),
+          y: snapMmToGrid(p.y, DEFAULT_STAGE_GRID_MM),
+        }
+      : roundMm(p);
   /** Draw/drag snapping: an existing vertex within tolerance wins over the grid. */
-  const snapDraw = (p: Vec2): Vec2 => vertexNear(fp, p, VERTEX_SNAP_MM) ?? snap(p);
+  const snapDraw = (p: Vec2): Vec2 =>
+    snappingRef.current ? (vertexNear(fp, p, VERTEX_SNAP_MM) ?? snap(p)) : roundMm(p);
+
+  /** Signed grid rounding for drag deltas (snapMmToGrid clamps negatives to 0). */
+  const snapDelta = (v: number): number =>
+    Math.round(v / DEFAULT_STAGE_GRID_MM) * DEFAULT_STAGE_GRID_MM;
+
+  /**
+   * Delta for wall/room drags: locked to the dominant axis and kept on the
+   * grid while snapping is on; free (integer-mm) while Alt is held.
+   */
+  const dragDelta = (from: Vec2, to: Vec2): Vec2 => {
+    const delta = { x: to.x - from.x, y: to.y - from.y };
+    if (!snappingRef.current) return { x: Math.round(delta.x), y: Math.round(delta.y) };
+    return Math.abs(delta.x) >= Math.abs(delta.y)
+      ? { x: snapDelta(delta.x), y: 0 }
+      : { x: 0, y: snapDelta(delta.y) };
+  };
 
   /** Apply a package mutation, record it in history and re-render. */
   const mutate = (fn: () => void) => {
@@ -135,8 +164,14 @@ export function FloorplanEditorDialog(props: FloorplanEditorDialogProps) {
 
   // ESC cancels the draw chain first, then leaves the current mode, then closes;
   // Enter ends a draw chain; Delete removes the selected wall or seat.
+  // Holding Alt bypasses snapping (released on keyup or window blur).
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Alt") {
+        snappingRef.current = false;
+        e.preventDefault();
+        return;
+      }
       if (e.key === "Escape") {
         if (drawStart) {
           endDrawChain();
@@ -158,7 +193,19 @@ export function FloorplanEditorDialog(props: FloorplanEditorDialogProps) {
       }
     };
     document.addEventListener("keydown", onKeyDown);
-    return () => document.removeEventListener("keydown", onKeyDown);
+    const onKeyUp = (e: KeyboardEvent) => {
+      if (e.key === "Alt") snappingRef.current = true;
+    };
+    const onWindowBlur = () => {
+      snappingRef.current = true;
+    };
+    document.addEventListener("keyup", onKeyUp);
+    window.addEventListener("blur", onWindowBlur);
+    return () => {
+      document.removeEventListener("keydown", onKeyDown);
+      document.removeEventListener("keyup", onKeyUp);
+      window.removeEventListener("blur", onWindowBlur);
+    };
   });
 
   // Reset the room name draft when the selection changes.
@@ -271,31 +318,31 @@ export function FloorplanEditorDialog(props: FloorplanEditorDialogProps) {
     if (!d) return;
     d.moved = true;
     if (d.kind === "object" && d.origObject) {
-      const dx = p.x - d.startMm.x;
-      const dy = p.y - d.startMm.y;
-      applyObjects(
-        objectsRef.current.map((o) =>
-          o.id === d.id && d.origObject
-            ? {
-                ...o,
-                xMm: snapMmToGrid(d.origObject.xMm + dx, DEFAULT_STAGE_GRID_MM),
-                yMm: snapMmToGrid(d.origObject.yMm + dy, DEFAULT_STAGE_GRID_MM),
-              }
-            : o,
-        ),
-      );
+      const target = {
+        x: d.origObject.xMm + (p.x - d.startMm.x),
+        y: d.origObject.yMm + (p.y - d.startMm.y),
+      };
+      const next = snappingRef.current
+        ? {
+            xMm: snapMmToGrid(target.x, DEFAULT_STAGE_GRID_MM),
+            yMm: snapMmToGrid(target.y, DEFAULT_STAGE_GRID_MM),
+          }
+        : { xMm: Math.round(target.x), yMm: Math.round(target.y) };
+      applyObjects(objectsRef.current.map((o) => (o.id === d.id ? { ...o, ...next } : o)));
       return;
     }
     // Wall, vertex and room drags replay from the drag-start snapshot so the
     // delta is always measured from the original geometry.
     fp.restore(d.snapshot);
-    const delta = { x: p.x - d.startMm.x, y: p.y - d.startMm.y };
-    if (d.kind === "wall") {
-      fp.translateWall(d.id, delta);
-    } else if (d.kind === "vertex" && d.from) {
+    if (d.kind === "vertex" && d.from) {
       fp.dragVertex(d.from, snapDraw(p));
-    } else if (d.kind === "room") {
-      fp.translateRoom(d.id, delta);
+    } else if (d.kind === "wall" || d.kind === "room") {
+      const delta = dragDelta(d.startMm, p);
+      if (d.kind === "wall") {
+        fp.translateWall(d.id, delta);
+      } else {
+        fp.translateRoom(d.id, delta);
+      }
     }
     bump();
   };
@@ -651,6 +698,7 @@ export function FloorplanEditorDialog(props: FloorplanEditorDialogProps) {
             </Button>
           </div>
           <p className={styles.hint}>{hint}</p>
+          <p className={styles.hint}>{t("floorplanEditor.hintSnapping")}</p>
         </aside>
       </div>
     </Dialog>

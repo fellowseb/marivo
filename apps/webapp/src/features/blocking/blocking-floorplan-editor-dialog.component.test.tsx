@@ -202,6 +202,70 @@ describe("FloorplanEditorDialog (#330)", () => {
     expect(walls[0]).toMatchObject({ a: { x: 0, y: 500 }, b: { x: 3000, y: 500 } });
   });
 
+  it("wall drags lock to the dominant axis and stay on the grid by default", () => {
+    const state = baseState();
+    state.plan.floorplan.walls = [
+      { id: "w1", a: { x: 0, y: 0 }, b: { x: 3000, y: 0 }, thickness: 100 },
+    ];
+    const props = renderDialog(state);
+    mouseDownAtMm(1500, 0);
+    mouseMoveAtMm(1800, 100); // mostly horizontal, off-grid
+    mouseUp();
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    const walls = savedFloorplan(props).walls;
+    expect(walls).toHaveLength(1);
+    // delta (300, 100) -> horizontal lock + grid rounding -> (250, 0)
+    expect(walls[0]).toMatchObject({ a: { x: 250, y: 0 }, b: { x: 3250, y: 0 } });
+  });
+
+  it("draw snaps to an existing vertex within tolerance", () => {
+    const state = baseState();
+    state.plan.floorplan.walls = [
+      { id: "w1", a: { x: 0, y: 0 }, b: { x: 3000, y: 0 }, thickness: 100 },
+    ];
+    const props = renderDialog(state);
+    fireEvent.click(screen.getByRole("button", { name: "Draw wall" }));
+    mouseDownAtMm(500, 500);
+    mouseDownAtMm(2990, 40); // ~41mm from w1's (3000,0) endpoint -> snaps to it
+    fireEvent.keyDown(document, { key: "Enter" });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    const walls = savedFloorplan(props).walls;
+    expect(walls).toHaveLength(2);
+    const drawn = walls.find((w) => w.id !== "w1");
+    expect(drawn).toMatchObject({ a: { x: 500, y: 500 }, b: { x: 3000, y: 0 } });
+  });
+
+  it("holding Alt bypasses snapping when drawing", () => {
+    const props = renderDialog();
+    fireEvent.keyDown(document, { key: "Alt" });
+    fireEvent.click(screen.getByRole("button", { name: "Draw wall" }));
+    mouseDownAtMm(503, 497);
+    mouseDownAtMm(2503, 497);
+    fireEvent.keyDown(document, { key: "Enter" });
+    fireEvent.keyUp(document, { key: "Alt" });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    const walls = savedFloorplan(props).walls;
+    expect(walls).toHaveLength(1);
+    expect(walls[0]).toMatchObject({ a: { x: 503, y: 497 }, b: { x: 2503, y: 497 } });
+  });
+
+  it("holding Alt bypasses the orthogonal/grid constraint when dragging a wall", () => {
+    const state = baseState();
+    state.plan.floorplan.walls = [
+      { id: "w1", a: { x: 0, y: 0 }, b: { x: 3000, y: 0 }, thickness: 100 },
+    ];
+    const props = renderDialog(state);
+    fireEvent.keyDown(document, { key: "Alt" });
+    mouseDownAtMm(1500, 0);
+    mouseMoveAtMm(1600, 300);
+    mouseUp();
+    fireEvent.keyUp(document, { key: "Alt" });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    const walls = savedFloorplan(props).walls;
+    expect(walls).toHaveLength(1);
+    expect(walls[0]).toMatchObject({ a: { x: 100, y: 300 }, b: { x: 3100, y: 300 } });
+  });
+
   it("undo/redo cover wall edits", () => {
     const props = renderDialog();
     fireEvent.click(screen.getByRole("button", { name: "Draw wall" }));
