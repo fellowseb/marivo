@@ -559,3 +559,70 @@ describe("FloorplanEditorDialog (#330)", () => {
     expect(props.onSave).not.toHaveBeenCalled();
   });
 });
+
+describe("opening placement ghost (#330)", () => {
+  afterEach(() => {
+    cleanup();
+    lineProps.current = [];
+    circleProps.current = [];
+    rectProps.current = [];
+  });
+
+  const wallState = (): StagePlanState => {
+    const s = baseState();
+    s.plan.floorplan.walls = [
+      {
+        id: "w1",
+        a: { x: 0, y: 0 },
+        b: { x: 4000, y: 0 },
+        thickness: 100,
+        data: { semantics: { type: "wall" } },
+      },
+    ];
+    return s;
+  };
+
+  const ghostLines = () =>
+    lineProps.current.filter((p) => p.stroke === STAGE_COLORS.placementGhost);
+
+  it("shows a colinear ghost only while the cursor is snapped on a wall", () => {
+    renderDialog(wallState());
+    fireEvent.click(screen.getByRole("button", { name: "Door" }));
+
+    // far from any wall: no ghost at all (walls only)
+    lineProps.current = [];
+    mouseMoveAtMm(2000, 1500);
+    expect(ghostLines()).toHaveLength(0);
+
+    // near the wall: the ghost appears, colinear with the wall center-line
+    lineProps.current = [];
+    mouseMoveAtMm(2000, 200);
+    const ghosts = ghostLines();
+    expect(ghosts.length).toBeGreaterThan(0);
+    const span = ghosts.find((p) => Array.isArray(p.dash));
+    expect(span).toBeTruthy();
+    const pts = span!.points as number[];
+    // both endpoints on the wall center-line (y = 0): colinear
+    expect(pts[1]).toBeCloseTo(0, 6);
+    expect(pts[3]).toBeCloseTo(0, 6);
+    // centered on the cursor projection (door default width 900mm)
+    expect((pts[0] + pts[2]) / 2).toBeCloseTo(2000, 0);
+    expect(Math.abs(pts[2] - pts[0])).toBeCloseTo(900, 6);
+  });
+
+  it("places the opening where the ghost was shown", () => {
+    const props = renderDialog(wallState());
+    fireEvent.click(screen.getByRole("button", { name: "Door" }));
+    mouseMoveAtMm(2000, 200);
+    mouseDownAtMm(2000, 200);
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    const saved = props.onSave.mock.calls[0][0] as StagePlanState;
+    expect(saved.openings).toHaveLength(1);
+    expect(saved.openings![0]).toMatchObject({
+      kind: "door",
+      wallId: "w1",
+      offsetMm: 2000,
+      widthMm: 900,
+    });
+  });
+});

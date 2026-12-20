@@ -39,6 +39,7 @@ import {
   addConfiguration,
   createConfiguration,
   createProp,
+  PROP_DEFAULT_SIZE_MM,
   findElement,
   moveElementOrder,
   poseOf,
@@ -186,6 +187,8 @@ function BlockingTab() {
   const [floorplanEditOpen, setFloorplanEditOpen] = useState(false);
   // isometric 3D view (#330 phase 4) — view-only demo, no editing
   const [view3d, setView3d] = useState(false);
+  /** camera yaw in the 3D view: 0 = front-right (default), 90 = front-left side */
+  const [viewOrientation, setViewOrientation] = useState(0);
   // playback settings modal, opened from the timeline overlay cog (#312)
   const [playbackSettingsOpen, setPlaybackSettingsOpen] = useState(false);
   const applyLibraryPlan = useCallback(
@@ -1035,15 +1038,41 @@ function BlockingTab() {
   const handleAddCharacter = (c: ScriptCharacter, config?: ElementConfiguration) => {
     if (stage.state) stage.commit(addCharacter(stage.state, c, config));
   };
+  // prop placement draft (#330): the create dialog arms a ghost on the 2D
+  // canvas; the click on the plan commits the prop at the snapped point
+  const [pendingProp, setPendingProp] = useState<{
+    label: string;
+    config?: ElementConfiguration;
+  } | null>(null);
+
   const handleCreateProp = (label: string, config?: ElementConfiguration) => {
     if (!stage.state) return;
+    setPendingProp({ label, config });
+  };
+
+  const handlePlaceProp = (xMm: number, yMm: number) => {
+    if (!stage.state || !pendingProp) return;
     const before = new Set(stage.state.elements.map((el) => el.id));
-    const next = createProp(stage.state, label, stage.gridMm, config);
+    const next = createProp(stage.state, pendingProp.label, stage.gridMm, pendingProp.config, {
+      xMm,
+      yMm,
+    });
     stage.commit(next);
     // select the new prop in the 2D view and the panels
     const added = next.elements.find((el) => !before.has(el.id));
     if (added) stage.setSelectedId(added.id);
+    setPendingProp(null);
   };
+
+  // Escape cancels an armed placement draft even when the canvas has no focus
+  useEffect(() => {
+    if (!pendingProp) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setPendingProp(null);
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [pendingProp]);
   const handleUpdateConfiguration = (
     elementId: string,
     configurationId: string,
@@ -1115,6 +1144,7 @@ function BlockingTab() {
                   state={stage.state}
                   label={t("stage.label")}
                   poseByElement={poseByElement}
+                  orientationDeg={viewOrientation}
                 />
               ) : stage.state ? (
                 canWriteStage ? (
@@ -1135,6 +1165,16 @@ function BlockingTab() {
                     poseByElement={poseByElement}
                     speakingElementIds={speakingElementIds}
                     onGhostMove={handleGhostMove}
+                    placementDraft={
+                      pendingProp
+                        ? {
+                            widthMm: pendingProp.config?.widthMm ?? PROP_DEFAULT_SIZE_MM.width,
+                            heightMm: pendingProp.config?.heightMm ?? PROP_DEFAULT_SIZE_MM.height,
+                          }
+                        : null
+                    }
+                    onPlaceDraft={handlePlaceProp}
+                    onCancelPlacement={() => setPendingProp(null)}
                   />
                 ) : (
                   <BlockingStageViewer
@@ -1155,6 +1195,8 @@ function BlockingTab() {
                 onToggleSimplifiedView={stage.toggleSimplifiedView}
                 view3d={view3d}
                 onToggleView3d={() => setView3d((v) => !v)}
+                onFlipView={() => setViewOrientation((v) => (v === 0 ? 90 : 0))}
+                viewOrientation={viewOrientation}
                 onChangeFloorplan={canWriteStage ? () => setLibraryOpen(true) : undefined}
                 onEditFloorplan={canWriteStage ? () => setFloorplanEditOpen(true) : undefined}
               />

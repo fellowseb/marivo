@@ -19,6 +19,8 @@
     "simplifiedView": "Simplified view (B&W)",
     "view3d": "Isometric 3D view",
     "view2d": "2D view",
+    "viewLeftSide": "View from the left",
+    "viewRightSide": "View from the right",
     "showGrid": "Show grid",
     "templates": "Room templates",
     "template_small": "Small room",
@@ -242,14 +244,13 @@
     "wall": "Wall",
     "drawWall": "Draw wall",
     "roomSeparator": "Room separator",
+    "openings": "Openings",
+    "door": "Door",
+    "window": "Window",
     "split": "Split",
     "delete": "Delete",
     "undo": "Undo",
     "redo": "Redo",
-    "semantics": "Type",
-    "semantics_wall": "Wall",
-    "semantics_door": "Door",
-    "semantics_window": "Window",
     "rooms": "Room",
     "roomName": "Name",
     "floorMaterial": "Floor material",
@@ -270,6 +271,7 @@
     "template_medium": "Medium room",
     "template_large": "Large room",
     "template_lshape": "L-shaped room",
-    "hintPlaceTemplate": "Click on the plan to stamp the room, or drag a template onto the plan."
+    "hintPlaceTemplate": "Click on the plan to stamp the room, or drag a template onto the plan.",
+    "hintPlaceOpening": "Click a wall to place the opening; drag an opening along the walls to move it (it hops across corners). Delete removes the selected opening."
   }
 }

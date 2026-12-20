@@ -78,6 +78,93 @@ describe("parseStoredStagePlanState (#330)", () => {
     expect(state.elements).toEqual([]);
   });
 
+  it("migrates a legacy door-typed wall into a plain wall + opening (#330)", () => {
+    const legacy = {
+      ...v2State,
+      plan: {
+        ...v2State.plan,
+        floorplan: {
+          ...v2State.plan.floorplan,
+          walls: [
+            {
+              id: "w-door",
+              a: { x: 0, y: 0 },
+              b: { x: 0, y: 1250 },
+              thickness: 100,
+              data: { semantics: { type: "door" } },
+            },
+          ],
+        },
+      },
+    };
+    const state = parseStoredStagePlanState(legacy, "Blocking");
+    // the wall is served as a plain wall...
+    expect(state.plan.floorplan.walls[0].data?.semantics).toEqual({ type: "wall" });
+    // ...and the door survives as an opening centered on the wall
+    expect(state.openings).toEqual([
+      {
+        id: "opening-legacy-w-door",
+        kind: "door",
+        wallId: "w-door",
+        offsetMm: 625,
+        widthMm: 900,
+      },
+    ]);
+  });
+
+  it("clamps the migrated opening width to short walls and keeps existing openings (#330)", () => {
+    const legacy = {
+      ...v2State,
+      openings: [
+        { id: "opening-legacy-w-win", kind: "window", wallId: "w-win", offsetMm: 0, widthMm: 1 },
+      ],
+      plan: {
+        ...v2State.plan,
+        floorplan: {
+          ...v2State.plan.floorplan,
+          walls: [
+            {
+              id: "w-win",
+              a: { x: 0, y: 0 },
+              b: { x: 500, y: 0 },
+              thickness: 100,
+              data: { semantics: { type: "window" } },
+            },
+          ],
+        },
+      },
+    };
+    const state = parseStoredStagePlanState(legacy, "Blocking");
+    expect(state.plan.floorplan.walls[0].data?.semantics).toEqual({ type: "wall" });
+    // no duplicate: the existing opening with the deterministic id wins
+    expect(state.openings).toHaveLength(1);
+    expect(state.openings![0].id).toBe("opening-legacy-w-win");
+  });
+
+  it("serves an unknown semantic type as a generic wall without an opening (#330)", () => {
+    const legacy = {
+      ...v2State,
+      plan: {
+        ...v2State.plan,
+        floorplan: {
+          ...v2State.plan.floorplan,
+          walls: [
+            {
+              id: "w-arch",
+              a: { x: 0, y: 0 },
+              b: { x: 1000, y: 0 },
+              thickness: 100,
+              data: { semantics: { type: "arch" } },
+            },
+          ],
+        },
+      },
+    };
+    const state = parseStoredStagePlanState(legacy, "Blocking");
+    expect(state.plan.floorplan.walls[0].data?.semantics).toEqual({ type: "generic" });
+    expect(state.openings ?? []).toHaveLength(0);
+  });
+
   it("raises on a corrupt v2 row", () => {
     const corrupt = {
       ...v2State,

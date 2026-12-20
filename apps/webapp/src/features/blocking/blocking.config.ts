@@ -71,6 +71,9 @@ export const STAGE_COLORS = {
   // accent border + accent at 13% fill (--color-accent / --color-accent-a13)
   current: "#1f313c",
   currentFill: "rgba(31, 49, 60, 0.13)",
+  // placement ghosts (#330): bright orange so they read on the black walls
+  // and the beige floor alike (the brand petrol is invisible on walls)
+  placementGhost: "#f97316",
   label: "#111827",
 } as const;
 

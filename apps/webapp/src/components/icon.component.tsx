@@ -32,6 +32,7 @@ const ICON_CLASSES = {
   dragNdrop: iconsStyles.dragNdrop,
   error: iconsStyles.error,
   filter: iconsStyles.filter,
+  flipView: iconsStyles.flipView,
   freetextLine: iconsStyles.freetextLine,
   grab: iconsStyles.grab,
   hardDrive: iconsStyles.hardDrive,
@@ -82,6 +83,8 @@ const ICON_CLASSES = {
   web: iconsStyles.web,
   wall: iconsStyles.wall,
   roomSeparator: iconsStyles.roomSeparator,
+  door: iconsStyles.door,
+  window: iconsStyles.window,
   seat: iconsStyles.seat,
   grid: iconsStyles.grid,
 };

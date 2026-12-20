@@ -2,16 +2,27 @@ import { describe, expect, it } from "vitest";
 import type { ExtrudedFace, Vec3 } from "@marivo/floorplan";
 import type { Pose } from "./blocking.models";
 import {
+  DOOR_HEIGHT_MM,
   SCENE_COLORS,
+  WINDOW_SILL_MM,
   buildScene3d,
   dashSegments,
   depthOf,
+  emitWallWithOpenings,
   fitProjection,
   projectIso,
   projectScene,
+  rotatePlanVec,
   shade,
+  subdivideLargeFaces,
 } from "./blocking-3d.lib";
-import { createEmptyStagePlanState } from "./stage-state.lib";
+import { toPackageFloorplan } from "./floorplan-bridge.lib";
+import {
+  createEmptyStagePlanState,
+  addCharacter,
+  createProp,
+  updateElement,
+} from "./stage-state.lib";
 
 const v3 = (x: number, y: number, z: number): Vec3 => ({ x, y, z });
 
@@ -122,6 +133,101 @@ describe("isometric projection (#330 phase 4)", () => {
   it("fitProjection handles an empty scene", () => {
     expect(fitProjection([], 800, 600)).toEqual({ scale: 1, offsetX: 0, offsetY: 0 });
   });
+
+  it("projectScene orientation 90 (front-left) mirrors the view and inverts culling and depth", () => {
+    const top = face(
+      "wall-top",
+      v3(0, 0, 1),
+      [v3(1000, 0, 0), v3(1000, 100, 0), v3(1000, 0, 100)],
+      "top",
+    );
+    const plusX = face(
+      "wall-side",
+      v3(1, 0, 0),
+      [v3(0, 0, 0), v3(0, 100, 0), v3(0, 100, 100)],
+      "plusX",
+    );
+    const minusX = face(
+      "wall-side",
+      v3(-1, 0, 0),
+      [v3(0, 0, 0), v3(0, 100, 0), v3(0, 100, 100)],
+      "minusX",
+    );
+
+    // default camera (front-right, +x+y+z): the +x-facing side is visible
+    expect(projectScene([plusX, minusX]).map((s) => s.id)).toEqual(["plusX"]);
+    // front-left camera (-x+y+z): culling inverts
+    expect(projectScene([plusX, minusX], [], 90).map((s) => s.id)).toEqual(["minusX"]);
+
+    // at 90° the camera frame maps (x, y) -> (y, -x): for this vertex the
+    // screen x is unchanged and the screen y negates
+    const def = projectScene([top])[0] as { points: { x: number; y: number }[] };
+    const flip = projectScene([top], [], 90)[0] as { points: { x: number; y: number }[] };
+    expect(flip.points[0].x).toBeCloseTo(def.points[0].x, 6);
+    expect(flip.points[0].y).toBeCloseTo(-def.points[0].y, 6);
+
+    // depth order inverts: the right side (+x) becomes far, the origin near
+    const right = face(
+      "wall-top",
+      v3(0, 0, 1),
+      [v3(6000, 0, 0), v3(6100, 0, 0), v3(6000, 100, 0)],
+      "right",
+    );
+    const origin = face(
+      "wall-top",
+      v3(0, 0, 1),
+      [v3(0, 0, 0), v3(100, 0, 0), v3(0, 100, 0)],
+      "origin",
+    );
+    expect(projectScene([right, origin]).map((s) => s.id)).toEqual(["origin", "right"]);
+    expect(projectScene([right, origin], [], 90).map((s) => s.id)).toEqual(["right", "origin"]);
+  });
+
+  it("intermediate orientations are true rotations: pre-rotating the scene by -45° and projecting at 45° equals projecting at 90°", () => {
+    // this is what the animated camera transition relies on (#330): every
+    // intermediate angle of the ease renders a consistent view
+    const faces = [
+      face("wall-top", v3(0, 0, 1), [v3(1000, 0, 0), v3(1000, 100, 0), v3(1000, 0, 100)], "a"),
+      face("wall-side", v3(1, 0, 0), [v3(0, 0, 0), v3(0, 100, 0), v3(0, 100, 100)], "b"),
+      face("wall-side", v3(0, 1, 0), [v3(0, 0, 0), v3(100, 0, 0), v3(100, 0, 100)], "c"),
+    ];
+    const preRotated = faces.map((f) => ({
+      ...f,
+      vertices: f.vertices.map((v) => rotatePlanVec(v, -45)),
+      normal: rotatePlanVec(f.normal, -45),
+    }));
+    const viaIntermediate = projectScene(preRotated, [], 45);
+    const direct = projectScene(faces, [], 90);
+    expect(viaIntermediate.map((s) => s.id)).toEqual(direct.map((s) => s.id));
+    for (let i = 0; i < direct.length; i++) {
+      const a = viaIntermediate[i];
+      const b = direct[i];
+      if (a.kind === "polygon" && b.kind === "polygon") {
+        expect(a.points).toHaveLength(b.points.length);
+        a.points.forEach((p, j) => {
+          expect(p.x).toBeCloseTo(b.points[j].x, 6);
+          expect(p.y).toBeCloseTo(b.points[j].y, 6);
+        });
+      }
+    }
+  });
+
+  it("intermediate orientations project finite coordinates (no NaN mid-animation)", () => {
+    const faces = [
+      face("wall-top", v3(0, 0, 1), [v3(1000, 0, 0), v3(1000, 100, 0), v3(1000, 0, 100)], "a"),
+      face("wall-side", v3(1, 0, 0), [v3(0, 0, 0), v3(0, 100, 0), v3(0, 100, 100)], "b"),
+    ];
+    for (const deg of [15, 30, 45, 60, 75]) {
+      for (const shape of projectScene(faces, [], deg)) {
+        if (shape.kind !== "polygon") continue;
+        for (const p of shape.points) {
+          expect(Number.isFinite(p.x)).toBe(true);
+          expect(Number.isFinite(p.y)).toBe(true);
+        }
+        expect(Number.isFinite(shape.depth)).toBe(true);
+      }
+    }
+  });
 });
 
 describe("buildScene3d (#330 phase 4)", () => {
@@ -152,11 +258,12 @@ describe("buildScene3d (#330 phase 4)", () => {
     ] as typeof state.elements;
 
     const scene = buildScene3d(state);
-    // cutaway keeps the far walls (back + left = 2 x 6 faces); the right wall
-    // is hidden (between camera and stage) and the stage-front line becomes a
-    // floor marking instead of a wall prism
-    const wallFaces = scene.faces.filter((f) => f.kind.startsWith("wall"));
-    expect(wallFaces).toHaveLength(12);
+    // cutaway keeps the far walls (back + left); the right wall is hidden
+    // (between camera and stage) and the stage-front line becomes a floor
+    // marking instead of a wall prism. Long walls are strip-subdivided
+    // (#330), so assert on the kept wall ids, not a face count.
+    const wallIds = new Set(scene.faces.filter((f) => f.kind.startsWith("wall")).map((f) => f.id));
+    expect([...wallIds].sort()).toEqual(["wall-back", "wall-left"]);
     expect(scene.faces.filter((f) => f.kind === "room-floor")).toHaveLength(1);
     expect(scene.faces.filter((f) => f.kind === "floor-marking")).toHaveLength(1);
     // prop-rect model: one box (6 faces, sub-id prop-1#0)
@@ -193,6 +300,73 @@ describe("buildScene3d (#330 phase 4)", () => {
     expect(wallIds.has("wall-left")).toBe(true);
   });
 
+  it("orientation 90 (front-left) moves the cutaway to the left wall", () => {
+    const state = createEmptyStagePlanState("Test");
+    const scene = buildScene3d(state, undefined, 90);
+    const wallIds = new Set(scene.faces.filter((f) => f.kind.startsWith("wall")).map((f) => f.id));
+    // camera at -x+y (front-left): the left wall (min x) stands between the
+    // camera and the stage -> dropped; back and right walls become backdrop
+    expect(wallIds.has("wall-left")).toBe(false);
+    expect(wallIds.has("wall-back")).toBe(true);
+    expect(wallIds.has("wall-right")).toBe(true);
+  });
+
+  it("the cutaway switches side at the animation midpoint: 30° keeps the 0° side, 60° the 90° side", () => {
+    // during the eased camera transition (#330) the hidden wall must swap
+    // exactly once, halfway through the rotation
+    const state = createEmptyStagePlanState("Test");
+    const wallIdsAt = (deg: number) => {
+      const scene = buildScene3d(state, undefined, deg);
+      return new Set(scene.faces.filter((f) => f.kind.startsWith("wall")).map((f) => f.id));
+    };
+    const at30 = wallIdsAt(30);
+    expect(at30.has("wall-right")).toBe(false);
+    expect(at30.has("wall-left")).toBe(true);
+    expect(at30.has("wall-back")).toBe(true);
+    const at60 = wallIdsAt(60);
+    expect(at60.has("wall-left")).toBe(false);
+    expect(at60.has("wall-right")).toBe(true);
+    expect(at60.has("wall-back")).toBe(true);
+  });
+
+  it("draws room floors before the objects standing on them at any orientation (#330 clipping)", () => {
+    // regression: a large floor sorted by mean vertex depth (its center)
+    // used to draw AFTER objects standing in its far half, painting the
+    // floor over them; which half is "far" depends on the camera yaw, so
+    // the clipping appeared when the orientation changed. Floors are the
+    // ground plane (z = 0): they always draw first now.
+    const positions: [number, number][] = [
+      [500, 500],
+      [3500, 3500],
+      [6500, 6500],
+      [500, 6500],
+      [6500, 500],
+      [3500, 500],
+      [500, 3500],
+    ];
+    for (const deg of [0, 30, 45, 60, 90]) {
+      let state = createEmptyStagePlanState("Test");
+      positions.forEach(([x, y], i) => {
+        state = addCharacter(state, { id: `c${i}`, label: `C${i}` });
+        state = updateElement(state, `char-c${i}`, { xMm: x, yMm: y });
+      });
+      const scene = buildScene3d(state, undefined, deg);
+      const shapes = projectScene(scene.faces, scene.billboards, deg);
+      const lastFloorIdx = shapes.reduce(
+        (acc, s, i) => (s.kind === "polygon" && s.faceKind === "room-floor" ? i : acc),
+        -1,
+      );
+      expect(lastFloorIdx).toBeGreaterThanOrEqual(0);
+      // every character shape (body faces + head billboard) draws after
+      // every floor polygon, at any camera yaw
+      shapes.forEach((s, i) => {
+        if (s.id.startsWith("char-")) {
+          expect(i, `deg=${deg} ${s.id} draws before the floor`).toBeGreaterThan(lastFloorIdx);
+        }
+      });
+    }
+  });
+
   it("keeps freestanding walls that occlude nothing", () => {
     const state = createEmptyStagePlanState("Test");
     // isolated wall behind the stage: no derived room, no sight line crosses it
@@ -203,9 +377,9 @@ describe("buildScene3d (#330 phase 4)", () => {
       thickness: 100,
     });
     const scene = buildScene3d(state);
-    expect(scene.faces.filter((f) => f.id === "free-1" && f.kind.startsWith("wall"))).toHaveLength(
-      6,
-    );
+    const free = scene.faces.filter((f) => f.id === "free-1" && f.kind.startsWith("wall"));
+    // kept (not cut away) and strip-subdivided along its 4000mm length (#330)
+    expect(free.length).toBeGreaterThan(6);
   });
 
   it("renders the stage-front line as a floor marking, not a wall", () => {
@@ -326,5 +500,374 @@ describe("dashSegments (#330 phase 4)", () => {
   it("returns no segments for degenerate input", () => {
     expect(dashSegments({ x: 0, y: 0 }, { x: 0, y: 0 }, 300, 150)).toEqual([]);
     expect(dashSegments({ x: 0, y: 0 }, { x: 1000, y: 0 }, 0, 150)).toEqual([]);
+  });
+});
+
+describe("subdivideLargeFaces (#330 large-prop clipping)", () => {
+  const quad = (id: string, kind: ExtrudedFace["kind"], w: number, d: number): ExtrudedFace => ({
+    kind,
+    id,
+    vertices: [v3(0, 0, 500), v3(w, 0, 500), v3(w, d, 500), v3(0, d, 500)],
+    normal: v3(0, 0, 1),
+  });
+
+  it("splits a large object face into smaller coplanar cells keeping id, kind and normal", () => {
+    const face = quad("table#0", "object-top", 2000, 1000);
+    const cells = subdivideLargeFaces([face]);
+    expect(cells.length).toBeGreaterThan(1);
+    for (const c of cells) {
+      expect(c.id).toBe("table#0");
+      expect(c.kind).toBe("object-top");
+      expect(c.normal).toEqual(v3(0, 0, 1));
+      expect(c.vertices).toHaveLength(3);
+      // coplanar: every vertex stays at the original height
+      for (const v of c.vertices) expect(v.z).toBe(500);
+      // cells stay inside the original footprint
+      for (const v of c.vertices) {
+        expect(v.x).toBeGreaterThanOrEqual(0);
+        expect(v.x).toBeLessThanOrEqual(2000);
+        expect(v.y).toBeGreaterThanOrEqual(0);
+        expect(v.y).toBeLessThanOrEqual(1000);
+      }
+    }
+    // the cells tile the original area (fan + midpoint splits preserve area)
+    const area = (t: Vec3[]) =>
+      Math.abs((t[1].x - t[0].x) * (t[2].y - t[0].y) - (t[2].x - t[0].x) * (t[1].y - t[0].y)) / 2;
+    const total = cells.reduce((s, c) => s + area(c.vertices), 0);
+    expect(total).toBeCloseTo(2000 * 1000, 6);
+  });
+
+  it("leaves small props, walls, floors and object bottoms untouched", () => {
+    const small = quad("prop#0", "object-top", 800, 600);
+    const wall = quad("wall-1", "wall-side", 800, 10);
+    const floor = quad("room-1", "room-floor", 3000, 3000);
+    const bottom = quad("prop#0", "object-bottom", 3000, 3000);
+    const out = subdivideLargeFaces([small, wall, floor, bottom]);
+    expect(out).toHaveLength(4);
+    expect(out[0]).toBe(small);
+    expect(out[1]).toBe(wall);
+    expect(out[2]).toBe(floor);
+    expect(out[3]).toBe(bottom);
+  });
+
+  it("strip-subdivides long wall faces along their plan axis", () => {
+    // a 3000mm long, 500mm tall vertical wall side: full-height strips (#330)
+    const wall: ExtrudedFace = {
+      kind: "wall-side",
+      id: "wall-1",
+      vertices: [v3(0, 0, 0), v3(3000, 0, 0), v3(3000, 0, 500), v3(0, 0, 500)],
+      normal: v3(0, 1, 0),
+    };
+    const cells = subdivideLargeFaces([wall]);
+    expect(cells.length).toBeGreaterThan(2);
+    for (const c of cells) {
+      expect(c.id).toBe("wall-1");
+      expect(c.kind).toBe("wall-side");
+      // strips keep the full height: z spans the original 0..500 range
+      const zs = c.vertices.map((v) => v.z);
+      expect(Math.min(...zs)).toBe(0);
+      expect(Math.max(...zs)).toBe(500);
+      // plan extent of a cell stays within the target strip width
+      const xs = c.vertices.map((v) => v.x);
+      expect(Math.max(...xs) - Math.min(...xs)).toBeLessThanOrEqual(310);
+    }
+  });
+
+  it("preserves winding: cell normals computed from vertices match the original normal", () => {
+    const face = quad("table#0", "object-top", 2000, 1000);
+    for (const c of subdivideLargeFaces([face])) {
+      const [a, b, d] = c.vertices;
+      const cross = {
+        x: (b.y - a.y) * (d.z - a.z) - (b.z - a.z) * (d.y - a.y),
+        y: (b.z - a.z) * (d.x - a.x) - (b.x - a.x) * (d.z - a.z),
+        z: (b.x - a.x) * (d.y - a.y) - (b.y - a.y) * (d.x - a.x),
+      };
+      // same hemisphere as the original +z normal
+      expect(cross.z).toBeGreaterThan(0);
+    }
+  });
+
+  it("flags only the original boundary edges for stroking (no interior mesh)", () => {
+    const face = quad("table#0", "object-top", 2000, 1000);
+    const cells = subdivideLargeFaces([face]);
+    const flagged = cells.flatMap((c) =>
+      (c.strokeEdges ?? []).map(([i, j]) => [c.vertices[i], c.vertices[j]] as const),
+    );
+    expect(flagged.length).toBeGreaterThan(0);
+    for (const [p, q] of flagged) {
+      // both endpoints on the rectangle boundary, edge axis-aligned
+      const onBoundary = (v: Vec3) => v.x === 0 || v.x === 2000 || v.y === 0 || v.y === 1000;
+      expect(onBoundary(p)).toBe(true);
+      expect(onBoundary(q)).toBe(true);
+      expect(p.x === q.x || p.y === q.y).toBe(true);
+    }
+    // fully interior cells stroke nothing
+    const interior = cells.filter((c) =>
+      c.vertices.every((v) => v.x > 0 && v.x < 2000 && v.y > 0 && v.y < 1000),
+    );
+    expect(interior.length).toBeGreaterThan(0);
+    for (const c of interior) expect(c.strokeEdges).toEqual([]);
+  });
+});
+
+describe("large prop vs intersecting character painter order (#330)", () => {
+  /** screen bbox of a projected shape */
+  const bbox = (s: {
+    kind: string;
+    points?: { x: number; y: number }[];
+    center?: { x: number; y: number };
+    radius?: number;
+  }) => {
+    if (s.kind === "circle") {
+      const c = s.center!;
+      const r = s.radius!;
+      return { x0: c.x - r, x1: c.x + r, y0: c.y - r, y1: c.y + r };
+    }
+    const xs = s.points!.map((p) => p.x);
+    const ys = s.points!.map((p) => p.y);
+    return { x0: Math.min(...xs), x1: Math.max(...xs), y0: Math.min(...ys), y1: Math.max(...ys) };
+  };
+  const overlaps = (a: ReturnType<typeof bbox>, b: ReturnType<typeof bbox>) =>
+    a.x0 < b.x1 && b.x0 < a.x1 && a.y0 < b.y1 && b.y0 < a.y1;
+
+  const sceneWith = (charX: number, charY: number, deg: number) => {
+    let state = createEmptyStagePlanState("Test");
+    // large table: 2000x1000mm centered at (3500, 2500) — the configuration
+    // dimensions win over the element's in buildScene3d
+    state = createProp(state, "Table", 100, {
+      id: "cfg-table",
+      name: "Big table",
+      visualId: "prop-rect",
+      widthMm: 2000,
+      heightMm: 1000,
+    });
+    const table = state.elements[state.elements.length - 1];
+    state = updateElement(state, table.id, { xMm: 3500, yMm: 2500 });
+    state = addCharacter(state, { id: "c0", label: "C0" });
+    state = updateElement(state, "char-c0", { xMm: charX, yMm: charY });
+    const scene = buildScene3d(state, undefined, deg);
+    const shapes = projectScene(scene.faces, scene.billboards, deg);
+    return { tableId: table.id, shapes };
+  };
+
+  it("a character intersecting the table's far half is no longer hidden behind the WHOLE table", () => {
+    for (const deg of [0, 90]) {
+      // inside the footprint, on the far side of the table center
+      const { tableId, shapes } = sceneWith(deg === 0 ? 3000 : 4000, deg === 0 ? 2000 : 3000, deg);
+      const charIdx = shapes
+        .map((s, i) => ({ s, i }))
+        .filter(({ s }) => s.id.startsWith("char-c0"));
+      const tableIdx = shapes.map((s, i) => ({ s, i })).filter(({ s }) => s.id.startsWith(tableId));
+      expect(tableIdx.length).toBeGreaterThan(3); // subdivided into cells
+      // overlapping (screen bbox) pairs: cells drawn AFTER a character shape
+      // cover it; cells drawn BEFORE let the character paint over the table
+      let covered = 0;
+      let characterOverTable = 0;
+      for (const { s: cs, i: ci } of charIdx) {
+        for (const { s: ts, i: ti } of tableIdx) {
+          if (!overlaps(bbox(cs), bbox(ts))) continue;
+          if (ti > ci) covered++;
+          else characterOverTable++;
+        }
+      }
+      // before subdivision every visible table face sorted after the whole
+      // character (covered > 0, characterOverTable = 0): the character seemed
+      // behind the entire table. Now the far cells sort before it.
+      expect(covered).toBeGreaterThan(0);
+      expect(characterOverTable).toBeGreaterThan(0);
+    }
+  });
+
+  it("a character clearly in front of the table still draws over all of it", () => {
+    for (const deg of [0, 90]) {
+      // nearer to the camera than the table's near edge, no intersection
+      const { tableId, shapes } = sceneWith(deg === 0 ? 4600 : 2400, deg === 0 ? 3600 : 1400, deg);
+      const charIdx = shapes
+        .map((s, i) => ({ s, i }))
+        .filter(({ s }) => s.id.startsWith("char-c0"));
+      const tableIdx = shapes.map((s, i) => ({ s, i })).filter(({ s }) => s.id.startsWith(tableId));
+      for (const { s: cs, i: ci } of charIdx) {
+        for (const { s: ts, i: ti } of tableIdx) {
+          if (!overlaps(bbox(cs), bbox(ts))) continue;
+          expect(ti, `deg=${deg} table cell covers a character in front`).toBeLessThan(ci);
+        }
+      }
+    }
+  });
+});
+
+describe("prop in front of a backdrop wall (#330)", () => {
+  const shapeBbox = (s: {
+    kind: string;
+    points?: { x: number; y: number }[];
+    center?: { x: number; y: number };
+    radius?: number;
+  }) => {
+    if (s.kind === "circle") {
+      const c = s.center!;
+      const r = s.radius!;
+      return { x0: c.x - r, x1: c.x + r, y0: c.y - r, y1: c.y + r };
+    }
+    const xs = s.points!.map((p) => p.x);
+    const ys = s.points!.map((p) => p.y);
+    return { x0: Math.min(...xs), x1: Math.max(...xs), y0: Math.min(...ys), y1: Math.max(...ys) };
+  };
+  const bboxOverlap = (a: ReturnType<typeof shapeBbox>, b: ReturnType<typeof shapeBbox>): boolean =>
+    a.x0 < b.x1 && b.x0 < a.x1 && a.y0 < b.y1 && b.y0 < a.y1;
+
+  it("draws the prop after every wall cell it overlaps on screen, at both orientations", () => {
+    // the back wall is a backdrop (kept by the cutaway) at 0 and 90 degrees
+    for (const deg of [0, 90]) {
+      for (const [px, py] of [
+        [3500, 250],
+        [3500, 600],
+        [2000, 250],
+        [5000, 250],
+      ]) {
+        let state = createEmptyStagePlanState("Test");
+        state = createProp(state, "Light", 100, {
+          id: "cfg-light",
+          name: "Light",
+          visualId: "prop-rect",
+          widthMm: 600,
+          heightMm: 600,
+        });
+        const prop = state.elements[state.elements.length - 1];
+        state = updateElement(state, prop.id, { xMm: px, yMm: py });
+        const scene = buildScene3d(state, undefined, deg);
+        const shapes = projectScene(scene.faces, scene.billboards, deg);
+        const propShapes = shapes
+          .map((s, i) => ({ s, i }))
+          .filter(({ s }) => s.id.startsWith(prop.id));
+        const wallShapes = shapes.map((s, i) => ({ s, i })).filter(({ s }) => s.id === "wall-back");
+        expect(wallShapes.length).toBeGreaterThan(6); // strip-subdivided
+        let overlaps = 0;
+        for (const { s: ps, i: pi } of propShapes) {
+          for (const { s: ws, i: wi } of wallShapes) {
+            if (!bboxOverlap(shapeBbox(ps), shapeBbox(ws))) continue;
+            overlaps++;
+            expect(
+              wi,
+              `deg=${deg} prop@(${px},${py}): wall cell drawn after the prop in front of it`,
+            ).toBeLessThan(pi);
+          }
+        }
+        // the prop really overlaps the wall on screen (test is meaningful)
+        expect(overlaps).toBeGreaterThan(0);
+      }
+    }
+  });
+});
+
+describe("emitWallWithOpenings (#330 openings)", () => {
+  /** group faces by box id and return each box's plan-x / z extents */
+  const boxesOf = (faces: ExtrudedFace[]) => {
+    const byId = new Map<string, ExtrudedFace[]>();
+    for (const f of faces) byId.set(f.id, [...(byId.get(f.id) ?? []), f]);
+    return [...byId.entries()]
+      .map(([id, fs]) => {
+        const xs = fs.flatMap((f) => f.vertices.map((v) => v.x));
+        const zs = fs.flatMap((f) => f.vertices.map((v) => v.z));
+        return {
+          id,
+          x0: Math.min(...xs),
+          x1: Math.max(...xs),
+          z0: Math.min(...zs),
+          z1: Math.max(...zs),
+        };
+      })
+      .sort((a, b) => a.x0 - b.x0 || a.z0 - b.z0);
+  };
+
+  const backWall = () => {
+    const state = createEmptyStagePlanState("Test");
+    const fp = toPackageFloorplan(state.plan.floorplan);
+    const wall = fp.getWalls().find((w) => w.id === "wall-back")!;
+    return { fp, wall };
+  };
+
+  it("cuts a door gap with a lintel above it", () => {
+    const { fp, wall } = backWall();
+    // wall-back runs x 50→6950 at y=50, thickness 100, default height 2500;
+    // both ends weld with the side walls so they extend by ht=50.
+    const faces = emitWallWithOpenings(fp, wall, [
+      { id: "o1", kind: "door", wallId: "wall-back", offsetMm: 3450, widthMm: 900 },
+    ]);
+    expect(faces.length).toBeGreaterThan(0);
+    expect(faces.every((f) => f.kind.startsWith("wall"))).toBe(true);
+    const boxes = boxesOf(faces);
+    expect(boxes).toHaveLength(3);
+    // solid [0..3050] full height, lintel [3050..3950] z 2100..2500,
+    // solid [3950..7000] full height
+    expect(boxes[0].x0).toBeCloseTo(0, 6);
+    expect(boxes[0].x1).toBeCloseTo(3050, 6);
+    expect(boxes[0].z0).toBeCloseTo(0, 6);
+    expect(boxes[0].z1).toBeCloseTo(2500, 6);
+    expect(boxes[1].x0).toBeCloseTo(3050, 6);
+    expect(boxes[1].x1).toBeCloseTo(3950, 6);
+    expect(boxes[1].z0).toBeCloseTo(DOOR_HEIGHT_MM, 6);
+    expect(boxes[1].z1).toBeCloseTo(2500, 6);
+    expect(boxes[2].x0).toBeCloseTo(3950, 6);
+    expect(boxes[2].x1).toBeCloseTo(7000, 6);
+    expect(boxes[2].z0).toBeCloseTo(0, 6);
+    expect(boxes[2].z1).toBeCloseTo(2500, 6);
+  });
+
+  it("cuts a window as sill + gap + lintel", () => {
+    const { fp, wall } = backWall();
+    const faces = emitWallWithOpenings(fp, wall, [
+      { id: "o1", kind: "window", wallId: "wall-back", offsetMm: 3450, widthMm: 1200 },
+    ]);
+    const boxes = boxesOf(faces);
+    expect(boxes).toHaveLength(4);
+    // solid [0..2900], sill [2900..4100] z 0..900, lintel same x z 2100..2500,
+    // solid [4100..7000]
+    expect(boxes[0].x1).toBeCloseTo(2900, 6);
+    expect(boxes[0].z1).toBeCloseTo(2500, 6);
+    expect(boxes[1].x0).toBeCloseTo(2900, 6);
+    expect(boxes[1].x1).toBeCloseTo(4100, 6);
+    expect(boxes[1].z0).toBeCloseTo(0, 6);
+    expect(boxes[1].z1).toBeCloseTo(WINDOW_SILL_MM, 6);
+    expect(boxes[2].x0).toBeCloseTo(2900, 6);
+    expect(boxes[2].x1).toBeCloseTo(4100, 6);
+    expect(boxes[2].z0).toBeCloseTo(DOOR_HEIGHT_MM, 6);
+    expect(boxes[2].z1).toBeCloseTo(2500, 6);
+    expect(boxes[3].x0).toBeCloseTo(4100, 6);
+    expect(boxes[3].x1).toBeCloseTo(7000, 6);
+  });
+
+  it("merges overlapping openings instead of emitting negative segments", () => {
+    const { fp, wall } = backWall();
+    const faces = emitWallWithOpenings(fp, wall, [
+      { id: "o1", kind: "door", wallId: "wall-back", offsetMm: 3450, widthMm: 900 },
+      { id: "o2", kind: "door", wallId: "wall-back", offsetMm: 3700, widthMm: 900 },
+    ]);
+    const boxes = boxesOf(faces);
+    // spans [3000..3900] and [3250..4150] merge into [3000..4150]:
+    // solid [0..3050], lintel [3050..4200], solid [4200..7000]
+    expect(boxes).toHaveLength(3);
+    expect(boxes.every((b) => b.x1 > b.x0 && b.z1 > b.z0)).toBe(true);
+    expect(boxes[1].x0).toBeCloseTo(3050, 6);
+    expect(boxes[1].x1).toBeCloseTo(4200, 6);
+  });
+});
+
+describe("buildScene3d openings (#330)", () => {
+  it("renders walls with openings as segments and skips cut-away walls", () => {
+    const state = createEmptyStagePlanState("Test");
+    state.openings = [
+      { id: "o1", kind: "door", wallId: "wall-back", offsetMm: 3450, widthMm: 900 },
+      { id: "o2", kind: "door", wallId: "wall-right", offsetMm: 1000, widthMm: 900 },
+    ];
+    const scene = buildScene3d(state);
+    const wallIds = new Set(scene.faces.filter((f) => f.kind.startsWith("wall")).map((f) => f.id));
+    // the plain wall prism is replaced by opening segments
+    expect(wallIds.has("wall-back")).toBe(false);
+    expect([...wallIds].some((id) => id.startsWith("wall-back-opening-"))).toBe(true);
+    // wall-right is dropped by the cutaway, opening included
+    expect([...wallIds].some((id) => id.startsWith("wall-right"))).toBe(false);
+    // opening faces take the wall color
+    const f = scene.faces.find((face) => face.id.startsWith("wall-back-opening-"))!;
+    expect(scene.colorOf(f.id, f.kind)).toEqual(SCENE_COLORS.wall);
   });
 });

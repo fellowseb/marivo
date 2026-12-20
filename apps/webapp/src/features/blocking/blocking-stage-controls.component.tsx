@@ -17,12 +17,15 @@ export interface BlockingStageControlsProps {
   onChangeFloorplan?: () => void;
   /** opens the topology floorplan editor (#330); hidden when not provided */
   onEditFloorplan?: () => void;
-  /**
-   * isometric 3D view (#330 phase 4): dedicated toggle button above the cog
+  /** isometric 3D view (#330 phase 4): dedicated toggle button above the cog
    * (icon + label show the view you switch TO); hidden when not provided
    */
   view3d?: boolean;
   onToggleView3d?: () => void;
+  /** rotate the 3D camera to the other side; button shown in 3D mode only */
+  onFlipView?: () => void;
+  /** current camera yaw (0 = front-right, 90 = front-left): picks the button label */
+  viewOrientation?: number;
 }
 
 /**
@@ -120,6 +123,21 @@ export function BlockingStageControls(props: BlockingStageControlsProps) {
             </button>
           ) : null}
         </div>
+      ) : null}
+      {props.view3d && props.onFlipView ? (
+        <button
+          type="button"
+          className={styles.cog}
+          aria-label={
+            props.viewOrientation === 90 ? t("controls.viewRightSide") : t("controls.viewLeftSide")
+          }
+          title={
+            props.viewOrientation === 90 ? t("controls.viewRightSide") : t("controls.viewLeftSide")
+          }
+          onClick={() => props.onFlipView?.()}
+        >
+          <Icon value="flipView" size="medium" mode="primary" />
+        </button>
       ) : null}
       {props.onToggleView3d ? (
         <button

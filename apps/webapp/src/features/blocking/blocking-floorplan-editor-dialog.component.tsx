@@ -25,12 +25,21 @@ import {
   templateWallsAt,
   type RoomTemplate,
 } from "./room-templates.lib";
-import type { PlanObject, StagePlanState } from "./stage-plan.models";
+import type { PlanObject, StageOpening, StagePlanState } from "./stage-plan.models";
 import {
+  DEFAULT_OPENING_WIDTH_MM,
   DEFAULT_STAGE_GRID_MM,
   WALL_THICKNESS_MM,
   fitScalePxPerMm,
+  makeOpening,
+  openingAtPoint,
+  openingSpanMm,
+  openingsOf,
+  resolveWallSnap,
   snapMmToGrid,
+  wallDrawSegments,
+  wallLengthMm,
+  type SnapWall,
 } from "./stage-state.lib";
 import styles from "./blocking-floorplan-editor-dialog.module.css";
 
@@ -46,10 +55,16 @@ import styles from "./blocking-floorplan-editor-dialog.module.css";
  * draw/place tools).
  */
 
-type EditMode = "select" | "drawWall" | "drawSeparator" | "placeSeat" | "placeTemplate";
-type Selection = { kind: "wall" | "room" | "object"; id: string } | null;
+type EditMode =
+  | "select"
+  | "drawWall"
+  | "drawSeparator"
+  | "placeSeat"
+  | "placeTemplate"
+  | "placeOpening";
+type Selection = { kind: "wall" | "room" | "object" | "opening"; id: string } | null;
 /** what the cursor hovers in select mode (drives halo + grab cursor) */
-type HoverTarget = { kind: "wall" | "vertex" | "object"; id: string } | null;
+type HoverTarget = { kind: "wall" | "vertex" | "object" | "opening"; id: string } | null;
 
 export interface FloorplanEditorDialogProps {
   state: StagePlanState;
@@ -80,8 +95,8 @@ export function editorFit(dims: { width: number; height: number }) {
 
 const NODE_TOL_MM = 300; // vertex handle grab tolerance
 const HIT_TOL_MM = 150; // wall hit tolerance
+const OPENING_SNAP_MM = 500; // wall snap distance for opening placement/drag
 const VERTEX_SNAP_MM = 150; // draw/drag snapping to existing vertices
-const SEMANTICS_TYPES = ["wall", "door", "window"] as const;
 
 export function FloorplanEditorDialog(props: FloorplanEditorDialogProps) {
   const { t } = useTranslation("blocking");
@@ -105,13 +120,29 @@ export function FloorplanEditorDialog(props: FloorplanEditorDialogProps) {
     setObjectsState(next);
   };
 
+  // Openings live outside the package model too (#330): local draft + ref,
+  // snapshotted by the editor history like the objects.
+  const [openings, setOpeningsState] = useState<StageOpening[]>(openingsOf(props.state));
+  const openingsRef = useRef(openings);
+  const applyOpenings = (next: StageOpening[]) => {
+    openingsRef.current = next;
+    setOpeningsState(next);
+  };
+
   const historyRef = useRef<FloorplanEditorHistory | null>(null);
   if (historyRef.current === null) {
-    historyRef.current = new FloorplanEditorHistory(fp, () => objectsRef.current, applyObjects);
+    historyRef.current = new FloorplanEditorHistory(
+      fp,
+      () => objectsRef.current,
+      applyObjects,
+      () => openingsRef.current,
+      applyOpenings,
+    );
   }
   const history = historyRef.current;
 
   const [mode, setMode] = useState<EditMode>("select");
+  const [openingKind, setOpeningKind] = useState<"door" | "window">("door");
   const [selection, setSelection] = useState<Selection>(null);
   const [drawStart, setDrawStart] = useState<Vec2 | null>(null);
   const [cursor, setCursor] = useState<Vec2 | null>(null);
@@ -126,12 +157,13 @@ export function FloorplanEditorDialog(props: FloorplanEditorDialogProps) {
   const [draggingTemplateId, setDraggingTemplateId] = useState<string | null>(null);
   const canvasBoxRef = useRef<HTMLDivElement>(null);
   const drag = useRef<{
-    kind: "wall" | "vertex" | "room" | "object";
+    kind: "wall" | "vertex" | "room" | "object" | "opening";
     id: string;
     startMm: Vec2;
     from?: Vec2;
     snapshot: ReturnType<EditorFloorplan["snapshot"]>;
     origObject?: PlanObject;
+    origOpening?: StageOpening;
     moved: boolean;
   } | null>(null);
 
@@ -144,6 +176,8 @@ export function FloorplanEditorDialog(props: FloorplanEditorDialogProps) {
     selection?.kind === "room" ? (rooms.find((r) => r.id === selection.id) ?? null) : null;
   const selectedObject =
     selection?.kind === "object" ? (objects.find((o) => o.id === selection.id) ?? null) : null;
+  const selectedOpening =
+    selection?.kind === "opening" ? (openings.find((o) => o.id === selection.id) ?? null) : null;
 
   // Snapping is on by default (grid, existing vertices, orthogonal wall/room
   // moves); holding Alt bypasses it. A ref, not state: handlers read it at
@@ -258,10 +292,12 @@ export function FloorplanEditorDialog(props: FloorplanEditorDialogProps) {
       if (e.key === "Enter" && drawStart) endDrawChain();
       if ((e.key === "Delete" || e.key === "Backspace") && selection) {
         if (selection.kind === "wall") {
-          mutate(() => fp.deleteWall(selection.id));
-          setSelection(null);
+          deleteWallEverywhere(selection.id);
         } else if (selection.kind === "object") {
           mutate(() => applyObjects(objectsRef.current.filter((o) => o.id !== selection.id)));
+          setSelection(null);
+        } else if (selection.kind === "opening") {
+          mutate(() => applyOpenings(openingsRef.current.filter((o) => o.id !== selection.id)));
           setSelection(null);
         }
       }
@@ -304,12 +340,61 @@ export function FloorplanEditorDialog(props: FloorplanEditorDialogProps) {
           p.y <= o.yMm + o.heightMm + HIT_TOL_MM,
       ) ?? null;
 
-  /** What the cursor hovers in select mode: vertex handle, wall body or seat. */
+  /** Walls that can host an opening: structural walls, not floor markings. */
+  const openingHostWalls = (): SnapWall[] =>
+    fp.getWalls().filter((w) => {
+      const role = w.data?.style?.role;
+      return role !== "stageFront" && role !== "roomSeparator";
+    });
+
+  /** Delete a wall and the openings it hosted (#330). */
+  const deleteWallEverywhere = (id: string) => {
+    mutate(() => {
+      fp.deleteWall(id);
+      applyOpenings(openingsRef.current.filter((o) => o.wallId !== id));
+    });
+    setSelection(null);
+  };
+
+  /**
+   * Reassign the openings of a split wall to the half that contains their
+   * center (#330): the offset is re-measured from the new wall's start.
+   */
+  const reassignOpeningsAfterSplit = (
+    oldWall: { id: string; a: Vec2; b: Vec2 },
+    halves: [{ id: string; a: Vec2; b: Vec2 }, { id: string; a: Vec2; b: Vec2 }],
+  ) => {
+    const owned = openingsRef.current.filter((o) => o.wallId === oldWall.id);
+    if (owned.length === 0) return;
+    const len = wallLengthMm(oldWall);
+    if (len < 1e-9) return;
+    const d = { x: (oldWall.b.x - oldWall.a.x) / len, y: (oldWall.b.y - oldWall.a.y) / len };
+    applyOpenings(
+      openingsRef.current.map((o) => {
+        if (o.wallId !== oldWall.id) return o;
+        const center = { x: oldWall.a.x + d.x * o.offsetMm, y: oldWall.a.y + d.y * o.offsetMm };
+        for (const h of halves) {
+          const hLen = wallLengthMm(h);
+          if (hLen < 1e-9) continue;
+          const hd = { x: (h.b.x - h.a.x) / hLen, y: (h.b.y - h.a.y) / hLen };
+          const along = (center.x - h.a.x) * hd.x + (center.y - h.a.y) * hd.y;
+          if (along >= -1 && along <= hLen + 1) {
+            return { ...o, wallId: h.id, offsetMm: Math.round(Math.min(Math.max(along, 0), hLen)) };
+          }
+        }
+        return o;
+      }),
+    );
+  };
+
+  /** What the cursor hovers in select mode: vertex handle, opening, wall body or seat. */
   const computeHover = (p: Vec2): HoverTarget => {
     if (selectedWall) {
       const vertex = [selectedWall.a, selectedWall.b].find((pt) => dist(pt, p) <= NODE_TOL_MM);
       if (vertex) return { kind: "vertex", id: selectedWall.id };
     }
+    const opening = openingAtPoint(fp.getWalls(), openingsRef.current, p, HIT_TOL_MM + 100);
+    if (opening) return { kind: "opening", id: opening.id };
     const wall = fp.wallAt(p, HIT_TOL_MM);
     if (wall) return { kind: "wall", id: wall.id };
     const obj = objectAt(p);
@@ -353,6 +438,20 @@ export function FloorplanEditorDialog(props: FloorplanEditorDialogProps) {
       });
       return;
     }
+    if (mode === "placeOpening") {
+      const snap = resolveWallSnap(
+        openingHostWalls(),
+        raw,
+        DEFAULT_OPENING_WIDTH_MM[openingKind],
+        OPENING_SNAP_MM,
+      );
+      if (snap) {
+        const opening = makeOpening(openingKind, snap.wallId, snap.offsetMm);
+        mutate(() => applyOpenings([...openingsRef.current, opening]));
+        setSelection({ kind: "opening", id: opening.id });
+      }
+      return;
+    }
     if (mode === "placeTemplate" && pendingTemplateId) {
       const template = findTemplate(pendingTemplateId);
       if (template) stampTemplate(template, snap(raw));
@@ -377,6 +476,20 @@ export function FloorplanEditorDialog(props: FloorplanEditorDialogProps) {
         setDragging(true);
         return;
       }
+    }
+    const hitOpening = openingAtPoint(fp.getWalls(), openingsRef.current, p, HIT_TOL_MM + 100);
+    if (hitOpening) {
+      setSelection({ kind: "opening", id: hitOpening.id });
+      drag.current = {
+        kind: "opening",
+        id: hitOpening.id,
+        startMm: p,
+        snapshot: fp.snapshot(),
+        origOpening: { ...hitOpening },
+        moved: false,
+      };
+      setDragging(true);
+      return;
     }
     const wall = fp.wallAt(p, HIT_TOL_MM);
     if (wall) {
@@ -433,6 +546,19 @@ export function FloorplanEditorDialog(props: FloorplanEditorDialogProps) {
       return;
     }
     d.moved = true;
+    if (d.kind === "opening" && d.origOpening) {
+      // drag along the walls: the globally nearest wall wins, so the opening
+      // hops across connected walls at corners (#330)
+      const snap = resolveWallSnap(openingHostWalls(), p, d.origOpening.widthMm, OPENING_SNAP_MM);
+      if (snap) {
+        applyOpenings(
+          openingsRef.current.map((o) =>
+            o.id === d.id ? { ...o, wallId: snap.wallId, offsetMm: snap.offsetMm } : o,
+          ),
+        );
+      }
+      return;
+    }
     if (d.kind === "object" && d.origObject) {
       const target = {
         x: d.origObject.xMm + (p.x - d.startMm.x),
@@ -478,12 +604,15 @@ export function FloorplanEditorDialog(props: FloorplanEditorDialogProps) {
   };
 
   const handleSave = () => {
+    const wallIds = new Set(fp.getWalls().map((w) => w.id));
+    const kept = openingsRef.current.filter((o) => wallIds.has(o.wallId));
     props.onSave({
       ...props.state,
       plan: {
         ...props.state.plan,
         floorplan: fromPackageFloorplan(fp, objectsRef.current),
       },
+      openings: kept.length > 0 ? kept : undefined,
     });
   };
 
@@ -500,9 +629,11 @@ export function FloorplanEditorDialog(props: FloorplanEditorDialogProps) {
       ? t("floorplanEditor.hintDrawWall")
       : mode === "placeSeat"
         ? t("floorplanEditor.hintPlaceSeat")
-        : mode === "placeTemplate"
-          ? t("floorplanEditor.hintPlaceTemplate")
-          : t("floorplanEditor.hintSelect");
+        : mode === "placeOpening"
+          ? t("floorplanEditor.hintPlaceOpening")
+          : mode === "placeTemplate"
+            ? t("floorplanEditor.hintPlaceTemplate")
+            : t("floorplanEditor.hintSelect");
 
   // Render-time snap previews so the magnetic pull is visible while moving
   // (the event handlers apply the same helpers at event time).
@@ -518,8 +649,64 @@ export function FloorplanEditorDialog(props: FloorplanEditorDialogProps) {
     ghost && findTemplate(ghost.templateId)
       ? templateWallsAt(findTemplate(ghost.templateId)!, ghost.point)
       : [];
+  // opening placement ghost (#330): the span snapped on the nearest host wall
+  const openingGhostSpan = (() => {
+    if (mode !== "placeOpening" || !cursor) return null;
+    const snap = resolveWallSnap(
+      openingHostWalls(),
+      cursor,
+      DEFAULT_OPENING_WIDTH_MM[openingKind],
+      OPENING_SNAP_MM,
+    );
+    if (!snap) return null;
+    const wall = walls.find((w) => w.id === snap.wallId);
+    if (!wall) return null;
+    const len = wallLengthMm(wall);
+    if (len < 1e-9) return null;
+    const d = { x: (wall.b.x - wall.a.x) / len, y: (wall.b.y - wall.a.y) / len };
+    const n = { x: -d.y, y: d.x };
+    const half = DEFAULT_OPENING_WIDTH_MM[openingKind] / 2;
+    const at = (s: number) => ({ x: wall.a.x + d.x * s, y: wall.a.y + d.y * s });
+    const a = at(snap.offsetMm - half);
+    const b = at(snap.offsetMm + half);
+    const tick = wall.thickness / 2 + 150;
+    return {
+      a,
+      b,
+      n,
+      tick,
+      thickness: wall.thickness,
+    };
+  })();
+  // opening markers (#330): jamb ticks at both span ends; windows keep a thin
+  // center line; the selected/hovered opening gets an accent span line
+  const openingMarkers = openings.flatMap((o) => {
+    const wall = walls.find((w) => w.id === o.wallId);
+    if (!wall) return [];
+    const len = wallLengthMm(wall);
+    if (len < 1e-9) return [];
+    const d = { x: (wall.b.x - wall.a.x) / len, y: (wall.b.y - wall.a.y) / len };
+    const n = { x: -d.y, y: d.x };
+    const { startMm, endMm } = openingSpanMm(wall, o);
+    const at = (s: number) => ({ x: wall.a.x + d.x * s, y: wall.a.y + d.y * s });
+    const isSel = selection?.kind === "opening" && selection.id === o.id;
+    const isHover = hoverTarget?.kind === "opening" && hoverTarget.id === o.id;
+    return [
+      {
+        o,
+        a: at(startMm),
+        b: at(endMm),
+        n,
+        tick: wall.thickness / 2 + 150,
+        accent: isSel || isHover,
+        isSel,
+      },
+    ];
+  });
   const hoverVertex =
     cursor && mode === "select" && snappingUi ? vertexNear(fp, cursor, VERTEX_SNAP_MM) : null;
+  // seat placement ghost (#330): the armchair follows the snapped cursor
+  const seatGhost = mode === "placeSeat" && cursor ? snap(cursor) : null;
   const hoverWallId = mode === "select" && hoverTarget?.kind === "wall" ? hoverTarget.id : null;
   // cursor affordance: grabbing while dragging, crosshair in tool modes,
   // grab over anything draggable (wall, vertex handle, seat)
@@ -715,7 +902,28 @@ export function FloorplanEditorDialog(props: FloorplanEditorDialogProps) {
                         </KonvaGroup>
                       );
                     }
-                    const semantics = w.data?.semantics?.type ?? "wall";
+                    const own = openings.filter((o) => o.wallId === w.id);
+                    if (own.length > 0) {
+                      // openings (#330): stroke only the solid segments; the
+                      // opening spans are drawn by the markers below
+                      return (
+                        <KonvaGroup key={w.id}>
+                          {halo}
+                          {wallDrawSegments(w, own, w.thickness / 2).map((seg, i) =>
+                            seg.kind === "solid" ? (
+                              <Line
+                                key={i}
+                                points={[seg.a.x, seg.a.y, seg.b.x, seg.b.y]}
+                                stroke={isSel ? STAGE_COLORS.current : STAGE_COLORS.wallStroke}
+                                strokeWidth={isSel ? w.thickness + 60 : w.thickness}
+                                lineCap="square"
+                                listening={false}
+                              />
+                            ) : null,
+                          )}
+                        </KonvaGroup>
+                      );
+                    }
                     return (
                       <KonvaGroup key={w.id}>
                         {halo}
@@ -726,21 +934,45 @@ export function FloorplanEditorDialog(props: FloorplanEditorDialogProps) {
                           lineCap="square"
                           listening={false}
                         />
-                        {/* semantics marker at the midpoint: door = filled, window = hollow */}
-                        {semantics !== "wall" && semantics !== "generic" ? (
-                          <Circle
-                            x={wallMidpoint(w).x}
-                            y={wallMidpoint(w).y}
-                            radius={120}
-                            fill={semantics === "door" ? STAGE_COLORS.current : "#ffffff"}
-                            stroke={STAGE_COLORS.current}
-                            strokeWidth={40}
-                            listening={false}
-                          />
-                        ) : null}
                       </KonvaGroup>
                     );
                   })}
+                  {/* opening markers (#330) */}
+                  {openingMarkers.map(({ o, a, b, n, tick, accent, isSel }) => (
+                    <KonvaGroup key={o.id}>
+                      <Line
+                        points={[
+                          a.x - n.x * tick,
+                          a.y - n.y * tick,
+                          a.x + n.x * tick,
+                          a.y + n.y * tick,
+                        ]}
+                        stroke={accent ? STAGE_COLORS.current : STAGE_COLORS.backgroundStroke}
+                        strokeWidth={40}
+                        listening={false}
+                      />
+                      <Line
+                        points={[
+                          b.x - n.x * tick,
+                          b.y - n.y * tick,
+                          b.x + n.x * tick,
+                          b.y + n.y * tick,
+                        ]}
+                        stroke={accent ? STAGE_COLORS.current : STAGE_COLORS.backgroundStroke}
+                        strokeWidth={40}
+                        listening={false}
+                      />
+                      {o.kind === "window" || accent ? (
+                        <Line
+                          points={[a.x, a.y, b.x, b.y]}
+                          stroke={accent ? STAGE_COLORS.current : STAGE_COLORS.backgroundStroke}
+                          strokeWidth={isSel ? 60 : 30}
+                          dash={o.kind === "door" ? [150, 100] : undefined}
+                          listening={false}
+                        />
+                      ) : null}
+                    </KonvaGroup>
+                  ))}
                   {/* vertex handles of the selected wall */}
                   {selectedWall
                     ? [selectedWall.a, selectedWall.b].map((pt, i) => (
@@ -836,6 +1068,70 @@ export function FloorplanEditorDialog(props: FloorplanEditorDialogProps) {
                       listening={false}
                     />
                   ))}
+                  {/* seat placement ghost (#330) */}
+                  {seatGhost ? (
+                    <KonvaGroup opacity={0.5} listening={false}>
+                      <SeatShapeNodes obj={makeSeatObject("seat-ghost", seatGhost)} />
+                    </KonvaGroup>
+                  ) : null}
+                  {/* opening placement ghost (#330): colinear with the host
+                      wall and only shown while snapped on one — a bright halo
+                      band + dashed span + jamb ticks, so it reads on the
+                      black wall (the brand petrol would be invisible there) */}
+                  {openingGhostSpan ? (
+                    <KonvaGroup listening={false}>
+                      <Line
+                        points={[
+                          openingGhostSpan.a.x,
+                          openingGhostSpan.a.y,
+                          openingGhostSpan.b.x,
+                          openingGhostSpan.b.y,
+                        ]}
+                        stroke={STAGE_COLORS.placementGhost}
+                        strokeWidth={openingGhostSpan.thickness + 240}
+                        opacity={0.25}
+                        lineCap="butt"
+                      />
+                      <Line
+                        points={[
+                          openingGhostSpan.a.x,
+                          openingGhostSpan.a.y,
+                          openingGhostSpan.b.x,
+                          openingGhostSpan.b.y,
+                        ]}
+                        stroke={STAGE_COLORS.placementGhost}
+                        strokeWidth={openingGhostSpan.thickness}
+                        dash={[200, 120]}
+                        opacity={0.95}
+                        lineCap="butt"
+                      />
+                      {[openingGhostSpan.a, openingGhostSpan.b].map((pt, i) => (
+                        <Line
+                          key={i}
+                          points={[
+                            pt.x - openingGhostSpan.n.x * openingGhostSpan.tick,
+                            pt.y - openingGhostSpan.n.y * openingGhostSpan.tick,
+                            pt.x + openingGhostSpan.n.x * openingGhostSpan.tick,
+                            pt.y + openingGhostSpan.n.y * openingGhostSpan.tick,
+                          ]}
+                          stroke={STAGE_COLORS.placementGhost}
+                          strokeWidth={40}
+                        />
+                      ))}
+                      {openingKind === "window" ? (
+                        <Line
+                          points={[
+                            openingGhostSpan.a.x,
+                            openingGhostSpan.a.y,
+                            openingGhostSpan.b.x,
+                            openingGhostSpan.b.y,
+                          ]}
+                          stroke={STAGE_COLORS.placementGhost}
+                          strokeWidth={20}
+                        />
+                      ) : null}
+                    </KonvaGroup>
+                  ) : null}
                 </KonvaGroup>
               </Layer>
             </Stage>
@@ -869,46 +1165,63 @@ export function FloorplanEditorDialog(props: FloorplanEditorDialogProps) {
             {selectedWall ? (
               <div className={styles.toolRow} style={{ marginTop: 4 }}>
                 <Button
-                  onClick={() =>
+                  onClick={() => {
+                    const wall = selectedWall;
                     mutate(() => {
-                      fp.splitWall(selectedWall.id, wallMidpoint(selectedWall));
-                    })
-                  }
+                      const halves = fp.splitWall(wall.id, wallMidpoint(wall));
+                      if (halves) reassignOpeningsAfterSplit(wall, halves);
+                    });
+                  }}
                 >
                   {t("floorplanEditor.split")}
                 </Button>
+                <Button onClick={() => deleteWallEverywhere(selectedWall.id)}>
+                  {t("floorplanEditor.delete")}
+                </Button>
+              </div>
+            ) : null}
+          </section>
+          {/* openings (#330): arm a door/window, click a wall to place it;
+              drag a placed opening along the walls to move it */}
+          <section>
+            <h3>{t("floorplanEditor.openings")}</h3>
+            <div className={styles.toolRow}>
+              <Button
+                icon="door"
+                ariaLabel={t("floorplanEditor.door")}
+                title={t("floorplanEditor.door")}
+                active={mode === "placeOpening" && openingKind === "door"}
+                onClick={() => {
+                  const disarm = mode === "placeOpening" && openingKind === "door";
+                  setOpeningKind("door");
+                  setMode(disarm ? "select" : "placeOpening");
+                }}
+              />
+              <Button
+                icon="window"
+                ariaLabel={t("floorplanEditor.window")}
+                title={t("floorplanEditor.window")}
+                active={mode === "placeOpening" && openingKind === "window"}
+                onClick={() => {
+                  const disarm = mode === "placeOpening" && openingKind === "window";
+                  setOpeningKind("window");
+                  setMode(disarm ? "select" : "placeOpening");
+                }}
+              />
+            </div>
+            {selectedOpening ? (
+              <div className={styles.toolRow} style={{ marginTop: 4 }}>
                 <Button
                   onClick={() => {
-                    mutate(() => fp.deleteWall(selectedWall.id));
+                    mutate(() =>
+                      applyOpenings(openingsRef.current.filter((o) => o.id !== selectedOpening.id)),
+                    );
                     setSelection(null);
                   }}
                 >
                   {t("floorplanEditor.delete")}
                 </Button>
               </div>
-            ) : null}
-            {selectedWall ? (
-              <label className={styles.field}>
-                <span>{t("floorplanEditor.semantics")}</span>
-                <select
-                  value={selectedWall.data?.semantics?.type ?? "wall"}
-                  onChange={(e) => {
-                    const type = e.target.value;
-                    mutate(() =>
-                      fp.setWallData(selectedWall.id, {
-                        ...selectedWall.data,
-                        semantics: { type: type as "wall" | "door" | "window" },
-                      }),
-                    );
-                  }}
-                >
-                  {SEMANTICS_TYPES.map((type) => (
-                    <option key={type} value={type}>
-                      {t(`floorplanEditor.semantics_${type}`)}
-                    </option>
-                  ))}
-                </select>
-              </label>
             ) : null}
           </section>
           {/* room template library (#330 phase 2): drag onto the canvas, or

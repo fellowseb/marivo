@@ -189,6 +189,10 @@
   mask-image: url("/src/assets/icons/filter-funnel-02.svg");
 }
 
+.flipView {
+  mask-image: url("/src/assets/icons/flip-forward.svg");
+}
+
 .grab {
   mask-image: url("/src/assets/icons/dots-grid.svg");
 }
@@ -323,6 +327,14 @@
 
 .roomSeparator {
   mask-image: url("/src/assets/icons/room-separator.svg");
+}
+
+.door {
+  mask-image: url("/src/assets/icons/door.svg");
+}
+
+.window {
+  mask-image: url("/src/assets/icons/window.svg");
 }
 
 .seat {

@@ -11,16 +11,24 @@
 import {
   boxPrism,
   cylinderPrism,
+  DEFAULT_WALL_HEIGHT_MM,
+  dist,
   extrudeScene,
   floorMarking,
   occludedWallIds,
   type ExtrudedFace,
+  type ExtrudedFaceKind,
   type Vec2,
   type Vec3,
   type Wall,
 } from "@marivo/floorplan";
-import { activeConfiguration, ARMCHAIR_SIZE_MM } from "./stage-state.lib";
-import { toPackageFloorplan, type WallPayload } from "./floorplan-bridge.lib";
+import {
+  activeConfiguration,
+  ARMCHAIR_SIZE_MM,
+  openingSpanMm,
+  openingsOf,
+} from "./stage-state.lib";
+import { toPackageFloorplan, type EditorFloorplan, type WallPayload } from "./floorplan-bridge.lib";
 import {
   DEFAULT_CHARACTER_VISUAL_ID,
   DEFAULT_PROP_VISUAL_ID,
@@ -34,7 +42,7 @@ import {
   SEAT_MODEL,
   type Billboard,
 } from "./blocking-models.lib";
-import type { ElementConfiguration, StagePlanState } from "./stage-plan.models";
+import type { ElementConfiguration, StageOpening, StagePlanState } from "./stage-plan.models";
 import type { Pose } from "./blocking.models";
 
 /** view direction (equal components, per the plan) and light direction */
@@ -56,10 +64,29 @@ export function depthOf(p: Vec3): number {
 
 const dot = (a: Vec3, b: Vec3): number => a.x * b.x + a.y * b.y + a.z * b.z;
 
+/**
+ * Rotate a point around the vertical (z) axis, plan convention (same matrix
+ * as boxPrism's yaw). Used to move the camera around the scene: points are
+ * rotated by -orientationDeg into the camera frame before projecting.
+ */
+export function rotatePlanVec(p: Vec3, deg: number): Vec3 {
+  const rad = (deg * Math.PI) / 180;
+  const cos = Math.cos(rad);
+  const sin = Math.sin(rad);
+  return { x: p.x * cos - p.y * sin, y: p.x * sin + p.y * cos, z: p.z };
+}
+
 const normalize = (v: Vec3): Vec3 => {
   const len = Math.hypot(v.x, v.y, v.z) || 1;
   return { x: v.x / len, y: v.y / len, z: v.z / len };
 };
+
+/**
+ * A scene face: the package's extruded face plus optional renderer hints.
+ * `strokeEdges` lists the vertex-index pairs to outline (subdivided cells:
+ * only the edges on the original face boundary).
+ */
+export type SceneFace = ExtrudedFace & { strokeEdges?: [number, number][] };
 
 export interface ProjectedPolygon {
   kind: "polygon";
@@ -69,6 +96,15 @@ export interface ProjectedPolygon {
   /** mean vertex depth — painter's algorithm sorts ascending (farthest first) */
   depth: number;
   normal: Vec3;
+  /**
+   * vertex-index pairs to stroke (subdivided cells only): the edges lying on
+   * the original face boundary. Interior cell edges are not stroked, so a
+   * subdivided prop keeps its original outline without a visible mesh.
+   * Absent on non-subdivided faces (full outline stroked).
+   */
+  strokeEdges?: [number, number][];
+  /** painter's sort key (walls: plan depth only, see projectScene) */
+  sortKey: number;
 }
 
 export interface ProjectedCircle {
@@ -78,6 +114,8 @@ export interface ProjectedCircle {
   /** world-unit radius; orthographic projection keeps spheres circular */
   radius: number;
   depth: number;
+  /** painter's sort key (same as depth for billboards) */
+  sortKey: number;
 }
 
 export type ProjectedShape = ProjectedPolygon | ProjectedCircle;
@@ -86,33 +124,262 @@ export type ProjectedShape = ProjectedPolygon | ProjectedCircle;
  * Backface-cull polygons against the view direction, project them, merge in
  * circle billboards, and sort farthest-first for the painter's algorithm.
  */
+/**
+ * Backface-cull polygons against the view direction, project them, merge in
+ * circle billboards, and sort farthest-first for the painter's algorithm.
+ *
+ * `orientationDeg` yaws the camera around the scene (0 = front-right corner,
+ * 90 = front-left side): geometry is rotated by -orientationDeg into the
+ * camera frame before projecting, culling and depth-sorting, so the default
+ * projection math applies unchanged. Normals are stored in the camera frame
+ * too, keeping the fixed light consistent for the viewer.
+ */
 export function projectScene(
-  faces: ExtrudedFace[],
+  faces: SceneFace[],
   billboards: Billboard[] = [],
+  orientationDeg = 0,
 ): ProjectedShape[] {
   const view = normalize(VIEW);
+  const toCamera = (p: Vec3): Vec3 => rotatePlanVec(p, -orientationDeg);
   const polygons: ProjectedPolygon[] = faces
-    .filter((f) => dot(f.normal, view) > 0)
-    .map((f) => ({
-      kind: "polygon" as const,
-      id: f.id,
-      faceKind: f.kind,
-      points: f.vertices.map(projectIso),
-      depth: f.vertices.reduce((s, v) => s + depthOf(v), 0) / f.vertices.length,
-      normal: f.normal,
-    }));
-  const circles: ProjectedCircle[] = billboards.map((b) => ({
-    kind: "circle" as const,
-    id: b.id,
-    center: projectIso(b.center),
-    radius: b.radius,
-    depth: depthOf(b.center),
-  }));
-  return [...polygons, ...circles].sort((a, b) => a.depth - b.depth);
+    .map((f) => ({ face: f, normal: toCamera(f.normal) }))
+    .filter(({ normal }) => dot(normal, view) > 0)
+    .map(({ face: f, normal }) => {
+      const cam = f.vertices.map(toCamera);
+      const depth = cam.reduce((s, v) => s + depthOf(v), 0) / cam.length;
+      // Walls sort by PLAN depth only (z ignored). At any shared screen
+      // pixel a wall point Q and an object point P satisfy Q = P + s*view
+      // with s = -dot(P-W, n)/dot(view, n): for a backdrop wall (kept by the
+      // cutaway, dot(view, n) > 0) and an object in front of its plane,
+      // s < 0, so the wall's plan key is always smaller at shared columns —
+      // a pure plan key orders walls against objects EXACTLY, where the
+      // z-boosted mean depth wrongly let a tall wall cover props in front
+      // of it (#330). Objects behind a wall are removed by the cutaway.
+      const isWall = f.kind === "wall-top" || f.kind === "wall-side";
+      const sortKey = isWall ? cam.reduce((s, v) => s + v.x + v.y, 0) / cam.length : depth;
+      return {
+        kind: "polygon" as const,
+        id: f.id,
+        faceKind: f.kind,
+        points: cam.map(projectIso),
+        depth,
+        normal,
+        strokeEdges: f.strokeEdges,
+        sortKey,
+      };
+    });
+  const circles: ProjectedCircle[] = billboards.map((b) => {
+    const center = toCamera(b.center);
+    return {
+      kind: "circle" as const,
+      id: b.id,
+      center: projectIso(center),
+      radius: b.radius,
+      depth: depthOf(center),
+      sortKey: depthOf(center),
+    };
+  });
+  // Painter's algorithm: room floors are the ground plane (z = 0) and
+  // nothing renders below them, so they always draw FIRST; everything else
+  // sorts by depth. Sorting floors by their mean vertex depth instead made
+  // a large floor (mean = room center) draw AFTER objects standing in its
+  // far half, painting the floor over them — which objects land in the far
+  // half depends on the camera yaw, so the clipping appeared when the
+  // orientation changed (#330).
+  const rank = (s: ProjectedShape): number =>
+    s.kind === "polygon" && s.faceKind === "room-floor" ? 0 : 1;
+  return [...polygons, ...circles].sort((a, b) => rank(a) - rank(b) || a.sortKey - b.sortKey);
 }
 
-/** flat shading: ambient + diffuse against a fixed light, as an rgb() string */
-export function shade(normal: Vec3, base: [number, number, number]): string {
+/**
+ * Subdivide large faces into smaller triangles (#330). The painter's
+ * algorithm sorts faces by mean vertex depth, so a single large face is
+ * ordered against other geometry by its CENTER depth: a character
+ * intersecting a large prop could be drawn behind the whole prop, and a
+ * prop standing in front of a tall wall could be covered by it (the wall's
+ * mean height outweighs the prop's). Smaller faces sort locally — in plan
+ * AND in height — so only the parts genuinely nearer cover what is behind.
+ *
+ * - object faces: subdivided when their plan footprint is large (>= 1200mm);
+ *   small props and character cones sort fine and stay whole.
+ * - wall faces (top/side): subdivided when their depth extent is large,
+ *   because a tall wall's mean height is what wrongly outweighs props.
+ * - floors draw first anyway (rank 0) and bottoms are backface-culled.
+ *
+ * Each cell keeps the original id, kind and normal, so coloring and culling
+ * are unchanged; `strokeEdges` marks the cells' edges lying on the original
+ * face boundary so the outline is preserved without a visible mesh.
+ * Fan-triangulated, then 1->4 midpoint splits until edges are small enough
+ * (depth-capped).
+ */
+export function subdivideLargeFaces(
+  faces: SceneFace[],
+  maxEdgeMm = 600,
+  maxDepth = 3,
+  wallMaxEdgeMm = 300,
+): SceneFace[] {
+  const edgeLen = (a: Vec3, b: Vec3) => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
+  const longestEdge = (t: Vec3[]) =>
+    Math.max(edgeLen(t[0], t[1]), edgeLen(t[1], t[2]), edgeLen(t[2], t[0]));
+  const mid = (a: Vec3, b: Vec3): Vec3 => ({
+    x: (a.x + b.x) / 2,
+    y: (a.y + b.y) / 2,
+    z: (a.z + b.z) / 2,
+  });
+  /** 1->4 midpoint split; winding (and thus the normal) is preserved */
+  const split4 = (t: Vec3[]): Vec3[][] => {
+    const ab = mid(t[0], t[1]);
+    const bc = mid(t[1], t[2]);
+    const ca = mid(t[2], t[0]);
+    return [
+      [t[0], ab, ca],
+      [ab, t[1], bc],
+      [ca, bc, t[2]],
+      [ab, bc, ca],
+    ];
+  };
+  // 3D point-on-segment test (mm coordinates, midpoint splits are exact)
+  const sub3 = (a: Vec3, b: Vec3): Vec3 => ({ x: a.x - b.x, y: a.y - b.y, z: a.z - b.z });
+  const dot3 = (u: Vec3, v: Vec3) => u.x * v.x + u.y * v.y + u.z * v.z;
+  const crossMag = (u: Vec3, v: Vec3) =>
+    Math.hypot(u.y * v.z - u.z * v.y, u.z * v.x - u.x * v.z, u.x * v.y - u.y * v.x);
+  const onSegment = (p: Vec3, a: Vec3, b: Vec3): boolean => {
+    const ab = sub3(b, a);
+    const len2 = dot3(ab, ab);
+    if (len2 === 0) return false;
+    if (crossMag(ab, sub3(p, a)) > 0.01 * Math.sqrt(len2)) return false;
+    const t = dot3(sub3(p, a), ab) / len2;
+    return t >= -1e-6 && t <= 1 + 1e-6;
+  };
+
+  const out: SceneFace[] = [];
+  for (const f of faces) {
+    const isWall = f.kind === "wall-top" || f.kind === "wall-side";
+    const isObject = f.kind.startsWith("object-") && f.kind !== "object-bottom";
+    if ((!isWall && !isObject) || f.vertices.length < 3) {
+      out.push(f);
+      continue;
+    }
+    const xs = f.vertices.map((v) => v.x);
+    const ys = f.vertices.map((v) => v.y);
+    const planExtent = Math.max(
+      Math.max(...xs) - Math.min(...xs),
+      Math.max(...ys) - Math.min(...ys),
+    );
+    // only large PLAN footprints cause wrong orderings (sort keys grow with
+    // x+y); tall-but-narrow faces like character cones and wall ends sort
+    // fine and stay whole
+    if (planExtent < 1200) {
+      out.push(f);
+      continue;
+    }
+    let triangles: { t: Vec3[]; depth: number }[] = [];
+    for (let i = 1; i < f.vertices.length - 1; i++) {
+      triangles.push({ t: [f.vertices[0], f.vertices[i], f.vertices[i + 1]], depth: 0 });
+    }
+    const done: Vec3[][] = [];
+    if (isWall && f.vertices.length === 4) {
+      // walls sort by plan depth only, so cells need plan locality, not
+      // height locality: cut the quad into full-height strips along its long
+      // plan axis (cheap: 2 triangles per strip)
+      const [v0, v1, v2, v3] = f.vertices;
+      const planLen = (a: Vec3, b: Vec3) => Math.hypot(a.x - b.x, a.y - b.y);
+      const lerp3 = (a: Vec3, b: Vec3, u: number): Vec3 => ({
+        x: a.x + (b.x - a.x) * u,
+        y: a.y + (b.y - a.y) * u,
+        z: a.z + (b.z - a.z) * u,
+      });
+      const e01 = planLen(v0, v1);
+      const e12 = planLen(v1, v2);
+      const e23 = planLen(v2, v3);
+      const e30 = planLen(v3, v0);
+      const strips: Vec3[][] = [];
+      if (Math.max(e01, e23) >= Math.max(e12, e30)) {
+        const n = Math.max(1, Math.ceil(Math.max(e01, e23) / wallMaxEdgeMm));
+        for (let i = 0; i < n; i++) {
+          const u0 = i / n;
+          const u1 = (i + 1) / n;
+          strips.push([lerp3(v0, v1, u0), lerp3(v0, v1, u1), lerp3(v3, v2, u1), lerp3(v3, v2, u0)]);
+        }
+      } else {
+        const n = Math.max(1, Math.ceil(Math.max(e12, e30) / wallMaxEdgeMm));
+        for (let i = 0; i < n; i++) {
+          const u0 = i / n;
+          const u1 = (i + 1) / n;
+          strips.push([lerp3(v1, v2, u0), lerp3(v1, v2, u1), lerp3(v0, v3, u1), lerp3(v0, v3, u0)]);
+        }
+      }
+      for (const q of strips) {
+        done.push([q[0], q[1], q[2]], [q[0], q[2], q[3]]);
+      }
+    } else if (isWall) {
+      // n-gon wall face: bisect the longest PLAN edge (vertical strips)
+      const planLen = (a: Vec3, b: Vec3) => Math.hypot(a.x - b.x, a.y - b.y);
+      while (triangles.length > 0 && done.length < 512) {
+        const { t } = triangles.pop()!;
+        const edges: [number, number][] = [
+          [0, 1],
+          [1, 2],
+          [2, 0],
+        ];
+        let split = -1;
+        let longest = wallMaxEdgeMm;
+        edges.forEach(([i, j], k) => {
+          const l = planLen(t[i], t[j]);
+          if (l > longest) {
+            longest = l;
+            split = k;
+          }
+        });
+        if (split < 0) {
+          done.push(t);
+          continue;
+        }
+        const [i, j] = edges[split];
+        const k = 3 - i - j;
+        const m = mid(t[i], t[j]);
+        // both halves keep the original winding
+        triangles.push({ t: [t[i], m, t[k]], depth: 0 }, { t: [m, t[j], t[k]], depth: 0 });
+      }
+      done.push(...triangles.map(({ t }) => t));
+    } else {
+      while (triangles.length > 0) {
+        const { t, depth } = triangles.pop()!;
+        if (depth >= maxDepth || longestEdge(t) <= maxEdgeMm) {
+          done.push(t);
+          continue;
+        }
+        for (const sub of split4(t)) triangles.push({ t: sub, depth: depth + 1 });
+      }
+    }
+    // original polygon edges, to detect which cell edges lie on the outline
+    const origEdges: [Vec3, Vec3][] = f.vertices.map((v, i) => [
+      v,
+      f.vertices[(i + 1) % f.vertices.length],
+    ]);
+    for (const t of done) {
+      const strokeEdges: [number, number][] = [];
+      (
+        [
+          [0, 1],
+          [1, 2],
+          [2, 0],
+        ] as [number, number][]
+      ).forEach(([i, j]) => {
+        if (origEdges.some(([a, b]) => onSegment(t[i], a, b) && onSegment(t[j], a, b))) {
+          strokeEdges.push([i, j]);
+        }
+      });
+      out.push({ ...f, vertices: t, strokeEdges });
+    }
+  }
+  return out;
+}
+
+/** flat shading: ambient + diffuse against a fixed light, as an rgb() string */ export function shade(
+  normal: Vec3,
+  base: [number, number, number],
+): string {
   const light = normalize(LIGHT);
   const diffuse = Math.max(0, dot(normal, light));
   const k = 0.45 + 0.55 * diffuse;
@@ -206,7 +473,7 @@ export function dashSegments(a: Vec2, b: Vec2, dash: number, gap: number): [Vec2
 }
 
 export interface Scene3d {
-  faces: ExtrudedFace[];
+  faces: SceneFace[];
   billboards: Billboard[];
   /** base color per face (walls share one, floors per room material…) */
   colorOf: (id: string, kind: ExtrudedFace["kind"]) => [number, number, number];
@@ -247,6 +514,105 @@ function resolveParamColor(
   return kindDefault;
 }
 
+/** opening vertical metrics (#330): door gap floor→2100 + lintel above */
+export const DOOR_HEIGHT_MM = 2100;
+/** window sill 0→900, gap 900→2100, lintel above (same lintel as doors) */
+export const WINDOW_SILL_MM = 900;
+
+/** Re-kind boxPrism faces as wall faces: wall color, plan-only sort keys, strip subdivision. */
+const asWallKind = (kind: ExtrudedFaceKind): ExtrudedFaceKind =>
+  kind === "object-top"
+    ? "wall-top"
+    : kind === "object-side"
+      ? "wall-side"
+      : kind === "object-bottom"
+        ? "wall-bottom"
+        : kind;
+
+/**
+ * Extrude one wall carrying openings (#330) as box segments around the gaps:
+ * solid full-height segments between the openings, a lintel over each door
+ * (gap floor→DOOR_HEIGHT_MM) and a sill + lintel over each window (sill
+ * 0→WINDOW_SILL_MM). Wall ends shared with another wall are extended by half
+ * the thickness like extrudeScene does, so corners still fill. Overlapping
+ * openings are merged by clamping each span against the previous one.
+ */
+export function emitWallWithOpenings(
+  floorplan: EditorFloorplan,
+  wall: Wall<WallPayload>,
+  openings: StageOpening[],
+): ExtrudedFace[] {
+  const dx = wall.b.x - wall.a.x;
+  const dy = wall.b.y - wall.a.y;
+  const len = Math.hypot(dx, dy);
+  if (len < 1e-9 || openings.length === 0) return [];
+  const d = { x: dx / len, y: dy / len };
+  const ht = wall.thickness / 2;
+  const h = wall.height ?? DEFAULT_WALL_HEIGHT_MM;
+  const rotationDeg = (Math.atan2(dy, dx) * 180) / Math.PI;
+  const at = (s: number): Vec2 => ({ x: wall.a.x + d.x * s, y: wall.a.y + d.y * s });
+
+  // corner-joint extension, mirroring extrudeScene
+  const walls = floorplan.getWalls();
+  const sharesVertex = (p: Vec2): boolean =>
+    walls.some(
+      (o) =>
+        o.id !== wall.id &&
+        (dist(o.a, p) <= floorplan.epsilon || dist(o.b, p) <= floorplan.epsilon),
+    );
+  const extA = sharesVertex(wall.a) ? ht : 0;
+  const extB = sharesVertex(wall.b) ? ht : 0;
+
+  // solid segments and opening spans in wall-distance space
+  const spans: { s0: number; s1: number; z0: number; z1: number }[] = [];
+  let cursor = -extA;
+  const sorted = openings
+    .map((o) => ({ o, span: openingSpanMm(wall, o) }))
+    .sort((p, q) => p.span.startMm - q.span.startMm);
+  for (const { o, span } of sorted) {
+    const start = Math.max(span.startMm, cursor);
+    const end = Math.min(span.endMm, len + extB);
+    if (end <= start) continue;
+    if (start > cursor) spans.push({ s0: cursor, s1: start, z0: 0, z1: h });
+    if (o.kind === "window") {
+      const sillTop = Math.min(WINDOW_SILL_MM, h);
+      if (sillTop > 0) spans.push({ s0: start, s1: end, z0: 0, z1: sillTop });
+    }
+    if (h > DOOR_HEIGHT_MM) spans.push({ s0: start, s1: end, z0: DOOR_HEIGHT_MM, z1: h });
+    cursor = end;
+  }
+  if (cursor < len + extB) spans.push({ s0: cursor, s1: len + extB, z0: 0, z1: h });
+
+  // merge adjacent spans with the same vertical range (touching openings
+  // share one continuous lintel/sill instead of two abutting boxes)
+  const merged: typeof spans = [];
+  for (const span of spans) {
+    const prev = merged[merged.length - 1];
+    if (prev && prev.s1 === span.s0 && prev.z0 === span.z0 && prev.z1 === span.z1) {
+      prev.s1 = span.s1;
+    } else {
+      merged.push({ ...span });
+    }
+  }
+
+  const faces: ExtrudedFace[] = [];
+  merged.forEach((span, i) => {
+    const mid = at((span.s0 + span.s1) / 2);
+    const prism = boxPrism({
+      id: `${wall.id}-opening-${i}`,
+      cx: mid.x,
+      cy: mid.y,
+      width: span.s1 - span.s0,
+      depth: wall.thickness,
+      height: span.z1 - span.z0,
+      z0: span.z0,
+      rotationDeg,
+    });
+    for (const f of prism) faces.push({ ...f, kind: asWallKind(f.kind) });
+  });
+  return faces;
+}
+
 /**
  * Build the 3D scene from a stage plan state: extruded floorplan (walls +
  * room floors), seats via the armchair model, stage elements via their
@@ -266,10 +632,15 @@ function resolveParamColor(
  * each on-stage element at the playhead (interpolated inside movement
  * cues, kept at the cue's end pose after). Posed elements render — and
  * occlude — at their animated position/rotation, like the 2D view.
+ *
+ * `orientationDeg` yaws the camera around the scene (0 = front-right corner,
+ * 90 = front-left side): the cutaway view direction rotates with it, so the
+ * walls dropped are always the ones between the camera and the stage.
  */
 export function buildScene3d(
   state: StagePlanState,
   poseByElement?: ReadonlyMap<string, Pose>,
+  orientationDeg = 0,
 ): Scene3d {
   const floorplan = toPackageFloorplan(state.plan.floorplan);
   const billboards: Billboard[] = [];
@@ -396,14 +767,27 @@ export function buildScene3d(
 
   // dollhouse cutaway: drop walls between the camera and floors/objects
   const hidden = occludedWallIds(floorplan, {
-    viewDir: VIEW,
+    viewDir: rotatePlanVec(VIEW, orientationDeg),
     occludees,
     includeWall: (w) => !isMarkingWall(w),
   });
 
+  // walls carrying openings are extruded as segments around the gaps (#330)
+  const openings = openingsOf(state);
+  const openingWallIds = new Set(openings.map((o) => o.wallId));
   const faces = extrudeScene(floorplan, {
-    includeWall: (w) => !isMarkingWall(w) && !hidden.has(w.id),
+    includeWall: (w) => !isMarkingWall(w) && !hidden.has(w.id) && !openingWallIds.has(w.id),
   });
+  for (const wall of floorplan.getWalls()) {
+    if (isMarkingWall(wall) || hidden.has(wall.id) || !openingWallIds.has(wall.id)) continue;
+    faces.push(
+      ...emitWallWithOpenings(
+        floorplan,
+        wall,
+        openings.filter((o) => o.wallId === wall.id),
+      ),
+    );
+  }
   faces.push(...objectFaces);
 
   // non-structural delimitations as flat floor markings (not 3D walls)
@@ -423,7 +807,9 @@ export function buildScene3d(
   }
 
   return {
-    faces,
+    // large object faces are subdivided so the painter's algorithm sorts
+    // them locally against characters (#330)
+    faces: subdivideLargeFaces(faces),
     billboards,
     colorOf: (id, kind) => {
       if (kind === "room-floor") return colorById.get(id) ?? SCENE_COLORS.floorDefault;

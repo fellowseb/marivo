@@ -8,6 +8,7 @@ import {
 } from "./blocking-3d.lib";
 import type { Pose } from "./blocking.models";
 import type { StagePlanState } from "./stage-plan.models";
+import { useAnimatedOrientation } from "./use-animated-orientation";
 
 export interface BlockingStage3dProps {
   state: StagePlanState;
@@ -15,6 +16,9 @@ export interface BlockingStage3dProps {
   label: string;
   /** resolved element poses at the playhead (#249): animates the view */
   poseByElement?: ReadonlyMap<string, Pose>;
+  /** camera yaw around the scene: 0 = front-right, 90 = front-left side.
+   *  Changes are smoothly animated (eased over ~450ms, #330). */
+  orientationDeg?: number;
 }
 
 /**
@@ -48,11 +52,18 @@ export function BlockingStage3d(props: BlockingStage3dProps) {
     return () => observer.disconnect();
   }, []);
 
+  // the camera yaw eases towards the requested orientation instead of
+  // jumping: each frame re-projects the scene at an intermediate angle
+  const orientationDeg = useAnimatedOrientation(props.orientationDeg ?? 0);
+
   const scene = useMemo(
-    () => buildScene3d(props.state, props.poseByElement),
-    [props.state, props.poseByElement],
+    () => buildScene3d(props.state, props.poseByElement, orientationDeg),
+    [props.state, props.poseByElement, orientationDeg],
   );
-  const shapes = useMemo(() => projectScene(scene.faces, scene.billboards), [scene]);
+  const shapes = useMemo(
+    () => projectScene(scene.faces, scene.billboards, orientationDeg),
+    [scene, orientationDeg],
+  );
   const fit = useMemo(() => {
     const points = shapes.flatMap((s) =>
       s.kind === "polygon"
@@ -131,6 +142,23 @@ function drawShape(
   ctx.closePath();
   ctx.fillStyle = shade(shape.normal, scene.colorOf(shape.id, shape.faceKind));
   ctx.fill();
+  if (shape.strokeEdges) {
+    // subdivided cell: seal antialiasing seams between cells with a
+    // fill-colored stroke, then outline only the original face boundary
+    ctx.strokeStyle = ctx.fillStyle;
+    ctx.lineWidth = 1;
+    ctx.stroke();
+    ctx.strokeStyle = "rgba(0,0,0,0.25)";
+    ctx.beginPath();
+    for (const [i, j] of shape.strokeEdges) {
+      const a = toScreen(shape.points[i]);
+      const b = toScreen(shape.points[j]);
+      ctx.moveTo(a.x, a.y);
+      ctx.lineTo(b.x, b.y);
+    }
+    ctx.stroke();
+    return;
+  }
   ctx.strokeStyle = "rgba(0,0,0,0.25)";
   ctx.lineWidth = 1;
   ctx.stroke();

@@ -37,6 +37,10 @@ export interface BlockingStageEditorProps {
   speakingElementIds?: ReadonlySet<string>;
   /** drag of a from/to ghost in movement-cue edit mode (#249) */
   onGhostMove?: (which: "from" | "to", pose: Pose) => void;
+  /** prop placement draft (#330): ghost follows the cursor, click places */
+  placementDraft?: { widthMm: number; heightMm: number } | null;
+  onPlaceDraft?: (xMm: number, yMm: number) => void;
+  onCancelPlacement?: () => void;
 }
 
 /**
@@ -83,6 +87,11 @@ export function BlockingStageEditor(props: BlockingStageEditorProps) {
   };
 
   const handleKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
+    // armed placement draft (#330): Escape cancels it, everything else waits
+    if (props.placementDraft) {
+      if (e.key === "Escape") props.onCancelPlacement?.();
+      return;
+    }
     // in movement-cue edit mode, arrows/others don't apply. Escape must
     // BUBBLE to the window listener in the tab (which clears the selected
     // cue and exits the mode) — stopPropagation here would swallow it,
@@ -171,6 +180,8 @@ export function BlockingStageEditor(props: BlockingStageEditorProps) {
         poseByElement={props.poseByElement}
         speakingElementIds={props.speakingElementIds}
         onGhostMove={props.onGhostMove}
+        placementDraft={props.placementDraft}
+        onPlaceDraft={props.onPlaceDraft}
       />
       {/* visually-hidden textual representation: Tab-accessible element list */}
       <ul className={styles.srOnly} aria-label={t("stage.elementsList")}>
