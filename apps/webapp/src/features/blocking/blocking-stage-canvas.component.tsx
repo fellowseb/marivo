@@ -1,19 +1,15 @@
-import { useEffect, useRef, useState, type KeyboardEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { Group as KonvaGroup, Layer, Line, Rect, Stage, Text, Transformer } from "react-konva";
 import Konva from "konva";
 import DotsLoader from "../../components/dots-loader.component";
 import { STAGE_COLORS, STAGE_VIEW_MARGIN_PX, stageDevicePixelRatio } from "./blocking.config";
 import { currentLineColors } from "./blocking-colors.lib";
-import {
-  activeConfiguration,
-  fitScalePxPerMm,
-  gridLinePoints,
-  snapMmToGrid,
-} from "./stage-state.lib";
+import { activeConfiguration, fitScalePxPerMm, snapMmToGrid } from "./stage-state.lib";
 import { findVisual } from "./blocking-visuals.lib";
-import { CharacterMarkerNodes, PropShapeNodes } from "./blocking-visual-render";
+import { CharacterMarkerNodes, PropShapeNodes, SeatShapeNodes } from "./blocking-visual-render";
+import { floorMaterialColor, toPackageFloorplan } from "./floorplan-bridge.lib";
 import type { Pose } from "./blocking.models";
-import type { PlanObject, StagePlanState } from "./stage-plan.models";
+import type { StagePlanState } from "./stage-plan.models";
 import styles from "./blocking-stage-viewer.module.css";
 
 /**
@@ -203,10 +199,11 @@ export function BlockingStageCanvas(props: StageCanvasProps) {
     const el = wrapRef.current;
     if (!el) return;
     const measure = () => {
-      const rect = el.getBoundingClientRect();
+      // clientWidth/Height exclude the border, so the Stage fits exactly
+      // inside the wrapper instead of painting over its border
       setSize({
-        width: Math.max(50, Math.floor(rect.width)),
-        height: Math.max(50, Math.floor(rect.height)),
+        width: Math.max(50, el.clientWidth),
+        height: Math.max(50, el.clientHeight),
       });
     };
     measure();
@@ -268,57 +265,11 @@ export function BlockingStageCanvas(props: StageCanvasProps) {
     }
   };
 
-  /**
-   * Armchair glyph, seen from above: the backrest is on the downstage side
-   * (bottom of the rect, away from the stage) since the audience faces
-   * upstage; seat cushion and two armrests in front of it.
-   */
-  const renderArmchair = (obj: PlanObject) => (
-    <KonvaGroup
-      key={obj.id}
-      x={obj.xMm}
-      y={obj.yMm}
-      rotation={obj.rotationDeg ?? 0}
-      listening={false}
-    >
-      {/* seat cushion */}
-      <Rect
-        x={obj.widthMm * 0.14}
-        y={obj.heightMm * 0.18}
-        width={obj.widthMm * 0.72}
-        height={obj.heightMm * 0.55}
-        fill={STAGE_COLORS.armchairSeat}
-        cornerRadius={50}
-      />
-      {/* armrests */}
-      <Rect
-        x={0}
-        y={obj.heightMm * 0.18}
-        width={obj.widthMm * 0.14}
-        height={obj.heightMm * 0.62}
-        fill={STAGE_COLORS.armchairBack}
-        cornerRadius={30}
-      />
-      <Rect
-        x={obj.widthMm * 0.86}
-        y={obj.heightMm * 0.18}
-        width={obj.widthMm * 0.14}
-        height={obj.heightMm * 0.62}
-        fill={STAGE_COLORS.armchairBack}
-        cornerRadius={30}
-      />
-      {/* backrest on the downstage side (bottom) */}
-      <Rect
-        x={obj.widthMm * 0.05}
-        y={obj.heightMm * 0.72}
-        width={obj.widthMm * 0.9}
-        height={obj.heightMm * 0.28}
-        fill={STAGE_COLORS.armchairBack}
-        cornerRadius={40}
-        stroke={STAGE_COLORS.wallStroke}
-        strokeWidth={20}
-      />
-    </KonvaGroup>
+  // Derived rooms (#330): polygons recomputed from the wall topology, used
+  // to tint floors that carry a material. Memoized on the persisted floorplan.
+  const derivedRooms = useMemo(
+    () => toPackageFloorplan(state.plan.floorplan).getRooms(),
+    [state.plan.floorplan],
   );
 
   /**
@@ -332,6 +283,20 @@ export function BlockingStageCanvas(props: StageCanvasProps) {
     const fp = state.plan.floorplan;
     return (
       <>
+        {derivedRooms.map((room) => {
+          const color = floorMaterialColor(room.data?.floorMaterial);
+          if (!color) return null;
+          return (
+            <Line
+              key={`room-${room.id}`}
+              points={room.polygon.flatMap((p) => [p.x, p.y])}
+              closed
+              fill={color}
+              opacity={0.35}
+              listening={false}
+            />
+          );
+        })}
         {fp.walls.map((w) => {
           const role = w.data?.style?.role;
           const points = [w.a.x, w.a.y, w.b.x, w.b.y];
@@ -373,7 +338,9 @@ export function BlockingStageCanvas(props: StageCanvasProps) {
             />
           );
         })}
-        {fp.objects.map((obj) => renderArmchair(obj))}
+        {fp.objects.map((obj) => (
+          <SeatShapeNodes key={obj.id} obj={obj} />
+        ))}
       </>
     );
   };
@@ -560,6 +527,21 @@ export function BlockingStageCanvas(props: StageCanvasProps) {
   const frontWall = state.plan.floorplan.walls.find((w) => w.data?.style?.role === "stageFront");
   const stageFrontY = frontWall ? frontWall.a.y : planH;
 
+  // snap-grid overlay over the whole visible plane (world mm, aligned to the
+  // plan origin), toggled from the 2D view cog menu (#312)
+  const visibleGridLines = useMemo(() => {
+    if (!props.showGrid || !(props.gridMm > 0) || scale <= 0) return [];
+    const g = props.gridMm;
+    const minX = -worldX / scale;
+    const maxX = (view.width - worldX) / scale;
+    const minY = -worldY / scale;
+    const maxY = (view.height - worldY) / scale;
+    const lines: number[][] = [];
+    for (let x = Math.ceil(minX / g) * g; x <= maxX; x += g) lines.push([x, minY, x, maxY]);
+    for (let y = Math.ceil(minY / g) * g; y <= maxY; y += g) lines.push([minX, y, maxX, y]);
+    return lines;
+  }, [props.showGrid, props.gridMm, scale, worldX, worldY, view.width, view.height]);
+
   // off-stage elements (onStage === false, #238) are not rendered in the 2D
   const onStageElements = state.elements.filter((el) => el.onStage !== false);
   const propsLayer = onStageElements.filter((el) => el.layer === "props");
@@ -703,40 +685,41 @@ export function BlockingStageCanvas(props: StageCanvasProps) {
           onTouchStart={handleStageMouseDown}
         >
           <Layer>
+            {/* infinite plane: the beige background fills the whole viewport,
+                no bounded square and no border */}
+            <Rect
+              x={0}
+              y={0}
+              width={size.width}
+              height={size.height}
+              fill={STAGE_COLORS.floorFill}
+              listening={false}
+            />
             <KonvaGroup x={worldX} y={worldY} scaleX={scale} scaleY={scale}>
-              {/* floor: whole plan in the audience color… */}
-              <Rect
-                x={0}
-                y={0}
-                width={planW}
-                height={planH}
-                fill={STAGE_COLORS.floorFill}
-                stroke={STAGE_COLORS.floorStroke}
-                strokeWidth={40}
-                listening={false}
-              />
-              {/* …then the stage playing area (above the stage-front line) in grey */}
-              <Rect
-                x={0}
-                y={0}
-                width={planW}
-                height={stageFrontY}
-                fill={STAGE_COLORS.stageFloorFill}
-                listening={false}
-              />
-              {/* snap-grid overlay, toggled from the 2D view cog menu (#312) */}
-              {props.showGrid && props.gridMm > 0
-                ? gridLinePoints(planW, planH, props.gridMm).map((pts, i) => (
-                    <Line
-                      key={i}
-                      points={pts}
-                      stroke={STAGE_COLORS.grid}
-                      strokeWidth={10}
-                      opacity={0.35}
-                      listening={false}
-                    />
-                  ))
-                : null}
+              {/* stage playing area (above the stage-front line) in grey; only
+                when a stage-front line exists — otherwise the user has not
+                defined the stage area yet */}
+              {frontWall ? (
+                <Rect
+                  x={0}
+                  y={0}
+                  width={planW}
+                  height={stageFrontY}
+                  fill={STAGE_COLORS.stageFloorFill}
+                  listening={false}
+                />
+              ) : null}
+              {/* snap-grid overlay over the visible plane */}
+              {visibleGridLines.map((pts, i) => (
+                <Line
+                  key={i}
+                  points={pts}
+                  stroke={STAGE_COLORS.grid}
+                  strokeWidth={10}
+                  opacity={0.35}
+                  listening={false}
+                />
+              ))}
               {renderFloorplan()}
               {propsLayer.map(renderElement)}
               {charactersLayer.map(renderElement)}

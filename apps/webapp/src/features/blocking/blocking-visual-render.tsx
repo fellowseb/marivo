@@ -1,7 +1,8 @@
 import type { ReactNode } from "react";
-import { Circle, Line, Rect } from "react-konva";
+import { Circle, Group as KonvaGroup, Line, Rect } from "react-konva";
 import type { CharacterAccessory } from "./blocking-visuals.lib";
 import { STAGE_COLORS } from "./blocking.config";
+import type { PlanObject } from "./stage-plan.models";
 
 /**
  * Konva node renderers for the 2D visual library (#238). Shared by the stage
@@ -284,4 +285,77 @@ export function PropShapeNodes(props: PropShapeNodeProps): ReactNode {
         />
       );
   }
+}
+
+/**
+ * Seat object glyph (#330): a seat with a catalog `visualId` renders through
+ * the same prop renderer as stage props (centered on the object, like props);
+ * without one it falls back to the armchair glyph (backrest on the downstage
+ * side, since the audience faces upstage). Position is the object's top-left
+ * corner; rotation is around the center, like props.
+ */
+export function SeatShapeNodes(props: { obj: PlanObject }): ReactNode {
+  const { obj } = props;
+  if (obj.visualId) {
+    return (
+      <KonvaGroup
+        x={obj.xMm + obj.widthMm / 2}
+        y={obj.yMm + obj.heightMm / 2}
+        rotation={obj.rotationDeg ?? 0}
+        listening={false}
+      >
+        <PropShapeNodes
+          w={obj.widthMm}
+          h={obj.heightMm}
+          color={obj.color ?? STAGE_COLORS.armchairSeat}
+          visualId={obj.visualId}
+          stroke={STAGE_COLORS.armchairBack}
+          strokeWidth={20}
+        />
+      </KonvaGroup>
+    );
+  }
+  const w = obj.widthMm;
+  const h = obj.heightMm;
+  return (
+    <KonvaGroup x={obj.xMm} y={obj.yMm} rotation={obj.rotationDeg ?? 0} listening={false}>
+      {/* seat cushion */}
+      <Rect
+        x={w * 0.14}
+        y={h * 0.18}
+        width={w * 0.72}
+        height={h * 0.55}
+        fill={STAGE_COLORS.armchairSeat}
+        cornerRadius={50}
+      />
+      {/* armrests */}
+      <Rect
+        x={0}
+        y={h * 0.18}
+        width={w * 0.14}
+        height={h * 0.62}
+        fill={STAGE_COLORS.armchairBack}
+        cornerRadius={30}
+      />
+      <Rect
+        x={w * 0.86}
+        y={h * 0.18}
+        width={w * 0.14}
+        height={h * 0.62}
+        fill={STAGE_COLORS.armchairBack}
+        cornerRadius={30}
+      />
+      {/* backrest on the downstage side (bottom) */}
+      <Rect
+        x={w * 0.05}
+        y={h * 0.72}
+        width={w * 0.9}
+        height={h * 0.28}
+        fill={STAGE_COLORS.armchairBack}
+        cornerRadius={40}
+        stroke={STAGE_COLORS.wallStroke}
+        strokeWidth={20}
+      />
+    </KonvaGroup>
+  );
 }

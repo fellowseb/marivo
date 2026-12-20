@@ -22,6 +22,7 @@ import BlockingPlaybackSettingsDialog from "./blocking-playback-settings-dialog.
 import BlockingStageDirectionsPanel from "./blocking-stage-directions-panel.component";
 
 import StageLibraryDialog from "./blocking-stage-library-dialog.component";
+import { FloorplanEditorDialog } from "./blocking-floorplan-editor-dialog.component";
 import { buildStateWithLibraryPlan } from "./blocking-floorplan.lib";
 import BlockingCuesPanel from "./blocking-cues-panel.component";
 import {
@@ -180,6 +181,8 @@ function BlockingTab() {
   const stage = useStagePlan(playUri, scriptCharacters, canWriteStage);
   // stage floorplan library dialog (#307)
   const [libraryOpen, setLibraryOpen] = useState(false);
+  // topology floorplan editor dialog (#330)
+  const [floorplanEditOpen, setFloorplanEditOpen] = useState(false);
   // playback settings modal, opened from the timeline overlay cog (#312)
   const [playbackSettingsOpen, setPlaybackSettingsOpen] = useState(false);
   const applyLibraryPlan = useCallback(
@@ -1135,6 +1138,7 @@ function BlockingTab() {
                 showGrid={stage.showGrid}
                 onToggleShowGrid={stage.toggleShowGrid}
                 onChangeFloorplan={canWriteStage ? () => setLibraryOpen(true) : undefined}
+                onEditFloorplan={canWriteStage ? () => setFloorplanEditOpen(true) : undefined}
               />
             </div>
           </div>
@@ -1270,6 +1274,16 @@ function BlockingTab() {
           canWrite={canWriteStage}
           onClose={() => setLibraryOpen(false)}
           onApply={applyLibraryPlan}
+        />
+      ) : null}
+      {floorplanEditOpen && stage.state ? (
+        <FloorplanEditorDialog
+          state={stage.state}
+          onClose={() => setFloorplanEditOpen(false)}
+          onSave={(next) => {
+            stage.commit(next);
+            setFloorplanEditOpen(false);
+          }}
         />
       ) : null}
     </div>

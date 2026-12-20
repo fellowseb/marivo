@@ -316,3 +316,19 @@
 .dotsVertical {
   mask-image: url("/src/assets/dots-vertical.svg");
 }
+
+.wall {
+  mask-image: url("/src/assets/icons/wall.svg");
+}
+
+.roomSeparator {
+  mask-image: url("/src/assets/icons/room-separator.svg");
+}
+
+.seat {
+  mask-image: url("/src/assets/icons/seat.svg");
+}
+
+.grid {
+  mask-image: url("/src/assets/icons/grid.svg");
+}

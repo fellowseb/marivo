@@ -19,9 +19,19 @@
   height: 100%;
   flex: 1;
   min-height: 0;
-  border: 1px solid var(--color-border-strong);
+  /* translucent petrol: clearly visible on the beige page and plane */
+  border: 1px solid color-mix(in srgb, var(--t-brand) 45%, transparent);
   border-radius: 8px;
   background: white;
+  /* clip the Konva canvas to the rounded corners so the border and the
+     focus outline match the visible content */
+  overflow: hidden;
+}
+
+.canvas:focus-visible {
+  /* the global gold fallback ring is nearly invisible on beige */
+  outline: 2px solid var(--color-accent);
+  outline-offset: 2px;
 }
 
 .loader {
