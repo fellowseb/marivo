@@ -6,12 +6,15 @@ import {
   shade,
   type ProjectedShape,
 } from "./blocking-3d.lib";
+import type { Pose } from "./blocking.models";
 import type { StagePlanState } from "./stage-plan.models";
 
 export interface BlockingStage3dProps {
   state: StagePlanState;
   /** accessible name for the 3D view region */
   label: string;
+  /** resolved element poses at the playhead (#249): animates the view */
+  poseByElement?: ReadonlyMap<string, Pose>;
 }
 
 /**
@@ -45,7 +48,10 @@ export function BlockingStage3d(props: BlockingStage3dProps) {
     return () => observer.disconnect();
   }, []);
 
-  const scene = useMemo(() => buildScene3d(props.state), [props.state]);
+  const scene = useMemo(
+    () => buildScene3d(props.state, props.poseByElement),
+    [props.state, props.poseByElement],
+  );
   const shapes = useMemo(() => projectScene(scene.faces, scene.billboards), [scene]);
   const fit = useMemo(() => {
     const points = shapes.flatMap((s) =>

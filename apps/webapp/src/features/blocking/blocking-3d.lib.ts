@@ -21,6 +21,7 @@ import {
 } from "@marivo/floorplan";
 import { activeConfiguration } from "./stage-state.lib";
 import { toPackageFloorplan, type WallPayload } from "./floorplan-bridge.lib";
+import type { Pose } from "./blocking.models";
 import type { StagePlanState } from "./stage-plan.models";
 
 /** view direction (equal components, per the plan) and light direction */
@@ -218,8 +219,16 @@ export interface Scene3d {
  * - dollhouse cutaway: walls standing between the camera and a room floor
  *   or an object (prop/character/seat) are dropped so the stage stays
  *   visible.
+ *
+ * Timeline playback (#249): `poseByElement` carries the resolved pose of
+ * each on-stage element at the playhead (interpolated inside movement
+ * cues, kept at the cue's end pose after). Posed elements render — and
+ * occlude — at their animated position/rotation, like the 2D view.
  */
-export function buildScene3d(state: StagePlanState): Scene3d {
+export function buildScene3d(
+  state: StagePlanState,
+  poseByElement?: ReadonlyMap<string, Pose>,
+): Scene3d {
   const floorplan = toPackageFloorplan(state.plan.floorplan);
   const billboards: Billboard[] = [];
   const colorById = new Map<string, [number, number, number]>();
@@ -263,13 +272,18 @@ export function buildScene3d(state: StagePlanState): Scene3d {
     const cfg = activeConfiguration(el);
     const w = cfg?.widthMm ?? el.widthMm ?? 800;
     const h = cfg?.heightMm ?? el.heightMm ?? 600;
+    // resolved pose at the playhead (#249): animated position/rotation
+    const pose = poseByElement?.get(el.id);
+    const x = pose?.xMm ?? el.xMm;
+    const y = pose?.yMm ?? el.yMm;
+    const rotationDeg = pose?.rotationDeg ?? el.rotationDeg ?? 0;
     if (el.kind === "character") {
       const r = w / 2;
       objectFaces.push(
         ...cylinderPrism({
           id: el.id,
-          cx: el.xMm,
-          cy: el.yMm,
+          cx: x,
+          cy: y,
           radius: r,
           height: OBJECT_HEIGHTS.characterBody,
           sides: 10,
@@ -279,8 +293,8 @@ export function buildScene3d(state: StagePlanState): Scene3d {
       const head: Billboard = {
         id: `${el.id}-head`,
         center: {
-          x: el.xMm,
-          y: el.yMm,
+          x,
+          y,
           z: OBJECT_HEIGHTS.characterBody + OBJECT_HEIGHTS.characterHeadRadius,
         },
         radius: OBJECT_HEIGHTS.characterHeadRadius,
@@ -288,24 +302,24 @@ export function buildScene3d(state: StagePlanState): Scene3d {
       billboards.push(head);
       circleColorById.set(head.id, SCENE_COLORS.characterHead);
       occludees.push({
-        x: el.xMm,
-        y: el.yMm,
+        x,
+        y,
         z: OBJECT_HEIGHTS.characterBody + 2 * OBJECT_HEIGHTS.characterHeadRadius,
       });
     } else {
       objectFaces.push(
         ...boxPrism({
           id: el.id,
-          cx: el.xMm,
-          cy: el.yMm,
+          cx: x,
+          cy: y,
           width: w,
           depth: h,
           height: OBJECT_HEIGHTS.prop,
-          rotationDeg: el.rotationDeg ?? 0,
+          rotationDeg,
         }),
       );
       colorById.set(el.id, SCENE_COLORS.prop);
-      occludees.push({ x: el.xMm, y: el.yMm, z: OBJECT_HEIGHTS.prop });
+      occludees.push({ x, y, z: OBJECT_HEIGHTS.prop });
     }
   }
 

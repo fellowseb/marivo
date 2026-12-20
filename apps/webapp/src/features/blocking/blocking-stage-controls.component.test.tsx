@@ -83,3 +83,42 @@ describe("BlockingStageControls (#312)", () => {
     expect(screen.queryByRole("menuitem", { name: "Change floorplan" })).toBeNull();
   });
 });
+
+describe("BlockingStageControls 2D/3D toggle (#330 phase 4)", () => {
+  afterEach(() => cleanup());
+
+  function renderControls(overrides: Partial<Parameters<typeof BlockingStageControls>[0]> = {}) {
+    const props = {
+      snapEnabled: true,
+      onToggleSnap: vi.fn(),
+      showGrid: true,
+      onToggleShowGrid: vi.fn(),
+      ...overrides,
+    };
+    render(<BlockingStageControls {...props} />);
+    return props;
+  }
+
+  it("shows a dedicated toggle button and fires the handler", () => {
+    const props = renderControls({ view3d: false, onToggleView3d: vi.fn() });
+    // action-oriented label: in 2D mode the button offers the 3D view
+    const toggle = screen.getByRole("button", { name: "Isometric 3D view" });
+    fireEvent.click(toggle);
+    expect(props.onToggleView3d).toHaveBeenCalledTimes(1);
+    // the cog menu no longer carries the 3D entry
+    fireEvent.click(screen.getByRole("button", { name: "Stage controls" }));
+    expect(screen.queryByRole("menuitemcheckbox", { name: "Isometric 3D view" })).toBeNull();
+  });
+
+  it("offers the 2D view while the 3D view is active", () => {
+    renderControls({ view3d: true, onToggleView3d: vi.fn() });
+    expect(screen.getByRole("button", { name: "2D view" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Isometric 3D view" })).toBeNull();
+  });
+
+  it("hides the toggle when no handler is provided (read-only)", () => {
+    renderControls();
+    expect(screen.queryByRole("button", { name: "Isometric 3D view" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "2D view" })).toBeNull();
+  });
+});

@@ -332,3 +332,11 @@
 .grid {
   mask-image: url("/src/assets/icons/grid.svg");
 }
+
+.view3d {
+  mask-image: url("/src/assets/icons/view-3d.svg");
+}
+
+.view2d {
+  mask-image: url("/src/assets/icons/view-2d.svg");
+}

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { ExtrudedFace, Vec3 } from "@marivo/floorplan";
+import type { Pose } from "./blocking.models";
 import {
   SCENE_COLORS,
   buildScene3d,
@@ -234,6 +235,70 @@ describe("buildScene3d (#330 phase 4)", () => {
     // 4950mm long, 300mm dash + 150mm gap -> 11 dashes
     expect(dashes).toHaveLength(11);
     expect(scene.colorOf(dashes[0].id, "floor-marking")).toEqual(SCENE_COLORS.marking);
+  });
+
+  it("animates elements along their playhead poses (#249)", () => {
+    const state = createEmptyStagePlanState("Test");
+    state.elements = [
+      {
+        id: "prop-1",
+        kind: "prop",
+        label: "Table",
+        xMm: 2000,
+        yMm: 2000,
+        layer: "props",
+        widthMm: 800,
+        heightMm: 600,
+      },
+      {
+        id: "char-1",
+        kind: "character",
+        label: "Alice",
+        xMm: 3000,
+        yMm: 3000,
+        layer: "characters",
+        widthMm: 600,
+        heightMm: 600,
+      },
+    ] as typeof state.elements;
+
+    // vertex centroid of an element's faces (symmetric -> exact center)
+    const centerOf = (scene: ReturnType<typeof buildScene3d>, id: string) => {
+      const vertices = scene.faces.filter((f) => f.id === id).flatMap((f) => f.vertices);
+      return {
+        x: vertices.reduce((s, v) => s + v.x, 0) / vertices.length,
+        y: vertices.reduce((s, v) => s + v.y, 0) / vertices.length,
+      };
+    };
+
+    // without poses: static plan positions
+    const staticScene = buildScene3d(state);
+    expect(centerOf(staticScene, "prop-1").x).toBeCloseTo(2000, 6);
+    expect(centerOf(staticScene, "prop-1").y).toBeCloseTo(2000, 6);
+
+    // with poses: the prop moves and rotates, the character + head follow
+    const poses = new Map<string, Pose>([
+      ["prop-1", { xMm: 1000, yMm: 1500, rotationDeg: 90 }],
+      ["char-1", { xMm: 4000, yMm: 2500, rotationDeg: 0 }],
+    ]);
+    const posed = buildScene3d(state, poses);
+    const propCenter = centerOf(posed, "prop-1");
+    expect(propCenter.x).toBeCloseTo(1000, 6);
+    expect(propCenter.y).toBeCloseTo(1500, 6);
+    // rotation 90°: the 800mm width now spans y, the 600mm depth spans x
+    const propVertices = posed.faces.filter((f) => f.id === "prop-1").flatMap((f) => f.vertices);
+    const xs = propVertices.map((v) => v.x);
+    const ys = propVertices.map((v) => v.y);
+    expect(Math.max(...xs) - Math.min(...xs)).toBeCloseTo(600, 6);
+    expect(Math.max(...ys) - Math.min(...ys)).toBeCloseTo(800, 6);
+    // character body follows the pose
+    const charCenter = centerOf(posed, "char-1");
+    expect(charCenter.x).toBeCloseTo(4000, 6);
+    expect(charCenter.y).toBeCloseTo(2500, 6);
+    // head billboard follows too
+    const head = posed.billboards.find((b) => b.id === "char-1-head")!;
+    expect(head.center.x).toBe(4000);
+    expect(head.center.y).toBe(2500);
   });
 });
 

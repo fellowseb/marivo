@@ -1111,7 +1111,11 @@ function BlockingTab() {
                 <div className={styles.movementHint}>{t("stage.insideMovementHint")}</div>
               ) : null}
               {stage.state && view3d ? (
-                <BlockingStage3d state={stage.state} label={t("stage.label")} />
+                <BlockingStage3d
+                  state={stage.state}
+                  label={t("stage.label")}
+                  poseByElement={poseByElement}
+                />
               ) : stage.state ? (
                 canWriteStage ? (
                   <BlockingStageEditor
