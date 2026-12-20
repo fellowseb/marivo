@@ -664,11 +664,17 @@ export function FloorplanEditorDialog(props: FloorplanEditorDialogProps) {
     const len = wallLengthMm(wall);
     if (len < 1e-9) return null;
     const d = { x: (wall.b.x - wall.a.x) / len, y: (wall.b.y - wall.a.y) / len };
+    const n = { x: -d.y, y: d.x };
     const half = DEFAULT_OPENING_WIDTH_MM[openingKind] / 2;
     const at = (s: number) => ({ x: wall.a.x + d.x * s, y: wall.a.y + d.y * s });
+    const a = at(snap.offsetMm - half);
+    const b = at(snap.offsetMm + half);
+    const tick = wall.thickness / 2 + 150;
     return {
-      a: at(snap.offsetMm - half),
-      b: at(snap.offsetMm + half),
+      a,
+      b,
+      n,
+      tick,
       thickness: wall.thickness,
     };
   })();
@@ -1068,22 +1074,63 @@ export function FloorplanEditorDialog(props: FloorplanEditorDialogProps) {
                       <SeatShapeNodes obj={makeSeatObject("seat-ghost", seatGhost)} />
                     </KonvaGroup>
                   ) : null}
-                  {/* opening placement ghost (#330) */}
+                  {/* opening placement ghost (#330): colinear with the host
+                      wall and only shown while snapped on one — a bright halo
+                      band + dashed span + jamb ticks, so it reads on the
+                      black wall (the brand petrol would be invisible there) */}
                   {openingGhostSpan ? (
-                    <Line
-                      points={[
-                        openingGhostSpan.a.x,
-                        openingGhostSpan.a.y,
-                        openingGhostSpan.b.x,
-                        openingGhostSpan.b.y,
-                      ]}
-                      stroke={STAGE_COLORS.current}
-                      strokeWidth={openingGhostSpan.thickness}
-                      dash={[200, 100]}
-                      opacity={0.45}
-                      lineCap="butt"
-                      listening={false}
-                    />
+                    <KonvaGroup listening={false}>
+                      <Line
+                        points={[
+                          openingGhostSpan.a.x,
+                          openingGhostSpan.a.y,
+                          openingGhostSpan.b.x,
+                          openingGhostSpan.b.y,
+                        ]}
+                        stroke={STAGE_COLORS.placementGhost}
+                        strokeWidth={openingGhostSpan.thickness + 240}
+                        opacity={0.25}
+                        lineCap="butt"
+                      />
+                      <Line
+                        points={[
+                          openingGhostSpan.a.x,
+                          openingGhostSpan.a.y,
+                          openingGhostSpan.b.x,
+                          openingGhostSpan.b.y,
+                        ]}
+                        stroke={STAGE_COLORS.placementGhost}
+                        strokeWidth={openingGhostSpan.thickness}
+                        dash={[200, 120]}
+                        opacity={0.95}
+                        lineCap="butt"
+                      />
+                      {[openingGhostSpan.a, openingGhostSpan.b].map((pt, i) => (
+                        <Line
+                          key={i}
+                          points={[
+                            pt.x - openingGhostSpan.n.x * openingGhostSpan.tick,
+                            pt.y - openingGhostSpan.n.y * openingGhostSpan.tick,
+                            pt.x + openingGhostSpan.n.x * openingGhostSpan.tick,
+                            pt.y + openingGhostSpan.n.y * openingGhostSpan.tick,
+                          ]}
+                          stroke={STAGE_COLORS.placementGhost}
+                          strokeWidth={40}
+                        />
+                      ))}
+                      {openingKind === "window" ? (
+                        <Line
+                          points={[
+                            openingGhostSpan.a.x,
+                            openingGhostSpan.a.y,
+                            openingGhostSpan.b.x,
+                            openingGhostSpan.b.y,
+                          ]}
+                          stroke={STAGE_COLORS.placementGhost}
+                          strokeWidth={20}
+                        />
+                      ) : null}
+                    </KonvaGroup>
                   ) : null}
                 </KonvaGroup>
               </Layer>
