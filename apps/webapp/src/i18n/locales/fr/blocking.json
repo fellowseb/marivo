@@ -17,6 +17,12 @@
     "changeFloorplan": "Changer de plan",
     "editFloorplan": "Éditer le plan",
     "showGrid": "Afficher la grille",
+    "templates": "Modèles de salles",
+    "template_small": "Petite salle",
+    "template_medium": "Salle moyenne",
+    "template_large": "Grande salle",
+    "template_lshape": "Salle en L",
+    "hintPlaceTemplate": "Cliquez sur le plan pour poser la salle, ou glissez un modèle sur le plan.",
     "playbackSettings": "Réglages de lecture"
   },
   "tracks": {
@@ -255,6 +261,12 @@
     "hintPlaceSeat": "Cliquez sur le plan pour placer un siège.",
     "snappingOn": "Aimantation : active — grille, sommets, déplacements orthogonaux. Maintenez Alt pour la contourner.",
     "snappingOff": "Aimantation : inactive — relâchez Alt pour la réactiver.",
-    "showGrid": "Afficher la grille"
+    "showGrid": "Afficher la grille",
+    "templates": "Modèles de salles",
+    "template_small": "Petite salle",
+    "template_medium": "Salle moyenne",
+    "template_large": "Grande salle",
+    "template_lshape": "Salle en L",
+    "hintPlaceTemplate": "Cliquez sur le plan pour poser la salle, ou glissez un modèle sur le plan."
   }
 }

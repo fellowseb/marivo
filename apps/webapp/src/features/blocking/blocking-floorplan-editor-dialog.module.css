@@ -73,6 +73,41 @@
   box-sizing: border-box;
 }
 
+.templateList {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.templateItem,
+.templateItemActive {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  width: 100%;
+  padding: 6px 8px;
+  border: 1px solid var(--color-border);
+  border-radius: 6px;
+  background: var(--color-panel);
+  color: var(--color-text);
+  font: inherit;
+  cursor: grab;
+  text-align: left;
+}
+
+.templateItemActive {
+  border-color: var(--color-accent);
+  background: var(--color-accent-a13);
+}
+
+.templateDims {
+  font-size: 0.75rem;
+  color: var(--color-text-secondary);
+  white-space: nowrap;
+}
+
 .hint {
   margin: 0;
   font-size: 0.8rem;

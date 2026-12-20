@@ -17,6 +17,12 @@
     "changeFloorplan": "Change floorplan",
     "editFloorplan": "Edit floorplan",
     "showGrid": "Show grid",
+    "templates": "Room templates",
+    "template_small": "Small room",
+    "template_medium": "Medium room",
+    "template_large": "Large room",
+    "template_lshape": "L-shaped room",
+    "hintPlaceTemplate": "Click on the plan to stamp the room, or drag a template onto the plan.",
     "playbackSettings": "Playback settings"
   },
   "tracks": {
@@ -255,6 +261,12 @@
     "hintPlaceSeat": "Click on the plan to place a seat.",
     "snappingOn": "Snapping: on — grid, vertices, orthogonal moves. Hold Alt to bypass.",
     "snappingOff": "Snapping: off — release Alt to re-enable.",
-    "showGrid": "Show grid"
+    "showGrid": "Show grid",
+    "templates": "Room templates",
+    "template_small": "Small room",
+    "template_medium": "Medium room",
+    "template_large": "Large room",
+    "template_lshape": "L-shaped room",
+    "hintPlaceTemplate": "Click on the plan to stamp the room, or drag a template onto the plan."
   }
 }
