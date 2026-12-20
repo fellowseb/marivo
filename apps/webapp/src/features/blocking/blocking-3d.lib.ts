@@ -1,0 +1,367 @@
+/**
+ * Isometric 3D view geometry for the blocking feature (#330 phase 4).
+ *
+ * Renderer decision (ISOMETRIC_3D_PLAN.md options A/B): 2D canvas isometric
+ * projection + painter's algorithm, no WebGL and no new dependency. The
+ * package's extrude output is plain vertex/face arrays, so a three.js
+ * renderer (option A) can replace this projection later without touching
+ * the geometry. Pure functions only — unit-tested without a canvas.
+ */
+
+import {
+  boxPrism,
+  cylinderPrism,
+  extrudeScene,
+  floorMarking,
+  occludedWallIds,
+  type ExtrudedFace,
+  type Vec2,
+  type Vec3,
+  type Wall,
+} from "@marivo/floorplan";
+import { activeConfiguration } from "./stage-state.lib";
+import { toPackageFloorplan, type WallPayload } from "./floorplan-bridge.lib";
+import type { Pose } from "./blocking.models";
+import type { StagePlanState } from "./stage-plan.models";
+
+/** view direction (equal components, per the plan) and light direction */
+const VIEW = { x: 1, y: 1, z: 1 };
+const LIGHT = { x: -0.35, y: -0.5, z: 0.79 };
+
+const COS30 = Math.cos(Math.PI / 6);
+const SIN30 = Math.sin(Math.PI / 6);
+
+/** isometric projection: screen x grows with (x - y), screen y with (x + y) minus z */
+export function projectIso(p: Vec3): { x: number; y: number } {
+  return { x: (p.x - p.y) * COS30, y: (p.x + p.y) * SIN30 - p.z };
+}
+
+/** depth along the view direction: larger means closer to the viewer */
+export function depthOf(p: Vec3): number {
+  return p.x + p.y + p.z;
+}
+
+const dot = (a: Vec3, b: Vec3): number => a.x * b.x + a.y * b.y + a.z * b.z;
+
+const normalize = (v: Vec3): Vec3 => {
+  const len = Math.hypot(v.x, v.y, v.z) || 1;
+  return { x: v.x / len, y: v.y / len, z: v.z / len };
+};
+
+export interface ProjectedPolygon {
+  kind: "polygon";
+  id: string;
+  faceKind: ExtrudedFace["kind"];
+  points: { x: number; y: number }[];
+  /** mean vertex depth — painter's algorithm sorts ascending (farthest first) */
+  depth: number;
+  normal: Vec3;
+}
+
+export interface ProjectedCircle {
+  kind: "circle";
+  id: string;
+  center: { x: number; y: number };
+  /** world-unit radius; orthographic projection keeps spheres circular */
+  radius: number;
+  depth: number;
+}
+
+export type ProjectedShape = ProjectedPolygon | ProjectedCircle;
+
+/** a sphere head billboard: orthographic projection of a sphere is a circle */
+export interface Billboard {
+  id: string;
+  center: Vec3;
+  radius: number;
+}
+
+/**
+ * Backface-cull polygons against the view direction, project them, merge in
+ * circle billboards, and sort farthest-first for the painter's algorithm.
+ */
+export function projectScene(
+  faces: ExtrudedFace[],
+  billboards: Billboard[] = [],
+): ProjectedShape[] {
+  const view = normalize(VIEW);
+  const polygons: ProjectedPolygon[] = faces
+    .filter((f) => dot(f.normal, view) > 0)
+    .map((f) => ({
+      kind: "polygon" as const,
+      id: f.id,
+      faceKind: f.kind,
+      points: f.vertices.map(projectIso),
+      depth: f.vertices.reduce((s, v) => s + depthOf(v), 0) / f.vertices.length,
+      normal: f.normal,
+    }));
+  const circles: ProjectedCircle[] = billboards.map((b) => ({
+    kind: "circle" as const,
+    id: b.id,
+    center: projectIso(b.center),
+    radius: b.radius,
+    depth: depthOf(b.center),
+  }));
+  return [...polygons, ...circles].sort((a, b) => a.depth - b.depth);
+}
+
+/** flat shading: ambient + diffuse against a fixed light, as an rgb() string */
+export function shade(normal: Vec3, base: [number, number, number]): string {
+  const light = normalize(LIGHT);
+  const diffuse = Math.max(0, dot(normal, light));
+  const k = 0.45 + 0.55 * diffuse;
+  const [r, g, b] = base.map((c) => Math.round(Math.min(255, c * k)));
+  return `rgb(${r},${g},${b})`;
+}
+
+export interface FitTransform {
+  scale: number;
+  offsetX: number;
+  offsetY: number;
+}
+
+/** fit projected points into a viewport with a margin, preserving aspect */
+export function fitProjection(
+  points: { x: number; y: number }[],
+  width: number,
+  height: number,
+  margin = 24,
+): FitTransform {
+  if (points.length === 0 || width <= 0 || height <= 0) return { scale: 1, offsetX: 0, offsetY: 0 };
+  const xs = points.map((p) => p.x);
+  const ys = points.map((p) => p.y);
+  const minX = Math.min(...xs);
+  const maxX = Math.max(...xs);
+  const minY = Math.min(...ys);
+  const maxY = Math.max(...ys);
+  const w = Math.max(1e-6, maxX - minX);
+  const h = Math.max(1e-6, maxY - minY);
+  const scale = Math.min((width - 2 * margin) / w, (height - 2 * margin) / h);
+  return {
+    scale,
+    offsetX: (width - w * scale) / 2 - minX * scale,
+    offsetY: (height - h * scale) / 2 - minY * scale,
+  };
+}
+
+/** base colors per face kind / object role (RGB tuples for shade()) */
+export const SCENE_COLORS = {
+  wall: [224, 224, 224] as [number, number, number],
+  floorDefault: [247, 243, 234] as [number, number, number],
+  floorMaterials: {
+    parquet: [200, 169, 126],
+    concrete: [156, 163, 175],
+    stageBlack: [55, 65, 81],
+  } as Record<string, [number, number, number]>,
+  prop: [249, 115, 22] as [number, number, number],
+  character: [59, 130, 246] as [number, number, number],
+  characterHead: [255, 255, 255] as [number, number, number],
+  seat: [185, 28, 28] as [number, number, number],
+  /** floor markings: light grey dashes (room separators), darker stage front */
+  marking: [209, 213, 219] as [number, number, number],
+  markingStrong: [107, 114, 128] as [number, number, number],
+};
+
+/** default heights (mm) for objects that carry none */
+export const OBJECT_HEIGHTS = {
+  prop: 1000,
+  seat: 450,
+  characterBody: 1400,
+  characterHeadRadius: 250,
+} as const;
+
+/** floor marking geometry, mirroring the 2D editor look (#330 phase 4) */
+const MARKING_WIDTH_MM = 50;
+const SEPARATOR_DASH_MM = 300;
+const SEPARATOR_GAP_MM = 150;
+
+/** wall roles that are non-structural delimitations, not 3D walls */
+const MARKING_ROLES = new Set(["roomSeparator", "stageFront"]);
+
+const isMarkingWall = (w: Wall<WallPayload>): boolean => {
+  const role = w.data?.style?.role;
+  return typeof role === "string" && MARKING_ROLES.has(role);
+};
+
+/** split a segment into [on, off] dash pairs, mirroring the 2D dashed line */
+export function dashSegments(a: Vec2, b: Vec2, dash: number, gap: number): [Vec2, Vec2][] {
+  const len = Math.hypot(b.x - a.x, b.y - a.y);
+  if (len < 1e-9 || dash <= 0) return [];
+  const ux = (b.x - a.x) / len;
+  const uy = (b.y - a.y) / len;
+  const segments: [Vec2, Vec2][] = [];
+  for (let s = 0; s < len; s += dash + gap) {
+    const e = Math.min(s + dash, len);
+    segments.push([
+      { x: a.x + ux * s, y: a.y + uy * s },
+      { x: a.x + ux * e, y: a.y + uy * e },
+    ]);
+  }
+  return segments;
+}
+
+export interface Scene3d {
+  faces: ExtrudedFace[];
+  billboards: Billboard[];
+  /** base color per face (walls share one, floors per room material…) */
+  colorOf: (id: string, kind: ExtrudedFace["kind"]) => [number, number, number];
+  circleColorOf: (id: string) => [number, number, number];
+}
+
+/**
+ * Build the 3D scene from a stage plan state: extruded floorplan (walls +
+ * room floors), seats as low boxes, props as boxes, characters as a cylinder
+ * body plus a sphere head billboard ("sphere on cylinder", simplified 3D
+ * mode of #330 phase 4). View-only: no picking yet (plan milestone 4).
+ *
+ * Two rendering rules on top of the raw extrusion (#330 phase 4 fixes):
+ * - non-structural delimitations (room separators, stage-front lines) are
+ *   not extruded as walls: they become flat floor markings, dashed for
+ *   separators like in the 2D editor;
+ * - dollhouse cutaway: walls standing between the camera and a room floor
+ *   or an object (prop/character/seat) are dropped so the stage stays
+ *   visible.
+ *
+ * Timeline playback (#249): `poseByElement` carries the resolved pose of
+ * each on-stage element at the playhead (interpolated inside movement
+ * cues, kept at the cue's end pose after). Posed elements render — and
+ * occlude — at their animated position/rotation, like the 2D view.
+ */
+export function buildScene3d(
+  state: StagePlanState,
+  poseByElement?: ReadonlyMap<string, Pose>,
+): Scene3d {
+  const floorplan = toPackageFloorplan(state.plan.floorplan);
+  const billboards: Billboard[] = [];
+  const colorById = new Map<string, [number, number, number]>();
+  const circleColorById = new Map<string, [number, number, number]>();
+  const objectFaces: ExtrudedFace[] = [];
+  /** sight-line targets for the cutaway: object tops (plan position + z) */
+  const occludees: { x: number; y: number; z: number }[] = [];
+
+  // room floors take their floor material color when set
+  for (const room of floorplan.getRooms()) {
+    const material = room.data?.floorMaterial;
+    if (material && SCENE_COLORS.floorMaterials[material]) {
+      colorById.set(room.id, SCENE_COLORS.floorMaterials[material]);
+    }
+  }
+
+  // seats: low boxes
+  for (const obj of state.plan.floorplan.objects) {
+    objectFaces.push(
+      ...boxPrism({
+        id: obj.id,
+        cx: obj.xMm + obj.widthMm / 2,
+        cy: obj.yMm + obj.heightMm / 2,
+        width: obj.widthMm,
+        depth: obj.heightMm,
+        height: OBJECT_HEIGHTS.seat,
+        rotationDeg: obj.rotationDeg ?? 0,
+      }),
+    );
+    colorById.set(obj.id, SCENE_COLORS.seat);
+    occludees.push({
+      x: obj.xMm + obj.widthMm / 2,
+      y: obj.yMm + obj.heightMm / 2,
+      z: OBJECT_HEIGHTS.seat,
+    });
+  }
+
+  // stage elements: props as boxes, characters as cylinder + sphere head
+  for (const el of state.elements) {
+    if (el.onStage === false) continue;
+    const cfg = activeConfiguration(el);
+    const w = cfg?.widthMm ?? el.widthMm ?? 800;
+    const h = cfg?.heightMm ?? el.heightMm ?? 600;
+    // resolved pose at the playhead (#249): animated position/rotation
+    const pose = poseByElement?.get(el.id);
+    const x = pose?.xMm ?? el.xMm;
+    const y = pose?.yMm ?? el.yMm;
+    const rotationDeg = pose?.rotationDeg ?? el.rotationDeg ?? 0;
+    if (el.kind === "character") {
+      const r = w / 2;
+      objectFaces.push(
+        ...cylinderPrism({
+          id: el.id,
+          cx: x,
+          cy: y,
+          radius: r,
+          height: OBJECT_HEIGHTS.characterBody,
+          sides: 10,
+        }),
+      );
+      colorById.set(el.id, SCENE_COLORS.character);
+      const head: Billboard = {
+        id: `${el.id}-head`,
+        center: {
+          x,
+          y,
+          z: OBJECT_HEIGHTS.characterBody + OBJECT_HEIGHTS.characterHeadRadius,
+        },
+        radius: OBJECT_HEIGHTS.characterHeadRadius,
+      };
+      billboards.push(head);
+      circleColorById.set(head.id, SCENE_COLORS.characterHead);
+      occludees.push({
+        x,
+        y,
+        z: OBJECT_HEIGHTS.characterBody + 2 * OBJECT_HEIGHTS.characterHeadRadius,
+      });
+    } else {
+      objectFaces.push(
+        ...boxPrism({
+          id: el.id,
+          cx: x,
+          cy: y,
+          width: w,
+          depth: h,
+          height: OBJECT_HEIGHTS.prop,
+          rotationDeg,
+        }),
+      );
+      colorById.set(el.id, SCENE_COLORS.prop);
+      occludees.push({ x, y, z: OBJECT_HEIGHTS.prop });
+    }
+  }
+
+  // dollhouse cutaway: drop walls between the camera and floors/objects
+  const hidden = occludedWallIds(floorplan, {
+    viewDir: VIEW,
+    occludees,
+    includeWall: (w) => !isMarkingWall(w),
+  });
+
+  const faces = extrudeScene(floorplan, {
+    includeWall: (w) => !isMarkingWall(w) && !hidden.has(w.id),
+  });
+  faces.push(...objectFaces);
+
+  // non-structural delimitations as flat floor markings (not 3D walls)
+  for (const wall of floorplan.getWalls()) {
+    const role = wall.data?.style?.role;
+    if (role === "stageFront") {
+      const id = `${wall.id}-mark`;
+      faces.push(floorMarking(id, wall.a, wall.b, MARKING_WIDTH_MM));
+      colorById.set(id, SCENE_COLORS.markingStrong);
+    } else if (role === "roomSeparator") {
+      dashSegments(wall.a, wall.b, SEPARATOR_DASH_MM, SEPARATOR_GAP_MM).forEach(([p, q], i) => {
+        const id = `${wall.id}-dash-${i}`;
+        faces.push(floorMarking(id, p, q, MARKING_WIDTH_MM));
+        colorById.set(id, SCENE_COLORS.marking);
+      });
+    }
+  }
+
+  return {
+    faces,
+    billboards,
+    colorOf: (id, kind) => {
+      if (kind === "room-floor") return colorById.get(id) ?? SCENE_COLORS.floorDefault;
+      if (kind === "floor-marking") return colorById.get(id) ?? SCENE_COLORS.marking;
+      if (kind.startsWith("wall")) return SCENE_COLORS.wall;
+      return colorById.get(id) ?? SCENE_COLORS.prop;
+    },
+    circleColorOf: (id) => circleColorById.get(id) ?? SCENE_COLORS.characterHead,
+  };
+}

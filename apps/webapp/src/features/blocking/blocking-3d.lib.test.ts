@@ -1,0 +1,328 @@
+import { describe, expect, it } from "vitest";
+import type { ExtrudedFace, Vec3 } from "@marivo/floorplan";
+import type { Pose } from "./blocking.models";
+import {
+  SCENE_COLORS,
+  buildScene3d,
+  dashSegments,
+  depthOf,
+  fitProjection,
+  projectIso,
+  projectScene,
+  shade,
+} from "./blocking-3d.lib";
+import { createEmptyStagePlanState } from "./stage-state.lib";
+
+const v3 = (x: number, y: number, z: number): Vec3 => ({ x, y, z });
+
+const face = (
+  kind: ExtrudedFace["kind"],
+  normal: Vec3,
+  vertices: Vec3[],
+  id = "f1",
+): ExtrudedFace => ({
+  kind,
+  id,
+  vertices,
+  normal,
+});
+
+describe("isometric projection (#330 phase 4)", () => {
+  it("projectIso maps the three axes to the classic isometric directions", () => {
+    expect(projectIso(v3(0, 0, 0))).toEqual({ x: 0, y: 0 });
+    // +x goes right-down, +y goes left-down, +z goes straight up
+    const px = projectIso(v3(1000, 0, 0));
+    expect(px.x).toBeCloseTo(1000 * Math.cos(Math.PI / 6), 6);
+    expect(px.y).toBeCloseTo(500, 6);
+    const py = projectIso(v3(0, 1000, 0));
+    expect(py.x).toBeCloseTo(-1000 * Math.cos(Math.PI / 6), 6);
+    expect(py.y).toBeCloseTo(500, 6);
+    expect(projectIso(v3(0, 0, 1000))).toEqual({ x: 0, y: -1000 });
+  });
+
+  it("depthOf grows along the (1,1,1) view direction", () => {
+    expect(depthOf(v3(0, 0, 0))).toBe(0);
+    expect(depthOf(v3(100, 200, 300))).toBe(600);
+  });
+
+  it("projectScene culls back faces and sorts farthest-first", () => {
+    const top = face(
+      "wall-top",
+      v3(0, 0, 1),
+      [v3(0, 0, 100), v3(100, 0, 100), v3(100, 100, 100)],
+      "top",
+    );
+    const bottom = face(
+      "wall-bottom",
+      v3(0, 0, -1),
+      [v3(0, 0, 0), v3(100, 0, 0), v3(100, 100, 0)],
+      "bottom",
+    );
+    const near = face(
+      "wall-side",
+      v3(1, 0, 0),
+      [v3(900, 0, 0), v3(900, 100, 0), v3(900, 100, 100)],
+      "near",
+    );
+    const far = face(
+      "wall-side",
+      v3(0, 1, 0),
+      [v3(0, 0, 0), v3(0, 100, 0), v3(0, 100, 100)],
+      "far",
+    );
+    const shapes = projectScene([top, bottom, near, far]);
+    // bottom face (normal -z) is back-facing with the default (1,1,1) view
+    expect(shapes.map((s) => s.id)).not.toContain("bottom");
+    // painter's order: farthest (smallest depth) first
+    const depths = shapes.map((s) => s.depth);
+    expect([...depths].sort((a, b) => a - b)).toEqual(depths);
+    expect(shapes[0].id).toBe("far");
+    expect(shapes[shapes.length - 1].id).toBe("near");
+  });
+
+  it("projectScene merges circle billboards into the painter's order", () => {
+    const top = face("wall-top", v3(0, 0, 1), [v3(0, 0, 0), v3(100, 0, 0), v3(100, 100, 0)], "top");
+    const shapes = projectScene([top], [{ id: "head", center: v3(50, 50, 5000), radius: 250 }]);
+    const circle = shapes.find((s) => s.kind === "circle");
+    expect(circle).toBeTruthy();
+    // the head is high above the floor -> closest to the viewer -> drawn last
+    expect(shapes[shapes.length - 1].kind).toBe("circle");
+    expect((circle as { radius: number }).radius).toBe(250);
+  });
+
+  it("shade brightens faces facing the light and darkens others", () => {
+    const base: [number, number, number] = [200, 200, 200];
+    const top = shade(v3(0, 0, 1), base);
+    const side = shade(v3(1, 0, 0), base);
+    const brightness = (rgb: string) => Number(rgb.match(/\d+/)![0]);
+    expect(brightness(top)).toBeGreaterThan(brightness(side));
+    expect(top).toMatch(/^rgb\(\d+,\d+,\d+\)$/);
+  });
+
+  it("fitProjection centers the drawing inside the viewport with a margin", () => {
+    const fit = fitProjection(
+      [
+        { x: 0, y: 0 },
+        { x: 1000, y: 500 },
+      ],
+      800,
+      600,
+      24,
+    );
+    // the 1000x500 drawing fits the 752x552 inner box -> scale limited by width
+    expect(fit.scale).toBeCloseTo(752 / 1000, 6);
+    const p0 = { x: fit.offsetX, y: fit.offsetY };
+    const p1 = { x: 1000 * fit.scale + fit.offsetX, y: 500 * fit.scale + fit.offsetY };
+    expect(p0.x).toBeGreaterThanOrEqual(24 - 1e-6);
+    expect(p1.x).toBeLessThanOrEqual(800 - 24 + 1e-6);
+    expect(p0.y).toBeGreaterThanOrEqual(24 - 1e-6);
+    expect(p1.y).toBeLessThanOrEqual(600 - 24 + 1e-6);
+  });
+
+  it("fitProjection handles an empty scene", () => {
+    expect(fitProjection([], 800, 600)).toEqual({ scale: 1, offsetX: 0, offsetY: 0 });
+  });
+});
+
+describe("buildScene3d (#330 phase 4)", () => {
+  it("extrudes the floorplan and adds seats, props and characters", () => {
+    const state = createEmptyStagePlanState("Test");
+    // default floorplan: 4 walls + 24 armchairs; add one prop and one character
+    state.elements = [
+      {
+        id: "prop-1",
+        kind: "prop",
+        label: "Table",
+        xMm: 2000,
+        yMm: 2000,
+        layer: "props",
+        widthMm: 800,
+        heightMm: 600,
+      },
+      {
+        id: "char-1",
+        kind: "character",
+        label: "Alice",
+        xMm: 3000,
+        yMm: 3000,
+        layer: "characters",
+        widthMm: 600,
+        heightMm: 600,
+      },
+    ] as typeof state.elements;
+
+    const scene = buildScene3d(state);
+    // cutaway keeps the far walls (back + left = 2 x 6 faces); the right wall
+    // is hidden (between camera and stage) and the stage-front line becomes a
+    // floor marking instead of a wall prism
+    const wallFaces = scene.faces.filter((f) => f.kind.startsWith("wall"));
+    expect(wallFaces).toHaveLength(12);
+    expect(scene.faces.filter((f) => f.kind === "room-floor")).toHaveLength(1);
+    expect(scene.faces.filter((f) => f.kind === "floor-marking")).toHaveLength(1);
+    expect(scene.faces.filter((f) => f.id === "prop-1")).toHaveLength(6);
+    expect(scene.faces.filter((f) => f.id === "char-1")).toHaveLength(11);
+    expect(scene.billboards).toHaveLength(1);
+    expect(scene.billboards[0].id).toBe("char-1-head");
+    // off-stage elements are skipped
+    state.elements[0].onStage = false;
+    const scene2 = buildScene3d(state);
+    expect(scene2.faces.filter((f) => f.id === "prop-1")).toHaveLength(0);
+  });
+
+  it("colors floors by material and objects by role", () => {
+    const state = createEmptyStagePlanState("Test");
+    const scene = buildScene3d(state);
+    const floor = scene.faces.find((f) => f.kind === "room-floor")!;
+    expect(scene.colorOf(floor.id, floor.kind)).toEqual([247, 243, 234]);
+    const wall = scene.faces.find((f) => f.kind === "wall-top")!;
+    expect(scene.colorOf(wall.id, wall.kind)).toEqual([224, 224, 224]);
+    const seat = scene.faces.find((f) => f.kind === "object-top")!;
+    expect(scene.colorOf(seat.id, seat.kind)).toEqual([185, 28, 28]);
+  });
+
+  it("drops walls that stand between the camera and the stage (cutaway)", () => {
+    const state = createEmptyStagePlanState("Test");
+    const scene = buildScene3d(state);
+    const wallIds = new Set(scene.faces.filter((f) => f.kind.startsWith("wall")).map((f) => f.id));
+    // camera at +x+y: the right wall (max x) hides the stage -> dropped
+    expect(wallIds.has("wall-right")).toBe(false);
+    // back and left walls are behind the stage -> kept as backdrop
+    expect(wallIds.has("wall-back")).toBe(true);
+    expect(wallIds.has("wall-left")).toBe(true);
+  });
+
+  it("keeps freestanding walls that occlude nothing", () => {
+    const state = createEmptyStagePlanState("Test");
+    // isolated wall behind the stage: no derived room, no sight line crosses it
+    state.plan.floorplan.walls.push({
+      id: "free-1",
+      a: { x: 1000, y: -3000 },
+      b: { x: 5000, y: -3000 },
+      thickness: 100,
+    });
+    const scene = buildScene3d(state);
+    expect(scene.faces.filter((f) => f.id === "free-1" && f.kind.startsWith("wall"))).toHaveLength(
+      6,
+    );
+  });
+
+  it("renders the stage-front line as a floor marking, not a wall", () => {
+    const state = createEmptyStagePlanState("Test");
+    const scene = buildScene3d(state);
+    expect(scene.faces.some((f) => f.id === "stage-front" && f.kind.startsWith("wall"))).toBe(
+      false,
+    );
+    const marking = scene.faces.find((f) => f.id === "stage-front-mark");
+    expect(marking?.kind).toBe("floor-marking");
+    expect(scene.colorOf("stage-front-mark", "floor-marking")).toEqual(SCENE_COLORS.markingStrong);
+  });
+
+  it("renders room separators as dashed floor markings, not walls", () => {
+    const state = createEmptyStagePlanState("Test");
+    // vertical separator splitting the stage (7000x7000 plan, stage depth 5000)
+    state.plan.floorplan.walls.push({
+      id: "sep-1",
+      a: { x: 3500, y: 50 },
+      b: { x: 3500, y: 5000 },
+      thickness: 100,
+      data: { semantics: { type: "generic" }, style: { role: "roomSeparator" } },
+    });
+    const scene = buildScene3d(state);
+    expect(scene.faces.some((f) => f.id === "sep-1" && f.kind.startsWith("wall"))).toBe(false);
+    const dashes = scene.faces.filter(
+      (f) => f.kind === "floor-marking" && f.id.startsWith("sep-1-dash-"),
+    );
+    // 4950mm long, 300mm dash + 150mm gap -> 11 dashes
+    expect(dashes).toHaveLength(11);
+    expect(scene.colorOf(dashes[0].id, "floor-marking")).toEqual(SCENE_COLORS.marking);
+  });
+
+  it("animates elements along their playhead poses (#249)", () => {
+    const state = createEmptyStagePlanState("Test");
+    state.elements = [
+      {
+        id: "prop-1",
+        kind: "prop",
+        label: "Table",
+        xMm: 2000,
+        yMm: 2000,
+        layer: "props",
+        widthMm: 800,
+        heightMm: 600,
+      },
+      {
+        id: "char-1",
+        kind: "character",
+        label: "Alice",
+        xMm: 3000,
+        yMm: 3000,
+        layer: "characters",
+        widthMm: 600,
+        heightMm: 600,
+      },
+    ] as typeof state.elements;
+
+    // vertex centroid of an element's faces (symmetric -> exact center)
+    const centerOf = (scene: ReturnType<typeof buildScene3d>, id: string) => {
+      const vertices = scene.faces.filter((f) => f.id === id).flatMap((f) => f.vertices);
+      return {
+        x: vertices.reduce((s, v) => s + v.x, 0) / vertices.length,
+        y: vertices.reduce((s, v) => s + v.y, 0) / vertices.length,
+      };
+    };
+
+    // without poses: static plan positions
+    const staticScene = buildScene3d(state);
+    expect(centerOf(staticScene, "prop-1").x).toBeCloseTo(2000, 6);
+    expect(centerOf(staticScene, "prop-1").y).toBeCloseTo(2000, 6);
+
+    // with poses: the prop moves and rotates, the character + head follow
+    const poses = new Map<string, Pose>([
+      ["prop-1", { xMm: 1000, yMm: 1500, rotationDeg: 90 }],
+      ["char-1", { xMm: 4000, yMm: 2500, rotationDeg: 0 }],
+    ]);
+    const posed = buildScene3d(state, poses);
+    const propCenter = centerOf(posed, "prop-1");
+    expect(propCenter.x).toBeCloseTo(1000, 6);
+    expect(propCenter.y).toBeCloseTo(1500, 6);
+    // rotation 90°: the 800mm width now spans y, the 600mm depth spans x
+    const propVertices = posed.faces.filter((f) => f.id === "prop-1").flatMap((f) => f.vertices);
+    const xs = propVertices.map((v) => v.x);
+    const ys = propVertices.map((v) => v.y);
+    expect(Math.max(...xs) - Math.min(...xs)).toBeCloseTo(600, 6);
+    expect(Math.max(...ys) - Math.min(...ys)).toBeCloseTo(800, 6);
+    // character body follows the pose
+    const charCenter = centerOf(posed, "char-1");
+    expect(charCenter.x).toBeCloseTo(4000, 6);
+    expect(charCenter.y).toBeCloseTo(2500, 6);
+    // head billboard follows too
+    const head = posed.billboards.find((b) => b.id === "char-1-head")!;
+    expect(head.center.x).toBe(4000);
+    expect(head.center.y).toBe(2500);
+  });
+});
+
+describe("dashSegments (#330 phase 4)", () => {
+  it("splits a segment into dash/gap pairs, clamping the last dash", () => {
+    const segments = dashSegments({ x: 0, y: 0 }, { x: 1000, y: 0 }, 300, 150);
+    expect(segments).toHaveLength(3);
+    expect(segments[0]).toEqual([
+      { x: 0, y: 0 },
+      { x: 300, y: 0 },
+    ]);
+    expect(segments[1]).toEqual([
+      { x: 450, y: 0 },
+      { x: 750, y: 0 },
+    ]);
+    // last dash clamped to the segment end
+    expect(segments[2]).toEqual([
+      { x: 900, y: 0 },
+      { x: 1000, y: 0 },
+    ]);
+  });
+
+  it("returns no segments for degenerate input", () => {
+    expect(dashSegments({ x: 0, y: 0 }, { x: 0, y: 0 }, 300, 150)).toEqual([]);
+    expect(dashSegments({ x: 0, y: 0 }, { x: 1000, y: 0 }, 0, 150)).toEqual([]);
+  });
+});

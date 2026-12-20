@@ -17,6 +17,12 @@ export interface BlockingStageControlsProps {
   onChangeFloorplan?: () => void;
   /** opens the topology floorplan editor (#330); hidden when not provided */
   onEditFloorplan?: () => void;
+  /**
+   * isometric 3D view (#330 phase 4): dedicated toggle button above the cog
+   * (icon + label show the view you switch TO); hidden when not provided
+   */
+  view3d?: boolean;
+  onToggleView3d?: () => void;
 }
 
 /**
@@ -114,6 +120,17 @@ export function BlockingStageControls(props: BlockingStageControlsProps) {
             </button>
           ) : null}
         </div>
+      ) : null}
+      {props.onToggleView3d ? (
+        <button
+          type="button"
+          className={styles.cog}
+          aria-label={props.view3d ? t("controls.view2d") : t("controls.view3d")}
+          title={props.view3d ? t("controls.view2d") : t("controls.view3d")}
+          onClick={() => props.onToggleView3d?.()}
+        >
+          <Icon value={props.view3d ? "view2d" : "view3d"} size="medium" mode="primary" />
+        </button>
       ) : null}
       <button
         type="button"

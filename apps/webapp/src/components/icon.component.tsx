@@ -76,6 +76,8 @@ const ICON_CLASSES = {
   undo: iconsStyles.undo,
   user: iconsStyles.user,
   versions: iconsStyles.versions,
+  view2d: iconsStyles.view2d,
+  view3d: iconsStyles.view3d,
   voiceRecording: iconsStyles.voiceRecording,
   web: iconsStyles.web,
   wall: iconsStyles.wall,

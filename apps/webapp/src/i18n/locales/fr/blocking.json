@@ -17,6 +17,8 @@
     "changeFloorplan": "Changer de plan",
     "editFloorplan": "Éditer le plan",
     "simplifiedView": "Vue simplifiée (N&B)",
+    "view3d": "Vue 3D isométrique",
+    "view2d": "Vue 2D",
     "showGrid": "Afficher la grille",
     "templates": "Modèles de salles",
     "template_small": "Petite salle",

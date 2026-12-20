@@ -16,6 +16,7 @@ import Skeleton from "../../components/skeleton.component";
 import DotLoader from "../../components/dot-loader.component";
 import BlockingTimeline from "./blocking-timeline.component";
 import BlockingStageControls from "./blocking-stage-controls.component";
+import BlockingStage3d from "./blocking-stage-3d.component";
 import BlockingStageEditor from "./blocking-stage-editor.component";
 import BlockingStageViewer from "./blocking-stage-viewer.component";
 import BlockingPlaybackSettingsDialog from "./blocking-playback-settings-dialog.component";
@@ -183,6 +184,8 @@ function BlockingTab() {
   const [libraryOpen, setLibraryOpen] = useState(false);
   // topology floorplan editor dialog (#330)
   const [floorplanEditOpen, setFloorplanEditOpen] = useState(false);
+  // isometric 3D view (#330 phase 4) — view-only demo, no editing
+  const [view3d, setView3d] = useState(false);
   // playback settings modal, opened from the timeline overlay cog (#312)
   const [playbackSettingsOpen, setPlaybackSettingsOpen] = useState(false);
   const applyLibraryPlan = useCallback(
@@ -1107,7 +1110,13 @@ function BlockingTab() {
               {stage.selectedId && blockedMoveIds.has(stage.selectedId) ? (
                 <div className={styles.movementHint}>{t("stage.insideMovementHint")}</div>
               ) : null}
-              {stage.state ? (
+              {stage.state && view3d ? (
+                <BlockingStage3d
+                  state={stage.state}
+                  label={t("stage.label")}
+                  poseByElement={poseByElement}
+                />
+              ) : stage.state ? (
                 canWriteStage ? (
                   <BlockingStageEditor
                     state={stage.state}
@@ -1144,6 +1153,8 @@ function BlockingTab() {
                 onToggleShowGrid={stage.toggleShowGrid}
                 simplifiedView={stage.simplifiedView}
                 onToggleSimplifiedView={stage.toggleSimplifiedView}
+                view3d={view3d}
+                onToggleView3d={() => setView3d((v) => !v)}
                 onChangeFloorplan={canWriteStage ? () => setLibraryOpen(true) : undefined}
                 onEditFloorplan={canWriteStage ? () => setFloorplanEditOpen(true) : undefined}
               />
