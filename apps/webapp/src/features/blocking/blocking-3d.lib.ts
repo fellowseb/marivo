@@ -178,8 +178,10 @@ const SEPARATOR_GAP_MM = 150;
 /** wall roles that are non-structural delimitations, not 3D walls */
 const MARKING_ROLES = new Set(["roomSeparator", "stageFront"]);
 
-const isMarkingWall = (w: Wall<WallPayload>): boolean =>
-  MARKING_ROLES.has(w.data?.style?.role ?? "");
+const isMarkingWall = (w: Wall<WallPayload>): boolean => {
+  const role = w.data?.style?.role;
+  return typeof role === "string" && MARKING_ROLES.has(role);
+};
 
 /** split a segment into [on, off] dash pairs, mirroring the 2D dashed line */
 export function dashSegments(a: Vec2, b: Vec2, dash: number, gap: number): [Vec2, Vec2][] {

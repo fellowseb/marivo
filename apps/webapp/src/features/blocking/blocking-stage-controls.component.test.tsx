@@ -11,6 +11,8 @@ describe("BlockingStageControls (#312)", () => {
       onToggleSnap: vi.fn(),
       showGrid: true,
       onToggleShowGrid: vi.fn(),
+      simplifiedView: false,
+      onToggleSimplifiedView: vi.fn(),
       onChangeFloorplan: vi.fn(),
       ...overrides,
     };
@@ -93,6 +95,8 @@ describe("BlockingStageControls 2D/3D toggle (#330 phase 4)", () => {
       onToggleSnap: vi.fn(),
       showGrid: true,
       onToggleShowGrid: vi.fn(),
+      simplifiedView: false,
+      onToggleSimplifiedView: vi.fn(),
       ...overrides,
     };
     render(<BlockingStageControls {...props} />);

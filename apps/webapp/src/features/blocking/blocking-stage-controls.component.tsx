@@ -93,7 +93,7 @@ export function BlockingStageControls(props: BlockingStageControlsProps) {
             </span>
             {t("controls.simplifiedView")}
           </button>
-                    {props.onChangeFloorplan ? (
+          {props.onChangeFloorplan ? (
             <button
               type="button"
               role="menuitem"
