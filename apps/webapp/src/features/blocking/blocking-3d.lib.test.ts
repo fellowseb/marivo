@@ -11,7 +11,7 @@ import {
   projectScene,
   rotatePlanVec,
   shade,
-  subdivideObjectFaces,
+  subdivideLargeFaces,
 } from "./blocking-3d.lib";
 import {
   createEmptyStagePlanState,
@@ -254,11 +254,12 @@ describe("buildScene3d (#330 phase 4)", () => {
     ] as typeof state.elements;
 
     const scene = buildScene3d(state);
-    // cutaway keeps the far walls (back + left = 2 x 6 faces); the right wall
-    // is hidden (between camera and stage) and the stage-front line becomes a
-    // floor marking instead of a wall prism
-    const wallFaces = scene.faces.filter((f) => f.kind.startsWith("wall"));
-    expect(wallFaces).toHaveLength(12);
+    // cutaway keeps the far walls (back + left); the right wall is hidden
+    // (between camera and stage) and the stage-front line becomes a floor
+    // marking instead of a wall prism. Long walls are strip-subdivided
+    // (#330), so assert on the kept wall ids, not a face count.
+    const wallIds = new Set(scene.faces.filter((f) => f.kind.startsWith("wall")).map((f) => f.id));
+    expect([...wallIds].sort()).toEqual(["wall-back", "wall-left"]);
     expect(scene.faces.filter((f) => f.kind === "room-floor")).toHaveLength(1);
     expect(scene.faces.filter((f) => f.kind === "floor-marking")).toHaveLength(1);
     // prop-rect model: one box (6 faces, sub-id prop-1#0)
@@ -372,9 +373,9 @@ describe("buildScene3d (#330 phase 4)", () => {
       thickness: 100,
     });
     const scene = buildScene3d(state);
-    expect(scene.faces.filter((f) => f.id === "free-1" && f.kind.startsWith("wall"))).toHaveLength(
-      6,
-    );
+    const free = scene.faces.filter((f) => f.id === "free-1" && f.kind.startsWith("wall"));
+    // kept (not cut away) and strip-subdivided along its 4000mm length (#330)
+    expect(free.length).toBeGreaterThan(6);
   });
 
   it("renders the stage-front line as a floor marking, not a wall", () => {
@@ -498,7 +499,7 @@ describe("dashSegments (#330 phase 4)", () => {
   });
 });
 
-describe("subdivideObjectFaces (#330 large-prop clipping)", () => {
+describe("subdivideLargeFaces (#330 large-prop clipping)", () => {
   const quad = (id: string, kind: ExtrudedFace["kind"], w: number, d: number): ExtrudedFace => ({
     kind,
     id,
@@ -508,7 +509,7 @@ describe("subdivideObjectFaces (#330 large-prop clipping)", () => {
 
   it("splits a large object face into smaller coplanar cells keeping id, kind and normal", () => {
     const face = quad("table#0", "object-top", 2000, 1000);
-    const cells = subdivideObjectFaces([face]);
+    const cells = subdivideLargeFaces([face]);
     expect(cells.length).toBeGreaterThan(1);
     for (const c of cells) {
       expect(c.id).toBe("table#0");
@@ -534,10 +535,10 @@ describe("subdivideObjectFaces (#330 large-prop clipping)", () => {
 
   it("leaves small props, walls, floors and object bottoms untouched", () => {
     const small = quad("prop#0", "object-top", 800, 600);
-    const wall = quad("wall-1", "wall-side", 3000, 10);
+    const wall = quad("wall-1", "wall-side", 800, 10);
     const floor = quad("room-1", "room-floor", 3000, 3000);
     const bottom = quad("prop#0", "object-bottom", 3000, 3000);
-    const out = subdivideObjectFaces([small, wall, floor, bottom]);
+    const out = subdivideLargeFaces([small, wall, floor, bottom]);
     expect(out).toHaveLength(4);
     expect(out[0]).toBe(small);
     expect(out[1]).toBe(wall);
@@ -545,9 +546,32 @@ describe("subdivideObjectFaces (#330 large-prop clipping)", () => {
     expect(out[3]).toBe(bottom);
   });
 
+  it("strip-subdivides long wall faces along their plan axis", () => {
+    // a 3000mm long, 500mm tall vertical wall side: full-height strips (#330)
+    const wall: ExtrudedFace = {
+      kind: "wall-side",
+      id: "wall-1",
+      vertices: [v3(0, 0, 0), v3(3000, 0, 0), v3(3000, 0, 500), v3(0, 0, 500)],
+      normal: v3(0, 1, 0),
+    };
+    const cells = subdivideLargeFaces([wall]);
+    expect(cells.length).toBeGreaterThan(2);
+    for (const c of cells) {
+      expect(c.id).toBe("wall-1");
+      expect(c.kind).toBe("wall-side");
+      // strips keep the full height: z spans the original 0..500 range
+      const zs = c.vertices.map((v) => v.z);
+      expect(Math.min(...zs)).toBe(0);
+      expect(Math.max(...zs)).toBe(500);
+      // plan extent of a cell stays within the target strip width
+      const xs = c.vertices.map((v) => v.x);
+      expect(Math.max(...xs) - Math.min(...xs)).toBeLessThanOrEqual(310);
+    }
+  });
+
   it("preserves winding: cell normals computed from vertices match the original normal", () => {
     const face = quad("table#0", "object-top", 2000, 1000);
-    for (const c of subdivideObjectFaces([face])) {
+    for (const c of subdivideLargeFaces([face])) {
       const [a, b, d] = c.vertices;
       const cross = {
         x: (b.y - a.y) * (d.z - a.z) - (b.z - a.z) * (d.y - a.y),
@@ -561,7 +585,7 @@ describe("subdivideObjectFaces (#330 large-prop clipping)", () => {
 
   it("flags only the original boundary edges for stroking (no interior mesh)", () => {
     const face = quad("table#0", "object-top", 2000, 1000);
-    const cells = subdivideObjectFaces([face]);
+    const cells = subdivideLargeFaces([face]);
     const flagged = cells.flatMap((c) =>
       (c.strokeEdges ?? []).map(([i, j]) => [c.vertices[i], c.vertices[j]] as const),
     );
@@ -663,6 +687,69 @@ describe("large prop vs intersecting character painter order (#330)", () => {
           if (!overlaps(bbox(cs), bbox(ts))) continue;
           expect(ti, `deg=${deg} table cell covers a character in front`).toBeLessThan(ci);
         }
+      }
+    }
+  });
+});
+
+describe("prop in front of a backdrop wall (#330)", () => {
+  const shapeBbox = (s: {
+    kind: string;
+    points?: { x: number; y: number }[];
+    center?: { x: number; y: number };
+    radius?: number;
+  }) => {
+    if (s.kind === "circle") {
+      const c = s.center!;
+      const r = s.radius!;
+      return { x0: c.x - r, x1: c.x + r, y0: c.y - r, y1: c.y + r };
+    }
+    const xs = s.points!.map((p) => p.x);
+    const ys = s.points!.map((p) => p.y);
+    return { x0: Math.min(...xs), x1: Math.max(...xs), y0: Math.min(...ys), y1: Math.max(...ys) };
+  };
+  const bboxOverlap = (a: ReturnType<typeof shapeBbox>, b: ReturnType<typeof shapeBbox>): boolean =>
+    a.x0 < b.x1 && b.x0 < a.x1 && a.y0 < b.y1 && b.y0 < a.y1;
+
+  it("draws the prop after every wall cell it overlaps on screen, at both orientations", () => {
+    // the back wall is a backdrop (kept by the cutaway) at 0 and 90 degrees
+    for (const deg of [0, 90]) {
+      for (const [px, py] of [
+        [3500, 250],
+        [3500, 600],
+        [2000, 250],
+        [5000, 250],
+      ]) {
+        let state = createEmptyStagePlanState("Test");
+        state = createProp(state, "Light", 100, {
+          id: "cfg-light",
+          name: "Light",
+          visualId: "prop-rect",
+          widthMm: 600,
+          heightMm: 600,
+        });
+        const prop = state.elements[state.elements.length - 1];
+        state = updateElement(state, prop.id, { xMm: px, yMm: py });
+        const scene = buildScene3d(state, undefined, deg);
+        const shapes = projectScene(scene.faces, scene.billboards, deg);
+        const propShapes = shapes
+          .map((s, i) => ({ s, i }))
+          .filter(({ s }) => s.id.startsWith(prop.id));
+        const wallShapes = shapes.map((s, i) => ({ s, i })).filter(({ s }) => s.id === "wall-back");
+        expect(wallShapes.length).toBeGreaterThan(6); // strip-subdivided
+        let overlaps = 0;
+        for (const { s: ps, i: pi } of propShapes) {
+          for (const { s: ws, i: wi } of wallShapes) {
+            if (!bboxOverlap(shapeBbox(ps), shapeBbox(ws))) continue;
+            overlaps++;
+            expect(
+              wi,
+              `deg=${deg} prop@(${px},${py}): wall cell drawn after the prop in front of it`,
+            ).toBeLessThan(pi);
+          }
+        }
+        // the prop really overlaps the wall on screen (test is meaningful)
+        expect(overlaps).toBeGreaterThan(0);
       }
     }
   });

@@ -95,6 +95,8 @@ export interface ProjectedPolygon {
    * Absent on non-subdivided faces (full outline stroked).
    */
   strokeEdges?: [number, number][];
+  /** painter's sort key (walls: plan depth only, see projectScene) */
+  sortKey: number;
 }
 
 export interface ProjectedCircle {
@@ -104,6 +106,8 @@ export interface ProjectedCircle {
   /** world-unit radius; orthographic projection keeps spheres circular */
   radius: number;
   depth: number;
+  /** painter's sort key (same as depth for billboards) */
+  sortKey: number;
 }
 
 export type ProjectedShape = ProjectedPolygon | ProjectedCircle;
@@ -132,15 +136,30 @@ export function projectScene(
   const polygons: ProjectedPolygon[] = faces
     .map((f) => ({ face: f, normal: toCamera(f.normal) }))
     .filter(({ normal }) => dot(normal, view) > 0)
-    .map(({ face: f, normal }) => ({
-      kind: "polygon" as const,
-      id: f.id,
-      faceKind: f.kind,
-      points: f.vertices.map((v) => projectIso(toCamera(v))),
-      depth: f.vertices.reduce((s, v) => s + depthOf(toCamera(v)), 0) / f.vertices.length,
-      normal,
-      strokeEdges: f.strokeEdges,
-    }));
+    .map(({ face: f, normal }) => {
+      const cam = f.vertices.map(toCamera);
+      const depth = cam.reduce((s, v) => s + depthOf(v), 0) / cam.length;
+      // Walls sort by PLAN depth only (z ignored). At any shared screen
+      // pixel a wall point Q and an object point P satisfy Q = P + s*view
+      // with s = -dot(P-W, n)/dot(view, n): for a backdrop wall (kept by the
+      // cutaway, dot(view, n) > 0) and an object in front of its plane,
+      // s < 0, so the wall's plan key is always smaller at shared columns —
+      // a pure plan key orders walls against objects EXACTLY, where the
+      // z-boosted mean depth wrongly let a tall wall cover props in front
+      // of it (#330). Objects behind a wall are removed by the cutaway.
+      const isWall = f.kind === "wall-top" || f.kind === "wall-side";
+      const sortKey = isWall ? cam.reduce((s, v) => s + v.x + v.y, 0) / cam.length : depth;
+      return {
+        kind: "polygon" as const,
+        id: f.id,
+        faceKind: f.kind,
+        points: cam.map(projectIso),
+        depth,
+        normal,
+        strokeEdges: f.strokeEdges,
+        sortKey,
+      };
+    });
   const circles: ProjectedCircle[] = billboards.map((b) => {
     const center = toCamera(b.center);
     return {
@@ -149,6 +168,7 @@ export function projectScene(
       center: projectIso(center),
       radius: b.radius,
       depth: depthOf(center),
+      sortKey: depthOf(center),
     };
   });
   // Painter's algorithm: room floors are the ground plane (z = 0) and
@@ -160,26 +180,35 @@ export function projectScene(
   // orientation changed (#330).
   const rank = (s: ProjectedShape): number =>
     s.kind === "polygon" && s.faceKind === "room-floor" ? 0 : 1;
-  return [...polygons, ...circles].sort((a, b) => rank(a) - rank(b) || a.depth - b.depth);
+  return [...polygons, ...circles].sort((a, b) => rank(a) - rank(b) || a.sortKey - b.sortKey);
 }
 
 /**
- * Subdivide large object faces into smaller triangles (#330). The painter's
- * algorithm sorts faces by mean vertex depth, so a single large face (e.g. a
- * table top) is ordered against a character by its CENTER depth: a character
- * intersecting the prop can then be drawn behind the whole prop even where
- * the prop is actually farther than the character. Smaller faces sort
- * locally, so only the parts genuinely nearer than the character cover it.
+ * Subdivide large faces into smaller triangles (#330). The painter's
+ * algorithm sorts faces by mean vertex depth, so a single large face is
+ * ordered against other geometry by its CENTER depth: a character
+ * intersecting a large prop could be drawn behind the whole prop, and a
+ * prop standing in front of a tall wall could be covered by it (the wall's
+ * mean height outweighs the prop's). Smaller faces sort locally — in plan
+ * AND in height — so only the parts genuinely nearer cover what is behind.
  *
- * Only "object-*" faces are subdivided (walls are handled by the cutaway,
- * floors draw first anyway); each cell keeps the original id, kind and
- * normal, so coloring and culling are unchanged. Fan-triangulated, then
- * 1->4 midpoint splits until edges are small enough (depth-capped).
+ * - object faces: subdivided when their plan footprint is large (>= 1200mm);
+ *   small props and character cones sort fine and stay whole.
+ * - wall faces (top/side): subdivided when their depth extent is large,
+ *   because a tall wall's mean height is what wrongly outweighs props.
+ * - floors draw first anyway (rank 0) and bottoms are backface-culled.
+ *
+ * Each cell keeps the original id, kind and normal, so coloring and culling
+ * are unchanged; `strokeEdges` marks the cells' edges lying on the original
+ * face boundary so the outline is preserved without a visible mesh.
+ * Fan-triangulated, then 1->4 midpoint splits until edges are small enough
+ * (depth-capped).
  */
-export function subdivideObjectFaces(
+export function subdivideLargeFaces(
   faces: SceneFace[],
   maxEdgeMm = 600,
   maxDepth = 3,
+  wallMaxEdgeMm = 300,
 ): SceneFace[] {
   const edgeLen = (a: Vec3, b: Vec3) => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
   const longestEdge = (t: Vec3[]) =>
@@ -217,19 +246,21 @@ export function subdivideObjectFaces(
 
   const out: SceneFace[] = [];
   for (const f of faces) {
-    if (!f.kind.startsWith("object-") || f.kind === "object-bottom" || f.vertices.length < 3) {
+    const isWall = f.kind === "wall-top" || f.kind === "wall-side";
+    const isObject = f.kind.startsWith("object-") && f.kind !== "object-bottom";
+    if ((!isWall && !isObject) || f.vertices.length < 3) {
       out.push(f);
       continue;
     }
-    // only faces with a large PLAN footprint cause wrong orderings (depth
-    // grows with x+y); tall-but-narrow faces like character cones and
-    // small props sort fine against a character
     const xs = f.vertices.map((v) => v.x);
     const ys = f.vertices.map((v) => v.y);
     const planExtent = Math.max(
       Math.max(...xs) - Math.min(...xs),
       Math.max(...ys) - Math.min(...ys),
     );
+    // only large PLAN footprints cause wrong orderings (sort keys grow with
+    // x+y); tall-but-narrow faces like character cones and wall ends sort
+    // fine and stay whole
     if (planExtent < 1200) {
       out.push(f);
       continue;
@@ -239,13 +270,79 @@ export function subdivideObjectFaces(
       triangles.push({ t: [f.vertices[0], f.vertices[i], f.vertices[i + 1]], depth: 0 });
     }
     const done: Vec3[][] = [];
-    while (triangles.length > 0) {
-      const { t, depth } = triangles.pop()!;
-      if (depth >= maxDepth || longestEdge(t) <= maxEdgeMm) {
-        done.push(t);
-        continue;
+    if (isWall && f.vertices.length === 4) {
+      // walls sort by plan depth only, so cells need plan locality, not
+      // height locality: cut the quad into full-height strips along its long
+      // plan axis (cheap: 2 triangles per strip)
+      const [v0, v1, v2, v3] = f.vertices;
+      const planLen = (a: Vec3, b: Vec3) => Math.hypot(a.x - b.x, a.y - b.y);
+      const lerp3 = (a: Vec3, b: Vec3, u: number): Vec3 => ({
+        x: a.x + (b.x - a.x) * u,
+        y: a.y + (b.y - a.y) * u,
+        z: a.z + (b.z - a.z) * u,
+      });
+      const e01 = planLen(v0, v1);
+      const e12 = planLen(v1, v2);
+      const e23 = planLen(v2, v3);
+      const e30 = planLen(v3, v0);
+      const strips: Vec3[][] = [];
+      if (Math.max(e01, e23) >= Math.max(e12, e30)) {
+        const n = Math.max(1, Math.ceil(Math.max(e01, e23) / wallMaxEdgeMm));
+        for (let i = 0; i < n; i++) {
+          const u0 = i / n;
+          const u1 = (i + 1) / n;
+          strips.push([lerp3(v0, v1, u0), lerp3(v0, v1, u1), lerp3(v3, v2, u1), lerp3(v3, v2, u0)]);
+        }
+      } else {
+        const n = Math.max(1, Math.ceil(Math.max(e12, e30) / wallMaxEdgeMm));
+        for (let i = 0; i < n; i++) {
+          const u0 = i / n;
+          const u1 = (i + 1) / n;
+          strips.push([lerp3(v1, v2, u0), lerp3(v1, v2, u1), lerp3(v0, v3, u1), lerp3(v0, v3, u0)]);
+        }
       }
-      for (const sub of split4(t)) triangles.push({ t: sub, depth: depth + 1 });
+      for (const q of strips) {
+        done.push([q[0], q[1], q[2]], [q[0], q[2], q[3]]);
+      }
+    } else if (isWall) {
+      // n-gon wall face: bisect the longest PLAN edge (vertical strips)
+      const planLen = (a: Vec3, b: Vec3) => Math.hypot(a.x - b.x, a.y - b.y);
+      while (triangles.length > 0 && done.length < 512) {
+        const { t } = triangles.pop()!;
+        const edges: [number, number][] = [
+          [0, 1],
+          [1, 2],
+          [2, 0],
+        ];
+        let split = -1;
+        let longest = wallMaxEdgeMm;
+        edges.forEach(([i, j], k) => {
+          const l = planLen(t[i], t[j]);
+          if (l > longest) {
+            longest = l;
+            split = k;
+          }
+        });
+        if (split < 0) {
+          done.push(t);
+          continue;
+        }
+        const [i, j] = edges[split];
+        const k = 3 - i - j;
+        const m = mid(t[i], t[j]);
+        // both halves keep the original winding
+        triangles.push({ t: [t[i], m, t[k]], depth: 0 }, { t: [m, t[j], t[k]], depth: 0 });
+      }
+      done.push(...triangles.map(({ t }) => t));
+    } else {
+      while (triangles.length > 0) {
+        const { t, depth } = triangles.pop()!;
+        if (depth >= maxDepth || longestEdge(t) <= maxEdgeMm) {
+          done.push(t);
+          continue;
+        }
+        for (const sub of split4(t)) triangles.push({ t: sub, depth: depth + 1 });
+      }
     }
     // original polygon edges, to detect which cell edges lie on the outline
     const origEdges: [Vec3, Vec3][] = f.vertices.map((v, i) => [
@@ -592,7 +689,7 @@ export function buildScene3d(
   return {
     // large object faces are subdivided so the painter's algorithm sorts
     // them locally against characters (#330)
-    faces: subdivideObjectFaces(faces),
+    faces: subdivideLargeFaces(faces),
     billboards,
     colorOf: (id, kind) => {
       if (kind === "room-floor") return colorById.get(id) ?? SCENE_COLORS.floorDefault;
