@@ -4,6 +4,7 @@ import { vec } from "./geometry.ts";
 import {
   DEFAULT_WALL_HEIGHT_MM,
   boxPrism,
+  conePrism,
   cylinderPrism,
   extrudeScene,
   floorMarking,
@@ -296,6 +297,83 @@ describe("occludedWallIds (#330 phase 4 dollhouse cutaway)", () => {
       includeWall: () => false,
     });
     expect(hidden.size).toBe(0);
+  });
+});
+
+describe("conePrism (#330 phase 5)", () => {
+  it("builds an apex-up cone: base at z0 pointing down, sides up to the apex", () => {
+    const faces = conePrism({
+      id: "c1",
+      cx: 0,
+      cy: 0,
+      radius: 300,
+      height: 1000,
+      sides: 8,
+      apex: "up",
+    });
+    expect(faces).toHaveLength(9); // 1 base + 8 sides
+    const base = faces.find((f) => f.kind === "object-bottom")!;
+    expect(base.normal.x).toBeCloseTo(0, 6);
+    expect(base.normal.y).toBeCloseTo(0, 6);
+    expect(base.normal.z).toBeCloseTo(-1, 6);
+    expect(base.vertices.every((v) => v.z === 0)).toBe(true);
+    const sides = faces.filter((f) => f.kind === "object-side");
+    expect(sides).toHaveLength(8);
+    for (const f of sides) {
+      // every side triangle touches the apex
+      expect(f.vertices.some((v) => v.x === 0 && v.y === 0 && v.z === 1000)).toBe(true);
+    }
+  });
+
+  it("builds an inverted cone: apex at z0, base ring on top pointing up", () => {
+    const faces = conePrism({
+      id: "c2",
+      cx: 100,
+      cy: 200,
+      radius: 300,
+      height: 1400,
+      sides: 12,
+      apex: "down",
+    });
+    expect(faces).toHaveLength(13); // 1 base + 12 sides
+    const base = faces.find((f) => f.kind === "object-top")!;
+    expect(base.normal.x).toBeCloseTo(0, 6);
+    expect(base.normal.y).toBeCloseTo(0, 6);
+    expect(base.normal.z).toBeCloseTo(1, 6);
+    expect(base.vertices.every((v) => v.z === 1400)).toBe(true);
+    // ring centered on (cx, cy)
+    const xs = base.vertices.map((v) => v.x);
+    const ys = base.vertices.map((v) => v.y);
+    expect((Math.min(...xs) + Math.max(...xs)) / 2).toBeCloseTo(100, 6);
+    expect((Math.min(...ys) + Math.max(...ys)) / 2).toBeCloseTo(200, 6);
+    // every side triangle touches the apex at z0
+    for (const f of faces.filter((f) => f.kind === "object-side")) {
+      expect(f.vertices.some((v) => v.x === 100 && v.y === 200 && v.z === 0)).toBe(true);
+    }
+  });
+
+  it("orients every normal outward (away from the axis midpoint)", () => {
+    for (const apex of ["up", "down"] as const) {
+      const faces = conePrism({
+        id: "c3",
+        cx: 0,
+        cy: 0,
+        radius: 300,
+        height: 1000,
+        sides: 8,
+        apex,
+      });
+      const inside = { x: 0, y: 0, z: 500 };
+      for (const f of faces) {
+        expect(dot(f.normal, sub(centroid(f.vertices), inside))).toBeGreaterThan(0);
+        expect(Math.hypot(f.normal.x, f.normal.y, f.normal.z)).toBeCloseTo(1, 6);
+      }
+    }
+  });
+
+  it("skips degenerate cones", () => {
+    expect(conePrism({ id: "c4", cx: 0, cy: 0, radius: 0, height: 100, apex: "up" })).toEqual([]);
+    expect(conePrism({ id: "c5", cx: 0, cy: 0, radius: 100, height: 0, apex: "down" })).toEqual([]);
   });
 });
 

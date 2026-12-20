@@ -159,14 +159,16 @@ describe("buildScene3d (#330 phase 4)", () => {
     expect(wallFaces).toHaveLength(12);
     expect(scene.faces.filter((f) => f.kind === "room-floor")).toHaveLength(1);
     expect(scene.faces.filter((f) => f.kind === "floor-marking")).toHaveLength(1);
-    expect(scene.faces.filter((f) => f.id === "prop-1")).toHaveLength(6);
-    expect(scene.faces.filter((f) => f.id === "char-1")).toHaveLength(11);
+    // prop-rect model: one box (6 faces, sub-id prop-1#0)
+    expect(scene.faces.filter((f) => f.id.startsWith("prop-1"))).toHaveLength(6);
+    // character-base model: cone body (13) + shoulders box (6) + nose cone (9)
+    expect(scene.faces.filter((f) => f.id.startsWith("char-1"))).toHaveLength(28);
     expect(scene.billboards).toHaveLength(1);
-    expect(scene.billboards[0].id).toBe("char-1-head");
+    expect(scene.billboards[0].id).toBe("char-1#1");
     // off-stage elements are skipped
     state.elements[0].onStage = false;
     const scene2 = buildScene3d(state);
-    expect(scene2.faces.filter((f) => f.id === "prop-1")).toHaveLength(0);
+    expect(scene2.faces.filter((f) => f.id.startsWith("prop-1"))).toHaveLength(0);
   });
 
   it("colors floors by material and objects by role", () => {
@@ -273,8 +275,8 @@ describe("buildScene3d (#330 phase 4)", () => {
 
     // without poses: static plan positions
     const staticScene = buildScene3d(state);
-    expect(centerOf(staticScene, "prop-1").x).toBeCloseTo(2000, 6);
-    expect(centerOf(staticScene, "prop-1").y).toBeCloseTo(2000, 6);
+    expect(centerOf(staticScene, "prop-1#0").x).toBeCloseTo(2000, 6);
+    expect(centerOf(staticScene, "prop-1#0").y).toBeCloseTo(2000, 6);
 
     // with poses: the prop moves and rotates, the character + head follow
     const poses = new Map<string, Pose>([
@@ -282,21 +284,21 @@ describe("buildScene3d (#330 phase 4)", () => {
       ["char-1", { xMm: 4000, yMm: 2500, rotationDeg: 0 }],
     ]);
     const posed = buildScene3d(state, poses);
-    const propCenter = centerOf(posed, "prop-1");
+    const propCenter = centerOf(posed, "prop-1#0");
     expect(propCenter.x).toBeCloseTo(1000, 6);
     expect(propCenter.y).toBeCloseTo(1500, 6);
     // rotation 90°: the 800mm width now spans y, the 600mm depth spans x
-    const propVertices = posed.faces.filter((f) => f.id === "prop-1").flatMap((f) => f.vertices);
+    const propVertices = posed.faces.filter((f) => f.id === "prop-1#0").flatMap((f) => f.vertices);
     const xs = propVertices.map((v) => v.x);
     const ys = propVertices.map((v) => v.y);
     expect(Math.max(...xs) - Math.min(...xs)).toBeCloseTo(600, 6);
     expect(Math.max(...ys) - Math.min(...ys)).toBeCloseTo(800, 6);
-    // character body follows the pose
-    const charCenter = centerOf(posed, "char-1");
+    // character body (cone sub-id #0) follows the pose
+    const charCenter = centerOf(posed, "char-1#0");
     expect(charCenter.x).toBeCloseTo(4000, 6);
     expect(charCenter.y).toBeCloseTo(2500, 6);
     // head billboard follows too
-    const head = posed.billboards.find((b) => b.id === "char-1-head")!;
+    const head = posed.billboards.find((b) => b.id === "char-1#1")!;
     expect(head.center.x).toBe(4000);
     expect(head.center.y).toBe(2500);
   });
