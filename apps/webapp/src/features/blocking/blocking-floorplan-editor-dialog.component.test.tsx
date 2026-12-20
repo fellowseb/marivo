@@ -1,11 +1,13 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import {
+  CANVAS_MARGIN_PX,
   EDITOR_CANVAS_H,
   EDITOR_CANVAS_W,
   FloorplanEditorDialog,
+  editorFit,
 } from "./blocking-floorplan-editor-dialog.component";
-import { createEmptyStagePlanState, fitScalePxPerMm } from "./stage-state.lib";
+import { createEmptyStagePlanState } from "./stage-state.lib";
 import type { StagePlanState } from "./stage-plan.models";
 
 // react-konva needs a real canvas; replace it with DOM stubs and capture the
@@ -33,11 +35,9 @@ vi.mock("react-konva", async () => {
   };
 });
 
-/** test plan: 4000x3000 mm in the 760x540 canvas -> scale 0.18, offsetX 20, offsetY 0 */
+/** test plan: 4000x3000 mm, fit inside the 760x540 canvas with the standard margin */
 const DIMS = { width: 4000, height: 3000 };
-const SCALE = fitScalePxPerMm(DIMS, EDITOR_CANVAS_W, EDITOR_CANVAS_H);
-const OFFSET_X = (EDITOR_CANVAS_W - DIMS.width * SCALE) / 2;
-const OFFSET_Y = (EDITOR_CANVAS_H - DIMS.height * SCALE) / 2;
+const { scale: SCALE, offsetX: OFFSET_X, offsetY: OFFSET_Y } = editorFit(DIMS);
 
 function baseState(): StagePlanState {
   const s = createEmptyStagePlanState("Test");
@@ -105,6 +105,37 @@ describe("FloorplanEditorDialog (#330)", () => {
     expect(screen.getByRole("button", { name: "Seat" })).toBeTruthy();
     expect((screen.getByRole("button", { name: "Undo" }) as HTMLButtonElement).disabled).toBe(true);
     expect((screen.getByRole("button", { name: "Redo" }) as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  it("tool buttons are icon-only and keep their tooltips", () => {
+    renderDialog();
+    for (const name of ["Draw wall", "Room separator", "Seat"]) {
+      const btn = screen.getByRole("button", { name });
+      expect(btn.getAttribute("title")).toBe(name);
+      expect(btn.textContent).toBe("");
+    }
+  });
+
+  it("undo/redo sit above the canvas", () => {
+    renderDialog();
+    const stage = document.querySelector('[data-konva="Stage"]');
+    expect(stage).toBeTruthy();
+    for (const name of ["Undo", "Redo"]) {
+      const btn = screen.getByRole("button", { name });
+      expect(btn.compareDocumentPosition(stage!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    }
+  });
+
+  it("keeps a margin around the plan drawing inside the canvas", () => {
+    const fit = editorFit(DIMS);
+    expect(fit.offsetX).toBeGreaterThanOrEqual(CANVAS_MARGIN_PX);
+    expect(fit.offsetY).toBeGreaterThanOrEqual(CANVAS_MARGIN_PX);
+    expect(fit.offsetX + DIMS.width * fit.scale).toBeLessThanOrEqual(
+      EDITOR_CANVAS_W - CANVAS_MARGIN_PX + 1e-9,
+    );
+    expect(fit.offsetY + DIMS.height * fit.scale).toBeLessThanOrEqual(
+      EDITOR_CANVAS_H - CANVAS_MARGIN_PX + 1e-9,
+    );
   });
 
   it("draw wall: two clicks create a wall, Enter ends the chain, Save commits it", () => {

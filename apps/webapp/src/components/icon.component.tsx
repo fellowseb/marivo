@@ -78,6 +78,9 @@ const ICON_CLASSES = {
   versions: iconsStyles.versions,
   voiceRecording: iconsStyles.voiceRecording,
   web: iconsStyles.web,
+  wall: iconsStyles.wall,
+  roomSeparator: iconsStyles.roomSeparator,
+  seat: iconsStyles.seat,
 };
 
 export type IconValue = keyof typeof ICON_CLASSES;

@@ -55,6 +55,23 @@ export interface FloorplanEditorDialogProps {
 export const EDITOR_CANVAS_W = 760;
 export const EDITOR_CANVAS_H = 540;
 
+/** empty margin (px) kept around the plan drawing inside the editor canvas */
+export const CANVAS_MARGIN_PX = 24;
+
+/** Fit transform: the plan is centered in the canvas with a margin around it. */
+export function editorFit(dims: { width: number; height: number }) {
+  const scale = fitScalePxPerMm(
+    dims,
+    EDITOR_CANVAS_W - 2 * CANVAS_MARGIN_PX,
+    EDITOR_CANVAS_H - 2 * CANVAS_MARGIN_PX,
+  );
+  return {
+    scale,
+    offsetX: (EDITOR_CANVAS_W - dims.width * scale) / 2,
+    offsetY: (EDITOR_CANVAS_H - dims.height * scale) / 2,
+  };
+}
+
 const NODE_TOL_MM = 300; // vertex handle grab tolerance
 const HIT_TOL_MM = 150; // wall hit tolerance
 const VERTEX_SNAP_MM = 150; // draw/drag snapping to existing vertices
@@ -105,9 +122,7 @@ export function FloorplanEditorDialog(props: FloorplanEditorDialogProps) {
     moved: boolean;
   } | null>(null);
 
-  const scale = fitScalePxPerMm(dims, EDITOR_CANVAS_W, EDITOR_CANVAS_H);
-  const offsetX = (EDITOR_CANVAS_W - dims.width * scale) / 2;
-  const offsetY = (EDITOR_CANVAS_H - dims.height * scale) / 2;
+  const { scale, offsetX, offsetY } = editorFit(dims);
 
   const walls = fp.getWalls();
   const rooms = fp.getRooms();
@@ -464,177 +479,210 @@ export function FloorplanEditorDialog(props: FloorplanEditorDialogProps) {
       }
     >
       <div className={styles.body}>
-        <div className={styles.canvasBox} style={{ cursor: cursorKind }}>
-          <Stage
-            width={EDITOR_CANVAS_W}
-            height={EDITOR_CANVAS_H}
-            onMouseDown={handleMouseDown}
-            onMouseMove={handleMouseMove}
-            onMouseUp={handleMouseUp}
-            onMouseLeave={() => {
-              if (!drag.current) {
-                setHoverTarget(null);
-                setCursor(null);
-              }
-            }}
-            onDblClick={() => {
-              if (drawStart) endDrawChain();
-            }}
-          >
-            <Layer>
-              <KonvaGroup x={offsetX} y={offsetY} scaleX={scale} scaleY={scale}>
-                <Rect
-                  x={0}
-                  y={0}
-                  width={dims.width}
-                  height={dims.height}
-                  fill={STAGE_COLORS.floorFill}
-                  stroke={STAGE_COLORS.floorStroke}
-                  strokeWidth={40}
-                  listening={false}
-                />
-                {/* derived rooms: floor material tint + selection outline */}
-                {rooms.map((room) => {
-                  const color = floorMaterialColor(room.data?.floorMaterial);
-                  const isSel = selection?.kind === "room" && selection.id === room.id;
-                  return (
-                    <Line
-                      key={`room-${room.id}`}
-                      points={room.polygon.flatMap((p) => [p.x, p.y])}
-                      closed
-                      fill={color ?? undefined}
-                      opacity={color ? 0.35 : 1}
-                      stroke={isSel ? STAGE_COLORS.current : undefined}
-                      strokeWidth={isSel ? 60 : 0}
-                      listening={false}
-                    />
-                  );
-                })}
-                {/* walls */}
-                {walls.map((w) => {
-                  const role = w.data?.style?.role;
-                  const isSel = selection?.kind === "wall" && selection.id === w.id;
-                  const isHover = hoverWallId === w.id && !isSel;
-                  const points = [w.a.x, w.a.y, w.b.x, w.b.y];
-                  // hover halo: a soft accent glow under the wall body
-                  const halo = isHover ? (
-                    <Line
-                      points={points}
-                      stroke={STAGE_COLORS.current}
-                      strokeWidth={w.thickness + 80}
-                      opacity={0.3}
-                      lineCap="round"
-                      listening={false}
-                    />
-                  ) : null;
-                  if (role === "stageFront") {
+        <div className={styles.canvasColumn}>
+          <div className={styles.canvasToolbar}>
+            <Button
+              icon="undo"
+              disabled={!history.canUndo}
+              onClick={() => {
+                history.undo();
+                bump();
+              }}
+            >
+              {t("floorplanEditor.undo")}
+            </Button>
+            <Button
+              icon="redo"
+              disabled={!history.canRedo}
+              onClick={() => {
+                history.redo();
+                bump();
+              }}
+            >
+              {t("floorplanEditor.redo")}
+            </Button>
+          </div>
+          <div className={styles.canvasBox} style={{ cursor: cursorKind }}>
+            <Stage
+              width={EDITOR_CANVAS_W}
+              height={EDITOR_CANVAS_H}
+              onMouseDown={handleMouseDown}
+              onMouseMove={handleMouseMove}
+              onMouseUp={handleMouseUp}
+              onMouseLeave={() => {
+                if (!drag.current) {
+                  setHoverTarget(null);
+                  setCursor(null);
+                }
+              }}
+              onDblClick={() => {
+                if (drawStart) endDrawChain();
+              }}
+            >
+              <Layer>
+                <KonvaGroup x={offsetX} y={offsetY} scaleX={scale} scaleY={scale}>
+                  <Rect
+                    x={0}
+                    y={0}
+                    width={dims.width}
+                    height={dims.height}
+                    fill={STAGE_COLORS.floorFill}
+                    stroke={STAGE_COLORS.floorStroke}
+                    strokeWidth={40}
+                    listening={false}
+                  />
+                  {/* derived rooms: floor material tint + selection outline */}
+                  {rooms.map((room) => {
+                    const color = floorMaterialColor(room.data?.floorMaterial);
+                    const isSel = selection?.kind === "room" && selection.id === room.id;
+                    return (
+                      <Line
+                        key={`room-${room.id}`}
+                        points={room.polygon.flatMap((p) => [p.x, p.y])}
+                        closed
+                        fill={color ?? undefined}
+                        opacity={color ? 0.35 : 1}
+                        stroke={isSel ? STAGE_COLORS.current : undefined}
+                        strokeWidth={isSel ? 60 : 0}
+                        listening={false}
+                      />
+                    );
+                  })}
+                  {/* walls */}
+                  {walls.map((w) => {
+                    const role = w.data?.style?.role;
+                    const isSel = selection?.kind === "wall" && selection.id === w.id;
+                    const isHover = hoverWallId === w.id && !isSel;
+                    const points = [w.a.x, w.a.y, w.b.x, w.b.y];
+                    // hover halo: a soft accent glow under the wall body
+                    const halo = isHover ? (
+                      <Line
+                        points={points}
+                        stroke={STAGE_COLORS.current}
+                        strokeWidth={w.thickness + 80}
+                        opacity={0.3}
+                        lineCap="round"
+                        listening={false}
+                      />
+                    ) : null;
+                    if (role === "stageFront") {
+                      return (
+                        <KonvaGroup key={w.id}>
+                          {halo}
+                          <Line
+                            points={points}
+                            stroke={isSel ? STAGE_COLORS.current : STAGE_COLORS.wallStroke}
+                            strokeWidth={isSel ? 80 : 50}
+                            listening={false}
+                          />
+                        </KonvaGroup>
+                      );
+                    }
+                    if (role === "roomSeparator") {
+                      return (
+                        <KonvaGroup key={w.id}>
+                          {halo}
+                          <Line
+                            points={points}
+                            stroke={isSel ? STAGE_COLORS.current : STAGE_COLORS.backgroundStroke}
+                            strokeWidth={isSel ? 80 : 50}
+                            dash={[300, 150]}
+                            lineCap="round"
+                            listening={false}
+                          />
+                        </KonvaGroup>
+                      );
+                    }
+                    const semantics = w.data?.semantics?.type ?? "wall";
                     return (
                       <KonvaGroup key={w.id}>
                         {halo}
                         <Line
                           points={points}
                           stroke={isSel ? STAGE_COLORS.current : STAGE_COLORS.wallStroke}
-                          strokeWidth={isSel ? 80 : 50}
+                          strokeWidth={isSel ? w.thickness + 60 : w.thickness}
+                          lineCap="square"
                           listening={false}
                         />
+                        {/* semantics marker at the midpoint: door = filled, window = hollow */}
+                        {semantics !== "wall" && semantics !== "generic" ? (
+                          <Circle
+                            x={wallMidpoint(w).x}
+                            y={wallMidpoint(w).y}
+                            radius={120}
+                            fill={semantics === "door" ? STAGE_COLORS.current : "#ffffff"}
+                            stroke={STAGE_COLORS.current}
+                            strokeWidth={40}
+                            listening={false}
+                          />
+                        ) : null}
                       </KonvaGroup>
                     );
-                  }
-                  if (role === "roomSeparator") {
-                    return (
-                      <KonvaGroup key={w.id}>
-                        {halo}
-                        <Line
-                          points={points}
-                          stroke={isSel ? STAGE_COLORS.current : STAGE_COLORS.backgroundStroke}
-                          strokeWidth={isSel ? 80 : 50}
-                          dash={[300, 150]}
-                          lineCap="round"
-                          listening={false}
-                        />
-                      </KonvaGroup>
-                    );
-                  }
-                  const semantics = w.data?.semantics?.type ?? "wall";
-                  return (
-                    <KonvaGroup key={w.id}>
-                      {halo}
-                      <Line
-                        points={points}
-                        stroke={isSel ? STAGE_COLORS.current : STAGE_COLORS.wallStroke}
-                        strokeWidth={isSel ? w.thickness + 60 : w.thickness}
-                        lineCap="square"
-                        listening={false}
-                      />
-                      {/* semantics marker at the midpoint: door = filled, window = hollow */}
-                      {semantics !== "wall" && semantics !== "generic" ? (
+                  })}
+                  {/* vertex handles of the selected wall */}
+                  {selectedWall
+                    ? [selectedWall.a, selectedWall.b].map((pt, i) => (
                         <Circle
-                          x={wallMidpoint(w).x}
-                          y={wallMidpoint(w).y}
-                          radius={120}
-                          fill={semantics === "door" ? STAGE_COLORS.current : "#ffffff"}
+                          key={`node-${i}`}
+                          x={pt.x}
+                          y={pt.y}
+                          radius={150}
+                          fill="#ffffff"
                           stroke={STAGE_COLORS.current}
                           strokeWidth={40}
                           listening={false}
                         />
+                      ))
+                    : null}
+                  {/* seats */}
+                  {objects.map((obj) => (
+                    <KonvaGroup key={obj.id}>
+                      <SeatShapeNodes obj={obj} />
+                      {selection?.kind === "object" && selection.id === obj.id ? (
+                        <Rect
+                          x={obj.xMm - 60}
+                          y={obj.yMm - 60}
+                          width={obj.widthMm + 120}
+                          height={obj.heightMm + 120}
+                          stroke={STAGE_COLORS.current}
+                          strokeWidth={40}
+                          dash={[200, 100]}
+                          listening={false}
+                        />
                       ) : null}
                     </KonvaGroup>
-                  );
-                })}
-                {/* vertex handles of the selected wall */}
-                {selectedWall
-                  ? [selectedWall.a, selectedWall.b].map((pt, i) => (
-                      <Circle
-                        key={`node-${i}`}
-                        x={pt.x}
-                        y={pt.y}
-                        radius={150}
-                        fill="#ffffff"
-                        stroke={STAGE_COLORS.current}
-                        strokeWidth={40}
-                        listening={false}
-                      />
-                    ))
-                  : null}
-                {/* seats */}
-                {objects.map((obj) => (
-                  <KonvaGroup key={obj.id}>
-                    <SeatShapeNodes obj={obj} />
-                    {selection?.kind === "object" && selection.id === obj.id ? (
-                      <Rect
-                        x={obj.xMm - 60}
-                        y={obj.yMm - 60}
-                        width={obj.widthMm + 120}
-                        height={obj.heightMm + 120}
-                        stroke={STAGE_COLORS.current}
-                        strokeWidth={40}
-                        dash={[200, 100]}
-                        listening={false}
-                      />
-                    ) : null}
-                  </KonvaGroup>
-                ))}
-                {/* draw chain preview: rubber band to the SNAPPED point, with an
+                  ))}
+                  {/* draw chain preview: rubber band to the SNAPPED point, with an
                     endpoint marker, so the magnetic pull is visible */}
-                {drawStart ? (
-                  <Circle
-                    x={drawStart.x}
-                    y={drawStart.y}
-                    radius={120}
-                    fill={STAGE_COLORS.current}
-                    listening={false}
-                  />
-                ) : null}
-                {drawStart && snapCursor ? (
-                  <>
-                    <Line
-                      points={[drawStart.x, drawStart.y, snapCursor.x, snapCursor.y]}
-                      stroke={STAGE_COLORS.current}
-                      strokeWidth={50}
-                      dash={[200, 100]}
-                      lineCap="round"
+                  {drawStart ? (
+                    <Circle
+                      x={drawStart.x}
+                      y={drawStart.y}
+                      radius={120}
+                      fill={STAGE_COLORS.current}
                       listening={false}
                     />
+                  ) : null}
+                  {drawStart && snapCursor ? (
+                    <>
+                      <Line
+                        points={[drawStart.x, drawStart.y, snapCursor.x, snapCursor.y]}
+                        stroke={STAGE_COLORS.current}
+                        strokeWidth={50}
+                        dash={[200, 100]}
+                        lineCap="round"
+                        listening={false}
+                      />
+                      <Circle
+                        x={snapCursor.x}
+                        y={snapCursor.y}
+                        radius={100}
+                        fill={STAGE_COLORS.current}
+                        listening={false}
+                      />
+                    </>
+                  ) : null}
+                  {!drawStart && snapCursor ? (
                     <Circle
                       x={snapCursor.x}
                       y={snapCursor.y}
@@ -642,54 +690,47 @@ export function FloorplanEditorDialog(props: FloorplanEditorDialogProps) {
                       fill={STAGE_COLORS.current}
                       listening={false}
                     />
-                  </>
-                ) : null}
-                {!drawStart && snapCursor ? (
-                  <Circle
-                    x={snapCursor.x}
-                    y={snapCursor.y}
-                    radius={100}
-                    fill={STAGE_COLORS.current}
-                    listening={false}
-                  />
-                ) : null}
-                {/* hover snap target: highlight an existing vertex within snap tolerance */}
-                {hoverVertex ? (
-                  <Circle
-                    x={hoverVertex.x}
-                    y={hoverVertex.y}
-                    radius={180}
-                    stroke={STAGE_COLORS.current}
-                    strokeWidth={40}
-                    listening={false}
-                  />
-                ) : null}
-              </KonvaGroup>
-            </Layer>
-          </Stage>
+                  ) : null}
+                  {/* hover snap target: highlight an existing vertex within snap tolerance */}
+                  {hoverVertex ? (
+                    <Circle
+                      x={hoverVertex.x}
+                      y={hoverVertex.y}
+                      radius={180}
+                      stroke={STAGE_COLORS.current}
+                      strokeWidth={40}
+                      listening={false}
+                    />
+                  ) : null}
+                </KonvaGroup>
+              </Layer>
+            </Stage>
+          </div>
         </div>
         <aside className={styles.tools}>
           <section>
             <h3>{t("floorplanEditor.walls")}</h3>
             <div className={styles.toolRow}>
               <Button
+                icon="wall"
+                ariaLabel={t("floorplanEditor.drawWall")}
+                title={t("floorplanEditor.drawWall")}
                 active={mode === "drawWall"}
                 onClick={() => {
                   setMode(mode === "drawWall" ? "select" : "drawWall");
                   setDrawStart(null);
                 }}
-              >
-                {t("floorplanEditor.drawWall")}
-              </Button>
+              />
               <Button
+                icon="roomSeparator"
+                ariaLabel={t("floorplanEditor.roomSeparator")}
+                title={t("floorplanEditor.roomSeparator")}
                 active={mode === "drawSeparator"}
                 onClick={() => {
                   setMode(mode === "drawSeparator" ? "select" : "drawSeparator");
                   setDrawStart(null);
                 }}
-              >
-                {t("floorplanEditor.roomSeparator")}
-              </Button>
+              />
             </div>
             {selectedWall ? (
               <div className={styles.toolRow} style={{ marginTop: 4 }}>
@@ -777,13 +818,13 @@ export function FloorplanEditorDialog(props: FloorplanEditorDialogProps) {
           ) : null}
           <section>
             <h3>{t("floorplanEditor.furniture")}</h3>
-            <button
-              type="button"
-              className={mode === "placeSeat" ? styles.catalogItemActive : styles.catalogItem}
+            <Button
+              icon="seat"
+              ariaLabel={t("floorplanEditor.seat")}
+              title={t("floorplanEditor.seat")}
+              active={mode === "placeSeat"}
               onClick={() => setMode(mode === "placeSeat" ? "select" : "placeSeat")}
-            >
-              {t("floorplanEditor.seat")}
-            </button>
+            />
             {selectedObject ? (
               <div className={styles.toolRow} style={{ marginTop: 4 }}>
                 <Button
@@ -799,26 +840,6 @@ export function FloorplanEditorDialog(props: FloorplanEditorDialogProps) {
               </div>
             ) : null}
           </section>
-          <div className={styles.toolRow}>
-            <Button
-              disabled={!history.canUndo}
-              onClick={() => {
-                history.undo();
-                bump();
-              }}
-            >
-              {t("floorplanEditor.undo")}
-            </Button>
-            <Button
-              disabled={!history.canRedo}
-              onClick={() => {
-                history.redo();
-                bump();
-              }}
-            >
-              {t("floorplanEditor.redo")}
-            </Button>
-          </div>
           <p className={styles.hint}>{hint}</p>
           <p className={snappingUi ? styles.snappingOn : styles.snappingOff}>
             {snappingUi ? t("floorplanEditor.snappingOn") : t("floorplanEditor.snappingOff")}

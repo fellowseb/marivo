@@ -11,6 +11,20 @@
   min-height: 0;
 }
 
+.canvasColumn {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.canvasToolbar {
+  display: flex;
+  flex-direction: row;
+  gap: 8px;
+}
+
 .canvasBox {
   flex: 1 1 auto;
   min-width: 0;
@@ -59,28 +73,6 @@
   box-sizing: border-box;
 }
 
-.catalogItem,
-.catalogItemActive {
-  display: flex;
-  flex-direction: row;
-  align-items: center;
-  gap: 6px;
-  width: 100%;
-  padding: 6px 8px;
-  border: 1px solid var(--color-border);
-  border-radius: 6px;
-  background: var(--color-panel);
-  color: var(--color-text);
-  font: inherit;
-  cursor: pointer;
-  text-align: left;
-}
-
-.catalogItemActive {
-  border-color: var(--color-accent);
-  background: var(--color-accent-a13);
-}
-
 .hint {
   margin: 0;
   font-size: 0.8rem;
@@ -114,6 +106,10 @@
   }
 
   .canvasBox {
+    flex: 0 0 auto;
+  }
+
+  .canvasColumn {
     flex: 0 0 auto;
   }
 
