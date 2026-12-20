@@ -700,17 +700,26 @@ export function FloorplanEditorDialog(props: FloorplanEditorDialogProps) {
       thickness: wall.thickness,
     };
   })();
-  // length label of the selected wall (#339): live while dragging endpoints
+  // length label of the selected wall (#339): live while dragging endpoints.
+  // The label follows the wall orientation (rotated around its center, offset
+  // to the left of the a→b direction) and is flipped 180° when the wall points
+  // left so the text never reads upside down.
   const selectedWallLabel = selectedWall
     ? (() => {
         const mid = wallMidpoint(selectedWall);
         const len = wallLengthMm(selectedWall);
-        const nx = len > 1e-9 ? -(selectedWall.b.y - selectedWall.a.y) / len : 0;
-        const ny = len > 1e-9 ? (selectedWall.b.x - selectedWall.a.x) / len : 0;
+        const dx = selectedWall.b.x - selectedWall.a.x;
+        const dy = selectedWall.b.y - selectedWall.a.y;
+        const nx = len > 1e-9 ? -dy / len : 0;
+        const ny = len > 1e-9 ? dx / len : 0;
         const off = selectedWall.thickness / 2 + 300;
+        let angle = len > 1e-9 ? (Math.atan2(dy, dx) * 180) / Math.PI : 0;
+        if (angle > 90) angle -= 180;
+        else if (angle < -90) angle += 180;
         return {
-          x: mid.x - 1000 + nx * off,
-          y: mid.y - 110 + ny * off,
+          x: mid.x + nx * off,
+          y: mid.y + ny * off,
+          angle,
           text: `${(len / 1000).toFixed(2)} m`,
         };
       })()
@@ -1015,8 +1024,11 @@ export function FloorplanEditorDialog(props: FloorplanEditorDialogProps) {
                     <Text
                       x={selectedWallLabel.x}
                       y={selectedWallLabel.y}
+                      offsetX={1000}
+                      offsetY={110}
                       width={2000}
                       align="center"
+                      rotation={selectedWallLabel.angle}
                       text={selectedWallLabel.text}
                       fontSize={220}
                       fill={STAGE_COLORS.current}

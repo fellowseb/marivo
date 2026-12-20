@@ -695,3 +695,56 @@ describe("wall length (#339)", () => {
     expect(saved.plan.floorplan.walls[0].b).toEqual({ x: 100, y: 0 });
   });
 });
+
+describe("wall length label orientation (#339)", () => {
+  afterEach(() => {
+    cleanup();
+    lineProps.current = [];
+    circleProps.current = [];
+    rectProps.current = [];
+    textProps.current = [];
+  });
+
+  const stateWithWall = (a: { x: number; y: number }, b: { x: number; y: number }) => {
+    const st = baseState();
+    st.plan.floorplan.walls = [
+      { id: "w1", a, b, thickness: 100, data: { semantics: { type: "wall" } } },
+    ];
+    return st;
+  };
+
+  const labelRotation = () => {
+    const label = textProps.current.find(
+      (p) => typeof p.text === "string" && p.text.endsWith(" m"),
+    );
+    return label?.rotation as number | undefined;
+  };
+
+  it("keeps horizontal walls at 0°", () => {
+    renderDialog(stateWithWall({ x: 0, y: 0 }, { x: 4000, y: 0 }));
+    mouseDownAtMm(2000, 100);
+    mouseUp();
+    expect(labelRotation()).toBe(0);
+  });
+
+  it("rotates the label 90° for a vertical wall pointing down", () => {
+    renderDialog(stateWithWall({ x: 0, y: 0 }, { x: 0, y: 4000 }));
+    mouseDownAtMm(100, 2000);
+    mouseUp();
+    expect(labelRotation()).toBe(90);
+  });
+
+  it("flips 180° so a leftward wall's label never reads upside down", () => {
+    renderDialog(stateWithWall({ x: 4000, y: 0 }, { x: 0, y: 0 }));
+    mouseDownAtMm(2000, 100);
+    mouseUp();
+    expect(labelRotation()).toBe(0);
+  });
+
+  it("follows diagonal walls (45°)", () => {
+    renderDialog(stateWithWall({ x: 0, y: 0 }, { x: 3000, y: 3000 }));
+    mouseDownAtMm(1500, 1600);
+    mouseUp();
+    expect(labelRotation()).toBeCloseTo(45, 6);
+  });
+});
