@@ -82,6 +82,34 @@ function canvasCursor(): string {
   return box?.style.cursor ?? "";
 }
 
+/** the canvasBox div wrapping the mocked Stage */
+function canvasBoxElement(): HTMLElement {
+  const box = document.querySelector('[data-konva="Stage"]')?.parentElement as HTMLElement | null;
+  if (!box) throw new Error("canvas box not found");
+  return box;
+}
+
+/** jsdom has no DragEvent: dispatch MouseEvents named like drag events
+ *  (React dispatches by type name; MouseEvent carries clientX/clientY). */
+function fireDomDrag(
+  type: "dragstart" | "dragover" | "drop" | "dragend",
+  target: HTMLElement,
+  init: { clientX?: number; clientY?: number; dataTransfer?: Record<string, unknown> },
+) {
+  const event = new MouseEvent(type, {
+    bubbles: true,
+    cancelable: true,
+    clientX: init.clientX ?? 0,
+    clientY: init.clientY ?? 0,
+  });
+  if (init.dataTransfer) {
+    Object.defineProperty(event, "dataTransfer", { value: init.dataTransfer });
+  }
+  act(() => {
+    target.dispatchEvent(event);
+  });
+}
+
 function renderDialog(state: StagePlanState = baseState()) {
   const props = { state, onClose: vi.fn(), onSave: vi.fn() };
   render(<FloorplanEditorDialog {...props} />);
@@ -162,6 +190,71 @@ describe("FloorplanEditorDialog (#330)", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Show grid" }));
     expect(gridLines().length).toBeGreaterThan(0);
+  });
+
+  it("click-to-place stamps a room template with its floor material in one undo step", () => {
+    const props = renderDialog(); // empty 4000x3000 plan
+    fireEvent.click(screen.getByRole("button", { name: /Small room/ }));
+
+    // ghost preview follows the cursor while in place-template mode
+    mouseMoveAtMm(2000, 1500);
+    expect(lineProps.current.filter((p) => p.opacity === 0.6)).toHaveLength(4);
+
+    mouseDownAtMm(2000, 1500);
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    const fp = savedFloorplan(props);
+    expect(fp.walls).toHaveLength(4);
+    expect(fp.walls[0]).toMatchObject({ a: { x: 0, y: 0 }, b: { x: 4000, y: 0 } });
+    expect(fp.rooms).toHaveLength(1);
+    expect(fp.rooms[0].data).toMatchObject({ floorMaterial: "parquet" });
+    // the stamped room is selected
+    expect(screen.getByText("Floor material")).toBeTruthy();
+
+    // a single undo removes the whole stamp
+    fireEvent.click(screen.getByRole("button", { name: "Undo" }));
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    expect(savedFloorplan(props, 1).walls).toHaveLength(0);
+  });
+
+  it("drag & drop stamps a template at the drop point with a live ghost", () => {
+    const props = renderDialog();
+    const box = canvasBoxElement();
+    // the Stage is centered in the box; stub the box rect to the Stage size
+    box.getBoundingClientRect = () =>
+      ({
+        left: 0,
+        top: 0,
+        width: EDITOR_CANVAS_W,
+        height: EDITOR_CANVAS_H,
+        right: EDITOR_CANVAS_W,
+        bottom: EDITOR_CANVAS_H,
+        x: 0,
+        y: 0,
+        toJSON: () => ({}),
+      }) as DOMRect;
+
+    const templateBtn = screen.getByRole("button", { name: /Small room/ });
+    fireDomDrag("dragstart", templateBtn, {
+      dataTransfer: { setData: vi.fn(), effectAllowed: "" },
+    });
+
+    // drag over the canvas at mm (2000, 1500) -> ghost preview of 4 walls
+    const px = 2000 * SCALE + OFFSET_X;
+    const py = 1500 * SCALE + OFFSET_Y;
+    lineProps.current = [];
+    fireDomDrag("dragover", box, { clientX: px, clientY: py, dataTransfer: { dropEffect: "" } });
+    expect(lineProps.current.filter((p) => p.opacity === 0.6)).toHaveLength(4);
+
+    // drop -> stamped, ghost cleared
+    lineProps.current = [];
+    fireDomDrag("drop", box, { clientX: px, clientY: py, dataTransfer: { dropEffect: "copy" } });
+    expect(lineProps.current.filter((p) => p.opacity === 0.6)).toHaveLength(0);
+
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    const fp = savedFloorplan(props);
+    expect(fp.walls).toHaveLength(4);
+    expect(fp.walls[0]).toMatchObject({ a: { x: 0, y: 0 }, b: { x: 4000, y: 0 } });
+    expect(fp.rooms[0].data).toMatchObject({ floorMaterial: "parquet" });
   });
 
   it("draw wall: two clicks create a wall, Enter ends the chain, Save commits it", () => {

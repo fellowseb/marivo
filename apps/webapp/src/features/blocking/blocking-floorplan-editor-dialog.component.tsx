@@ -19,6 +19,12 @@ import {
   wallMidpoint,
   type EditorFloorplan,
 } from "./floorplan-bridge.lib";
+import {
+  ROOM_TEMPLATES,
+  findTemplate,
+  templateWallsAt,
+  type RoomTemplate,
+} from "./room-templates.lib";
 import type { PlanObject, StagePlanState } from "./stage-plan.models";
 import {
   DEFAULT_STAGE_GRID_MM,
@@ -40,7 +46,7 @@ import styles from "./blocking-floorplan-editor-dialog.module.css";
  * draw/place tools).
  */
 
-type EditMode = "select" | "drawWall" | "drawSeparator" | "placeSeat";
+type EditMode = "select" | "drawWall" | "drawSeparator" | "placeSeat" | "placeTemplate";
 type Selection = { kind: "wall" | "room" | "object"; id: string } | null;
 /** what the cursor hovers in select mode (drives halo + grab cursor) */
 type HoverTarget = { kind: "wall" | "vertex" | "object"; id: string } | null;
@@ -113,6 +119,12 @@ export function FloorplanEditorDialog(props: FloorplanEditorDialogProps) {
   const [hoverTarget, setHoverTarget] = useState<HoverTarget>(null);
   const [dragging, setDragging] = useState(false);
   const [showGrid, setShowGrid] = useState(true);
+  // room templates (#330 phase 2): click-to-place pending template, HTML5
+  // drag & drop ghost { templateId, point } while dragging over the canvas
+  const [pendingTemplateId, setPendingTemplateId] = useState<string | null>(null);
+  const [dragGhost, setDragGhost] = useState<{ templateId: string; point: Vec2 } | null>(null);
+  const [draggingTemplateId, setDraggingTemplateId] = useState<string | null>(null);
+  const canvasBoxRef = useRef<HTMLDivElement>(null);
   const drag = useRef<{
     kind: "wall" | "vertex" | "room" | "object";
     id: string;
@@ -188,6 +200,40 @@ export function FloorplanEditorDialog(props: FloorplanEditorDialogProps) {
   const endDrawChain = () => {
     setDrawStart(null);
     setMode("select");
+  };
+
+  /**
+   * Stamp a room template centered on `center` (#330 phase 2): one addWalls
+   * batch (endpoints weld to existing walls), then the floor material on the
+   * derived room under the drop point. A single history record via mutate.
+   */
+  const stampTemplate = (template: RoomTemplate, center: Vec2) => {
+    mutate(() => {
+      fp.addWalls(templateWallsAt(template, center));
+      const room = roomAtPoint(fp, center);
+      if (room) {
+        if (template.floorMaterial) {
+          fp.setRoomData(room.id, { ...room.data, floorMaterial: template.floorMaterial });
+        }
+        setSelection({ kind: "room", id: room.id });
+      }
+    });
+  };
+
+  /**
+   * DOM client coordinates -> plan mm, for HTML5 drag & drop events (the
+   * Konva event path used by mouse handlers does not apply here). The Stage
+   * is centered in the canvas box by flexbox.
+   */
+  const domToMm = (clientX: number, clientY: number): Vec2 => {
+    const box = canvasBoxRef.current?.getBoundingClientRect();
+    if (!box) return { x: 0, y: 0 };
+    const stageLeft = box.left + (box.width - EDITOR_CANVAS_W) / 2;
+    const stageTop = box.top + (box.height - EDITOR_CANVAS_H) / 2;
+    return {
+      x: (clientX - stageLeft - offsetX) / scale,
+      y: (clientY - stageTop - offsetY) / scale,
+    };
   };
 
   // ESC cancels the draw chain first, then leaves the current mode, then closes;
@@ -305,6 +351,13 @@ export function FloorplanEditorDialog(props: FloorplanEditorDialogProps) {
         applyObjects([...objectsRef.current, obj]);
         setSelection({ kind: "object", id: obj.id });
       });
+      return;
+    }
+    if (mode === "placeTemplate" && pendingTemplateId) {
+      const template = findTemplate(pendingTemplateId);
+      if (template) stampTemplate(template, snap(raw));
+      setPendingTemplateId(null);
+      setMode("select");
       return;
     }
     // select mode: vertex handle of the selected wall first, then wall body,
@@ -447,12 +500,24 @@ export function FloorplanEditorDialog(props: FloorplanEditorDialogProps) {
       ? t("floorplanEditor.hintDrawWall")
       : mode === "placeSeat"
         ? t("floorplanEditor.hintPlaceSeat")
-        : t("floorplanEditor.hintSelect");
+        : mode === "placeTemplate"
+          ? t("floorplanEditor.hintPlaceTemplate")
+          : t("floorplanEditor.hintSelect");
 
   // Render-time snap previews so the magnetic pull is visible while moving
   // (the event handlers apply the same helpers at event time).
   const snapCursor =
     cursor && (mode === "drawWall" || mode === "drawSeparator") ? snapDraw(cursor) : null;
+  // room template ghost: HTML5 drag & drop, or click-to-place hover preview
+  const ghost =
+    dragGhost ??
+    (mode === "placeTemplate" && pendingTemplateId && cursor
+      ? { templateId: pendingTemplateId, point: snap(cursor) }
+      : null);
+  const ghostWalls =
+    ghost && findTemplate(ghost.templateId)
+      ? templateWallsAt(findTemplate(ghost.templateId)!, ghost.point)
+      : [];
   const hoverVertex =
     cursor && mode === "select" && snappingUi ? vertexNear(fp, cursor, VERTEX_SNAP_MM) : null;
   const hoverWallId = mode === "select" && hoverTarget?.kind === "wall" ? hoverTarget.id : null;
@@ -525,7 +590,29 @@ export function FloorplanEditorDialog(props: FloorplanEditorDialogProps) {
               onClick={() => setShowGrid((v) => !v)}
             />
           </div>
-          <div className={styles.canvasBox} style={{ cursor: cursorKind }}>
+          <div
+            ref={canvasBoxRef}
+            className={styles.canvasBox}
+            style={{ cursor: cursorKind }}
+            onDragOver={(e) => {
+              if (!draggingTemplateId) return;
+              e.preventDefault();
+              e.dataTransfer.dropEffect = "copy";
+              setDragGhost({
+                templateId: draggingTemplateId,
+                point: snap(domToMm(e.clientX, e.clientY)),
+              });
+            }}
+            onDragLeave={() => setDragGhost(null)}
+            onDrop={(e) => {
+              if (!draggingTemplateId) return;
+              e.preventDefault();
+              const template = findTemplate(draggingTemplateId);
+              if (template) stampTemplate(template, snap(domToMm(e.clientX, e.clientY)));
+              setDragGhost(null);
+              setDraggingTemplateId(null);
+            }}
+          >
             <Stage
               width={EDITOR_CANVAS_W}
               height={EDITOR_CANVAS_H}
@@ -737,6 +824,18 @@ export function FloorplanEditorDialog(props: FloorplanEditorDialogProps) {
                       listening={false}
                     />
                   ) : null}
+                  {/* room template ghost while dragging / click-to-placing */}
+                  {ghostWalls.map((w, i) => (
+                    <Line
+                      key={`template-ghost-${i}`}
+                      points={[w.a.x, w.a.y, w.b.x, w.b.y]}
+                      stroke={STAGE_COLORS.current}
+                      strokeWidth={WALL_THICKNESS_MM}
+                      dash={[200, 100]}
+                      opacity={0.6}
+                      listening={false}
+                    />
+                  ))}
                 </KonvaGroup>
               </Layer>
             </Stage>
@@ -811,6 +910,45 @@ export function FloorplanEditorDialog(props: FloorplanEditorDialogProps) {
                 </select>
               </label>
             ) : null}
+          </section>
+          {/* room template library (#330 phase 2): drag onto the canvas, or
+              click then click the plan (touch-friendly fallback) */}
+          <section>
+            <h3>{t("floorplanEditor.templates")}</h3>
+            <div className={styles.templateList}>
+              {ROOM_TEMPLATES.map((tpl) => {
+                const active = mode === "placeTemplate" && pendingTemplateId === tpl.id;
+                return (
+                  <button
+                    key={tpl.id}
+                    type="button"
+                    draggable
+                    className={active ? styles.templateItemActive : styles.templateItem}
+                    title={t(`floorplanEditor.${tpl.nameKey}`)}
+                    onDragStart={(e) => {
+                      setDraggingTemplateId(tpl.id);
+                      setPendingTemplateId(null);
+                      setMode("select");
+                      e.dataTransfer.setData("text/plain", tpl.id);
+                      e.dataTransfer.effectAllowed = "copy";
+                    }}
+                    onDragEnd={() => {
+                      setDraggingTemplateId(null);
+                      setDragGhost(null);
+                    }}
+                    onClick={() => {
+                      setPendingTemplateId(active ? null : tpl.id);
+                      setMode(active ? "select" : "placeTemplate");
+                    }}
+                  >
+                    <span>{t(`floorplanEditor.${tpl.nameKey}`)}</span>
+                    <span className={styles.templateDims}>
+                      {tpl.widthMm / 1000} × {tpl.heightMm / 1000} m
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
           </section>
           {selectedRoom ? (
             <section>
