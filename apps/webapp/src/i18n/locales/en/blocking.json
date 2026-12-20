@@ -254,6 +254,7 @@
     "hintDrawWall": "Click to start a wall, click again to finish it; keep clicking to chain walls. Double-click, Enter or ESC ends the chain.",
     "hintPlaceSeat": "Click on the plan to place a seat.",
     "snappingOn": "Snapping: on — grid, vertices, orthogonal moves. Hold Alt to bypass.",
-    "snappingOff": "Snapping: off — release Alt to re-enable."
+    "snappingOff": "Snapping: off — release Alt to re-enable.",
+    "showGrid": "Show grid"
   }
 }

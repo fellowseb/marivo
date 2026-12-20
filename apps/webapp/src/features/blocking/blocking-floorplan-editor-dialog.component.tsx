@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type Konva from "konva";
 import { Circle, Group as KonvaGroup, Layer, Line, Rect, Stage } from "react-konva";
@@ -112,6 +112,7 @@ export function FloorplanEditorDialog(props: FloorplanEditorDialogProps) {
   const [roomNameDraft, setRoomNameDraft] = useState<string | null>(null);
   const [hoverTarget, setHoverTarget] = useState<HoverTarget>(null);
   const [dragging, setDragging] = useState(false);
+  const [showGrid, setShowGrid] = useState(true);
   const drag = useRef<{
     kind: "wall" | "vertex" | "room" | "object";
     id: string;
@@ -465,6 +466,21 @@ export function FloorplanEditorDialog(props: FloorplanEditorDialogProps) {
         ? "grab"
         : "default";
 
+  // Snap-grid lines over the whole visible plane (mm space, aligned to the
+  // plan origin), drawn under the walls so the snapping targets are visible.
+  const gridLines = useMemo(() => {
+    if (!showGrid || scale <= 0) return [];
+    const g = DEFAULT_STAGE_GRID_MM;
+    const minX = -offsetX / scale;
+    const maxX = (EDITOR_CANVAS_W - offsetX) / scale;
+    const minY = -offsetY / scale;
+    const maxY = (EDITOR_CANVAS_H - offsetY) / scale;
+    const lines: number[][] = [];
+    for (let x = Math.ceil(minX / g) * g; x <= maxX; x += g) lines.push([x, minY, x, maxY]);
+    for (let y = Math.ceil(minY / g) * g; y <= maxY; y += g) lines.push([minX, y, maxX, y]);
+    return lines;
+  }, [showGrid, scale, offsetX, offsetY]);
+
   return (
     <Dialog
       title={t("floorplanEditor.title")}
@@ -501,6 +517,13 @@ export function FloorplanEditorDialog(props: FloorplanEditorDialogProps) {
             >
               {t("floorplanEditor.redo")}
             </Button>
+            <Button
+              icon="grid"
+              ariaLabel={t("floorplanEditor.showGrid")}
+              title={t("floorplanEditor.showGrid")}
+              active={showGrid}
+              onClick={() => setShowGrid((v) => !v)}
+            />
           </div>
           <div className={styles.canvasBox} style={{ cursor: cursorKind }}>
             <Stage
@@ -520,17 +543,29 @@ export function FloorplanEditorDialog(props: FloorplanEditorDialogProps) {
               }}
             >
               <Layer>
+                {/* infinite plane: the beige background fills the whole canvas,
+                    no bounded square and no border */}
+                <Rect
+                  x={0}
+                  y={0}
+                  width={EDITOR_CANVAS_W}
+                  height={EDITOR_CANVAS_H}
+                  fill={STAGE_COLORS.floorFill}
+                  listening={false}
+                />
                 <KonvaGroup x={offsetX} y={offsetY} scaleX={scale} scaleY={scale}>
-                  <Rect
-                    x={0}
-                    y={0}
-                    width={dims.width}
-                    height={dims.height}
-                    fill={STAGE_COLORS.floorFill}
-                    stroke={STAGE_COLORS.floorStroke}
-                    strokeWidth={40}
-                    listening={false}
-                  />
+                  {/* snap grid over the visible plane */}
+                  {gridLines.map((pts, i) => (
+                    <Line
+                      key={`grid-${i}`}
+                      points={pts}
+                      stroke={STAGE_COLORS.backgroundStroke}
+                      strokeWidth={1}
+                      strokeScaleEnabled={false}
+                      opacity={0.35}
+                      listening={false}
+                    />
+                  ))}
                   {/* derived rooms: floor material tint + selection outline */}
                   {rooms.map((room) => {
                     const color = floorMaterialColor(room.data?.floorMaterial);

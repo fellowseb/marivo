@@ -328,3 +328,7 @@
 .seat {
   mask-image: url("/src/assets/icons/seat.svg");
 }
+
+.grid {
+  mask-image: url("/src/assets/icons/grid.svg");
+}

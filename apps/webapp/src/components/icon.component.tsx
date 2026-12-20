@@ -81,6 +81,7 @@ const ICON_CLASSES = {
   wall: iconsStyles.wall,
   roomSeparator: iconsStyles.roomSeparator,
   seat: iconsStyles.seat,
+  grid: iconsStyles.grid,
 };
 
 export type IconValue = keyof typeof ICON_CLASSES;

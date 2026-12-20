@@ -8,6 +8,7 @@ import {
   editorFit,
 } from "./blocking-floorplan-editor-dialog.component";
 import { createEmptyStagePlanState } from "./stage-state.lib";
+import { STAGE_COLORS } from "./blocking.config";
 import type { StagePlanState } from "./stage-plan.models";
 
 // react-konva needs a real canvas; replace it with DOM stubs and capture the
@@ -17,12 +18,14 @@ import type { StagePlanState } from "./stage-plan.models";
 const stageProps = vi.hoisted(() => ({ current: null as Record<string, unknown> | null }));
 const lineProps = vi.hoisted(() => ({ current: [] as Record<string, unknown>[] }));
 const circleProps = vi.hoisted(() => ({ current: [] as Record<string, unknown>[] }));
+const rectProps = vi.hoisted(() => ({ current: [] as Record<string, unknown>[] }));
 vi.mock("react-konva", async () => {
   const React = await import("react");
   const mk = (name: string) => (props: Record<string, unknown>) => {
     if (name === "Stage") stageProps.current = props;
     if (name === "Line") lineProps.current.push(props);
     if (name === "Circle") circleProps.current.push(props);
+    if (name === "Rect") rectProps.current.push(props);
     return React.createElement("div", { "data-konva": name }, props.children as React.ReactNode);
   };
   return {
@@ -95,6 +98,7 @@ describe("FloorplanEditorDialog (#330)", () => {
     cleanup();
     lineProps.current = [];
     circleProps.current = [];
+    rectProps.current = [];
   });
 
   it("renders the tool sections with undo/redo disabled initially", () => {
@@ -136,6 +140,28 @@ describe("FloorplanEditorDialog (#330)", () => {
     expect(fit.offsetY + DIMS.height * fit.scale).toBeLessThanOrEqual(
       EDITOR_CANVAS_H - CANVAS_MARGIN_PX + 1e-9,
     );
+  });
+
+  it("renders an infinite beige plane filling the canvas, without borders", () => {
+    renderDialog();
+    const plane = rectProps.current.find(
+      (p) => p.width === EDITOR_CANVAS_W && p.height === EDITOR_CANVAS_H,
+    );
+    expect(plane).toMatchObject({ x: 0, y: 0, fill: STAGE_COLORS.floorFill });
+    expect(plane?.stroke).toBeUndefined();
+  });
+
+  it("shows the snap grid by default and toggles it off", () => {
+    renderDialog();
+    const gridLines = () => lineProps.current.filter((p) => p.strokeScaleEnabled === false);
+    expect(gridLines().length).toBeGreaterThan(0);
+
+    lineProps.current = [];
+    fireEvent.click(screen.getByRole("button", { name: "Show grid" }));
+    expect(gridLines()).toHaveLength(0);
+
+    fireEvent.click(screen.getByRole("button", { name: "Show grid" }));
+    expect(gridLines().length).toBeGreaterThan(0);
   });
 
   it("draw wall: two clicks create a wall, Enter ends the chain, Save commits it", () => {
