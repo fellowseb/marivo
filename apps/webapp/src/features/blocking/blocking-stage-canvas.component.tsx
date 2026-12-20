@@ -199,10 +199,11 @@ export function BlockingStageCanvas(props: StageCanvasProps) {
     const el = wrapRef.current;
     if (!el) return;
     const measure = () => {
-      const rect = el.getBoundingClientRect();
+      // clientWidth/Height exclude the border, so the Stage fits exactly
+      // inside the wrapper instead of painting over its border
       setSize({
-        width: Math.max(50, Math.floor(rect.width)),
-        height: Math.max(50, Math.floor(rect.height)),
+        width: Math.max(50, el.clientWidth),
+        height: Math.max(50, el.clientHeight),
       });
     };
     measure();
