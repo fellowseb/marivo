@@ -4,12 +4,7 @@ import Konva from "konva";
 import DotsLoader from "../../components/dots-loader.component";
 import { STAGE_COLORS, STAGE_VIEW_MARGIN_PX, stageDevicePixelRatio } from "./blocking.config";
 import { currentLineColors } from "./blocking-colors.lib";
-import {
-  activeConfiguration,
-  fitScalePxPerMm,
-  gridLinePoints,
-  snapMmToGrid,
-} from "./stage-state.lib";
+import { activeConfiguration, fitScalePxPerMm, snapMmToGrid } from "./stage-state.lib";
 import { findVisual } from "./blocking-visuals.lib";
 import { CharacterMarkerNodes, PropShapeNodes, SeatShapeNodes } from "./blocking-visual-render";
 import { floorMaterialColor, toPackageFloorplan } from "./floorplan-bridge.lib";
@@ -531,6 +526,21 @@ export function BlockingStageCanvas(props: StageCanvasProps) {
   const frontWall = state.plan.floorplan.walls.find((w) => w.data?.style?.role === "stageFront");
   const stageFrontY = frontWall ? frontWall.a.y : planH;
 
+  // snap-grid overlay over the whole visible plane (world mm, aligned to the
+  // plan origin), toggled from the 2D view cog menu (#312)
+  const visibleGridLines = useMemo(() => {
+    if (!props.showGrid || !(props.gridMm > 0) || scale <= 0) return [];
+    const g = props.gridMm;
+    const minX = -worldX / scale;
+    const maxX = (view.width - worldX) / scale;
+    const minY = -worldY / scale;
+    const maxY = (view.height - worldY) / scale;
+    const lines: number[][] = [];
+    for (let x = Math.ceil(minX / g) * g; x <= maxX; x += g) lines.push([x, minY, x, maxY]);
+    for (let y = Math.ceil(minY / g) * g; y <= maxY; y += g) lines.push([minX, y, maxX, y]);
+    return lines;
+  }, [props.showGrid, props.gridMm, scale, worldX, worldY, view.width, view.height]);
+
   // off-stage elements (onStage === false, #238) are not rendered in the 2D
   const onStageElements = state.elements.filter((el) => el.onStage !== false);
   const propsLayer = onStageElements.filter((el) => el.layer === "props");
@@ -674,40 +684,41 @@ export function BlockingStageCanvas(props: StageCanvasProps) {
           onTouchStart={handleStageMouseDown}
         >
           <Layer>
+            {/* infinite plane: the beige background fills the whole viewport,
+                no bounded square and no border */}
+            <Rect
+              x={0}
+              y={0}
+              width={size.width}
+              height={size.height}
+              fill={STAGE_COLORS.floorFill}
+              listening={false}
+            />
             <KonvaGroup x={worldX} y={worldY} scaleX={scale} scaleY={scale}>
-              {/* floor: whole plan in the audience color… */}
-              <Rect
-                x={0}
-                y={0}
-                width={planW}
-                height={planH}
-                fill={STAGE_COLORS.floorFill}
-                stroke={STAGE_COLORS.floorStroke}
-                strokeWidth={40}
-                listening={false}
-              />
-              {/* …then the stage playing area (above the stage-front line) in grey */}
-              <Rect
-                x={0}
-                y={0}
-                width={planW}
-                height={stageFrontY}
-                fill={STAGE_COLORS.stageFloorFill}
-                listening={false}
-              />
-              {/* snap-grid overlay, toggled from the 2D view cog menu (#312) */}
-              {props.showGrid && props.gridMm > 0
-                ? gridLinePoints(planW, planH, props.gridMm).map((pts, i) => (
-                    <Line
-                      key={i}
-                      points={pts}
-                      stroke={STAGE_COLORS.grid}
-                      strokeWidth={10}
-                      opacity={0.35}
-                      listening={false}
-                    />
-                  ))
-                : null}
+              {/* stage playing area (above the stage-front line) in grey; only
+                when a stage-front line exists — otherwise the user has not
+                defined the stage area yet */}
+              {frontWall ? (
+                <Rect
+                  x={0}
+                  y={0}
+                  width={planW}
+                  height={stageFrontY}
+                  fill={STAGE_COLORS.stageFloorFill}
+                  listening={false}
+                />
+              ) : null}
+              {/* snap-grid overlay over the visible plane */}
+              {visibleGridLines.map((pts, i) => (
+                <Line
+                  key={i}
+                  points={pts}
+                  stroke={STAGE_COLORS.grid}
+                  strokeWidth={10}
+                  opacity={0.35}
+                  listening={false}
+                />
+              ))}
               {renderFloorplan()}
               {propsLayer.map(renderElement)}
               {charactersLayer.map(renderElement)}
