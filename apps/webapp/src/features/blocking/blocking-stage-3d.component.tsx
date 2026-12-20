@@ -8,6 +8,7 @@ import {
 } from "./blocking-3d.lib";
 import type { Pose } from "./blocking.models";
 import type { StagePlanState } from "./stage-plan.models";
+import { useAnimatedOrientation } from "./use-animated-orientation";
 
 export interface BlockingStage3dProps {
   state: StagePlanState;
@@ -15,7 +16,8 @@ export interface BlockingStage3dProps {
   label: string;
   /** resolved element poses at the playhead (#249): animates the view */
   poseByElement?: ReadonlyMap<string, Pose>;
-  /** camera yaw around the scene: 0 = front-right, 90 = front-left side */
+  /** camera yaw around the scene: 0 = front-right, 90 = front-left side.
+   *  Changes are smoothly animated (eased over ~450ms, #330). */
   orientationDeg?: number;
 }
 
@@ -50,13 +52,17 @@ export function BlockingStage3d(props: BlockingStage3dProps) {
     return () => observer.disconnect();
   }, []);
 
+  // the camera yaw eases towards the requested orientation instead of
+  // jumping: each frame re-projects the scene at an intermediate angle
+  const orientationDeg = useAnimatedOrientation(props.orientationDeg ?? 0);
+
   const scene = useMemo(
-    () => buildScene3d(props.state, props.poseByElement, props.orientationDeg),
-    [props.state, props.poseByElement, props.orientationDeg],
+    () => buildScene3d(props.state, props.poseByElement, orientationDeg),
+    [props.state, props.poseByElement, orientationDeg],
   );
   const shapes = useMemo(
-    () => projectScene(scene.faces, scene.billboards, props.orientationDeg),
-    [scene, props.orientationDeg],
+    () => projectScene(scene.faces, scene.billboards, orientationDeg),
+    [scene, orientationDeg],
   );
   const fit = useMemo(() => {
     const points = shapes.flatMap((s) =>

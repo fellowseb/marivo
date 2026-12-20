@@ -9,6 +9,7 @@ import {
   fitProjection,
   projectIso,
   projectScene,
+  rotatePlanVec,
   shade,
 } from "./blocking-3d.lib";
 import { createEmptyStagePlanState } from "./stage-state.lib";
@@ -171,6 +172,52 @@ describe("isometric projection (#330 phase 4)", () => {
     expect(projectScene([right, origin]).map((s) => s.id)).toEqual(["origin", "right"]);
     expect(projectScene([right, origin], [], 90).map((s) => s.id)).toEqual(["right", "origin"]);
   });
+
+  it("intermediate orientations are true rotations: pre-rotating the scene by -45° and projecting at 45° equals projecting at 90°", () => {
+    // this is what the animated camera transition relies on (#330): every
+    // intermediate angle of the ease renders a consistent view
+    const faces = [
+      face("wall-top", v3(0, 0, 1), [v3(1000, 0, 0), v3(1000, 100, 0), v3(1000, 0, 100)], "a"),
+      face("wall-side", v3(1, 0, 0), [v3(0, 0, 0), v3(0, 100, 0), v3(0, 100, 100)], "b"),
+      face("wall-side", v3(0, 1, 0), [v3(0, 0, 0), v3(100, 0, 0), v3(100, 0, 100)], "c"),
+    ];
+    const preRotated = faces.map((f) => ({
+      ...f,
+      vertices: f.vertices.map((v) => rotatePlanVec(v, -45)),
+      normal: rotatePlanVec(f.normal, -45),
+    }));
+    const viaIntermediate = projectScene(preRotated, [], 45);
+    const direct = projectScene(faces, [], 90);
+    expect(viaIntermediate.map((s) => s.id)).toEqual(direct.map((s) => s.id));
+    for (let i = 0; i < direct.length; i++) {
+      const a = viaIntermediate[i];
+      const b = direct[i];
+      if (a.kind === "polygon" && b.kind === "polygon") {
+        expect(a.points).toHaveLength(b.points.length);
+        a.points.forEach((p, j) => {
+          expect(p.x).toBeCloseTo(b.points[j].x, 6);
+          expect(p.y).toBeCloseTo(b.points[j].y, 6);
+        });
+      }
+    }
+  });
+
+  it("intermediate orientations project finite coordinates (no NaN mid-animation)", () => {
+    const faces = [
+      face("wall-top", v3(0, 0, 1), [v3(1000, 0, 0), v3(1000, 100, 0), v3(1000, 0, 100)], "a"),
+      face("wall-side", v3(1, 0, 0), [v3(0, 0, 0), v3(0, 100, 0), v3(0, 100, 100)], "b"),
+    ];
+    for (const deg of [15, 30, 45, 60, 75]) {
+      for (const shape of projectScene(faces, [], deg)) {
+        if (shape.kind !== "polygon") continue;
+        for (const p of shape.points) {
+          expect(Number.isFinite(p.x)).toBe(true);
+          expect(Number.isFinite(p.y)).toBe(true);
+        }
+        expect(Number.isFinite(shape.depth)).toBe(true);
+      }
+    }
+  });
 });
 
 describe("buildScene3d (#330 phase 4)", () => {
@@ -251,6 +298,24 @@ describe("buildScene3d (#330 phase 4)", () => {
     expect(wallIds.has("wall-left")).toBe(false);
     expect(wallIds.has("wall-back")).toBe(true);
     expect(wallIds.has("wall-right")).toBe(true);
+  });
+
+  it("the cutaway switches side at the animation midpoint: 30° keeps the 0° side, 60° the 90° side", () => {
+    // during the eased camera transition (#330) the hidden wall must swap
+    // exactly once, halfway through the rotation
+    const state = createEmptyStagePlanState("Test");
+    const wallIdsAt = (deg: number) => {
+      const scene = buildScene3d(state, undefined, deg);
+      return new Set(scene.faces.filter((f) => f.kind.startsWith("wall")).map((f) => f.id));
+    };
+    const at30 = wallIdsAt(30);
+    expect(at30.has("wall-right")).toBe(false);
+    expect(at30.has("wall-left")).toBe(true);
+    expect(at30.has("wall-back")).toBe(true);
+    const at60 = wallIdsAt(60);
+    expect(at60.has("wall-left")).toBe(false);
+    expect(at60.has("wall-right")).toBe(true);
+    expect(at60.has("wall-back")).toBe(true);
   });
 
   it("keeps freestanding walls that occlude nothing", () => {
