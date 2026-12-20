@@ -32,6 +32,7 @@ const ICON_CLASSES = {
   dragNdrop: iconsStyles.dragNdrop,
   error: iconsStyles.error,
   filter: iconsStyles.filter,
+  flipView: iconsStyles.flipView,
   freetextLine: iconsStyles.freetextLine,
   grab: iconsStyles.grab,
   hardDrive: iconsStyles.hardDrive,

@@ -19,6 +19,8 @@
     "simplifiedView": "Simplified view (B&W)",
     "view3d": "Isometric 3D view",
     "view2d": "2D view",
+    "viewLeftSide": "View from the left",
+    "viewRightSide": "View from the right",
     "showGrid": "Show grid",
     "templates": "Room templates",
     "template_small": "Small room",

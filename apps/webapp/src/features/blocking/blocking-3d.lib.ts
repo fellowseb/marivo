@@ -56,6 +56,18 @@ export function depthOf(p: Vec3): number {
 
 const dot = (a: Vec3, b: Vec3): number => a.x * b.x + a.y * b.y + a.z * b.z;
 
+/**
+ * Rotate a point around the vertical (z) axis, plan convention (same matrix
+ * as boxPrism's yaw). Used to move the camera around the scene: points are
+ * rotated by -orientationDeg into the camera frame before projecting.
+ */
+export function rotatePlanVec(p: Vec3, deg: number): Vec3 {
+  const rad = (deg * Math.PI) / 180;
+  const cos = Math.cos(rad);
+  const sin = Math.sin(rad);
+  return { x: p.x * cos - p.y * sin, y: p.x * sin + p.y * cos, z: p.z };
+}
+
 const normalize = (v: Vec3): Vec3 => {
   const len = Math.hypot(v.x, v.y, v.z) || 1;
   return { x: v.x / len, y: v.y / len, z: v.z / len };
@@ -86,28 +98,44 @@ export type ProjectedShape = ProjectedPolygon | ProjectedCircle;
  * Backface-cull polygons against the view direction, project them, merge in
  * circle billboards, and sort farthest-first for the painter's algorithm.
  */
+/**
+ * Backface-cull polygons against the view direction, project them, merge in
+ * circle billboards, and sort farthest-first for the painter's algorithm.
+ *
+ * `orientationDeg` yaws the camera around the scene (0 = front-right corner,
+ * 90 = front-left side): geometry is rotated by -orientationDeg into the
+ * camera frame before projecting, culling and depth-sorting, so the default
+ * projection math applies unchanged. Normals are stored in the camera frame
+ * too, keeping the fixed light consistent for the viewer.
+ */
 export function projectScene(
   faces: ExtrudedFace[],
   billboards: Billboard[] = [],
+  orientationDeg = 0,
 ): ProjectedShape[] {
   const view = normalize(VIEW);
+  const toCamera = (p: Vec3): Vec3 => rotatePlanVec(p, -orientationDeg);
   const polygons: ProjectedPolygon[] = faces
-    .filter((f) => dot(f.normal, view) > 0)
-    .map((f) => ({
+    .map((f) => ({ face: f, normal: toCamera(f.normal) }))
+    .filter(({ normal }) => dot(normal, view) > 0)
+    .map(({ face: f, normal }) => ({
       kind: "polygon" as const,
       id: f.id,
       faceKind: f.kind,
-      points: f.vertices.map(projectIso),
-      depth: f.vertices.reduce((s, v) => s + depthOf(v), 0) / f.vertices.length,
-      normal: f.normal,
+      points: f.vertices.map((v) => projectIso(toCamera(v))),
+      depth: f.vertices.reduce((s, v) => s + depthOf(toCamera(v)), 0) / f.vertices.length,
+      normal,
     }));
-  const circles: ProjectedCircle[] = billboards.map((b) => ({
-    kind: "circle" as const,
-    id: b.id,
-    center: projectIso(b.center),
-    radius: b.radius,
-    depth: depthOf(b.center),
-  }));
+  const circles: ProjectedCircle[] = billboards.map((b) => {
+    const center = toCamera(b.center);
+    return {
+      kind: "circle" as const,
+      id: b.id,
+      center: projectIso(center),
+      radius: b.radius,
+      depth: depthOf(center),
+    };
+  });
   return [...polygons, ...circles].sort((a, b) => a.depth - b.depth);
 }
 
@@ -266,10 +294,15 @@ function resolveParamColor(
  * each on-stage element at the playhead (interpolated inside movement
  * cues, kept at the cue's end pose after). Posed elements render — and
  * occlude — at their animated position/rotation, like the 2D view.
+ *
+ * `orientationDeg` yaws the camera around the scene (0 = front-right corner,
+ * 90 = front-left side): the cutaway view direction rotates with it, so the
+ * walls dropped are always the ones between the camera and the stage.
  */
 export function buildScene3d(
   state: StagePlanState,
   poseByElement?: ReadonlyMap<string, Pose>,
+  orientationDeg = 0,
 ): Scene3d {
   const floorplan = toPackageFloorplan(state.plan.floorplan);
   const billboards: Billboard[] = [];
@@ -396,7 +429,7 @@ export function buildScene3d(
 
   // dollhouse cutaway: drop walls between the camera and floors/objects
   const hidden = occludedWallIds(floorplan, {
-    viewDir: VIEW,
+    viewDir: rotatePlanVec(VIEW, orientationDeg),
     occludees,
     includeWall: (w) => !isMarkingWall(w),
   });

@@ -125,4 +125,38 @@ describe("BlockingStageControls 2D/3D toggle (#330 phase 4)", () => {
     expect(screen.queryByRole("button", { name: "Isometric 3D view" })).toBeNull();
     expect(screen.queryByRole("button", { name: "2D view" })).toBeNull();
   });
+
+  it("shows the flip button only in 3D mode with a handler", () => {
+    renderControls({ view3d: false, onToggleView3d: vi.fn(), onFlipView: vi.fn() });
+    expect(screen.queryByRole("button", { name: "View from the left" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "View from the right" })).toBeNull();
+  });
+
+  it("hides the flip button in 3D mode without a handler", () => {
+    renderControls({ view3d: true, onToggleView3d: vi.fn() });
+    expect(screen.queryByRole("button", { name: "View from the left" })).toBeNull();
+  });
+
+  it("fires onFlipView and labels the button with the side you switch to", () => {
+    const props = renderControls({
+      view3d: true,
+      onToggleView3d: vi.fn(),
+      onFlipView: vi.fn(),
+      viewOrientation: 0,
+    });
+    // default orientation (front-right): the button offers the left side
+    fireEvent.click(screen.getByRole("button", { name: "View from the left" }));
+    expect(props.onFlipView).toHaveBeenCalledTimes(1);
+  });
+
+  it("labels the flip button with the right side when already on the left", () => {
+    renderControls({
+      view3d: true,
+      onToggleView3d: vi.fn(),
+      onFlipView: vi.fn(),
+      viewOrientation: 90,
+    });
+    expect(screen.getByRole("button", { name: "View from the right" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "View from the left" })).toBeNull();
+  });
 });

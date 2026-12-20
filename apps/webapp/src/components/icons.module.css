@@ -189,6 +189,10 @@
   mask-image: url("/src/assets/icons/filter-funnel-02.svg");
 }
 
+.flipView {
+  mask-image: url("/src/assets/icons/flip-forward.svg");
+}
+
 .grab {
   mask-image: url("/src/assets/icons/dots-grid.svg");
 }

@@ -19,6 +19,8 @@
     "simplifiedView": "Vue simplifiée (N&B)",
     "view3d": "Vue 3D isométrique",
     "view2d": "Vue 2D",
+    "viewLeftSide": "Vue depuis la gauche",
+    "viewRightSide": "Vue depuis la droite",
     "showGrid": "Afficher la grille",
     "templates": "Modèles de salles",
     "template_small": "Petite salle",

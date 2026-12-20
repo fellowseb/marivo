@@ -15,6 +15,8 @@ export interface BlockingStage3dProps {
   label: string;
   /** resolved element poses at the playhead (#249): animates the view */
   poseByElement?: ReadonlyMap<string, Pose>;
+  /** camera yaw around the scene: 0 = front-right, 90 = front-left side */
+  orientationDeg?: number;
 }
 
 /**
@@ -49,10 +51,13 @@ export function BlockingStage3d(props: BlockingStage3dProps) {
   }, []);
 
   const scene = useMemo(
-    () => buildScene3d(props.state, props.poseByElement),
-    [props.state, props.poseByElement],
+    () => buildScene3d(props.state, props.poseByElement, props.orientationDeg),
+    [props.state, props.poseByElement, props.orientationDeg],
   );
-  const shapes = useMemo(() => projectScene(scene.faces, scene.billboards), [scene]);
+  const shapes = useMemo(
+    () => projectScene(scene.faces, scene.billboards, props.orientationDeg),
+    [scene, props.orientationDeg],
+  );
   const fit = useMemo(() => {
     const points = shapes.flatMap((s) =>
       s.kind === "polygon"

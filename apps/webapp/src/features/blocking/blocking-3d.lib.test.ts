@@ -122,6 +122,55 @@ describe("isometric projection (#330 phase 4)", () => {
   it("fitProjection handles an empty scene", () => {
     expect(fitProjection([], 800, 600)).toEqual({ scale: 1, offsetX: 0, offsetY: 0 });
   });
+
+  it("projectScene orientation 90 (front-left) mirrors the view and inverts culling and depth", () => {
+    const top = face(
+      "wall-top",
+      v3(0, 0, 1),
+      [v3(1000, 0, 0), v3(1000, 100, 0), v3(1000, 0, 100)],
+      "top",
+    );
+    const plusX = face(
+      "wall-side",
+      v3(1, 0, 0),
+      [v3(0, 0, 0), v3(0, 100, 0), v3(0, 100, 100)],
+      "plusX",
+    );
+    const minusX = face(
+      "wall-side",
+      v3(-1, 0, 0),
+      [v3(0, 0, 0), v3(0, 100, 0), v3(0, 100, 100)],
+      "minusX",
+    );
+
+    // default camera (front-right, +x+y+z): the +x-facing side is visible
+    expect(projectScene([plusX, minusX]).map((s) => s.id)).toEqual(["plusX"]);
+    // front-left camera (-x+y+z): culling inverts
+    expect(projectScene([plusX, minusX], [], 90).map((s) => s.id)).toEqual(["minusX"]);
+
+    // at 90° the camera frame maps (x, y) -> (y, -x): for this vertex the
+    // screen x is unchanged and the screen y negates
+    const def = projectScene([top])[0] as { points: { x: number; y: number }[] };
+    const flip = projectScene([top], [], 90)[0] as { points: { x: number; y: number }[] };
+    expect(flip.points[0].x).toBeCloseTo(def.points[0].x, 6);
+    expect(flip.points[0].y).toBeCloseTo(-def.points[0].y, 6);
+
+    // depth order inverts: the right side (+x) becomes far, the origin near
+    const right = face(
+      "wall-top",
+      v3(0, 0, 1),
+      [v3(6000, 0, 0), v3(6100, 0, 0), v3(6000, 100, 0)],
+      "right",
+    );
+    const origin = face(
+      "wall-top",
+      v3(0, 0, 1),
+      [v3(0, 0, 0), v3(100, 0, 0), v3(0, 100, 0)],
+      "origin",
+    );
+    expect(projectScene([right, origin]).map((s) => s.id)).toEqual(["origin", "right"]);
+    expect(projectScene([right, origin], [], 90).map((s) => s.id)).toEqual(["right", "origin"]);
+  });
 });
 
 describe("buildScene3d (#330 phase 4)", () => {
@@ -191,6 +240,17 @@ describe("buildScene3d (#330 phase 4)", () => {
     // back and left walls are behind the stage -> kept as backdrop
     expect(wallIds.has("wall-back")).toBe(true);
     expect(wallIds.has("wall-left")).toBe(true);
+  });
+
+  it("orientation 90 (front-left) moves the cutaway to the left wall", () => {
+    const state = createEmptyStagePlanState("Test");
+    const scene = buildScene3d(state, undefined, 90);
+    const wallIds = new Set(scene.faces.filter((f) => f.kind.startsWith("wall")).map((f) => f.id));
+    // camera at -x+y (front-left): the left wall (min x) stands between the
+    // camera and the stage -> dropped; back and right walls become backdrop
+    expect(wallIds.has("wall-left")).toBe(false);
+    expect(wallIds.has("wall-back")).toBe(true);
+    expect(wallIds.has("wall-right")).toBe(true);
   });
 
   it("keeps freestanding walls that occlude nothing", () => {
