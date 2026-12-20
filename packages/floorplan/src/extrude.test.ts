@@ -6,6 +6,8 @@ import {
   boxPrism,
   cylinderPrism,
   extrudeScene,
+  floorMarking,
+  occludedWallIds,
   roomToFloor,
   wallToPrism,
   type Vec3,
@@ -124,6 +126,176 @@ describe("extrudeScene", () => {
     expect(floors[0].normal).toEqual({ x: 0, y: 0, z: 1 });
     // the floor id matches a derived room id
     expect(fp.getRooms().map((r) => r.id)).toContain(floors[0].id);
+  });
+});
+
+describe("floorMarking (#330 phase 4)", () => {
+  it("builds a flat quad along the segment, elevated above the floor", () => {
+    const m = floorMarking("m1", vec(0, 0), vec(1000, 0), 50);
+    expect(m.kind).toBe("floor-marking");
+    expect(m.id).toBe("m1");
+    expect(m.normal).toEqual({ x: 0, y: 0, z: 1 });
+    expect(m.vertices).toHaveLength(4);
+    expect(m.vertices.every((v) => v.z === 5)).toBe(true);
+    // 50mm wide across the segment (y), 1000mm long along it (x)
+    const xs = m.vertices.map((v) => v.x);
+    const ys = m.vertices.map((v) => v.y);
+    expect(Math.min(...xs)).toBe(0);
+    expect(Math.max(...xs)).toBe(1000);
+    expect(Math.max(...ys) - Math.min(...ys)).toBeCloseTo(50, 6);
+    // counter-clockwise seen from above, like room floors
+    let area = 0;
+    for (let i = 0; i < 4; i++) {
+      const p = m.vertices[i];
+      const q = m.vertices[(i + 1) % 4];
+      area += p.x * q.y - q.x * p.y;
+    }
+    expect(area).toBeGreaterThan(0);
+  });
+
+  it("honours a custom elevation", () => {
+    const m = floorMarking("m2", vec(0, 0), vec(0, 1000), 50, 12);
+    expect(m.vertices.every((v) => v.z === 12)).toBe(true);
+  });
+});
+
+describe("extrudeScene includeWall (#330 phase 4)", () => {
+  it("skips filtered walls but keeps room floors", () => {
+    const fp = new Floorplan({ epsilon: 1 });
+    fp.addWall(vec(0, 0), vec(1000, 0), { thickness: 100 });
+    fp.addWall(vec(1000, 0), vec(1000, 1000), { thickness: 100 });
+    fp.addWall(vec(1000, 1000), vec(0, 1000), { thickness: 100 });
+    const skipped = fp.addWall(vec(0, 1000), vec(0, 0), { thickness: 100 })!;
+    const faces = extrudeScene(fp, { includeWall: (w) => w.id !== skipped.id });
+    expect(faces.filter((f) => f.kind.startsWith("wall"))).toHaveLength(18); // 3 x 6
+    expect(faces.filter((f) => f.kind === "room-floor")).toHaveLength(1);
+    expect(faces.some((f) => f.id === skipped.id)).toBe(false);
+  });
+});
+
+describe("occludedWallIds (#330 phase 4 dollhouse cutaway)", () => {
+  const square = (idPrefix = "") =>
+    Floorplan.fromJSON(
+      {
+        version: 1,
+        rooms: [],
+        walls: [
+          { id: `${idPrefix}w-minY`, a: vec(0, 0), b: vec(4000, 0), thickness: 100, height: 2500 },
+          {
+            id: `${idPrefix}w-maxX`,
+            a: vec(4000, 0),
+            b: vec(4000, 3000),
+            thickness: 100,
+            height: 2500,
+          },
+          {
+            id: `${idPrefix}w-maxY`,
+            a: vec(4000, 3000),
+            b: vec(0, 3000),
+            thickness: 100,
+            height: 2500,
+          },
+          { id: `${idPrefix}w-minX`, a: vec(0, 3000), b: vec(0, 0), thickness: 100, height: 2500 },
+        ],
+      },
+      { epsilon: 1 },
+    );
+
+  it("hides the walls between the camera and the room, keeps the far ones", () => {
+    const fp = square();
+    // sanity: the four walls close one derived room
+    expect(fp.getRooms()).toHaveLength(1);
+    const hidden = occludedWallIds(fp, { viewDir: { x: 1, y: 1, z: 1 } });
+    // camera at +x+y: the max-x and max-y walls stand in front of the room
+    expect([...hidden].sort()).toEqual(["w-maxX", "w-maxY"]);
+  });
+
+  it("hides nothing for a top-down view", () => {
+    const hidden = occludedWallIds(square(), { viewDir: { x: 0, y: 0, z: 1 } });
+    expect(hidden.size).toBe(0);
+  });
+
+  it("keeps an interior wall bounded by rooms on both sides", () => {
+    const fp = Floorplan.fromJSON(
+      {
+        version: 1,
+        rooms: [],
+        walls: [
+          // room A: x in [0, 4000]
+          { id: "a-minY", a: vec(0, 0), b: vec(4000, 0), thickness: 100, height: 2500 },
+          { id: "shared", a: vec(4000, 0), b: vec(4000, 3000), thickness: 100, height: 2500 },
+          { id: "a-maxY", a: vec(4000, 3000), b: vec(0, 3000), thickness: 100, height: 2500 },
+          { id: "a-minX", a: vec(0, 3000), b: vec(0, 0), thickness: 100, height: 2500 },
+          // room B: x in [4000, 8000]
+          { id: "b-minY", a: vec(4000, 0), b: vec(8000, 0), thickness: 100, height: 2500 },
+          { id: "b-maxX", a: vec(8000, 0), b: vec(8000, 3000), thickness: 100, height: 2500 },
+          { id: "b-maxY", a: vec(8000, 3000), b: vec(4000, 3000), thickness: 100, height: 2500 },
+        ],
+      },
+      { epsilon: 1 },
+    );
+    expect(fp.getRooms()).toHaveLength(2);
+    const hidden = occludedWallIds(fp, { viewDir: { x: 1, y: 1, z: 1 } });
+    // the shared wall has room B on the camera side -> kept
+    expect(hidden.has("shared")).toBe(false);
+    // the near exterior walls of both rooms are hidden
+    expect(hidden.has("b-maxX")).toBe(true);
+    expect(hidden.has("a-maxY")).toBe(true);
+    expect(hidden.has("b-maxY")).toBe(true);
+    // far walls stay as backdrop
+    expect(hidden.has("a-minY")).toBe(false);
+    expect(hidden.has("a-minX")).toBe(false);
+    expect(hidden.has("b-minY")).toBe(false);
+  });
+
+  it("hides a freestanding wall that blocks the sight line to an occludee", () => {
+    // single wall along y at x=0, no derived room
+    const fp = Floorplan.fromJSON(
+      {
+        version: 1,
+        rooms: [],
+        walls: [{ id: "free", a: vec(0, 0), b: vec(0, 1000), thickness: 100, height: 2500 }],
+      },
+      { epsilon: 1 },
+    );
+    expect(fp.getRooms()).toHaveLength(0);
+    const viewDir = { x: 1, y: 1, z: 1 };
+    // occludee 500mm behind the wall (camera side is +x+y): sight line from
+    // z=1000 crosses the wall at ~707mm -> height 1500 < 2500 -> hidden
+    const near = occludedWallIds(fp, {
+      viewDir,
+      occludees: [{ x: -500, y: 400, z: 1000 }],
+    });
+    expect(near.has("free")).toBe(true);
+    // same occludee much farther away: the sight line passes over the wall
+    const far = occludedWallIds(fp, {
+      viewDir,
+      occludees: [{ x: -3000, y: 400, z: 1000 }],
+    });
+    expect(far.has("free")).toBe(false);
+    // occludee on the camera side of the wall: wall is behind it -> kept
+    const front = occludedWallIds(fp, {
+      viewDir,
+      occludees: [{ x: 500, y: 400, z: 1000 }],
+    });
+    expect(front.has("free")).toBe(false);
+  });
+
+  it("ignores walls excluded via includeWall", () => {
+    const fp = Floorplan.fromJSON(
+      {
+        version: 1,
+        rooms: [],
+        walls: [{ id: "free", a: vec(0, 0), b: vec(0, 1000), thickness: 100, height: 2500 }],
+      },
+      { epsilon: 1 },
+    );
+    const hidden = occludedWallIds(fp, {
+      viewDir: { x: 1, y: 1, z: 1 },
+      occludees: [{ x: -500, y: 400, z: 1000 }],
+      includeWall: () => false,
+    });
+    expect(hidden.size).toBe(0);
   });
 });
 

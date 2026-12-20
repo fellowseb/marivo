@@ -15,7 +15,7 @@
  * cuts remain future work.
  */
 
-import { dist, normalizeVec, perpVec, polygonSignedArea, type Vec2 } from "./geometry.ts";
+import { crossVec, dist, normalizeVec, perpVec, polygonSignedArea, type Vec2 } from "./geometry.ts";
 import type { Floorplan, Room, Wall } from "./floorplan.ts";
 
 export interface Vec3 {
@@ -29,6 +29,7 @@ export type ExtrudedFaceKind =
   | "wall-side"
   | "wall-bottom"
   | "room-floor"
+  | "floor-marking"
   | "object-top"
   | "object-side"
   | "object-bottom";
@@ -240,8 +241,29 @@ export function roomToFloor<TRoomData>(room: Room<TRoomData>): ExtrudedFace {
   };
 }
 
-export interface ExtrudeSceneOptions {
+/**
+ * Flat floor marking for non-structural delimitations (room separators,
+ * stage-front lines — #330 phase 4). A single quad of the given width along
+ * the segment, elevated slightly above the floor so the painter's algorithm
+ * draws it after the room floor. Counter-clockwise from above, normal +z.
+ */
+export function floorMarking(id: string, a: Vec2, b: Vec2, width: number, z = 5): ExtrudedFace {
+  const dir = normalizeVec({ x: b.x - a.x, y: b.y - a.y });
+  const n = perpVec(dir);
+  const hw = width / 2;
+  const corner = (p: Vec2, sign: number): Vec3 =>
+    vec3(p.x + n.x * hw * sign, p.y + n.y * hw * sign, z);
+  let vertices = [corner(a, 1), corner(b, 1), corner(b, -1), corner(a, -1)];
+  if (polygonSignedArea(vertices.map((v) => ({ x: v.x, y: v.y }))) < 0) {
+    vertices = [...vertices].reverse();
+  }
+  return { kind: "floor-marking", id, vertices, normal: vec3(0, 0, 1) };
+}
+
+export interface ExtrudeSceneOptions<TWallData = Record<string, unknown>> {
   defaultHeight?: number;
+  /** restrict which walls are extruded (e.g. drop non-structural roles) */
+  includeWall?: (wall: Wall<TWallData>) => boolean;
 }
 
 /**
@@ -251,7 +273,7 @@ export interface ExtrudeSceneOptions {
  */
 export function extrudeScene<TWallData, TRoomData>(
   floorplan: Floorplan<TWallData, TRoomData>,
-  options: ExtrudeSceneOptions = {},
+  options: ExtrudeSceneOptions<TWallData> = {},
 ): ExtrudedFace[] {
   const walls = floorplan.getWalls();
   const faces: ExtrudedFace[] = [];
@@ -262,6 +284,7 @@ export function extrudeScene<TWallData, TRoomData>(
         (dist(o.a, p) <= floorplan.epsilon || dist(o.b, p) <= floorplan.epsilon),
     );
   for (const wall of walls) {
+    if (options.includeWall && !options.includeWall(wall)) continue;
     const ht = wall.thickness / 2;
     faces.push(
       ...wallToPrism(wall, {
@@ -275,4 +298,84 @@ export function extrudeScene<TWallData, TRoomData>(
     faces.push(roomToFloor(room));
   }
   return faces;
+}
+
+export interface OccludedWallOptions<TWallData = Record<string, unknown>> {
+  /** full 3D view direction (scene → camera), e.g. { x: 1, y: 1, z: 1 } */
+  viewDir: Vec3;
+  /** sight-line targets that must stay visible: plan position + top height */
+  occludees?: { x: number; y: number; z: number }[];
+  /** walls to ignore as occluders (non-structural markings...) */
+  includeWall?: (wall: Wall<TWallData>) => boolean;
+}
+
+/**
+ * Plan distance along `u` at which the ray from `o` hits the wall
+ * center-line, or null when it misses (parallel, behind, or out of segment).
+ */
+function raySegmentHit(o: Vec2, u: Vec2, wall: Wall<unknown>): number | null {
+  const d = { x: wall.b.x - wall.a.x, y: wall.b.y - wall.a.y };
+  const denom = crossVec(u, d);
+  if (Math.abs(denom) < 1e-9) return null;
+  const ao = { x: wall.a.x - o.x, y: wall.a.y - o.y };
+  const t = crossVec(ao, d) / denom;
+  const r = crossVec(ao, u) / denom;
+  if (t <= 0 || r < 0 || r > 1) return null;
+  return t;
+}
+
+/**
+ * Dollhouse cutaway (#330 phase 4): ids of the walls that stand between the
+ * camera and what it should see, so a renderer can drop them. A wall is
+ * hidden when:
+ * - every derived room it bounds lies on the far side from the camera (it
+ *   hides the floor strip behind it), or
+ * - the sight line from an occludee's top towards the camera crosses it
+ *   below the wall top (it hides that prop/character/seat).
+ *
+ * Walls bounding no derived room and hiding no occludee are kept. A
+ * top-down view (no horizontal component) hides nothing. Approximations:
+ * room side is tested with the room centroid, and sight lines use wall
+ * center-lines (thickness ignored).
+ */
+export function occludedWallIds<TWallData, TRoomData>(
+  floorplan: Floorplan<TWallData, TRoomData>,
+  options: OccludedWallOptions<TWallData>,
+): Set<string> {
+  const hidden = new Set<string>();
+  const horiz = Math.hypot(options.viewDir.x, options.viewDir.y);
+  if (horiz < 1e-9) return hidden;
+  const u = { x: options.viewDir.x / horiz, y: options.viewDir.y / horiz };
+  /** height gained per plan unit travelled along u */
+  const slope = options.viewDir.z / horiz;
+  const rooms = floorplan.getRooms();
+  const walls = floorplan.getWalls().filter((w) => options.includeWall?.(w) ?? true);
+
+  for (const wall of walls) {
+    const dir = normalizeVec({ x: wall.b.x - wall.a.x, y: wall.b.y - wall.a.y });
+    const h = wall.height ?? DEFAULT_WALL_HEIGHT_MM;
+    const camSide = Math.sign(crossVec(dir, u));
+    if (camSide !== 0) {
+      const adjacent = rooms.filter((r) => r.wallIds.includes(wall.id));
+      const allFar =
+        adjacent.length > 0 &&
+        adjacent.every(
+          (r) =>
+            Math.sign(crossVec(dir, { x: r.centroid.x - wall.a.x, y: r.centroid.y - wall.a.y })) ===
+            -camSide,
+        );
+      if (allFar) {
+        hidden.add(wall.id);
+        continue;
+      }
+    }
+    for (const o of options.occludees ?? []) {
+      const t = raySegmentHit(o, u, wall);
+      if (t !== null && o.z + t * slope < h) {
+        hidden.add(wall.id);
+        break;
+      }
+    }
+  }
+  return hidden;
 }

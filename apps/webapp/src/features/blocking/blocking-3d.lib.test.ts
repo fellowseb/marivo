@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
 import type { ExtrudedFace, Vec3 } from "@marivo/floorplan";
 import {
+  SCENE_COLORS,
   buildScene3d,
+  dashSegments,
   depthOf,
   fitProjection,
   projectIso,
@@ -108,7 +110,7 @@ describe("isometric projection (#330 phase 4)", () => {
     );
     // the 1000x500 drawing fits the 752x552 inner box -> scale limited by width
     expect(fit.scale).toBeCloseTo(752 / 1000, 6);
-    const p0 = { x: 0 * fit.scale + fit.offsetX, y: 0 * fit.scale + fit.offsetY };
+    const p0 = { x: fit.offsetX, y: fit.offsetY };
     const p1 = { x: 1000 * fit.scale + fit.offsetX, y: 500 * fit.scale + fit.offsetY };
     expect(p0.x).toBeGreaterThanOrEqual(24 - 1e-6);
     expect(p1.x).toBeLessThanOrEqual(800 - 24 + 1e-6);
@@ -149,10 +151,13 @@ describe("buildScene3d (#330 phase 4)", () => {
     ] as typeof state.elements;
 
     const scene = buildScene3d(state);
-    // 4 walls x 6 faces + 1 room floor + 24 seat boxes x 6 + prop box x 6 + character cylinder (1 top + 10 sides)
+    // cutaway keeps the far walls (back + left = 2 x 6 faces); the right wall
+    // is hidden (between camera and stage) and the stage-front line becomes a
+    // floor marking instead of a wall prism
     const wallFaces = scene.faces.filter((f) => f.kind.startsWith("wall"));
-    expect(wallFaces).toHaveLength(24);
+    expect(wallFaces).toHaveLength(12);
     expect(scene.faces.filter((f) => f.kind === "room-floor")).toHaveLength(1);
+    expect(scene.faces.filter((f) => f.kind === "floor-marking")).toHaveLength(1);
     expect(scene.faces.filter((f) => f.id === "prop-1")).toHaveLength(6);
     expect(scene.faces.filter((f) => f.id === "char-1")).toHaveLength(11);
     expect(scene.billboards).toHaveLength(1);
@@ -172,5 +177,87 @@ describe("buildScene3d (#330 phase 4)", () => {
     expect(scene.colorOf(wall.id, wall.kind)).toEqual([224, 224, 224]);
     const seat = scene.faces.find((f) => f.kind === "object-top")!;
     expect(scene.colorOf(seat.id, seat.kind)).toEqual([185, 28, 28]);
+  });
+
+  it("drops walls that stand between the camera and the stage (cutaway)", () => {
+    const state = createEmptyStagePlanState("Test");
+    const scene = buildScene3d(state);
+    const wallIds = new Set(scene.faces.filter((f) => f.kind.startsWith("wall")).map((f) => f.id));
+    // camera at +x+y: the right wall (max x) hides the stage -> dropped
+    expect(wallIds.has("wall-right")).toBe(false);
+    // back and left walls are behind the stage -> kept as backdrop
+    expect(wallIds.has("wall-back")).toBe(true);
+    expect(wallIds.has("wall-left")).toBe(true);
+  });
+
+  it("keeps freestanding walls that occlude nothing", () => {
+    const state = createEmptyStagePlanState("Test");
+    // isolated wall behind the stage: no derived room, no sight line crosses it
+    state.plan.floorplan.walls.push({
+      id: "free-1",
+      a: { x: 1000, y: -3000 },
+      b: { x: 5000, y: -3000 },
+      thickness: 100,
+    });
+    const scene = buildScene3d(state);
+    expect(scene.faces.filter((f) => f.id === "free-1" && f.kind.startsWith("wall"))).toHaveLength(
+      6,
+    );
+  });
+
+  it("renders the stage-front line as a floor marking, not a wall", () => {
+    const state = createEmptyStagePlanState("Test");
+    const scene = buildScene3d(state);
+    expect(scene.faces.some((f) => f.id === "stage-front" && f.kind.startsWith("wall"))).toBe(
+      false,
+    );
+    const marking = scene.faces.find((f) => f.id === "stage-front-mark");
+    expect(marking?.kind).toBe("floor-marking");
+    expect(scene.colorOf("stage-front-mark", "floor-marking")).toEqual(SCENE_COLORS.markingStrong);
+  });
+
+  it("renders room separators as dashed floor markings, not walls", () => {
+    const state = createEmptyStagePlanState("Test");
+    // vertical separator splitting the stage (7000x7000 plan, stage depth 5000)
+    state.plan.floorplan.walls.push({
+      id: "sep-1",
+      a: { x: 3500, y: 50 },
+      b: { x: 3500, y: 5000 },
+      thickness: 100,
+      data: { semantics: { type: "generic" }, style: { role: "roomSeparator" } },
+    });
+    const scene = buildScene3d(state);
+    expect(scene.faces.some((f) => f.id === "sep-1" && f.kind.startsWith("wall"))).toBe(false);
+    const dashes = scene.faces.filter(
+      (f) => f.kind === "floor-marking" && f.id.startsWith("sep-1-dash-"),
+    );
+    // 4950mm long, 300mm dash + 150mm gap -> 11 dashes
+    expect(dashes).toHaveLength(11);
+    expect(scene.colorOf(dashes[0].id, "floor-marking")).toEqual(SCENE_COLORS.marking);
+  });
+});
+
+describe("dashSegments (#330 phase 4)", () => {
+  it("splits a segment into dash/gap pairs, clamping the last dash", () => {
+    const segments = dashSegments({ x: 0, y: 0 }, { x: 1000, y: 0 }, 300, 150);
+    expect(segments).toHaveLength(3);
+    expect(segments[0]).toEqual([
+      { x: 0, y: 0 },
+      { x: 300, y: 0 },
+    ]);
+    expect(segments[1]).toEqual([
+      { x: 450, y: 0 },
+      { x: 750, y: 0 },
+    ]);
+    // last dash clamped to the segment end
+    expect(segments[2]).toEqual([
+      { x: 900, y: 0 },
+      { x: 1000, y: 0 },
+    ]);
+  });
+
+  it("returns no segments for degenerate input", () => {
+    expect(dashSegments({ x: 0, y: 0 }, { x: 0, y: 0 }, 300, 150)).toEqual([]);
+    expect(dashSegments({ x: 0, y: 0 }, { x: 1000, y: 0 }, 0, 150)).toEqual([]);
   });
 });
