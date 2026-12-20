@@ -12,13 +12,15 @@ export interface BlockingStageControlsProps {
   onToggleShowGrid: () => void;
   /** opens the floorplan library; menu item hidden when not provided (read-only) */
   onChangeFloorplan?: () => void;
+  /** opens the topology floorplan editor (#330); hidden when not provided */
+  onEditFloorplan?: () => void;
 }
 
 /**
  * Icon-only cog at the bottom-left of the 2D stage view. Clicking it expands a
  * menu upwards (and to the right) with the stage options: snap to grid,
- * change floorplan (#312). The floorplan editor menu item moved to the
- * topology-based editor of #330.
+ * change floorplan (#312), edit floorplan with the topology-based editor
+ * of #330.
  */
 export function BlockingStageControls(props: BlockingStageControlsProps) {
   const { t } = useTranslation("blocking");
@@ -81,6 +83,19 @@ export function BlockingStageControls(props: BlockingStageControlsProps) {
               }}
             >
               {t("controls.changeFloorplan")}
+            </button>
+          ) : null}
+          {props.onEditFloorplan ? (
+            <button
+              type="button"
+              role="menuitem"
+              className={styles.menuItem}
+              onClick={() => {
+                setOpen(false);
+                props.onEditFloorplan?.();
+              }}
+            >
+              {t("controls.editFloorplan")}
             </button>
           ) : null}
         </div>

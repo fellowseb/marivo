@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type KeyboardEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { Group as KonvaGroup, Layer, Line, Rect, Stage, Text, Transformer } from "react-konva";
 import Konva from "konva";
 import DotsLoader from "../../components/dots-loader.component";
@@ -11,9 +11,10 @@ import {
   snapMmToGrid,
 } from "./stage-state.lib";
 import { findVisual } from "./blocking-visuals.lib";
-import { CharacterMarkerNodes, PropShapeNodes } from "./blocking-visual-render";
+import { CharacterMarkerNodes, PropShapeNodes, SeatShapeNodes } from "./blocking-visual-render";
+import { floorMaterialColor, toPackageFloorplan } from "./floorplan-bridge.lib";
 import type { Pose } from "./blocking.models";
-import type { PlanObject, StagePlanState } from "./stage-plan.models";
+import type { StagePlanState } from "./stage-plan.models";
 import styles from "./blocking-stage-viewer.module.css";
 
 /**
@@ -268,57 +269,11 @@ export function BlockingStageCanvas(props: StageCanvasProps) {
     }
   };
 
-  /**
-   * Armchair glyph, seen from above: the backrest is on the downstage side
-   * (bottom of the rect, away from the stage) since the audience faces
-   * upstage; seat cushion and two armrests in front of it.
-   */
-  const renderArmchair = (obj: PlanObject) => (
-    <KonvaGroup
-      key={obj.id}
-      x={obj.xMm}
-      y={obj.yMm}
-      rotation={obj.rotationDeg ?? 0}
-      listening={false}
-    >
-      {/* seat cushion */}
-      <Rect
-        x={obj.widthMm * 0.14}
-        y={obj.heightMm * 0.18}
-        width={obj.widthMm * 0.72}
-        height={obj.heightMm * 0.55}
-        fill={STAGE_COLORS.armchairSeat}
-        cornerRadius={50}
-      />
-      {/* armrests */}
-      <Rect
-        x={0}
-        y={obj.heightMm * 0.18}
-        width={obj.widthMm * 0.14}
-        height={obj.heightMm * 0.62}
-        fill={STAGE_COLORS.armchairBack}
-        cornerRadius={30}
-      />
-      <Rect
-        x={obj.widthMm * 0.86}
-        y={obj.heightMm * 0.18}
-        width={obj.widthMm * 0.14}
-        height={obj.heightMm * 0.62}
-        fill={STAGE_COLORS.armchairBack}
-        cornerRadius={30}
-      />
-      {/* backrest on the downstage side (bottom) */}
-      <Rect
-        x={obj.widthMm * 0.05}
-        y={obj.heightMm * 0.72}
-        width={obj.widthMm * 0.9}
-        height={obj.heightMm * 0.28}
-        fill={STAGE_COLORS.armchairBack}
-        cornerRadius={40}
-        stroke={STAGE_COLORS.wallStroke}
-        strokeWidth={20}
-      />
-    </KonvaGroup>
+  // Derived rooms (#330): polygons recomputed from the wall topology, used
+  // to tint floors that carry a material. Memoized on the persisted floorplan.
+  const derivedRooms = useMemo(
+    () => toPackageFloorplan(state.plan.floorplan).getRooms(),
+    [state.plan.floorplan],
   );
 
   /**
@@ -332,6 +287,20 @@ export function BlockingStageCanvas(props: StageCanvasProps) {
     const fp = state.plan.floorplan;
     return (
       <>
+        {derivedRooms.map((room) => {
+          const color = floorMaterialColor(room.data?.floorMaterial);
+          if (!color) return null;
+          return (
+            <Line
+              key={`room-${room.id}`}
+              points={room.polygon.flatMap((p) => [p.x, p.y])}
+              closed
+              fill={color}
+              opacity={0.35}
+              listening={false}
+            />
+          );
+        })}
         {fp.walls.map((w) => {
           const role = w.data?.style?.role;
           const points = [w.a.x, w.a.y, w.b.x, w.b.y];
@@ -373,7 +342,9 @@ export function BlockingStageCanvas(props: StageCanvasProps) {
             />
           );
         })}
-        {fp.objects.map((obj) => renderArmchair(obj))}
+        {fp.objects.map((obj) => (
+          <SeatShapeNodes key={obj.id} obj={obj} />
+        ))}
       </>
     );
   };

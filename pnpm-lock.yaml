@@ -343,6 +343,9 @@ importers:
       '@marivo/api':
         specifier: workspace:*
         version: link:../api
+      '@marivo/floorplan':
+        specifier: workspace:*
+        version: link:../../packages/floorplan
       '@marivo/utils':
         specifier: workspace:*
         version: link:../../packages/utils

@@ -23,6 +23,7 @@
     "@editorjs/list": "^2.0.9",
     "@editorjs/table": "^2.4.6",
     "@marivo/api": "workspace:*",
+    "@marivo/floorplan": "workspace:*",
     "@marivo/utils": "workspace:*",
     "@tanstack/react-query": "^5.105.1",
     "@trpc/client": "^11.22.1",

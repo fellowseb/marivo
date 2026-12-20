@@ -1,0 +1,660 @@
+import { useEffect, useRef, useState } from "react";
+import { useTranslation } from "react-i18next";
+import type Konva from "konva";
+import { Circle, Group as KonvaGroup, Layer, Line, Rect, Stage } from "react-konva";
+import { dist, type Vec2 } from "@marivo/floorplan";
+import Button from "../../components/button.component";
+import { Dialog } from "../../components/dialog.component";
+import { STAGE_COLORS } from "./blocking.config";
+import { SeatShapeNodes } from "./blocking-visual-render";
+import {
+  FLOOR_MATERIALS,
+  FloorplanEditorHistory,
+  floorMaterialColor,
+  fromPackageFloorplan,
+  makeSeatObject,
+  roomAtPoint,
+  toPackageFloorplan,
+  vertexNear,
+  wallMidpoint,
+  type EditorFloorplan,
+} from "./floorplan-bridge.lib";
+import type { PlanObject, StagePlanState } from "./stage-plan.models";
+import {
+  DEFAULT_STAGE_GRID_MM,
+  WALL_THICKNESS_MM,
+  fitScalePxPerMm,
+  snapMmToGrid,
+} from "./stage-state.lib";
+import styles from "./blocking-floorplan-editor-dialog.module.css";
+
+/**
+ * Topology-based floorplan editor (#330): walls are center-lines edited through
+ * the @marivo/floorplan model, so stretching a wall reshapes the derived rooms
+ * and their floor materials follow. Rooms can be selected, renamed, given a
+ * floor material and dragged as a unit (neighbouring rooms stretch). Seats are
+ * placed as floorplan objects. Changes are local until "Save".
+ */
+
+type EditMode = "select" | "drawWall" | "drawSeparator" | "placeSeat";
+type Selection = { kind: "wall" | "room" | "object"; id: string } | null;
+
+export interface FloorplanEditorDialogProps {
+  state: StagePlanState;
+  onClose: () => void;
+  onSave: (next: StagePlanState) => void;
+}
+
+/** fixed CSS box of the editor canvas (px); the plan is fit inside, centered */
+export const EDITOR_CANVAS_W = 760;
+export const EDITOR_CANVAS_H = 540;
+
+const NODE_TOL_MM = 300; // vertex handle grab tolerance
+const HIT_TOL_MM = 150; // wall hit tolerance
+const VERTEX_SNAP_MM = 150; // draw/drag snapping to existing vertices
+const SEMANTICS_TYPES = ["wall", "door", "window"] as const;
+
+export function FloorplanEditorDialog(props: FloorplanEditorDialogProps) {
+  const { t } = useTranslation("blocking");
+  const dims = props.state.plan.dimensionsMm;
+
+  // The package model is mutable: keep it in a ref and bump `tick` to re-render.
+  const fpRef = useRef<EditorFloorplan | null>(null);
+  if (fpRef.current === null) {
+    fpRef.current = toPackageFloorplan(props.state.plan.floorplan);
+  }
+  const fp = fpRef.current;
+  const [, setTick] = useState(0);
+  const bump = () => setTick((v) => v + 1);
+
+  // Objects live outside the package model: local draft state + a ref so
+  // history snapshots always see the latest array synchronously.
+  const [objects, setObjectsState] = useState<PlanObject[]>(props.state.plan.floorplan.objects);
+  const objectsRef = useRef(objects);
+  const applyObjects = (next: PlanObject[]) => {
+    objectsRef.current = next;
+    setObjectsState(next);
+  };
+
+  const historyRef = useRef<FloorplanEditorHistory | null>(null);
+  if (historyRef.current === null) {
+    historyRef.current = new FloorplanEditorHistory(fp, () => objectsRef.current, applyObjects);
+  }
+  const history = historyRef.current;
+
+  const [mode, setMode] = useState<EditMode>("select");
+  const [selection, setSelection] = useState<Selection>(null);
+  const [drawStart, setDrawStart] = useState<Vec2 | null>(null);
+  const [cursor, setCursor] = useState<Vec2 | null>(null);
+  const [roomNameDraft, setRoomNameDraft] = useState<string | null>(null);
+  const drag = useRef<{
+    kind: "wall" | "vertex" | "room" | "object";
+    id: string;
+    startMm: Vec2;
+    from?: Vec2;
+    snapshot: ReturnType<EditorFloorplan["snapshot"]>;
+    origObject?: PlanObject;
+    moved: boolean;
+  } | null>(null);
+
+  const scale = fitScalePxPerMm(dims, EDITOR_CANVAS_W, EDITOR_CANVAS_H);
+  const offsetX = (EDITOR_CANVAS_W - dims.width * scale) / 2;
+  const offsetY = (EDITOR_CANVAS_H - dims.height * scale) / 2;
+
+  const walls = fp.getWalls();
+  const rooms = fp.getRooms();
+  const selectedWall = selection?.kind === "wall" ? (fp.getWall(selection.id) ?? null) : null;
+  const selectedRoom =
+    selection?.kind === "room" ? (rooms.find((r) => r.id === selection.id) ?? null) : null;
+  const selectedObject =
+    selection?.kind === "object" ? (objects.find((o) => o.id === selection.id) ?? null) : null;
+
+  const toMm = (e: Konva.KonvaEventObject<MouseEvent>): Vec2 => {
+    const pos = e.target.getStage()?.getPointerPosition();
+    if (!pos) return { x: 0, y: 0 };
+    return { x: (pos.x - offsetX) / scale, y: (pos.y - offsetY) / scale };
+  };
+  const snap = (p: Vec2): Vec2 => ({
+    x: snapMmToGrid(p.x, DEFAULT_STAGE_GRID_MM),
+    y: snapMmToGrid(p.y, DEFAULT_STAGE_GRID_MM),
+  });
+  /** Draw/drag snapping: an existing vertex within tolerance wins over the grid. */
+  const snapDraw = (p: Vec2): Vec2 => vertexNear(fp, p, VERTEX_SNAP_MM) ?? snap(p);
+
+  /** Apply a package mutation, record it in history and re-render. */
+  const mutate = (fn: () => void) => {
+    fn();
+    history.record();
+    bump();
+  };
+
+  const endDrawChain = () => {
+    setDrawStart(null);
+    setMode("select");
+  };
+
+  // ESC cancels the draw chain first, then leaves the current mode, then closes;
+  // Enter ends a draw chain; Delete removes the selected wall or seat.
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        if (drawStart) {
+          endDrawChain();
+        } else if (mode !== "select") {
+          setMode("select");
+        } else {
+          props.onClose();
+        }
+      }
+      if (e.key === "Enter" && drawStart) endDrawChain();
+      if ((e.key === "Delete" || e.key === "Backspace") && selection) {
+        if (selection.kind === "wall") {
+          mutate(() => fp.deleteWall(selection.id));
+          setSelection(null);
+        } else if (selection.kind === "object") {
+          mutate(() => applyObjects(objectsRef.current.filter((o) => o.id !== selection.id)));
+          setSelection(null);
+        }
+      }
+    };
+    document.addEventListener("keydown", onKeyDown);
+    return () => document.removeEventListener("keydown", onKeyDown);
+  });
+
+  // Reset the room name draft when the selection changes.
+  useEffect(() => {
+    setRoomNameDraft(null);
+  }, [selection?.kind, selection?.id]);
+
+  const handleMouseDown = (e: Konva.KonvaEventObject<MouseEvent>) => {
+    const raw = toMm(e);
+    if (mode === "drawWall" || mode === "drawSeparator") {
+      const p = snapDraw(raw);
+      if (!drawStart) {
+        setDrawStart(p);
+        return;
+      }
+      if (dist(drawStart, p) > 1) {
+        const role = mode === "drawSeparator" ? "roomSeparator" : undefined;
+        mutate(() => {
+          const wall = fp.addWall(drawStart, p, {
+            thickness: WALL_THICKNESS_MM,
+            data: {
+              semantics: { type: role ? "generic" : "wall" },
+              ...(role ? { style: { role } } : {}),
+            },
+          });
+          if (wall) setSelection({ kind: "wall", id: wall.id });
+        });
+      }
+      setDrawStart(p); // chain: the next wall starts where this one ended
+      return;
+    }
+    if (mode === "placeSeat") {
+      const p = snap(raw);
+      mutate(() => {
+        const obj = makeSeatObject(`seat-${crypto.randomUUID()}`, p);
+        applyObjects([...objectsRef.current, obj]);
+        setSelection({ kind: "object", id: obj.id });
+      });
+      return;
+    }
+    // select mode: vertex handle of the selected wall first, then wall body,
+    // then seat object, then room, then deselect
+    const p = raw;
+    if (selectedWall) {
+      const vertex = [selectedWall.a, selectedWall.b].find((pt) => dist(pt, p) <= NODE_TOL_MM);
+      if (vertex) {
+        drag.current = {
+          kind: "vertex",
+          id: selectedWall.id,
+          startMm: p,
+          from: { x: vertex.x, y: vertex.y },
+          snapshot: fp.snapshot(),
+          moved: false,
+        };
+        return;
+      }
+    }
+    const wall = fp.wallAt(p, HIT_TOL_MM);
+    if (wall) {
+      setSelection({ kind: "wall", id: wall.id });
+      drag.current = {
+        kind: "wall",
+        id: wall.id,
+        startMm: p,
+        snapshot: fp.snapshot(),
+        moved: false,
+      };
+      return;
+    }
+    const obj = [...objects]
+      .reverse()
+      .find(
+        (o) =>
+          p.x >= o.xMm - HIT_TOL_MM &&
+          p.x <= o.xMm + o.widthMm + HIT_TOL_MM &&
+          p.y >= o.yMm - HIT_TOL_MM &&
+          p.y <= o.yMm + o.heightMm + HIT_TOL_MM,
+      );
+    if (obj) {
+      setSelection({ kind: "object", id: obj.id });
+      drag.current = {
+        kind: "object",
+        id: obj.id,
+        startMm: p,
+        snapshot: fp.snapshot(),
+        origObject: { ...obj },
+        moved: false,
+      };
+      return;
+    }
+    const room = roomAtPoint(fp, p);
+    if (room) {
+      setSelection({ kind: "room", id: room.id });
+      drag.current = {
+        kind: "room",
+        id: room.id,
+        startMm: p,
+        snapshot: fp.snapshot(),
+        moved: false,
+      };
+      return;
+    }
+    setSelection(null);
+  };
+
+  const handleMouseMove = (e: Konva.KonvaEventObject<MouseEvent>) => {
+    const p = toMm(e);
+    setCursor(p);
+    const d = drag.current;
+    if (!d) return;
+    d.moved = true;
+    if (d.kind === "object" && d.origObject) {
+      const dx = p.x - d.startMm.x;
+      const dy = p.y - d.startMm.y;
+      applyObjects(
+        objectsRef.current.map((o) =>
+          o.id === d.id && d.origObject
+            ? {
+                ...o,
+                xMm: snapMmToGrid(d.origObject.xMm + dx, DEFAULT_STAGE_GRID_MM),
+                yMm: snapMmToGrid(d.origObject.yMm + dy, DEFAULT_STAGE_GRID_MM),
+              }
+            : o,
+        ),
+      );
+      return;
+    }
+    // Wall, vertex and room drags replay from the drag-start snapshot so the
+    // delta is always measured from the original geometry.
+    fp.restore(d.snapshot);
+    const delta = { x: p.x - d.startMm.x, y: p.y - d.startMm.y };
+    if (d.kind === "wall") {
+      fp.translateWall(d.id, delta);
+    } else if (d.kind === "vertex" && d.from) {
+      fp.dragVertex(d.from, snapDraw(p));
+    } else if (d.kind === "room") {
+      fp.translateRoom(d.id, delta);
+    }
+    bump();
+  };
+
+  const handleMouseUp = () => {
+    const d = drag.current;
+    drag.current = null;
+    if (d?.moved) {
+      history.record();
+      bump();
+    }
+  };
+
+  const handleSave = () => {
+    props.onSave({
+      ...props.state,
+      plan: {
+        ...props.state.plan,
+        floorplan: fromPackageFloorplan(fp, objectsRef.current),
+      },
+    });
+  };
+
+  const commitRoomName = () => {
+    if (!selectedRoom || roomNameDraft === null) return;
+    const name = roomNameDraft;
+    setRoomNameDraft(null);
+    if (name === (selectedRoom.data?.name ?? "")) return;
+    mutate(() => fp.setRoomData(selectedRoom.id, { ...selectedRoom.data, name }));
+  };
+
+  const hint =
+    mode === "drawWall" || mode === "drawSeparator"
+      ? t("floorplanEditor.hintDrawWall")
+      : mode === "placeSeat"
+        ? t("floorplanEditor.hintPlaceSeat")
+        : t("floorplanEditor.hintSelect");
+
+  return (
+    <Dialog
+      title={t("floorplanEditor.title")}
+      icon="staging"
+      onBackdropClick={props.onClose}
+      customClassNames={[styles.dialog]}
+      actions={
+        <>
+          <Button onClick={props.onClose}>{t("floorplanEditor.cancel")}</Button>
+          <Button onClick={handleSave}>{t("floorplanEditor.save")}</Button>
+        </>
+      }
+    >
+      <div className={styles.body}>
+        <div className={styles.canvasBox}>
+          <Stage
+            width={EDITOR_CANVAS_W}
+            height={EDITOR_CANVAS_H}
+            onMouseDown={handleMouseDown}
+            onMouseMove={handleMouseMove}
+            onMouseUp={handleMouseUp}
+            onDblClick={() => {
+              if (drawStart) endDrawChain();
+            }}
+          >
+            <Layer>
+              <KonvaGroup x={offsetX} y={offsetY} scaleX={scale} scaleY={scale}>
+                <Rect
+                  x={0}
+                  y={0}
+                  width={dims.width}
+                  height={dims.height}
+                  fill={STAGE_COLORS.floorFill}
+                  stroke={STAGE_COLORS.floorStroke}
+                  strokeWidth={40}
+                  listening={false}
+                />
+                {/* derived rooms: floor material tint + selection outline */}
+                {rooms.map((room) => {
+                  const color = floorMaterialColor(room.data?.floorMaterial);
+                  const isSel = selection?.kind === "room" && selection.id === room.id;
+                  return (
+                    <Line
+                      key={`room-${room.id}`}
+                      points={room.polygon.flatMap((p) => [p.x, p.y])}
+                      closed
+                      fill={color ?? undefined}
+                      opacity={color ? 0.35 : 1}
+                      stroke={isSel ? STAGE_COLORS.current : undefined}
+                      strokeWidth={isSel ? 60 : 0}
+                      listening={false}
+                    />
+                  );
+                })}
+                {/* walls */}
+                {walls.map((w) => {
+                  const role = w.data?.style?.role;
+                  const isSel = selection?.kind === "wall" && selection.id === w.id;
+                  const points = [w.a.x, w.a.y, w.b.x, w.b.y];
+                  if (role === "stageFront") {
+                    return (
+                      <Line
+                        key={w.id}
+                        points={points}
+                        stroke={isSel ? STAGE_COLORS.current : STAGE_COLORS.wallStroke}
+                        strokeWidth={isSel ? 80 : 50}
+                        listening={false}
+                      />
+                    );
+                  }
+                  if (role === "roomSeparator") {
+                    return (
+                      <Line
+                        key={w.id}
+                        points={points}
+                        stroke={isSel ? STAGE_COLORS.current : STAGE_COLORS.backgroundStroke}
+                        strokeWidth={isSel ? 80 : 50}
+                        dash={[300, 150]}
+                        lineCap="round"
+                        listening={false}
+                      />
+                    );
+                  }
+                  const semantics = w.data?.semantics?.type ?? "wall";
+                  return (
+                    <KonvaGroup key={w.id}>
+                      <Line
+                        points={points}
+                        stroke={isSel ? STAGE_COLORS.current : STAGE_COLORS.wallStroke}
+                        strokeWidth={isSel ? w.thickness + 60 : w.thickness}
+                        lineCap="square"
+                        listening={false}
+                      />
+                      {/* semantics marker at the midpoint: door = filled, window = hollow */}
+                      {semantics !== "wall" && semantics !== "generic" ? (
+                        <Circle
+                          x={wallMidpoint(w).x}
+                          y={wallMidpoint(w).y}
+                          radius={120}
+                          fill={semantics === "door" ? STAGE_COLORS.current : "#ffffff"}
+                          stroke={STAGE_COLORS.current}
+                          strokeWidth={40}
+                          listening={false}
+                        />
+                      ) : null}
+                    </KonvaGroup>
+                  );
+                })}
+                {/* vertex handles of the selected wall */}
+                {selectedWall
+                  ? [selectedWall.a, selectedWall.b].map((pt, i) => (
+                      <Circle
+                        key={`node-${i}`}
+                        x={pt.x}
+                        y={pt.y}
+                        radius={150}
+                        fill="#ffffff"
+                        stroke={STAGE_COLORS.current}
+                        strokeWidth={40}
+                        listening={false}
+                      />
+                    ))
+                  : null}
+                {/* seats */}
+                {objects.map((obj) => (
+                  <KonvaGroup key={obj.id}>
+                    <SeatShapeNodes obj={obj} />
+                    {selection?.kind === "object" && selection.id === obj.id ? (
+                      <Rect
+                        x={obj.xMm - 60}
+                        y={obj.yMm - 60}
+                        width={obj.widthMm + 120}
+                        height={obj.heightMm + 120}
+                        stroke={STAGE_COLORS.current}
+                        strokeWidth={40}
+                        dash={[200, 100]}
+                        listening={false}
+                      />
+                    ) : null}
+                  </KonvaGroup>
+                ))}
+                {/* draw chain preview */}
+                {drawStart ? (
+                  <Circle
+                    x={drawStart.x}
+                    y={drawStart.y}
+                    radius={120}
+                    fill={STAGE_COLORS.current}
+                    listening={false}
+                  />
+                ) : null}
+                {drawStart && cursor ? (
+                  <Line
+                    points={[drawStart.x, drawStart.y, cursor.x, cursor.y]}
+                    stroke={STAGE_COLORS.current}
+                    strokeWidth={50}
+                    dash={[200, 100]}
+                    lineCap="round"
+                    listening={false}
+                  />
+                ) : null}
+              </KonvaGroup>
+            </Layer>
+          </Stage>
+        </div>
+        <aside className={styles.tools}>
+          <section>
+            <h3>{t("floorplanEditor.walls")}</h3>
+            <div className={styles.toolRow}>
+              <Button
+                active={mode === "drawWall"}
+                onClick={() => {
+                  setMode(mode === "drawWall" ? "select" : "drawWall");
+                  setDrawStart(null);
+                }}
+              >
+                {t("floorplanEditor.drawWall")}
+              </Button>
+              <Button
+                active={mode === "drawSeparator"}
+                onClick={() => {
+                  setMode(mode === "drawSeparator" ? "select" : "drawSeparator");
+                  setDrawStart(null);
+                }}
+              >
+                {t("floorplanEditor.roomSeparator")}
+              </Button>
+            </div>
+            {selectedWall ? (
+              <div className={styles.toolRow} style={{ marginTop: 4 }}>
+                <Button
+                  onClick={() =>
+                    mutate(() => {
+                      fp.splitWall(selectedWall.id, wallMidpoint(selectedWall));
+                    })
+                  }
+                >
+                  {t("floorplanEditor.split")}
+                </Button>
+                <Button
+                  onClick={() => {
+                    mutate(() => fp.deleteWall(selectedWall.id));
+                    setSelection(null);
+                  }}
+                >
+                  {t("floorplanEditor.delete")}
+                </Button>
+              </div>
+            ) : null}
+            {selectedWall ? (
+              <label className={styles.field}>
+                <span>{t("floorplanEditor.semantics")}</span>
+                <select
+                  value={selectedWall.data?.semantics?.type ?? "wall"}
+                  onChange={(e) => {
+                    const type = e.target.value;
+                    mutate(() =>
+                      fp.setWallData(selectedWall.id, {
+                        ...selectedWall.data,
+                        semantics: { type: type as "wall" | "door" | "window" },
+                      }),
+                    );
+                  }}
+                >
+                  {SEMANTICS_TYPES.map((type) => (
+                    <option key={type} value={type}>
+                      {t(`floorplanEditor.semantics_${type}`)}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            ) : null}
+          </section>
+          {selectedRoom ? (
+            <section>
+              <h3>{t("floorplanEditor.rooms")}</h3>
+              <label className={styles.field}>
+                <span>{t("floorplanEditor.roomName")}</span>
+                <input
+                  type="text"
+                  value={roomNameDraft ?? selectedRoom.data?.name ?? ""}
+                  onChange={(e) => setRoomNameDraft(e.target.value)}
+                  onBlur={commitRoomName}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter") commitRoomName();
+                  }}
+                />
+              </label>
+              <label className={styles.field}>
+                <span>{t("floorplanEditor.floorMaterial")}</span>
+                <select
+                  value={selectedRoom.data?.floorMaterial ?? ""}
+                  onChange={(e) => {
+                    const id = e.target.value;
+                    mutate(() =>
+                      fp.setRoomData(selectedRoom.id, {
+                        ...selectedRoom.data,
+                        floorMaterial: id === "" ? undefined : id,
+                      }),
+                    );
+                  }}
+                >
+                  <option value="">{t("floorplanEditor.noMaterial")}</option>
+                  {FLOOR_MATERIALS.map((m) => (
+                    <option key={m.id} value={m.id}>
+                      {t(`floorplanEditor.material_${m.id}`)}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            </section>
+          ) : null}
+          <section>
+            <h3>{t("floorplanEditor.furniture")}</h3>
+            <button
+              type="button"
+              className={mode === "placeSeat" ? styles.catalogItemActive : styles.catalogItem}
+              onClick={() => setMode(mode === "placeSeat" ? "select" : "placeSeat")}
+            >
+              {t("floorplanEditor.seat")}
+            </button>
+            {selectedObject ? (
+              <div className={styles.toolRow} style={{ marginTop: 4 }}>
+                <Button
+                  onClick={() => {
+                    mutate(() =>
+                      applyObjects(objectsRef.current.filter((o) => o.id !== selectedObject.id)),
+                    );
+                    setSelection(null);
+                  }}
+                >
+                  {t("floorplanEditor.delete")}
+                </Button>
+              </div>
+            ) : null}
+          </section>
+          <div className={styles.toolRow}>
+            <Button
+              disabled={!history.canUndo}
+              onClick={() => {
+                history.undo();
+                bump();
+              }}
+            >
+              {t("floorplanEditor.undo")}
+            </Button>
+            <Button
+              disabled={!history.canRedo}
+              onClick={() => {
+                history.redo();
+                bump();
+              }}
+            >
+              {t("floorplanEditor.redo")}
+            </Button>
+          </div>
+          <p className={styles.hint}>{hint}</p>
+        </aside>
+      </div>
+    </Dialog>
+  );
+}
+
+export default FloorplanEditorDialog;

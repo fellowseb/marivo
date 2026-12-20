@@ -1,0 +1,257 @@
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import {
+  EDITOR_CANVAS_H,
+  EDITOR_CANVAS_W,
+  FloorplanEditorDialog,
+} from "./blocking-floorplan-editor-dialog.component";
+import { createEmptyStagePlanState, fitScalePxPerMm } from "./stage-state.lib";
+import type { StagePlanState } from "./stage-plan.models";
+
+// react-konva needs a real canvas; replace it with DOM stubs and capture the
+// Stage props so tests can fire synthetic mouse events at mm coordinates.
+// Package geometry itself is covered by packages/floorplan tests and
+// floorplan-bridge.lib.test.ts.
+const stageProps = vi.hoisted(() => ({ current: null as Record<string, unknown> | null }));
+vi.mock("react-konva", async () => {
+  const React = await import("react");
+  const mk = (name: string) => (props: Record<string, unknown>) => {
+    if (name === "Stage") stageProps.current = props;
+    return React.createElement("div", { "data-konva": name }, props.children as React.ReactNode);
+  };
+  return {
+    Stage: mk("Stage"),
+    Layer: mk("Layer"),
+    Group: mk("Group"),
+    Rect: mk("Rect"),
+    Circle: mk("Circle"),
+    Line: mk("Line"),
+  };
+});
+
+/** test plan: 4000x3000 mm in the 760x540 canvas -> scale 0.18, offsetX 20, offsetY 0 */
+const DIMS = { width: 4000, height: 3000 };
+const SCALE = fitScalePxPerMm(DIMS, EDITOR_CANVAS_W, EDITOR_CANVAS_H);
+const OFFSET_X = (EDITOR_CANVAS_W - DIMS.width * SCALE) / 2;
+const OFFSET_Y = (EDITOR_CANVAS_H - DIMS.height * SCALE) / 2;
+
+function baseState(): StagePlanState {
+  const s = createEmptyStagePlanState("Test");
+  s.plan.dimensionsMm = { ...DIMS };
+  s.plan.floorplan = { version: 1, walls: [], rooms: [], objects: [] };
+  return s;
+}
+
+function eventAtMm(xMm: number, yMm: number) {
+  return {
+    target: {
+      getStage: () => ({
+        getPointerPosition: () => ({ x: xMm * SCALE + OFFSET_X, y: yMm * SCALE + OFFSET_Y }),
+      }),
+    },
+  };
+}
+
+function fireStage(handler: "onMouseDown" | "onMouseMove" | "onMouseUp", xMm: number, yMm: number) {
+  const fn = stageProps.current?.[handler] as ((e: unknown) => void) | undefined;
+  if (!fn) throw new Error("Stage mock not rendered");
+  act(() => {
+    fn(eventAtMm(xMm, yMm));
+  });
+}
+
+const mouseDownAtMm = (x: number, y: number) => fireStage("onMouseDown", x, y);
+const mouseMoveAtMm = (x: number, y: number) => fireStage("onMouseMove", x, y);
+const mouseUp = () => {
+  const fn = stageProps.current?.onMouseUp as (() => void) | undefined;
+  if (!fn) throw new Error("Stage mock not rendered");
+  act(() => fn());
+};
+
+function renderDialog(state: StagePlanState = baseState()) {
+  const props = { state, onClose: vi.fn(), onSave: vi.fn() };
+  render(<FloorplanEditorDialog {...props} />);
+  return props;
+}
+
+function savedFloorplan(props: { onSave: ReturnType<typeof vi.fn> }, call = 0) {
+  const saved = props.onSave.mock.calls[call][0] as StagePlanState;
+  return saved.plan.floorplan;
+}
+
+describe("FloorplanEditorDialog (#330)", () => {
+  afterEach(() => cleanup());
+
+  it("renders the tool sections with undo/redo disabled initially", () => {
+    renderDialog();
+    expect(screen.getByText("Edit floorplan")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Draw wall" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Room separator" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Seat" })).toBeTruthy();
+    expect((screen.getByRole("button", { name: "Undo" }) as HTMLButtonElement).disabled).toBe(true);
+    expect((screen.getByRole("button", { name: "Redo" }) as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  it("draw wall: two clicks create a wall, Enter ends the chain, Save commits it", () => {
+    const state = baseState();
+    const props = renderDialog(state);
+    fireEvent.click(screen.getByRole("button", { name: "Draw wall" }));
+    mouseDownAtMm(500, 500);
+    mouseDownAtMm(2500, 500);
+    fireEvent.keyDown(document, { key: "Enter" });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    expect(props.onSave).toHaveBeenCalledTimes(1);
+    const saved = props.onSave.mock.calls[0][0] as StagePlanState;
+    // untouched parts of the state are preserved
+    expect(saved.plan.name).toBe(state.plan.name);
+    expect(saved.elements).toEqual(state.elements);
+    const walls = saved.plan.floorplan.walls;
+    expect(walls).toHaveLength(1);
+    expect(walls[0]).toMatchObject({
+      a: { x: 500, y: 500 },
+      b: { x: 2500, y: 500 },
+      thickness: 100,
+      data: { semantics: { type: "wall" } },
+    });
+  });
+
+  it("draw wall chains: the next wall starts where the previous one ended", () => {
+    const props = renderDialog();
+    fireEvent.click(screen.getByRole("button", { name: "Draw wall" }));
+    mouseDownAtMm(500, 500);
+    mouseDownAtMm(2500, 500);
+    mouseDownAtMm(2500, 2500);
+    fireEvent.keyDown(document, { key: "Enter" });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    const walls = savedFloorplan(props).walls;
+    expect(walls).toHaveLength(2);
+    expect(walls[1]).toMatchObject({ a: { x: 2500, y: 500 }, b: { x: 2500, y: 2500 } });
+  });
+
+  it("room separator creates a generic dashed wall", () => {
+    const props = renderDialog();
+    fireEvent.click(screen.getByRole("button", { name: "Room separator" }));
+    mouseDownAtMm(0, 0);
+    mouseDownAtMm(0, 2000);
+    fireEvent.keyDown(document, { key: "Enter" });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    const walls = savedFloorplan(props).walls;
+    expect(walls).toHaveLength(1);
+    expect(walls[0].data).toMatchObject({
+      semantics: { type: "generic" },
+      style: { role: "roomSeparator" },
+    });
+  });
+
+  it("seat tool places an armchair object centered on the click", () => {
+    const props = renderDialog();
+    fireEvent.click(screen.getByRole("button", { name: "Seat" }));
+    mouseDownAtMm(1000, 1000);
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    const objects = savedFloorplan(props).objects;
+    expect(objects).toHaveLength(1);
+    expect(objects[0]).toMatchObject({
+      kind: "seat",
+      xMm: 700,
+      yMm: 775,
+      widthMm: 600,
+      heightMm: 450,
+    });
+  });
+
+  it("selecting a wall shows Split; splitting cuts it at the midpoint", () => {
+    const state = baseState();
+    state.plan.floorplan.walls = [
+      { id: "w1", a: { x: 0, y: 0 }, b: { x: 3000, y: 0 }, thickness: 100 },
+    ];
+    const props = renderDialog(state);
+    expect(screen.queryByRole("button", { name: "Split" })).toBeNull();
+    mouseDownAtMm(1500, 0); // on the wall -> select
+    fireEvent.click(screen.getByRole("button", { name: "Split" }));
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    const walls = savedFloorplan(props).walls;
+    expect(walls).toHaveLength(2);
+    const segments = walls.map((w) => `${w.a.x},${w.a.y}-${w.b.x},${w.b.y}`).sort();
+    expect(segments).toEqual(["0,0-1500,0", "1500,0-3000,0"]);
+  });
+
+  it("Delete key removes the selected wall", () => {
+    const state = baseState();
+    state.plan.floorplan.walls = [
+      { id: "w1", a: { x: 0, y: 0 }, b: { x: 3000, y: 0 }, thickness: 100 },
+    ];
+    const props = renderDialog(state);
+    mouseDownAtMm(1500, 0);
+    fireEvent.keyDown(document, { key: "Delete" });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    expect(savedFloorplan(props).walls).toHaveLength(0);
+  });
+
+  it("dragging a wall body translates it", () => {
+    const state = baseState();
+    state.plan.floorplan.walls = [
+      { id: "w1", a: { x: 0, y: 0 }, b: { x: 3000, y: 0 }, thickness: 100 },
+    ];
+    const props = renderDialog(state);
+    mouseDownAtMm(1500, 0); // select + grab
+    mouseMoveAtMm(1500, 500);
+    mouseUp();
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    const walls = savedFloorplan(props).walls;
+    expect(walls).toHaveLength(1);
+    expect(walls[0]).toMatchObject({ a: { x: 0, y: 500 }, b: { x: 3000, y: 500 } });
+  });
+
+  it("undo/redo cover wall edits", () => {
+    const props = renderDialog();
+    fireEvent.click(screen.getByRole("button", { name: "Draw wall" }));
+    mouseDownAtMm(500, 500);
+    mouseDownAtMm(2500, 500);
+    fireEvent.keyDown(document, { key: "Enter" });
+
+    fireEvent.click(screen.getByRole("button", { name: "Undo" }));
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    expect(savedFloorplan(props, 0).walls).toHaveLength(0);
+
+    fireEvent.click(screen.getByRole("button", { name: "Redo" }));
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    expect(savedFloorplan(props, 1).walls).toHaveLength(1);
+  });
+
+  it("selecting a room lets the user rename it and set its floor material", () => {
+    const state = baseState();
+    state.plan.floorplan.walls = [
+      { id: "w1", a: { x: 0, y: 0 }, b: { x: 4000, y: 0 }, thickness: 100 },
+      { id: "w2", a: { x: 4000, y: 0 }, b: { x: 4000, y: 3000 }, thickness: 100 },
+      { id: "w3", a: { x: 4000, y: 3000 }, b: { x: 0, y: 3000 }, thickness: 100 },
+      { id: "w4", a: { x: 0, y: 3000 }, b: { x: 0, y: 0 }, thickness: 100 },
+    ];
+    const props = renderDialog(state);
+    mouseDownAtMm(2000, 1500); // inside the derived room
+    const nameInput = screen.getByLabelText("Name") as HTMLInputElement;
+    fireEvent.change(nameInput, { target: { value: "Main stage" } });
+    fireEvent.blur(nameInput);
+    fireEvent.change(screen.getByLabelText("Floor material"), { target: { value: "parquet" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    const rooms = savedFloorplan(props).rooms;
+    expect(rooms).toHaveLength(1);
+    expect(rooms[0].data).toMatchObject({ name: "Main stage", floorMaterial: "parquet" });
+  });
+
+  it("ESC cancels the pending draw chain first, then closes the dialog", () => {
+    const props = renderDialog();
+    fireEvent.click(screen.getByRole("button", { name: "Draw wall" }));
+    mouseDownAtMm(500, 500);
+    fireEvent.keyDown(document, { key: "Escape" }); // ends the chain, not the dialog
+    expect(props.onClose).not.toHaveBeenCalled();
+    fireEvent.keyDown(document, { key: "Escape" }); // now closes
+    expect(props.onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it("Cancel closes without saving", () => {
+    const props = renderDialog();
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(props.onClose).toHaveBeenCalled();
+    expect(props.onSave).not.toHaveBeenCalled();
+  });
+});

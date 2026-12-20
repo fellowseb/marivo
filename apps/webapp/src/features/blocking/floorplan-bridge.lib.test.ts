@@ -1,0 +1,142 @@
+import { describe, expect, it } from "vitest";
+import { vec } from "@marivo/floorplan";
+import {
+  FLOOR_MATERIALS,
+  FloorplanEditorHistory,
+  floorMaterialColor,
+  fromPackageFloorplan,
+  makeSeatObject,
+  roomAtPoint,
+  toPackageFloorplan,
+  vertexNear,
+  wallMidpoint,
+} from "./floorplan-bridge.lib";
+import { createDefaultFloorplan, createEmptyStagePlanState } from "./stage-state.lib";
+import type { PlanObject } from "./stage-plan.models";
+
+describe("floorplan bridge (#330)", () => {
+  it("round-trips persisted floorplan -> package -> persisted, keeping identities and payloads", () => {
+    const persisted = createDefaultFloorplan({ width: 7000, height: 7000 });
+    persisted.walls[0].data = { semantics: { type: "door" }, style: { role: "stageFront" } };
+    const fp = toPackageFloorplan(persisted);
+
+    // The default plan derives exactly one room: the stage area, bounded by
+    // the wall center-lines (inset by half a thickness on each side).
+    const rooms = fp.getRooms();
+    expect(rooms).toHaveLength(1);
+    expect(rooms[0].area).toBeCloseTo(6900 * 4950, -3);
+
+    fp.setRoomData(rooms[0].id, { name: "Stage", floorMaterial: "parquet" });
+    const back = fromPackageFloorplan(fp, persisted.objects);
+    expect(back.walls.map((w) => w.id).sort()).toEqual(persisted.walls.map((w) => w.id).sort());
+    expect(back.walls[0].data).toEqual({
+      semantics: { type: "door" },
+      style: { role: "stageFront" },
+    });
+    expect(back.rooms).toHaveLength(1);
+    expect(back.rooms[0].id).toBe(rooms[0].id);
+    expect(back.rooms[0].data).toEqual({ name: "Stage", floorMaterial: "parquet" });
+    expect(back.objects).toBe(persisted.objects); // objects pass through untouched
+  });
+
+  it("derives rooms from walls: drawing a divider splits the stage room in two", () => {
+    const fp = toPackageFloorplan(createDefaultFloorplan({ width: 7000, height: 7000 }));
+    const stageRoom = fp.getRooms()[0];
+    fp.setRoomData(stageRoom.id, { floorMaterial: "parquet" });
+    fp.addWall(vec(3500, 50), vec(3500, 5000), {
+      thickness: 100,
+      data: { semantics: { type: "wall" } },
+    });
+    const rooms = fp.getRooms();
+    expect(rooms).toHaveLength(2);
+    // Exactly one successor keeps the original room id and its payload.
+    const withPayload = rooms.filter((r) => r.data !== undefined);
+    expect(withPayload).toHaveLength(1);
+    expect(withPayload[0].id).toBe(stageRoom.id);
+  });
+
+  it("roomAtPoint hits the stage room and misses the audience strip", () => {
+    const fp = toPackageFloorplan(createDefaultFloorplan({ width: 7000, height: 7000 }));
+    expect(roomAtPoint(fp, vec(3500, 2500))?.id).toBe(fp.getRooms()[0].id);
+    expect(roomAtPoint(fp, vec(3500, 6000))).toBeNull(); // audience strip: no room
+  });
+
+  it("vertexNear snaps to the closest wall endpoint within tolerance", () => {
+    const fp = toPackageFloorplan(createDefaultFloorplan({ width: 7000, height: 7000 }));
+    expect(vertexNear(fp, vec(60, 60), 150)).toEqual(vec(50, 50));
+    expect(vertexNear(fp, vec(3000, 3000), 150)).toBeNull();
+  });
+
+  it("wallMidpoint returns the center of a wall", () => {
+    const fp = toPackageFloorplan(createDefaultFloorplan({ width: 7000, height: 7000 }));
+    const back = fp.getWall("wall-back")!;
+    expect(wallMidpoint(back)).toEqual(vec(3500, 50));
+  });
+
+  it("makeSeatObject centers a seat on the clicked point", () => {
+    const seat = makeSeatObject("s1", vec(1000, 6000));
+    expect(seat).toMatchObject({ id: "s1", kind: "seat" });
+    expect(seat.xMm + seat.widthMm / 2).toBe(1000);
+    expect(seat.yMm + seat.heightMm / 2).toBe(6000);
+  });
+
+  it("floorMaterialColor resolves catalog ids and unknown ids", () => {
+    expect(floorMaterialColor(FLOOR_MATERIALS[0].id)).toBe(FLOOR_MATERIALS[0].color);
+    expect(floorMaterialColor("nope")).toBeNull();
+    expect(floorMaterialColor(undefined)).toBeNull();
+  });
+});
+
+describe("FloorplanEditorHistory (#330)", () => {
+  function makeEditor() {
+    const state = createEmptyStagePlanState("Test");
+    const fp = toPackageFloorplan(state.plan.floorplan);
+    let objects: PlanObject[] = [...state.plan.floorplan.objects];
+    const history = new FloorplanEditorHistory(
+      fp,
+      () => objects,
+      (next) => {
+        objects = next;
+      },
+    );
+    return {
+      fp,
+      history,
+      getObjects: () => objects,
+      setObjects: (next: PlanObject[]) => {
+        objects = next;
+      },
+    };
+  }
+
+  it("undoes and redoes wall mutations and object changes together", () => {
+    const { fp, history, getObjects, setObjects } = makeEditor();
+    const wallCount = fp.getWalls().length;
+    const objectCount = getObjects().length;
+
+    fp.addWall(vec(1000, 1000), vec(2000, 1000), {
+      thickness: 100,
+      data: { semantics: { type: "wall" } },
+    });
+    // the editor mutates its objects state, then records
+    setObjects([...getObjects(), makeSeatObject("extra", vec(500, 6000))]);
+    history.record();
+    expect(fp.getWalls().length).toBe(wallCount + 1);
+    expect(getObjects().length).toBe(objectCount + 1);
+
+    expect(history.undo()).toBe(true);
+    expect(fp.getWalls().length).toBe(wallCount);
+    expect(getObjects().length).toBe(objectCount);
+
+    expect(history.redo()).toBe(true);
+    expect(fp.getWalls().length).toBe(wallCount + 1);
+    expect(getObjects().length).toBe(objectCount + 1);
+  });
+
+  it("reports canUndo/canRedo and no-ops at the stack ends", () => {
+    const { history } = makeEditor();
+    expect(history.canUndo).toBe(false);
+    expect(history.undo()).toBe(false);
+    expect(history.redo()).toBe(false);
+  });
+});
