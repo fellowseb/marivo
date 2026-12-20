@@ -19,10 +19,23 @@ import {
   type Vec3,
   type Wall,
 } from "@marivo/floorplan";
-import { activeConfiguration } from "./stage-state.lib";
+import { activeConfiguration, ARMCHAIR_SIZE_MM } from "./stage-state.lib";
 import { toPackageFloorplan, type WallPayload } from "./floorplan-bridge.lib";
+import {
+  DEFAULT_CHARACTER_VISUAL_ID,
+  DEFAULT_PROP_VISUAL_ID,
+  findVisual,
+  type VisualLibraryItem,
+} from "./blocking-visuals.lib";
+import {
+  emitModel,
+  hexToRgb,
+  ITEM_MODELS,
+  SEAT_MODEL,
+  type Billboard,
+} from "./blocking-models.lib";
+import type { ElementConfiguration, StagePlanState } from "./stage-plan.models";
 import type { Pose } from "./blocking.models";
-import type { StagePlanState } from "./stage-plan.models";
 
 /** view direction (equal components, per the plan) and light direction */
 const VIEW = { x: 1, y: 1, z: 1 };
@@ -68,13 +81,6 @@ export interface ProjectedCircle {
 }
 
 export type ProjectedShape = ProjectedPolygon | ProjectedCircle;
-
-/** a sphere head billboard: orthographic projection of a sphere is a circle */
-export interface Billboard {
-  id: string;
-  center: Vec3;
-  radius: number;
-}
 
 /**
  * Backface-cull polygons against the view direction, project them, merge in
@@ -162,10 +168,9 @@ export const SCENE_COLORS = {
   markingStrong: [107, 114, 128] as [number, number, number],
 };
 
-/** default heights (mm) for objects that carry none */
+/** default heights (mm) for the fallback shapes of unmodeled visuals */
 export const OBJECT_HEIGHTS = {
   prop: 1000,
-  seat: 450,
   characterBody: 1400,
   characterHeadRadius: 250,
 } as const;
@@ -208,11 +213,46 @@ export interface Scene3d {
   circleColorOf: (id: string) => [number, number, number];
 }
 
+/** kind default colors when neither configuration nor catalog provides one */
+const KIND_DEFAULT_COLORS: Record<string, [number, number, number]> = {
+  character: SCENE_COLORS.character,
+  prop: SCENE_COLORS.prop,
+};
+
+/**
+ * Resolve a model primitive's color (#330 phase 5): configuration param
+ * value, then the configuration's legacy color (for the "color" param),
+ * then the catalog param default, then the kind default.
+ */
+function resolveParamColor(
+  param: string,
+  cfg: ElementConfiguration | undefined,
+  item: VisualLibraryItem,
+  kindDefault: [number, number, number],
+): [number, number, number] {
+  const fromCfg = cfg?.params?.[param];
+  if (typeof fromCfg === "string") {
+    const rgb = hexToRgb(fromCfg);
+    if (rgb) return rgb;
+  }
+  if (param === "color" && cfg?.color) {
+    const rgb = hexToRgb(cfg.color);
+    if (rgb) return rgb;
+  }
+  const catalogDefault = item.params.find((p) => p.key === param)?.default;
+  if (typeof catalogDefault === "string") {
+    const rgb = hexToRgb(catalogDefault);
+    if (rgb) return rgb;
+  }
+  return kindDefault;
+}
+
 /**
  * Build the 3D scene from a stage plan state: extruded floorplan (walls +
- * room floors), seats as low boxes, props as boxes, characters as a cylinder
- * body plus a sphere head billboard ("sphere on cylinder", simplified 3D
- * mode of #330 phase 4). View-only: no picking yet (plan milestone 4).
+ * room floors), seats via the armchair model, stage elements via their
+ * catalog visual's `model3d` (#330 phase 5 milestone 1) — with the phase-4
+ * fallback shapes (box prop, cylinder + sphere character) for unmodeled
+ * visuals. View-only: no picking yet (plan milestone 4).
  *
  * Two rendering rules on top of the raw extrusion (#330 phase 4 fixes):
  * - non-structural delimitations (room separators, stage-front lines) are
@@ -247,28 +287,29 @@ export function buildScene3d(
     }
   }
 
-  // seats: low boxes
+  // seats: armchair model (#330 phase 5)
   for (const obj of state.plan.floorplan.objects) {
-    objectFaces.push(
-      ...boxPrism({
-        id: obj.id,
-        cx: obj.xMm + obj.widthMm / 2,
-        cy: obj.yMm + obj.heightMm / 2,
-        width: obj.widthMm,
-        depth: obj.heightMm,
-        height: OBJECT_HEIGHTS.seat,
-        rotationDeg: obj.rotationDeg ?? 0,
-      }),
-    );
-    colorById.set(obj.id, SCENE_COLORS.seat);
-    occludees.push({
-      x: obj.xMm + obj.widthMm / 2,
-      y: obj.yMm + obj.heightMm / 2,
-      z: OBJECT_HEIGHTS.seat,
+    const cx = obj.xMm + obj.widthMm / 2;
+    const cy = obj.yMm + obj.heightMm / 2;
+    const emission = emitModel(SEAT_MODEL, {
+      id: obj.id,
+      cx,
+      cy,
+      widthMm: obj.widthMm,
+      heightMm: obj.heightMm,
+      rotationDeg: obj.rotationDeg ?? 0,
+      refWidthMm: ARMCHAIR_SIZE_MM.width,
+      refHeightMm: ARMCHAIR_SIZE_MM.height,
+      resolveColor: () => SCENE_COLORS.seat,
     });
+    objectFaces.push(...emission.faces);
+    billboards.push(...emission.billboards);
+    for (const [id, c] of emission.colors) colorById.set(id, c);
+    for (const [id, c] of emission.circleColors) circleColorById.set(id, c);
+    occludees.push({ x: cx, y: cy, z: emission.topMm });
   }
 
-  // stage elements: props as boxes, characters as cylinder + sphere head
+  // stage elements: catalog model when available, else the fallback shapes
   for (const el of state.elements) {
     if (el.onStage === false) continue;
     const cfg = activeConfiguration(el);
@@ -279,6 +320,34 @@ export function buildScene3d(
     const x = pose?.xMm ?? el.xMm;
     const y = pose?.yMm ?? el.yMm;
     const rotationDeg = pose?.rotationDeg ?? el.rotationDeg ?? 0;
+    const kindDefault = KIND_DEFAULT_COLORS[el.kind] ?? SCENE_COLORS.prop;
+    const visualId =
+      cfg?.visualId ??
+      (el.kind === "character" ? DEFAULT_CHARACTER_VISUAL_ID : DEFAULT_PROP_VISUAL_ID);
+    const item = findVisual(visualId);
+    const model = ITEM_MODELS[visualId];
+
+    if (model && item) {
+      const emission = emitModel(model, {
+        id: el.id,
+        cx: x,
+        cy: y,
+        widthMm: w,
+        heightMm: h,
+        rotationDeg,
+        refWidthMm: item.defaultWidthMm,
+        refHeightMm: item.defaultHeightMm,
+        resolveColor: (param) => resolveParamColor(param, cfg, item, kindDefault),
+      });
+      objectFaces.push(...emission.faces);
+      billboards.push(...emission.billboards);
+      for (const [id, c] of emission.colors) colorById.set(id, c);
+      for (const [id, c] of emission.circleColors) circleColorById.set(id, c);
+      occludees.push({ x, y, z: emission.topMm });
+      continue;
+    }
+
+    // fallback shapes for unmodeled visuals (phase 4)
     if (el.kind === "character") {
       const r = w / 2;
       objectFaces.push(

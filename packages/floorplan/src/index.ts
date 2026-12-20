@@ -61,6 +61,7 @@ export {
   wallToPrism,
   boxPrism,
   cylinderPrism,
+  conePrism,
   roomToFloor,
   floorMarking,
   extrudeScene,
@@ -72,6 +73,7 @@ export {
   type WallPrismOptions,
   type BoxPrismOptions,
   type CylinderPrismOptions,
+  type ConePrismOptions,
   type ExtrudeSceneOptions,
   type OccludedWallOptions,
 } from "./extrude.ts";

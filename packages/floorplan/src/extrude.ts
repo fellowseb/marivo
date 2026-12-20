@@ -229,6 +229,53 @@ export function cylinderPrism(o: CylinderPrismOptions): ExtrudedFace[] {
   return faces;
 }
 
+export interface ConePrismOptions {
+  id: string;
+  cx: number;
+  cy: number;
+  radius: number;
+  height: number;
+  /** number of side facets, default 8 */
+  sides?: number;
+  /**
+   * "up": base ring at z0, apex at z0 + height (base face points down).
+   * "down" (inverted cone): apex at z0, base ring at z0 + height (base face
+   * points up — the shoulders plane of a character body, #330 phase 5).
+   */
+  apex: "up" | "down";
+  z0?: number;
+}
+
+/**
+ * Cone — character bodies (inverted), noses, hat crowns (#330 phase 5).
+ * Faces: the n-gon base + n triangular sides, outward-oriented like the
+ * other prisms. Degenerate cones (no radius/height) yield no faces.
+ */
+export function conePrism(o: ConePrismOptions): ExtrudedFace[] {
+  const sides = Math.max(3, o.sides ?? 8);
+  const z0 = o.z0 ?? 0;
+  if (o.radius <= 0 || o.height <= 0) return [];
+  const zBase = o.apex === "up" ? z0 : z0 + o.height;
+  const zApex = o.apex === "up" ? z0 + o.height : z0;
+  const ring = Array.from({ length: sides }, (_, i) => {
+    const a = (2 * Math.PI * i) / sides;
+    return vec3(o.cx + o.radius * Math.cos(a), o.cy + o.radius * Math.sin(a), zBase);
+  });
+  const apex = vec3(o.cx, o.cy, zApex);
+  // reference point inside the solid, on the axis
+  const inside = vec3(o.cx, o.cy, (zBase + zApex) / 2);
+  const face = (kind: ExtrudedFaceKind, vertices: Vec3[]): ExtrudedFace => {
+    const oriented = orientOutward(vertices, polygonNormal(vertices), inside);
+    return { kind, id: o.id, vertices: oriented.vertices, normal: oriented.normal };
+  };
+  const faces: ExtrudedFace[] = [face(o.apex === "up" ? "object-bottom" : "object-top", ring)];
+  for (let i = 0; i < sides; i++) {
+    const j = (i + 1) % sides;
+    faces.push(face("object-side", [ring[i], ring[j], apex]));
+  }
+  return faces;
+}
+
 /** Floor polygon of a room at z = 0, normal +z, counter-clockwise from above. */
 export function roomToFloor<TRoomData>(room: Room<TRoomData>): ExtrudedFace {
   let polygon = room.polygon;
