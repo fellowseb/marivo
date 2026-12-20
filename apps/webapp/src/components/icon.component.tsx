@@ -83,6 +83,8 @@ const ICON_CLASSES = {
   web: iconsStyles.web,
   wall: iconsStyles.wall,
   roomSeparator: iconsStyles.roomSeparator,
+  door: iconsStyles.door,
+  window: iconsStyles.window,
   seat: iconsStyles.seat,
   grid: iconsStyles.grid,
 };

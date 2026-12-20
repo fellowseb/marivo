@@ -4,7 +4,13 @@ import Konva from "konva";
 import DotsLoader from "../../components/dots-loader.component";
 import { STAGE_COLORS, STAGE_VIEW_MARGIN_PX, stageDevicePixelRatio } from "./blocking.config";
 import { currentLineColors } from "./blocking-colors.lib";
-import { activeConfiguration, fitScalePxPerMm, snapMmToGrid } from "./stage-state.lib";
+import {
+  activeConfiguration,
+  fitScalePxPerMm,
+  openingsOf,
+  snapMmToGrid,
+  wallDrawSegments,
+} from "./stage-state.lib";
 import { findVisual } from "./blocking-visuals.lib";
 import { CharacterMarkerNodes, PropShapeNodes, SeatShapeNodes } from "./blocking-visual-render";
 import { floorMaterialColor, toPackageFloorplan } from "./floorplan-bridge.lib";
@@ -133,6 +139,12 @@ export interface StageCanvasProps {
   speakingElementIds?: ReadonlySet<string>;
   /** drag of a from/to ghost in movement-cue edit mode (#249) */
   onGhostMove?: (which: "from" | "to", pose: Pose) => void;
+  /**
+   * prop placement draft (#330): a ghost footprint follows the cursor and a
+   * click on the plan places the prop at the snapped point
+   */
+  placementDraft?: { widthMm: number; heightMm: number } | null;
+  onPlaceDraft?: (xMm: number, yMm: number) => void;
 }
 
 /**
@@ -152,6 +164,8 @@ export function BlockingStageCanvas(props: StageCanvasProps) {
   // live pose of a from/to ghost while dragging: the trajectory follows in
   // real time (#249); committed on drag end
   const [liveGhost, setLiveGhost] = useState<{ which: "from" | "to"; pose: Pose } | null>(null);
+  // cursor position (plan mm) while a placement draft is armed (#330)
+  const [draftCursor, setDraftCursor] = useState<{ x: number; y: number } | null>(null);
   // in movement-cue edit mode, which ghost (from/to) is selected — the
   // transformer attaches to it so its rotation can be edited too
   const [selectedGhost, setSelectedGhost] = useState<"from" | "to" | null>(null);
@@ -260,7 +274,30 @@ export function BlockingStageCanvas(props: StageCanvasProps) {
     props.blockedMoveIds,
   ]);
 
+  /** pointer position in plan mm (world group transform applied) */
+  const pointerMm = (e: Konva.KonvaEventObject<MouseEvent>): { x: number; y: number } | null => {
+    const pos = e.target.getStage()?.getPointerPosition();
+    if (!pos) return null;
+    return { x: (pos.x - worldX) / scale, y: (pos.y - worldY) / scale };
+  };
+
+  /** grid-snapped placement point for the armed draft (#330) */
+  const draftPoint = (p: { x: number; y: number }): { x: number; y: number } =>
+    props.snapEnabled
+      ? { x: snapMmToGrid(p.x, props.gridMm), y: snapMmToGrid(p.y, props.gridMm) }
+      : { x: Math.round(p.x), y: Math.round(p.y) };
+
   const handleStageMouseDown = (e: Konva.KonvaEventObject<MouseEvent>) => {
+    // armed placement draft: a click anywhere on the plan places the prop
+    if (props.placementDraft && props.onPlaceDraft) {
+      const p = pointerMm(e);
+      if (p) {
+        const snapped = draftPoint(p);
+        props.onPlaceDraft(snapped.x, snapped.y);
+        setDraftCursor(null);
+      }
+      return;
+    }
     if (e.target === e.target.getStage()) {
       props.onSelect(null);
       setSelectedGhost(null);
@@ -329,15 +366,45 @@ export function BlockingStageCanvas(props: StageCanvasProps) {
             );
           }
           const isWall = w.data?.semantics?.type === "wall";
+          const stroke = isWall ? STAGE_COLORS.wallStroke : STAGE_COLORS.backgroundStroke;
+          // openings (#330): stroke the solid segments around the gaps; doors
+          // leave the gap empty, windows keep a thin center line
+          const own = openingsOf(state).filter((o) => o.wallId === w.id);
+          if (own.length === 0) {
+            return (
+              <Line
+                key={w.id}
+                points={points}
+                stroke={stroke}
+                strokeWidth={w.thickness}
+                lineCap="square"
+                listening={false}
+              />
+            );
+          }
           return (
-            <Line
-              key={w.id}
-              points={points}
-              stroke={isWall ? STAGE_COLORS.wallStroke : STAGE_COLORS.backgroundStroke}
-              strokeWidth={w.thickness}
-              lineCap="square"
-              listening={false}
-            />
+            <KonvaGroup key={w.id}>
+              {wallDrawSegments(w, own, w.thickness / 2).map((seg, i) =>
+                seg.kind === "solid" ? (
+                  <Line
+                    key={i}
+                    points={[seg.a.x, seg.a.y, seg.b.x, seg.b.y]}
+                    stroke={stroke}
+                    strokeWidth={w.thickness}
+                    lineCap="square"
+                    listening={false}
+                  />
+                ) : seg.opening.kind === "window" ? (
+                  <Line
+                    key={i}
+                    points={[seg.a.x, seg.a.y, seg.b.x, seg.b.y]}
+                    stroke={STAGE_COLORS.backgroundStroke}
+                    strokeWidth={20}
+                    listening={false}
+                  />
+                ) : null,
+              )}
+            </KonvaGroup>
           );
         })}
         {fp.objects.map((obj) => (
@@ -689,6 +756,11 @@ export function BlockingStageCanvas(props: StageCanvasProps) {
           height={size.height}
           onMouseDown={handleStageMouseDown}
           onTouchStart={handleStageMouseDown}
+          onMouseMove={(e) => {
+            if (!props.placementDraft) return;
+            setDraftCursor(pointerMm(e));
+          }}
+          onMouseLeave={() => setDraftCursor(null)}
         >
           <Layer>
             {/* infinite plane: the beige background fills the whole viewport,
@@ -729,6 +801,28 @@ export function BlockingStageCanvas(props: StageCanvasProps) {
               {renderFloorplan()}
               {propsLayer.map(renderElement)}
               {charactersLayer.map(renderElement)}
+              {/* placement draft ghost (#330): dashed footprint at the cursor */}
+              {props.placementDraft && draftCursor
+                ? (() => {
+                    const p = draftPoint(draftCursor);
+                    const w = props.placementDraft.widthMm;
+                    const h = props.placementDraft.heightMm;
+                    return (
+                      <Rect
+                        x={p.x - w / 2}
+                        y={p.y - h / 2}
+                        width={w}
+                        height={h}
+                        stroke={STAGE_COLORS.current}
+                        strokeWidth={40}
+                        dash={[200, 100]}
+                        fill={STAGE_COLORS.current}
+                        opacity={0.35}
+                        listening={false}
+                      />
+                    );
+                  })()
+                : null}
               {/* from/to ghosts + trajectory of the selected movement cue
                   (#249): only the focused element gets ghosts; the line with
                   an arrowhead shows the from -> to path */}

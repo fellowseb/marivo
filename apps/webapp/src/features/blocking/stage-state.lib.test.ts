@@ -6,6 +6,7 @@ import {
   WALL_THICKNESS_MM,
   addCharacter,
   addElement,
+  addOpening,
   commitHistory,
   createDefaultFloorplan,
   createEmptyStagePlanState,
@@ -18,12 +19,18 @@ import {
   missingCharacters,
   missingElements,
   moveElement,
+  openingSpanMm,
+  openingsOf,
   redoHistory,
   canMoveElementOrder,
   moveElementOrder,
   removeConfiguration,
   removeCue,
   removeElement,
+  removeOpening,
+  openingAtPoint,
+  resolveWallSnap,
+  wallDrawSegments,
   removeGroup,
   resizeElement,
   setActiveConfiguration,
@@ -34,6 +41,8 @@ import {
   undoHistory,
   updateConfiguration,
   updateElement,
+  updateOpening,
+  wallLengthMm,
   activeConfiguration,
   addConfiguration,
   createConfiguration,
@@ -220,6 +229,20 @@ describe("stage-state lib (#210)", () => {
     expect(prop.kind).toBe("prop");
     expect(prop.layer).toBe("props");
     expect(prop).toMatchObject({ xMm: 3500, yMm: 3500, widthMm: 800, heightMm: 600 });
+  });
+
+  it("createProp places the prop at the given point, snapped to the grid (#330)", () => {
+    const s = createProp(
+      createEmptyStagePlanState("p"),
+      "Table",
+      DEFAULT_STAGE_GRID_MM,
+      undefined,
+      {
+        xMm: 1230,
+        yMm: 2770,
+      },
+    );
+    expect(s.elements[0]).toMatchObject({ xMm: 1250, yMm: 2750 });
   });
 
   it("history: commit pushes past, undo/redo walk the stacks, new commit clears future", () => {
@@ -430,5 +453,121 @@ describe("removeCue (#249)", () => {
     };
     const next = removeCue(state, "cue-1");
     expect(next.tracks).toEqual([]);
+  });
+});
+
+describe("openings (#330)", () => {
+  it("adds an opening with default width per kind and rounds offsets", () => {
+    let state = createEmptyStagePlanState("Test");
+    state = addOpening(state, "door", "wall-back", 1234.6);
+    state = addOpening(state, "window", "wall-left", 500);
+    const openings = openingsOf(state);
+    expect(openings).toHaveLength(2);
+    expect(openings[0].kind).toBe("door");
+    expect(openings[0].widthMm).toBe(900);
+    expect(openings[0].offsetMm).toBe(1235);
+    expect(openings[0].wallId).toBe("wall-back");
+    expect(openings[1].widthMm).toBe(1200);
+    expect(openings[0].id).not.toBe(openings[1].id);
+  });
+
+  it("updates and removes openings", () => {
+    let state = addOpening(createEmptyStagePlanState("Test"), "door", "wall-back", 1000);
+    const id = openingsOf(state)[0].id;
+    state = updateOpening(state, id, { offsetMm: 2000.4, wallId: "wall-left" });
+    expect(openingsOf(state)[0].offsetMm).toBe(2000);
+    expect(openingsOf(state)[0].wallId).toBe("wall-left");
+    state = removeOpening(state, id);
+    expect(openingsOf(state)).toHaveLength(0);
+    // older plans without the field still work
+    expect(openingsOf(createEmptyStagePlanState("Test"))).toEqual([]);
+  });
+
+  it("clamps the opening span to the host wall", () => {
+    const state = createEmptyStagePlanState("Test");
+    const wall = state.plan.floorplan.walls.find((w) => w.id === "wall-back")!;
+    const len = wallLengthMm(wall);
+    const wide = { id: "o1", kind: "door" as const, wallId: wall.id, offsetMm: 50, widthMm: 900 };
+    expect(openingSpanMm(wall, wide)).toEqual({ startMm: 0, endMm: 900 });
+    const atEnd = { ...wide, offsetMm: len - 10 };
+    expect(openingSpanMm(wall, atEnd)).toEqual({ startMm: len - 900, endMm: len });
+    const middle = { ...wide, offsetMm: len / 2 };
+    expect(openingSpanMm(wall, middle)).toEqual({ startMm: len / 2 - 450, endMm: len / 2 + 450 });
+  });
+
+  it("snaps a point to the nearest wall with the offset clamped to fit the opening", () => {
+    const state = createEmptyStagePlanState("Test");
+    // near the back wall (y=50), closer to it than any other wall
+    const snap = resolveWallSnap(state.plan.floorplan.walls, { x: 3500, y: 200 }, 900);
+    expect(snap?.wallId).toBe("wall-back");
+    expect(snap?.offsetMm).toBe(3450); // wall-back runs from x=50, so offset = x - 50
+    // past the back wall's end the right wall is nearer: the snap hops to it
+    // and clamps so the 900mm opening stays fully on that wall
+    const end = resolveWallSnap(state.plan.floorplan.walls, { x: 7200, y: 200 }, 900);
+    expect(end?.wallId).toBe("wall-right");
+    expect(end?.offsetMm).toBe(450);
+    // far from every wall: null
+    expect(resolveWallSnap(state.plan.floorplan.walls, { x: 3500, y: 3000 }, 900, 400)).toBeNull();
+  });
+
+  it("hops across connected walls at corners when dragging (nearest wall wins)", () => {
+    const state = createEmptyStagePlanState("Test");
+    // corner where wall-back (y=50) meets wall-right (x=6950): a point just
+    // past the corner is nearer to wall-right than to wall-back
+    const hop = resolveWallSnap(state.plan.floorplan.walls, { x: 7000, y: 300 }, 900);
+    expect(hop?.wallId).toBe("wall-right");
+    // and back again on the other side of the corner
+    const back = resolveWallSnap(state.plan.floorplan.walls, { x: 6900, y: 100 }, 900);
+    expect(back?.wallId).toBe("wall-back");
+  });
+});
+
+describe("wallDrawSegments (#330 openings 2D)", () => {
+  const state = createEmptyStagePlanState("Test");
+  const wall = state.plan.floorplan.walls.find((w) => w.id === "wall-back")!;
+
+  it("splits a wall around a door span, shortening solid ends by the cap", () => {
+    const segments = wallDrawSegments(
+      wall,
+      [{ id: "o1", kind: "door", wallId: "wall-back", offsetMm: 3450, widthMm: 900 }],
+      50,
+    );
+    // wall-back runs x 50→6950 at y=50; door span is x 3050→3950
+    expect(segments).toHaveLength(3);
+    expect(segments[0]).toMatchObject({ kind: "solid" });
+    expect(segments[0].a).toEqual({ x: 50, y: 50 });
+    expect(segments[0].b.x).toBeCloseTo(3000, 6);
+    expect(segments[1]).toMatchObject({ kind: "opening" });
+    expect(segments[1].a.x).toBeCloseTo(3050, 6);
+    expect(segments[1].b.x).toBeCloseTo(3950, 6);
+    expect(segments[2]).toMatchObject({ kind: "solid" });
+    expect(segments[2].a.x).toBeCloseTo(4000, 6);
+    expect(segments[2].b).toEqual({ x: 6950, y: 50 });
+  });
+
+  it("returns a single solid segment when the wall has no opening", () => {
+    const segments = wallDrawSegments(wall, []);
+    expect(segments).toHaveLength(1);
+    expect(segments[0]).toMatchObject({ kind: "solid" });
+  });
+});
+
+describe("openingAtPoint (#330 openings hit-test)", () => {
+  const state = createEmptyStagePlanState("Test");
+  const walls = state.plan.floorplan.walls;
+  const openings = [
+    { id: "o1", kind: "door" as const, wallId: "wall-back", offsetMm: 3450, widthMm: 900 },
+  ];
+
+  it("hits inside the span near the wall and misses outside it", () => {
+    // door span on wall-back (y=50): x 3050→3950
+    expect(openingAtPoint(walls, openings, { x: 3500, y: 120 }, 150)?.id).toBe("o1");
+    expect(openingAtPoint(walls, openings, { x: 3500, y: 400 }, 150)).toBeNull();
+    expect(openingAtPoint(walls, openings, { x: 2000, y: 120 }, 150)).toBeNull();
+  });
+
+  it("ignores openings whose host wall no longer exists", () => {
+    const orphan = [{ id: "o2", kind: "door" as const, wallId: "gone", offsetMm: 0, widthMm: 900 }];
+    expect(openingAtPoint(walls, orphan, { x: 3500, y: 120 }, 150)).toBeNull();
   });
 });

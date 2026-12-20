@@ -4,6 +4,7 @@ import type {
   PlanFloorplan,
   PlanObject,
   StageElement,
+  StageOpening,
   StagePlanState,
 } from "./stage-plan.models";
 import { DEFAULT_CHARACTER_VISUAL_ID, DEFAULT_PROP_VISUAL_ID } from "./blocking-visuals.lib";
@@ -585,6 +586,8 @@ export function createProp(
   label: string,
   gridMm: number,
   config?: ElementConfiguration,
+  /** placement point (element center); defaults to the plan center */
+  at?: { xMm: number; yMm: number },
 ): StagePlanState {
   const { width, height } = state.plan.dimensionsMm;
   const cfg =
@@ -600,8 +603,8 @@ export function createProp(
     kind: "prop",
     label,
     parentId: null,
-    xMm: snapMmToGrid(Math.round(width / 2), gridMm),
-    yMm: snapMmToGrid(Math.round(height / 2), gridMm),
+    xMm: snapMmToGrid(Math.round(at?.xMm ?? width / 2), gridMm),
+    yMm: snapMmToGrid(Math.round(at?.yMm ?? height / 2), gridMm),
     widthMm: cfg.widthMm,
     heightMm: cfg.heightMm,
     layer: "props",
@@ -692,4 +695,199 @@ export function addCharacter(
       config,
     ),
   );
+}
+
+/* --------------------------------------------------------------------------
+ * Openings (#330): doors/windows cut into walls. Separate scene objects
+ * (state.openings) rather than wall semantics: placed on a wall, draggable
+ * along walls with corner hopping.
+ * ------------------------------------------------------------------------ */
+
+/** Default opening widths along the wall (#330). */
+export const DEFAULT_OPENING_WIDTH_MM = { door: 900, window: 1200 } as const;
+
+export function openingsOf(state: StagePlanState): StageOpening[] {
+  return state.openings ?? [];
+}
+
+/** Create an opening object (#330); id is generated here so drafts can use it. */
+export function makeOpening(
+  kind: StageOpening["kind"],
+  wallId: string,
+  offsetMm: number,
+  widthMm?: number,
+): StageOpening {
+  return {
+    id: `opening-${crypto.randomUUID()}`,
+    kind,
+    wallId,
+    offsetMm: intMm(offsetMm),
+    widthMm: widthMm ?? DEFAULT_OPENING_WIDTH_MM[kind],
+  };
+}
+
+export function addOpening(
+  state: StagePlanState,
+  kind: StageOpening["kind"],
+  wallId: string,
+  offsetMm: number,
+  widthMm?: number,
+): StagePlanState {
+  return {
+    ...state,
+    openings: [...openingsOf(state), makeOpening(kind, wallId, offsetMm, widthMm)],
+  };
+}
+
+export function updateOpening(
+  state: StagePlanState,
+  id: string,
+  patch: Partial<Omit<StageOpening, "id">>,
+): StagePlanState {
+  return {
+    ...state,
+    openings: openingsOf(state).map((o) => {
+      if (o.id !== id) return o;
+      const next = { ...o, ...patch, id: o.id };
+      if (typeof next.offsetMm === "number") next.offsetMm = intMm(next.offsetMm);
+      if (typeof next.widthMm === "number") next.widthMm = Math.max(1, intMm(next.widthMm));
+      return next;
+    }),
+  };
+}
+
+export function removeOpening(state: StagePlanState, id: string): StagePlanState {
+  return { ...state, openings: openingsOf(state).filter((o) => o.id !== id) };
+}
+
+/** Anything with wall endpoints: persisted walls and package walls alike. */
+export type WallEndpoints = { a: { x: number; y: number }; b: { x: number; y: number } };
+
+export function wallLengthMm(wall: WallEndpoints): number {
+  return Math.hypot(wall.b.x - wall.a.x, wall.b.y - wall.a.y);
+}
+
+/** Opening span along its host wall center-line, clamped to the wall. */
+export function openingSpanMm(
+  wall: WallEndpoints,
+  opening: StageOpening,
+): { startMm: number; endMm: number } {
+  const len = wallLengthMm(wall);
+  const half = opening.widthMm / 2;
+  const center = Math.min(Math.max(opening.offsetMm, half), Math.max(len - half, half));
+  return { startMm: center - half, endMm: center + half };
+}
+
+/** One drawable piece of a wall center-line in 2D (#330). */
+export type WallDrawSegment =
+  | { kind: "solid"; a: { x: number; y: number }; b: { x: number; y: number } }
+  | {
+      kind: "opening";
+      a: { x: number; y: number };
+      b: { x: number; y: number };
+      opening: StageOpening;
+    };
+
+/**
+ * Split a wall center-line into 2D drawing segments around its openings
+ * (#330): solid pieces to stroke as wall, and opening spans (door = leave the
+ * gap empty, window = draw a thin center line). `capMm` shortens the solid
+ * ends that abut an opening so a square line cap (which extends by half the
+ * stroke width) stops exactly at the span boundary.
+ */
+export function wallDrawSegments(
+  wall: WallEndpoints,
+  openings: StageOpening[],
+  capMm = 0,
+): WallDrawSegment[] {
+  const len = wallLengthMm(wall);
+  if (len < 1e-9) return [];
+  const d = { x: (wall.b.x - wall.a.x) / len, y: (wall.b.y - wall.a.y) / len };
+  const at = (s: number) => ({ x: wall.a.x + d.x * s, y: wall.a.y + d.y * s });
+  const sorted = openings
+    .map((o) => ({ o, span: openingSpanMm(wall, o) }))
+    .sort((p, q) => p.span.startMm - q.span.startMm);
+  const segments: WallDrawSegment[] = [];
+  let cursor = 0;
+  for (const { o, span } of sorted) {
+    const start = Math.max(span.startMm, cursor);
+    const end = Math.min(span.endMm, len);
+    if (end <= start) continue;
+    const solidEnd = start - capMm;
+    if (solidEnd > cursor) segments.push({ kind: "solid", a: at(cursor), b: at(solidEnd) });
+    segments.push({ kind: "opening", a: at(start), b: at(end), opening: o });
+    cursor = end;
+  }
+  const tailStart = cursor > 0 ? cursor + capMm : 0;
+  if (tailStart < len) segments.push({ kind: "solid", a: at(tailStart), b: at(len) });
+  return segments;
+}
+
+/** Wall reference for snapping: id + endpoints (persisted or package walls). */
+export type SnapWall = { id: string } & WallEndpoints;
+
+/**
+ * Snap a plan point to the nearest wall (#330): used for opening placement
+ * (arm + click) and dragging. Returns the wall id and the offset along its
+ * center-line, clamped so a width-wide opening stays fully on the wall.
+ * Picking the globally nearest wall is what makes drags hop across connected
+ * walls at corners. Returns null when no wall is within maxDistMm.
+ */
+export function resolveWallSnap(
+  walls: SnapWall[],
+  point: { x: number; y: number },
+  widthMm: number,
+  maxDistMm = 400,
+  includeWall?: (wall: SnapWall) => boolean,
+): { wallId: string; offsetMm: number; distMm: number } | null {
+  let best: { wallId: string; offsetMm: number; distMm: number } | null = null;
+  for (const wall of walls) {
+    if (includeWall && !includeWall(wall)) continue;
+    const dx = wall.b.x - wall.a.x;
+    const dy = wall.b.y - wall.a.y;
+    const len = Math.hypot(dx, dy);
+    if (len < 1e-9) continue;
+    const t = ((point.x - wall.a.x) * dx + (point.y - wall.a.y) * dy) / (len * len);
+    const clampedT = Math.min(1, Math.max(0, t));
+    const projX = wall.a.x + dx * clampedT;
+    const projY = wall.a.y + dy * clampedT;
+    const dist = Math.hypot(point.x - projX, point.y - projY);
+    if (dist > maxDistMm) continue;
+    if (best && dist >= best.distMm) continue;
+    const half = widthMm / 2;
+    const raw = clampedT * len;
+    const offsetMm = Math.min(Math.max(raw, half), Math.max(len - half, half));
+    best = { wallId: wall.id, offsetMm: intMm(offsetMm), distMm: dist };
+  }
+  return best;
+}
+
+/**
+ * Topmost opening whose span (plus tolerance) contains the plan point (#330):
+ * hit-testing for selection and drag start in the editors. `tolMm` is measured
+ * perpendicular to the host wall's center-line.
+ */
+export function openingAtPoint(
+  walls: SnapWall[],
+  openings: StageOpening[],
+  point: { x: number; y: number },
+  tolMm: number,
+): StageOpening | null {
+  for (let i = openings.length - 1; i >= 0; i--) {
+    const opening = openings[i];
+    const wall = walls.find((w) => w.id === opening.wallId);
+    if (!wall) continue;
+    const dx = wall.b.x - wall.a.x;
+    const dy = wall.b.y - wall.a.y;
+    const len = Math.hypot(dx, dy);
+    if (len < 1e-9) continue;
+    const t = ((point.x - wall.a.x) * dx + (point.y - wall.a.y) * dy) / (len * len);
+    const projX = wall.a.x + dx * t;
+    const projY = wall.a.y + dy * t;
+    if (Math.hypot(point.x - projX, point.y - projY) > tolMm) continue;
+    const along = t * len;
+    const { startMm, endMm } = openingSpanMm(wall, opening);
+    if (along >= startMm - tolMm && along <= endMm + tolMm) return opening;
+  }
+  return null;
 }

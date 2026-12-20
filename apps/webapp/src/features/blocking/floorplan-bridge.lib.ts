@@ -14,7 +14,13 @@ import {
   type Vec2,
   type Wall,
 } from "@marivo/floorplan";
-import type { FloorplanRoom, FloorplanWall, PlanFloorplan, PlanObject } from "./stage-plan.models";
+import type {
+  FloorplanRoom,
+  FloorplanWall,
+  PlanFloorplan,
+  PlanObject,
+  StageOpening,
+} from "./stage-plan.models";
 import { ARMCHAIR_SIZE_MM } from "./stage-state.lib";
 
 /** Marivo payloads carried by walls and rooms (#330). */
@@ -97,12 +103,14 @@ export function vertexNear(fp: EditorFloorplan, p: Vec2, tolerance: number): Vec
 interface EditorSnapshot {
   json: FloorplanJSON<WallPayload, RoomPayload>;
   objects: PlanObject[];
+  openings: StageOpening[];
 }
 
 /**
  * Undo/redo for the floorplan editor (#330). Unlike the package
- * FloorplanHistory, snapshots also cover the non-wall objects, which live
- * outside the package model. Call `record()` after each committed mutation.
+ * FloorplanHistory, snapshots also cover the non-wall objects and the wall
+ * openings, which live outside the package model. Call `record()` after each
+ * committed mutation.
  */
 export class FloorplanEditorHistory {
   private past: EditorSnapshot[] = [];
@@ -113,6 +121,8 @@ export class FloorplanEditorHistory {
     private readonly fp: EditorFloorplan,
     private readonly getObjects: () => PlanObject[],
     private readonly setObjects: (objects: PlanObject[]) => void,
+    private readonly getOpenings: () => StageOpening[] = () => [],
+    private readonly setOpenings: (openings: StageOpening[]) => void = () => {},
     private readonly limit = 100,
   ) {
     this.present = this.snapshot();
@@ -127,12 +137,17 @@ export class FloorplanEditorHistory {
   }
 
   private snapshot(): EditorSnapshot {
-    return { json: this.fp.snapshot(), objects: this.getObjects().map((o) => ({ ...o })) };
+    return {
+      json: this.fp.snapshot(),
+      objects: this.getObjects().map((o) => ({ ...o })),
+      openings: this.getOpenings().map((o) => ({ ...o })),
+    };
   }
 
   private restore(snapshot: EditorSnapshot): void {
     this.fp.restore(snapshot.json);
     this.setObjects(snapshot.objects.map((o) => ({ ...o })));
+    this.setOpenings(snapshot.openings.map((o) => ({ ...o })));
   }
 
   record(): void {

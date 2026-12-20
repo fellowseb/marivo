@@ -244,14 +244,13 @@
     "wall": "Mur",
     "drawWall": "Tracer un mur",
     "roomSeparator": "Séparation de salle",
+    "openings": "Ouvertures",
+    "door": "Porte",
+    "window": "Fenêtre",
     "split": "Scinder",
     "delete": "Supprimer",
     "undo": "Annuler",
     "redo": "Rétablir",
-    "semantics": "Type",
-    "semantics_wall": "Mur",
-    "semantics_door": "Porte",
-    "semantics_window": "Fenêtre",
     "rooms": "Salle",
     "roomName": "Nom",
     "floorMaterial": "Revêtement de sol",
@@ -272,6 +271,7 @@
     "template_medium": "Salle moyenne",
     "template_large": "Grande salle",
     "template_lshape": "Salle en L",
-    "hintPlaceTemplate": "Cliquez sur le plan pour poser la salle, ou glissez un modèle sur le plan."
+    "hintPlaceTemplate": "Cliquez sur le plan pour poser la salle, ou glissez un modèle sur le plan.",
+    "hintPlaceOpening": "Cliquez sur un mur pour placer l'ouverture ; faites glisser une ouverture le long des murs pour la déplacer (elle passe les angles). Suppr retire l'ouverture sélectionnée."
   }
 }

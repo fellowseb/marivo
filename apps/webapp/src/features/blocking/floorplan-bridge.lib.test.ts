@@ -17,7 +17,10 @@ import type { PlanObject } from "./stage-plan.models";
 describe("floorplan bridge (#330)", () => {
   it("round-trips persisted floorplan -> package -> persisted, keeping identities and payloads", () => {
     const persisted = createDefaultFloorplan({ width: 7000, height: 7000 });
-    persisted.walls[0].data = { semantics: { type: "door" }, style: { role: "stageFront" } };
+    persisted.walls[0].data = {
+      semantics: { type: "curtain", open: true },
+      style: { role: "stageFront" },
+    };
     const fp = toPackageFloorplan(persisted);
 
     // The default plan derives exactly one room: the stage area, bounded by
@@ -30,7 +33,7 @@ describe("floorplan bridge (#330)", () => {
     const back = fromPackageFloorplan(fp, persisted.objects);
     expect(back.walls.map((w) => w.id).sort()).toEqual(persisted.walls.map((w) => w.id).sort());
     expect(back.walls[0].data).toEqual({
-      semantics: { type: "door" },
+      semantics: { type: "curtain", open: true },
       style: { role: "stageFront" },
     });
     expect(back.rooms).toHaveLength(1);

@@ -11,16 +11,24 @@
 import {
   boxPrism,
   cylinderPrism,
+  DEFAULT_WALL_HEIGHT_MM,
+  dist,
   extrudeScene,
   floorMarking,
   occludedWallIds,
   type ExtrudedFace,
+  type ExtrudedFaceKind,
   type Vec2,
   type Vec3,
   type Wall,
 } from "@marivo/floorplan";
-import { activeConfiguration, ARMCHAIR_SIZE_MM } from "./stage-state.lib";
-import { toPackageFloorplan, type WallPayload } from "./floorplan-bridge.lib";
+import {
+  activeConfiguration,
+  ARMCHAIR_SIZE_MM,
+  openingSpanMm,
+  openingsOf,
+} from "./stage-state.lib";
+import { toPackageFloorplan, type EditorFloorplan, type WallPayload } from "./floorplan-bridge.lib";
 import {
   DEFAULT_CHARACTER_VISUAL_ID,
   DEFAULT_PROP_VISUAL_ID,
@@ -34,7 +42,7 @@ import {
   SEAT_MODEL,
   type Billboard,
 } from "./blocking-models.lib";
-import type { ElementConfiguration, StagePlanState } from "./stage-plan.models";
+import type { ElementConfiguration, StageOpening, StagePlanState } from "./stage-plan.models";
 import type { Pose } from "./blocking.models";
 
 /** view direction (equal components, per the plan) and light direction */
@@ -506,6 +514,105 @@ function resolveParamColor(
   return kindDefault;
 }
 
+/** opening vertical metrics (#330): door gap floor→2100 + lintel above */
+export const DOOR_HEIGHT_MM = 2100;
+/** window sill 0→900, gap 900→2100, lintel above (same lintel as doors) */
+export const WINDOW_SILL_MM = 900;
+
+/** Re-kind boxPrism faces as wall faces: wall color, plan-only sort keys, strip subdivision. */
+const asWallKind = (kind: ExtrudedFaceKind): ExtrudedFaceKind =>
+  kind === "object-top"
+    ? "wall-top"
+    : kind === "object-side"
+      ? "wall-side"
+      : kind === "object-bottom"
+        ? "wall-bottom"
+        : kind;
+
+/**
+ * Extrude one wall carrying openings (#330) as box segments around the gaps:
+ * solid full-height segments between the openings, a lintel over each door
+ * (gap floor→DOOR_HEIGHT_MM) and a sill + lintel over each window (sill
+ * 0→WINDOW_SILL_MM). Wall ends shared with another wall are extended by half
+ * the thickness like extrudeScene does, so corners still fill. Overlapping
+ * openings are merged by clamping each span against the previous one.
+ */
+export function emitWallWithOpenings(
+  floorplan: EditorFloorplan,
+  wall: Wall<WallPayload>,
+  openings: StageOpening[],
+): ExtrudedFace[] {
+  const dx = wall.b.x - wall.a.x;
+  const dy = wall.b.y - wall.a.y;
+  const len = Math.hypot(dx, dy);
+  if (len < 1e-9 || openings.length === 0) return [];
+  const d = { x: dx / len, y: dy / len };
+  const ht = wall.thickness / 2;
+  const h = wall.height ?? DEFAULT_WALL_HEIGHT_MM;
+  const rotationDeg = (Math.atan2(dy, dx) * 180) / Math.PI;
+  const at = (s: number): Vec2 => ({ x: wall.a.x + d.x * s, y: wall.a.y + d.y * s });
+
+  // corner-joint extension, mirroring extrudeScene
+  const walls = floorplan.getWalls();
+  const sharesVertex = (p: Vec2): boolean =>
+    walls.some(
+      (o) =>
+        o.id !== wall.id &&
+        (dist(o.a, p) <= floorplan.epsilon || dist(o.b, p) <= floorplan.epsilon),
+    );
+  const extA = sharesVertex(wall.a) ? ht : 0;
+  const extB = sharesVertex(wall.b) ? ht : 0;
+
+  // solid segments and opening spans in wall-distance space
+  const spans: { s0: number; s1: number; z0: number; z1: number }[] = [];
+  let cursor = -extA;
+  const sorted = openings
+    .map((o) => ({ o, span: openingSpanMm(wall, o) }))
+    .sort((p, q) => p.span.startMm - q.span.startMm);
+  for (const { o, span } of sorted) {
+    const start = Math.max(span.startMm, cursor);
+    const end = Math.min(span.endMm, len + extB);
+    if (end <= start) continue;
+    if (start > cursor) spans.push({ s0: cursor, s1: start, z0: 0, z1: h });
+    if (o.kind === "window") {
+      const sillTop = Math.min(WINDOW_SILL_MM, h);
+      if (sillTop > 0) spans.push({ s0: start, s1: end, z0: 0, z1: sillTop });
+    }
+    if (h > DOOR_HEIGHT_MM) spans.push({ s0: start, s1: end, z0: DOOR_HEIGHT_MM, z1: h });
+    cursor = end;
+  }
+  if (cursor < len + extB) spans.push({ s0: cursor, s1: len + extB, z0: 0, z1: h });
+
+  // merge adjacent spans with the same vertical range (touching openings
+  // share one continuous lintel/sill instead of two abutting boxes)
+  const merged: typeof spans = [];
+  for (const span of spans) {
+    const prev = merged[merged.length - 1];
+    if (prev && prev.s1 === span.s0 && prev.z0 === span.z0 && prev.z1 === span.z1) {
+      prev.s1 = span.s1;
+    } else {
+      merged.push({ ...span });
+    }
+  }
+
+  const faces: ExtrudedFace[] = [];
+  merged.forEach((span, i) => {
+    const mid = at((span.s0 + span.s1) / 2);
+    const prism = boxPrism({
+      id: `${wall.id}-opening-${i}`,
+      cx: mid.x,
+      cy: mid.y,
+      width: span.s1 - span.s0,
+      depth: wall.thickness,
+      height: span.z1 - span.z0,
+      z0: span.z0,
+      rotationDeg,
+    });
+    for (const f of prism) faces.push({ ...f, kind: asWallKind(f.kind) });
+  });
+  return faces;
+}
+
 /**
  * Build the 3D scene from a stage plan state: extruded floorplan (walls +
  * room floors), seats via the armchair model, stage elements via their
@@ -665,9 +772,22 @@ export function buildScene3d(
     includeWall: (w) => !isMarkingWall(w),
   });
 
+  // walls carrying openings are extruded as segments around the gaps (#330)
+  const openings = openingsOf(state);
+  const openingWallIds = new Set(openings.map((o) => o.wallId));
   const faces = extrudeScene(floorplan, {
-    includeWall: (w) => !isMarkingWall(w) && !hidden.has(w.id),
+    includeWall: (w) => !isMarkingWall(w) && !hidden.has(w.id) && !openingWallIds.has(w.id),
   });
+  for (const wall of floorplan.getWalls()) {
+    if (isMarkingWall(wall) || hidden.has(wall.id) || !openingWallIds.has(wall.id)) continue;
+    faces.push(
+      ...emitWallWithOpenings(
+        floorplan,
+        wall,
+        openings.filter((o) => o.wallId === wall.id),
+      ),
+    );
+  }
   faces.push(...objectFaces);
 
   // non-structural delimitations as flat floor markings (not 3D walls)

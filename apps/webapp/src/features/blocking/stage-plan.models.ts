@@ -17,6 +17,7 @@ export type FloorplanWall = StagePlanState["plan"]["floorplan"]["walls"][number]
 export type FloorplanRoom = StagePlanState["plan"]["floorplan"]["rooms"][number];
 /** Non-wall plan item (audience seating) (#330) */
 export type PlanObject = StagePlanState["plan"]["floorplan"]["objects"][number];
+export type StageOpening = NonNullable<StagePlanState["openings"]>[number];
 export type PlanFloorplan = StagePlanState["plan"]["floorplan"];
 export type PlanDimensionsMm = StagePlanState["plan"]["dimensionsMm"];
 

@@ -15,12 +15,6 @@ export const PtMmSchema = z.object({
 
 export const StageSemanticsSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("wall") }),
-  z.object({
-    type: z.literal("door"),
-    side: z.enum(["stageLeft", "stageRight", "upstage", "downstage"]).optional(),
-    swingDeg: z.number().optional(),
-  }),
-  z.object({ type: z.literal("window") }),
   z.object({ type: z.literal("curtain"), open: z.boolean().optional() }),
   z.object({ type: z.literal("stairs"), steps: z.number().int().positive().optional() }),
   z.object({ type: z.literal("seat"), row: z.string().optional() }),
@@ -209,6 +203,21 @@ export const TrackSchema = z.object({
   cues: z.array(CueSchema),
 });
 
+/**
+ * An opening (door/window) cut into a wall (#330). Separate scene object
+ * rather than a wall semantic: placed on a wall, draggable along walls.
+ * `offsetMm` is the opening CENTER along the host wall center-line, measured
+ * from wall.a; `widthMm` is the opening width along the wall.
+ */
+export const OpeningSchema = z.object({
+  id: z.string().min(1),
+  kind: z.enum(["door", "window"]),
+  /** host wall id (plan.floorplan.walls[].id) */
+  wallId: z.string().min(1),
+  offsetMm: mmInt,
+  widthMm: z.number().int().positive(),
+});
+
 export const StagePlanStateSchema = z.object({
   schemaVersion: z.literal(2),
   plan: z.object({
@@ -230,6 +239,11 @@ export const StagePlanStateSchema = z.object({
    * line-audio tracks are derived from the script.
    */
   tracks: z.array(TrackSchema).optional(),
+  /**
+   * Openings (doors/windows) cut into walls (#330). Optional so stage plans
+   * persisted before openings still parse.
+   */
+  openings: z.array(OpeningSchema).optional(),
   /**
    * Per-line timing overrides for derived line-audio cues (#211 amendment):
    * `timingSource: "wpm"` cues are derived from the word count; `"manual"`
@@ -261,6 +275,7 @@ export type ElementConfiguration = z.infer<typeof ElementConfigurationSchema>;
 export type StageElement = z.infer<typeof StageElementSchema>;
 export type StageGroup = z.infer<typeof StageGroupSchema>;
 export type StagePlanState = z.infer<typeof StagePlanStateSchema>;
+export type Opening = z.infer<typeof OpeningSchema>;
 
 export interface StagePlan {
   id: number;

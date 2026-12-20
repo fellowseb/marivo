@@ -199,7 +199,7 @@ describe("BlockingTab layout (issue #215)", () => {
 describe("create prop selects the new element (#238)", () => {
   afterEach(() => cleanup());
 
-  it("commits the new prop and selects it in the 2D view / panels", () => {
+  it("arms a placement draft, then commits the prop where the plan is clicked (#330)", () => {
     stageSpies.commit.mockClear();
     stageSpies.setSelectedId.mockClear();
     render(<BlockingTab />);
@@ -207,12 +207,27 @@ describe("create prop selects the new element (#238)", () => {
     fireEvent.click(screen.getByRole("button", { name: "Add prop" }));
     fireEvent.change(screen.getByLabelText("Configuration name"), { target: { value: "Chaise" } });
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    // the dialog no longer commits: it arms a placement draft on the canvas
+    expect(stageSpies.commit).not.toHaveBeenCalled();
+    const draft = editorProps[editorProps.length - 1].placementDraft as {
+      widthMm: number;
+      heightMm: number;
+    } | null;
+    expect(draft).toBeTruthy();
+    expect(draft!.widthMm).toBeGreaterThan(0);
+    // clicking the plan places the prop at the snapped point and selects it
+    const onPlaceDraft = editorProps[editorProps.length - 1].onPlaceDraft as (
+      xMm: number,
+      yMm: number,
+    ) => void;
+    act(() => onPlaceDraft(1230, 2770));
     expect(stageSpies.commit).toHaveBeenCalled();
     const nextState = stageSpies.commit.mock.calls[0][0] as {
-      elements: { id: string; kind: string }[];
+      elements: { id: string; kind: string; xMm: number; yMm: number }[];
     };
     const newProp = nextState.elements.find((el) => el.kind === "prop");
     expect(newProp).toBeTruthy();
+    expect(newProp).toMatchObject({ xMm: 1250, yMm: 2750 });
     expect(stageSpies.setSelectedId).toHaveBeenCalledWith(newProp!.id);
   });
 });

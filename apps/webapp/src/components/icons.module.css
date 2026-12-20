@@ -329,6 +329,14 @@
   mask-image: url("/src/assets/icons/room-separator.svg");
 }
 
+.door {
+  mask-image: url("/src/assets/icons/door.svg");
+}
+
+.window {
+  mask-image: url("/src/assets/icons/window.svg");
+}
+
 .seat {
   mask-image: url("/src/assets/icons/seat.svg");
 }

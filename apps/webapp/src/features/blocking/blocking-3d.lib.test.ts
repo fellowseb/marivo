@@ -2,10 +2,13 @@ import { describe, expect, it } from "vitest";
 import type { ExtrudedFace, Vec3 } from "@marivo/floorplan";
 import type { Pose } from "./blocking.models";
 import {
+  DOOR_HEIGHT_MM,
   SCENE_COLORS,
+  WINDOW_SILL_MM,
   buildScene3d,
   dashSegments,
   depthOf,
+  emitWallWithOpenings,
   fitProjection,
   projectIso,
   projectScene,
@@ -13,6 +16,7 @@ import {
   shade,
   subdivideLargeFaces,
 } from "./blocking-3d.lib";
+import { toPackageFloorplan } from "./floorplan-bridge.lib";
 import {
   createEmptyStagePlanState,
   addCharacter,
@@ -752,5 +756,118 @@ describe("prop in front of a backdrop wall (#330)", () => {
         expect(overlaps).toBeGreaterThan(0);
       }
     }
+  });
+});
+
+describe("emitWallWithOpenings (#330 openings)", () => {
+  /** group faces by box id and return each box's plan-x / z extents */
+  const boxesOf = (faces: ExtrudedFace[]) => {
+    const byId = new Map<string, ExtrudedFace[]>();
+    for (const f of faces) byId.set(f.id, [...(byId.get(f.id) ?? []), f]);
+    return [...byId.entries()]
+      .map(([id, fs]) => {
+        const xs = fs.flatMap((f) => f.vertices.map((v) => v.x));
+        const zs = fs.flatMap((f) => f.vertices.map((v) => v.z));
+        return {
+          id,
+          x0: Math.min(...xs),
+          x1: Math.max(...xs),
+          z0: Math.min(...zs),
+          z1: Math.max(...zs),
+        };
+      })
+      .sort((a, b) => a.x0 - b.x0 || a.z0 - b.z0);
+  };
+
+  const backWall = () => {
+    const state = createEmptyStagePlanState("Test");
+    const fp = toPackageFloorplan(state.plan.floorplan);
+    const wall = fp.getWalls().find((w) => w.id === "wall-back")!;
+    return { fp, wall };
+  };
+
+  it("cuts a door gap with a lintel above it", () => {
+    const { fp, wall } = backWall();
+    // wall-back runs x 50→6950 at y=50, thickness 100, default height 2500;
+    // both ends weld with the side walls so they extend by ht=50.
+    const faces = emitWallWithOpenings(fp, wall, [
+      { id: "o1", kind: "door", wallId: "wall-back", offsetMm: 3450, widthMm: 900 },
+    ]);
+    expect(faces.length).toBeGreaterThan(0);
+    expect(faces.every((f) => f.kind.startsWith("wall"))).toBe(true);
+    const boxes = boxesOf(faces);
+    expect(boxes).toHaveLength(3);
+    // solid [0..3050] full height, lintel [3050..3950] z 2100..2500,
+    // solid [3950..7000] full height
+    expect(boxes[0].x0).toBeCloseTo(0, 6);
+    expect(boxes[0].x1).toBeCloseTo(3050, 6);
+    expect(boxes[0].z0).toBeCloseTo(0, 6);
+    expect(boxes[0].z1).toBeCloseTo(2500, 6);
+    expect(boxes[1].x0).toBeCloseTo(3050, 6);
+    expect(boxes[1].x1).toBeCloseTo(3950, 6);
+    expect(boxes[1].z0).toBeCloseTo(DOOR_HEIGHT_MM, 6);
+    expect(boxes[1].z1).toBeCloseTo(2500, 6);
+    expect(boxes[2].x0).toBeCloseTo(3950, 6);
+    expect(boxes[2].x1).toBeCloseTo(7000, 6);
+    expect(boxes[2].z0).toBeCloseTo(0, 6);
+    expect(boxes[2].z1).toBeCloseTo(2500, 6);
+  });
+
+  it("cuts a window as sill + gap + lintel", () => {
+    const { fp, wall } = backWall();
+    const faces = emitWallWithOpenings(fp, wall, [
+      { id: "o1", kind: "window", wallId: "wall-back", offsetMm: 3450, widthMm: 1200 },
+    ]);
+    const boxes = boxesOf(faces);
+    expect(boxes).toHaveLength(4);
+    // solid [0..2900], sill [2900..4100] z 0..900, lintel same x z 2100..2500,
+    // solid [4100..7000]
+    expect(boxes[0].x1).toBeCloseTo(2900, 6);
+    expect(boxes[0].z1).toBeCloseTo(2500, 6);
+    expect(boxes[1].x0).toBeCloseTo(2900, 6);
+    expect(boxes[1].x1).toBeCloseTo(4100, 6);
+    expect(boxes[1].z0).toBeCloseTo(0, 6);
+    expect(boxes[1].z1).toBeCloseTo(WINDOW_SILL_MM, 6);
+    expect(boxes[2].x0).toBeCloseTo(2900, 6);
+    expect(boxes[2].x1).toBeCloseTo(4100, 6);
+    expect(boxes[2].z0).toBeCloseTo(DOOR_HEIGHT_MM, 6);
+    expect(boxes[2].z1).toBeCloseTo(2500, 6);
+    expect(boxes[3].x0).toBeCloseTo(4100, 6);
+    expect(boxes[3].x1).toBeCloseTo(7000, 6);
+  });
+
+  it("merges overlapping openings instead of emitting negative segments", () => {
+    const { fp, wall } = backWall();
+    const faces = emitWallWithOpenings(fp, wall, [
+      { id: "o1", kind: "door", wallId: "wall-back", offsetMm: 3450, widthMm: 900 },
+      { id: "o2", kind: "door", wallId: "wall-back", offsetMm: 3700, widthMm: 900 },
+    ]);
+    const boxes = boxesOf(faces);
+    // spans [3000..3900] and [3250..4150] merge into [3000..4150]:
+    // solid [0..3050], lintel [3050..4200], solid [4200..7000]
+    expect(boxes).toHaveLength(3);
+    expect(boxes.every((b) => b.x1 > b.x0 && b.z1 > b.z0)).toBe(true);
+    expect(boxes[1].x0).toBeCloseTo(3050, 6);
+    expect(boxes[1].x1).toBeCloseTo(4200, 6);
+  });
+});
+
+describe("buildScene3d openings (#330)", () => {
+  it("renders walls with openings as segments and skips cut-away walls", () => {
+    const state = createEmptyStagePlanState("Test");
+    state.openings = [
+      { id: "o1", kind: "door", wallId: "wall-back", offsetMm: 3450, widthMm: 900 },
+      { id: "o2", kind: "door", wallId: "wall-right", offsetMm: 1000, widthMm: 900 },
+    ];
+    const scene = buildScene3d(state);
+    const wallIds = new Set(scene.faces.filter((f) => f.kind.startsWith("wall")).map((f) => f.id));
+    // the plain wall prism is replaced by opening segments
+    expect(wallIds.has("wall-back")).toBe(false);
+    expect([...wallIds].some((id) => id.startsWith("wall-back-opening-"))).toBe(true);
+    // wall-right is dropped by the cutaway, opening included
+    expect([...wallIds].some((id) => id.startsWith("wall-right"))).toBe(false);
+    // opening faces take the wall color
+    const f = scene.faces.find((face) => face.id.startsWith("wall-back-opening-"))!;
+    expect(scene.colorOf(f.id, f.kind)).toEqual(SCENE_COLORS.wall);
   });
 });
