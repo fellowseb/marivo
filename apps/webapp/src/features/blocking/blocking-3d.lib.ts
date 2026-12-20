@@ -73,6 +73,13 @@ const normalize = (v: Vec3): Vec3 => {
   return { x: v.x / len, y: v.y / len, z: v.z / len };
 };
 
+/**
+ * A scene face: the package's extruded face plus optional renderer hints.
+ * `strokeEdges` lists the vertex-index pairs to outline (subdivided cells:
+ * only the edges on the original face boundary).
+ */
+export type SceneFace = ExtrudedFace & { strokeEdges?: [number, number][] };
+
 export interface ProjectedPolygon {
   kind: "polygon";
   id: string;
@@ -81,6 +88,13 @@ export interface ProjectedPolygon {
   /** mean vertex depth — painter's algorithm sorts ascending (farthest first) */
   depth: number;
   normal: Vec3;
+  /**
+   * vertex-index pairs to stroke (subdivided cells only): the edges lying on
+   * the original face boundary. Interior cell edges are not stroked, so a
+   * subdivided prop keeps its original outline without a visible mesh.
+   * Absent on non-subdivided faces (full outline stroked).
+   */
+  strokeEdges?: [number, number][];
 }
 
 export interface ProjectedCircle {
@@ -109,7 +123,7 @@ export type ProjectedShape = ProjectedPolygon | ProjectedCircle;
  * too, keeping the fixed light consistent for the viewer.
  */
 export function projectScene(
-  faces: ExtrudedFace[],
+  faces: SceneFace[],
   billboards: Billboard[] = [],
   orientationDeg = 0,
 ): ProjectedShape[] {
@@ -125,6 +139,7 @@ export function projectScene(
       points: f.vertices.map((v) => projectIso(toCamera(v))),
       depth: f.vertices.reduce((s, v) => s + depthOf(toCamera(v)), 0) / f.vertices.length,
       normal,
+      strokeEdges: f.strokeEdges,
     }));
   const circles: ProjectedCircle[] = billboards.map((b) => {
     const center = toCamera(b.center);
@@ -148,8 +163,118 @@ export function projectScene(
   return [...polygons, ...circles].sort((a, b) => rank(a) - rank(b) || a.depth - b.depth);
 }
 
-/** flat shading: ambient + diffuse against a fixed light, as an rgb() string */
-export function shade(normal: Vec3, base: [number, number, number]): string {
+/**
+ * Subdivide large object faces into smaller triangles (#330). The painter's
+ * algorithm sorts faces by mean vertex depth, so a single large face (e.g. a
+ * table top) is ordered against a character by its CENTER depth: a character
+ * intersecting the prop can then be drawn behind the whole prop even where
+ * the prop is actually farther than the character. Smaller faces sort
+ * locally, so only the parts genuinely nearer than the character cover it.
+ *
+ * Only "object-*" faces are subdivided (walls are handled by the cutaway,
+ * floors draw first anyway); each cell keeps the original id, kind and
+ * normal, so coloring and culling are unchanged. Fan-triangulated, then
+ * 1->4 midpoint splits until edges are small enough (depth-capped).
+ */
+export function subdivideObjectFaces(
+  faces: SceneFace[],
+  maxEdgeMm = 600,
+  maxDepth = 3,
+): SceneFace[] {
+  const edgeLen = (a: Vec3, b: Vec3) => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
+  const longestEdge = (t: Vec3[]) =>
+    Math.max(edgeLen(t[0], t[1]), edgeLen(t[1], t[2]), edgeLen(t[2], t[0]));
+  const mid = (a: Vec3, b: Vec3): Vec3 => ({
+    x: (a.x + b.x) / 2,
+    y: (a.y + b.y) / 2,
+    z: (a.z + b.z) / 2,
+  });
+  /** 1->4 midpoint split; winding (and thus the normal) is preserved */
+  const split4 = (t: Vec3[]): Vec3[][] => {
+    const ab = mid(t[0], t[1]);
+    const bc = mid(t[1], t[2]);
+    const ca = mid(t[2], t[0]);
+    return [
+      [t[0], ab, ca],
+      [ab, t[1], bc],
+      [ca, bc, t[2]],
+      [ab, bc, ca],
+    ];
+  };
+  // 3D point-on-segment test (mm coordinates, midpoint splits are exact)
+  const sub3 = (a: Vec3, b: Vec3): Vec3 => ({ x: a.x - b.x, y: a.y - b.y, z: a.z - b.z });
+  const dot3 = (u: Vec3, v: Vec3) => u.x * v.x + u.y * v.y + u.z * v.z;
+  const crossMag = (u: Vec3, v: Vec3) =>
+    Math.hypot(u.y * v.z - u.z * v.y, u.z * v.x - u.x * v.z, u.x * v.y - u.y * v.x);
+  const onSegment = (p: Vec3, a: Vec3, b: Vec3): boolean => {
+    const ab = sub3(b, a);
+    const len2 = dot3(ab, ab);
+    if (len2 === 0) return false;
+    if (crossMag(ab, sub3(p, a)) > 0.01 * Math.sqrt(len2)) return false;
+    const t = dot3(sub3(p, a), ab) / len2;
+    return t >= -1e-6 && t <= 1 + 1e-6;
+  };
+
+  const out: SceneFace[] = [];
+  for (const f of faces) {
+    if (!f.kind.startsWith("object-") || f.kind === "object-bottom" || f.vertices.length < 3) {
+      out.push(f);
+      continue;
+    }
+    // only faces with a large PLAN footprint cause wrong orderings (depth
+    // grows with x+y); tall-but-narrow faces like character cones and
+    // small props sort fine against a character
+    const xs = f.vertices.map((v) => v.x);
+    const ys = f.vertices.map((v) => v.y);
+    const planExtent = Math.max(
+      Math.max(...xs) - Math.min(...xs),
+      Math.max(...ys) - Math.min(...ys),
+    );
+    if (planExtent < 1200) {
+      out.push(f);
+      continue;
+    }
+    let triangles: { t: Vec3[]; depth: number }[] = [];
+    for (let i = 1; i < f.vertices.length - 1; i++) {
+      triangles.push({ t: [f.vertices[0], f.vertices[i], f.vertices[i + 1]], depth: 0 });
+    }
+    const done: Vec3[][] = [];
+    while (triangles.length > 0) {
+      const { t, depth } = triangles.pop()!;
+      if (depth >= maxDepth || longestEdge(t) <= maxEdgeMm) {
+        done.push(t);
+        continue;
+      }
+      for (const sub of split4(t)) triangles.push({ t: sub, depth: depth + 1 });
+    }
+    // original polygon edges, to detect which cell edges lie on the outline
+    const origEdges: [Vec3, Vec3][] = f.vertices.map((v, i) => [
+      v,
+      f.vertices[(i + 1) % f.vertices.length],
+    ]);
+    for (const t of done) {
+      const strokeEdges: [number, number][] = [];
+      (
+        [
+          [0, 1],
+          [1, 2],
+          [2, 0],
+        ] as [number, number][]
+      ).forEach(([i, j]) => {
+        if (origEdges.some(([a, b]) => onSegment(t[i], a, b) && onSegment(t[j], a, b))) {
+          strokeEdges.push([i, j]);
+        }
+      });
+      out.push({ ...f, vertices: t, strokeEdges });
+    }
+  }
+  return out;
+}
+
+/** flat shading: ambient + diffuse against a fixed light, as an rgb() string */ export function shade(
+  normal: Vec3,
+  base: [number, number, number],
+): string {
   const light = normalize(LIGHT);
   const diffuse = Math.max(0, dot(normal, light));
   const k = 0.45 + 0.55 * diffuse;
@@ -243,7 +368,7 @@ export function dashSegments(a: Vec2, b: Vec2, dash: number, gap: number): [Vec2
 }
 
 export interface Scene3d {
-  faces: ExtrudedFace[];
+  faces: SceneFace[];
   billboards: Billboard[];
   /** base color per face (walls share one, floors per room material…) */
   colorOf: (id: string, kind: ExtrudedFace["kind"]) => [number, number, number];
@@ -465,7 +590,9 @@ export function buildScene3d(
   }
 
   return {
-    faces,
+    // large object faces are subdivided so the painter's algorithm sorts
+    // them locally against characters (#330)
+    faces: subdivideObjectFaces(faces),
     billboards,
     colorOf: (id, kind) => {
       if (kind === "room-floor") return colorById.get(id) ?? SCENE_COLORS.floorDefault;

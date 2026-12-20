@@ -11,8 +11,14 @@ import {
   projectScene,
   rotatePlanVec,
   shade,
+  subdivideObjectFaces,
 } from "./blocking-3d.lib";
-import { createEmptyStagePlanState, addCharacter, updateElement } from "./stage-state.lib";
+import {
+  createEmptyStagePlanState,
+  addCharacter,
+  createProp,
+  updateElement,
+} from "./stage-state.lib";
 
 const v3 = (x: number, y: number, z: number): Vec3 => ({ x, y, z });
 
@@ -489,5 +495,175 @@ describe("dashSegments (#330 phase 4)", () => {
   it("returns no segments for degenerate input", () => {
     expect(dashSegments({ x: 0, y: 0 }, { x: 0, y: 0 }, 300, 150)).toEqual([]);
     expect(dashSegments({ x: 0, y: 0 }, { x: 1000, y: 0 }, 0, 150)).toEqual([]);
+  });
+});
+
+describe("subdivideObjectFaces (#330 large-prop clipping)", () => {
+  const quad = (id: string, kind: ExtrudedFace["kind"], w: number, d: number): ExtrudedFace => ({
+    kind,
+    id,
+    vertices: [v3(0, 0, 500), v3(w, 0, 500), v3(w, d, 500), v3(0, d, 500)],
+    normal: v3(0, 0, 1),
+  });
+
+  it("splits a large object face into smaller coplanar cells keeping id, kind and normal", () => {
+    const face = quad("table#0", "object-top", 2000, 1000);
+    const cells = subdivideObjectFaces([face]);
+    expect(cells.length).toBeGreaterThan(1);
+    for (const c of cells) {
+      expect(c.id).toBe("table#0");
+      expect(c.kind).toBe("object-top");
+      expect(c.normal).toEqual(v3(0, 0, 1));
+      expect(c.vertices).toHaveLength(3);
+      // coplanar: every vertex stays at the original height
+      for (const v of c.vertices) expect(v.z).toBe(500);
+      // cells stay inside the original footprint
+      for (const v of c.vertices) {
+        expect(v.x).toBeGreaterThanOrEqual(0);
+        expect(v.x).toBeLessThanOrEqual(2000);
+        expect(v.y).toBeGreaterThanOrEqual(0);
+        expect(v.y).toBeLessThanOrEqual(1000);
+      }
+    }
+    // the cells tile the original area (fan + midpoint splits preserve area)
+    const area = (t: Vec3[]) =>
+      Math.abs((t[1].x - t[0].x) * (t[2].y - t[0].y) - (t[2].x - t[0].x) * (t[1].y - t[0].y)) / 2;
+    const total = cells.reduce((s, c) => s + area(c.vertices), 0);
+    expect(total).toBeCloseTo(2000 * 1000, 6);
+  });
+
+  it("leaves small props, walls, floors and object bottoms untouched", () => {
+    const small = quad("prop#0", "object-top", 800, 600);
+    const wall = quad("wall-1", "wall-side", 3000, 10);
+    const floor = quad("room-1", "room-floor", 3000, 3000);
+    const bottom = quad("prop#0", "object-bottom", 3000, 3000);
+    const out = subdivideObjectFaces([small, wall, floor, bottom]);
+    expect(out).toHaveLength(4);
+    expect(out[0]).toBe(small);
+    expect(out[1]).toBe(wall);
+    expect(out[2]).toBe(floor);
+    expect(out[3]).toBe(bottom);
+  });
+
+  it("preserves winding: cell normals computed from vertices match the original normal", () => {
+    const face = quad("table#0", "object-top", 2000, 1000);
+    for (const c of subdivideObjectFaces([face])) {
+      const [a, b, d] = c.vertices;
+      const cross = {
+        x: (b.y - a.y) * (d.z - a.z) - (b.z - a.z) * (d.y - a.y),
+        y: (b.z - a.z) * (d.x - a.x) - (b.x - a.x) * (d.z - a.z),
+        z: (b.x - a.x) * (d.y - a.y) - (b.y - a.y) * (d.x - a.x),
+      };
+      // same hemisphere as the original +z normal
+      expect(cross.z).toBeGreaterThan(0);
+    }
+  });
+
+  it("flags only the original boundary edges for stroking (no interior mesh)", () => {
+    const face = quad("table#0", "object-top", 2000, 1000);
+    const cells = subdivideObjectFaces([face]);
+    const flagged = cells.flatMap((c) =>
+      (c.strokeEdges ?? []).map(([i, j]) => [c.vertices[i], c.vertices[j]] as const),
+    );
+    expect(flagged.length).toBeGreaterThan(0);
+    for (const [p, q] of flagged) {
+      // both endpoints on the rectangle boundary, edge axis-aligned
+      const onBoundary = (v: Vec3) => v.x === 0 || v.x === 2000 || v.y === 0 || v.y === 1000;
+      expect(onBoundary(p)).toBe(true);
+      expect(onBoundary(q)).toBe(true);
+      expect(p.x === q.x || p.y === q.y).toBe(true);
+    }
+    // fully interior cells stroke nothing
+    const interior = cells.filter((c) =>
+      c.vertices.every((v) => v.x > 0 && v.x < 2000 && v.y > 0 && v.y < 1000),
+    );
+    expect(interior.length).toBeGreaterThan(0);
+    for (const c of interior) expect(c.strokeEdges).toEqual([]);
+  });
+});
+
+describe("large prop vs intersecting character painter order (#330)", () => {
+  /** screen bbox of a projected shape */
+  const bbox = (s: {
+    kind: string;
+    points?: { x: number; y: number }[];
+    center?: { x: number; y: number };
+    radius?: number;
+  }) => {
+    if (s.kind === "circle") {
+      const c = s.center!;
+      const r = s.radius!;
+      return { x0: c.x - r, x1: c.x + r, y0: c.y - r, y1: c.y + r };
+    }
+    const xs = s.points!.map((p) => p.x);
+    const ys = s.points!.map((p) => p.y);
+    return { x0: Math.min(...xs), x1: Math.max(...xs), y0: Math.min(...ys), y1: Math.max(...ys) };
+  };
+  const overlaps = (a: ReturnType<typeof bbox>, b: ReturnType<typeof bbox>) =>
+    a.x0 < b.x1 && b.x0 < a.x1 && a.y0 < b.y1 && b.y0 < a.y1;
+
+  const sceneWith = (charX: number, charY: number, deg: number) => {
+    let state = createEmptyStagePlanState("Test");
+    // large table: 2000x1000mm centered at (3500, 2500) — the configuration
+    // dimensions win over the element's in buildScene3d
+    state = createProp(state, "Table", 100, {
+      id: "cfg-table",
+      name: "Big table",
+      visualId: "prop-rect",
+      widthMm: 2000,
+      heightMm: 1000,
+    });
+    const table = state.elements[state.elements.length - 1];
+    state = updateElement(state, table.id, { xMm: 3500, yMm: 2500 });
+    state = addCharacter(state, { id: "c0", label: "C0" });
+    state = updateElement(state, "char-c0", { xMm: charX, yMm: charY });
+    const scene = buildScene3d(state, undefined, deg);
+    const shapes = projectScene(scene.faces, scene.billboards, deg);
+    return { tableId: table.id, shapes };
+  };
+
+  it("a character intersecting the table's far half is no longer hidden behind the WHOLE table", () => {
+    for (const deg of [0, 90]) {
+      // inside the footprint, on the far side of the table center
+      const { tableId, shapes } = sceneWith(deg === 0 ? 3000 : 4000, deg === 0 ? 2000 : 3000, deg);
+      const charIdx = shapes
+        .map((s, i) => ({ s, i }))
+        .filter(({ s }) => s.id.startsWith("char-c0"));
+      const tableIdx = shapes.map((s, i) => ({ s, i })).filter(({ s }) => s.id.startsWith(tableId));
+      expect(tableIdx.length).toBeGreaterThan(3); // subdivided into cells
+      // overlapping (screen bbox) pairs: cells drawn AFTER a character shape
+      // cover it; cells drawn BEFORE let the character paint over the table
+      let covered = 0;
+      let characterOverTable = 0;
+      for (const { s: cs, i: ci } of charIdx) {
+        for (const { s: ts, i: ti } of tableIdx) {
+          if (!overlaps(bbox(cs), bbox(ts))) continue;
+          if (ti > ci) covered++;
+          else characterOverTable++;
+        }
+      }
+      // before subdivision every visible table face sorted after the whole
+      // character (covered > 0, characterOverTable = 0): the character seemed
+      // behind the entire table. Now the far cells sort before it.
+      expect(covered).toBeGreaterThan(0);
+      expect(characterOverTable).toBeGreaterThan(0);
+    }
+  });
+
+  it("a character clearly in front of the table still draws over all of it", () => {
+    for (const deg of [0, 90]) {
+      // nearer to the camera than the table's near edge, no intersection
+      const { tableId, shapes } = sceneWith(deg === 0 ? 4600 : 2400, deg === 0 ? 3600 : 1400, deg);
+      const charIdx = shapes
+        .map((s, i) => ({ s, i }))
+        .filter(({ s }) => s.id.startsWith("char-c0"));
+      const tableIdx = shapes.map((s, i) => ({ s, i })).filter(({ s }) => s.id.startsWith(tableId));
+      for (const { s: cs, i: ci } of charIdx) {
+        for (const { s: ts, i: ti } of tableIdx) {
+          if (!overlaps(bbox(cs), bbox(ts))) continue;
+          expect(ti, `deg=${deg} table cell covers a character in front`).toBeLessThan(ci);
+        }
+      }
+    }
   });
 });

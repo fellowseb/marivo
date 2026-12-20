@@ -142,6 +142,23 @@ function drawShape(
   ctx.closePath();
   ctx.fillStyle = shade(shape.normal, scene.colorOf(shape.id, shape.faceKind));
   ctx.fill();
+  if (shape.strokeEdges) {
+    // subdivided cell: seal antialiasing seams between cells with a
+    // fill-colored stroke, then outline only the original face boundary
+    ctx.strokeStyle = ctx.fillStyle;
+    ctx.lineWidth = 1;
+    ctx.stroke();
+    ctx.strokeStyle = "rgba(0,0,0,0.25)";
+    ctx.beginPath();
+    for (const [i, j] of shape.strokeEdges) {
+      const a = toScreen(shape.points[i]);
+      const b = toScreen(shape.points[j]);
+      ctx.moveTo(a.x, a.y);
+      ctx.lineTo(b.x, b.y);
+    }
+    ctx.stroke();
+    return;
+  }
   ctx.strokeStyle = "rgba(0,0,0,0.25)";
   ctx.lineWidth = 1;
   ctx.stroke();
