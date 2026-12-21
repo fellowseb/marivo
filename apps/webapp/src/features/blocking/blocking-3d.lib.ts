@@ -41,6 +41,7 @@ import {
   ITEM_MODELS,
   SEAT_MODEL,
   type Billboard,
+  type SurfaceMaterial,
 } from "./blocking-models.lib";
 import type { ElementConfiguration, StageOpening, StagePlanState } from "./stage-plan.models";
 import type { Pose } from "./blocking.models";
@@ -48,6 +49,14 @@ import type { Pose } from "./blocking.models";
 /** view direction (equal components, per the plan) and light direction */
 const VIEW = { x: 1, y: 1, z: 1 };
 const LIGHT = { x: -0.35, y: -0.5, z: 0.79 };
+
+/** hemispheric ambient tints (#347): multipliers on the base color */
+const SKY_AMBIENT: [number, number, number] = [0.55, 0.58, 0.64];
+const GROUND_AMBIENT: [number, number, number] = [0.32, 0.29, 0.26];
+/** key light diffuse weight, and the weak fill light from the opposite side */
+const KEY_DIFFUSE = 0.5;
+const FILL_LIGHT = { x: 0.45, y: 0.55, z: 0.4 };
+const FILL_DIFFUSE = 0.16;
 
 const COS30 = Math.cos(Math.PI / 6);
 const SIN30 = Math.sin(Math.PI / 6);
@@ -80,6 +89,9 @@ const normalize = (v: Vec3): Vec3 => {
   const len = Math.hypot(v.x, v.y, v.z) || 1;
   return { x: v.x / len, y: v.y / len, z: v.z / len };
 };
+
+/** fill light, normalized once (#347) */
+const FILL_LIGHT_N = normalize(FILL_LIGHT);
 
 /**
  * A scene face: the package's extruded face plus optional renderer hints.
@@ -118,12 +130,104 @@ export interface ProjectedCircle {
   sortKey: number;
 }
 
-export type ProjectedShape = ProjectedPolygon | ProjectedCircle;
+/** a soft blob shadow on the floor (z = 0) under an object (#347) */
+export interface BlobShadow {
+  id: string;
+  /** center in plan mm */
+  x: number;
+  y: number;
+  /** footprint semi-axes (mm) and plan orientation (deg) */
+  radiusXMm: number;
+  radiusYMm: number;
+  rotationDeg: number;
+}
+
+export interface ProjectedShadow {
+  kind: "shadow";
+  id: string;
+  center: { x: number; y: number };
+  /** screen-space semi-axes (pre-fit world units) and rotation (radians) */
+  radiusX: number;
+  radiusY: number;
+  rotation: number;
+  /** plan depth at z = 0 (camera frame) */
+  depth: number;
+  /** painter's sort key: plan depth at z = 0, so objects draw on top */
+  sortKey: number;
+}
+
+export type ProjectedShape = ProjectedPolygon | ProjectedCircle | ProjectedShadow;
 
 /**
- * Backface-cull polygons against the view direction, project them, merge in
- * circle billboards, and sort farthest-first for the painter's algorithm.
+ * Project a floor ellipse (z = 0) through the isometric map (#347 blob
+ * shadows). The world ellipse — center (cx, cy), semi-axes a/b, plan
+ * rotation deg — is the image of the unit circle under
+ * A = M · R(deg - orientationDeg) · diag(a, b), where M is the linear part
+ * of projectIso. Its projection is the ellipse whose semi-axes are the
+ * singular values of A, oriented along A's left singular vectors (closed-form
+ * 2x2 SVD via the eigen decomposition of AᵀA). A world CIRCLE projects to an
+ * axis-aligned screen ellipse with semi-axes r·√1.5 and r·√0.5, whatever the
+ * camera yaw (rotation-invariance of the circle).
  */
+export function projectFloorEllipse(
+  cx: number,
+  cy: number,
+  a: number,
+  b: number,
+  deg: number,
+  orientationDeg: number,
+): { center: { x: number; y: number }; radiusX: number; radiusY: number; rotation: number } {
+  const rel = ((deg - orientationDeg) * Math.PI) / 180;
+  const cos = Math.cos(rel);
+  const sin = Math.sin(rel);
+  // R(rel) · diag(a, b)
+  const r11 = a * cos;
+  const r12 = -b * sin;
+  const r21 = a * sin;
+  const r22 = b * cos;
+  // A = M · R(rel) · diag(a, b) with M = [[C, -C], [S, S]] (projectIso)
+  const a11 = COS30 * r11 - COS30 * r21;
+  const a12 = COS30 * r12 - COS30 * r22;
+  const a21 = SIN30 * r11 + SIN30 * r21;
+  const a22 = SIN30 * r12 + SIN30 * r22;
+  // B = AᵀA (symmetric 2x2), eigenvalues = squared singular values
+  const b11 = a11 * a11 + a21 * a21;
+  const b22 = a12 * a12 + a22 * a22;
+  const b12 = a11 * a12 + a21 * a22;
+  const tr = b11 + b22;
+  const det = b11 * b22 - b12 * b12;
+  const disc = Math.sqrt(Math.max(0, tr * tr - 4 * det));
+  const l1 = (tr + disc) / 2;
+  const l2 = (tr - disc) / 2;
+  // eigenvector of B for l1 (numerically stable form), mapped through A
+  let v1x: number;
+  let v1y: number;
+  if (Math.abs(b12) > 1e-12) {
+    const ux = b12;
+    const uy = l1 - b11;
+    const wx = l1 - b22;
+    const wy = b12;
+    if (ux * ux + uy * uy >= wx * wx + wy * wy) {
+      v1x = ux;
+      v1y = uy;
+    } else {
+      v1x = wx;
+      v1y = wy;
+    }
+  } else {
+    v1x = b11 >= b22 ? 1 : 0;
+    v1y = b11 >= b22 ? 0 : 1;
+  }
+  const dx = a11 * v1x + a12 * v1y;
+  const dy = a21 * v1x + a22 * v1y;
+  return {
+    center: projectIso(rotatePlanVec({ x: cx, y: cy, z: 0 }, -orientationDeg)),
+    radiusX: Math.sqrt(Math.max(0, l1)),
+    radiusY: Math.sqrt(Math.max(0, l2)),
+    rotation: Math.atan2(dy, dx),
+  };
+}
+
 /**
  * Backface-cull polygons against the view direction, project them, merge in
  * circle billboards, and sort farthest-first for the painter's algorithm.
@@ -138,6 +242,7 @@ export function projectScene(
   faces: SceneFace[],
   billboards: Billboard[] = [],
   orientationDeg = 0,
+  shadows: BlobShadow[] = [],
 ): ProjectedShape[] {
   const view = normalize(VIEW);
   const toCamera = (p: Vec3): Vec3 => rotatePlanVec(p, -orientationDeg);
@@ -179,6 +284,30 @@ export function projectScene(
       sortKey: depthOf(center),
     };
   });
+  // blob shadows (#347): flat on the floor, so they sort by PLAN depth at
+  // z = 0 — after the room floors (rank 0), before the objects standing on
+  // them (z-boosted depth), and against walls by the same plan key
+  const shadowShapes: ProjectedShadow[] = shadows.map((s) => {
+    const proj = projectFloorEllipse(
+      s.x,
+      s.y,
+      s.radiusXMm,
+      s.radiusYMm,
+      s.rotationDeg,
+      orientationDeg,
+    );
+    const cam = toCamera({ x: s.x, y: s.y, z: 0 });
+    return {
+      kind: "shadow" as const,
+      id: s.id,
+      center: proj.center,
+      radiusX: proj.radiusX,
+      radiusY: proj.radiusY,
+      rotation: proj.rotation,
+      depth: cam.x + cam.y,
+      sortKey: cam.x + cam.y,
+    };
+  });
   // Painter's algorithm: room floors are the ground plane (z = 0) and
   // nothing renders below them, so they always draw FIRST; everything else
   // sorts by depth. Sorting floors by their mean vertex depth instead made
@@ -188,7 +317,9 @@ export function projectScene(
   // orientation changed (#330).
   const rank = (s: ProjectedShape): number =>
     s.kind === "polygon" && s.faceKind === "room-floor" ? 0 : 1;
-  return [...polygons, ...circles].sort((a, b) => rank(a) - rank(b) || a.sortKey - b.sortKey);
+  return [...polygons, ...circles, ...shadowShapes].sort(
+    (a, b) => rank(a) - rank(b) || a.sortKey - b.sortKey,
+  );
 }
 
 /**
@@ -376,15 +507,35 @@ export function subdivideLargeFaces(
   return out;
 }
 
-/** flat shading: ambient + diffuse against a fixed light, as an rgb() string */ export function shade(
+/**
+ * Flat shading (#347): hemispheric ambient (sky tint on up-facing surfaces,
+ * ground bounce on down-facing ones) + key diffuse + a weak fill light from
+ * the opposite plan side + optional Blinn-Phong specular per material.
+ * Normals are expected in the camera frame (projectScene rotates them), so
+ * the fixed lights follow the camera yaw. Returns an rgb() string.
+ */
+export function shade(
   normal: Vec3,
   base: [number, number, number],
+  material: SurfaceMaterial = {},
 ): string {
-  const light = normalize(LIGHT);
-  const diffuse = Math.max(0, dot(normal, light));
-  const k = 0.45 + 0.55 * diffuse;
-  const [r, g, b] = base.map((c) => Math.round(Math.min(255, c * k)));
-  return `rgb(${r},${g},${b})`;
+  const key = normalize(LIGHT);
+  // hemispheric ambient: t = 0 for down-facing, 1 for up-facing surfaces
+  const t = Math.min(1, Math.max(0, 0.5 + 0.5 * normal.z));
+  const keyDiff = Math.max(0, dot(normal, key)) * KEY_DIFFUSE;
+  const fillDiff = Math.max(0, dot(normal, FILL_LIGHT_N)) * FILL_DIFFUSE;
+  let spec = 0;
+  if (material.specular) {
+    const view = normalize(VIEW);
+    const half = normalize({ x: key.x + view.x, y: key.y + view.y, z: key.z + view.z });
+    spec = Math.pow(Math.max(0, dot(normal, half)), material.shininess ?? 32) * material.specular;
+  }
+  const channels = base.map((c, i) => {
+    const ambient = GROUND_AMBIENT[i] + (SKY_AMBIENT[i] - GROUND_AMBIENT[i]) * t;
+    const v = c * (ambient + keyDiff + fillDiff) + spec * 255;
+    return Math.round(Math.min(255, Math.max(0, v)));
+  });
+  return `rgb(${channels[0]},${channels[1]},${channels[2]})`;
 }
 
 export interface FitTransform {
@@ -435,6 +586,12 @@ export const SCENE_COLORS = {
   markingStrong: [107, 114, 128] as [number, number, number],
 };
 
+/** floor surface finishes (#347): slight sheen on parquet and stage black */
+const FLOOR_FINISHES: Record<string, SurfaceMaterial> = {
+  parquet: { specular: 0.1, shininess: 12 },
+  stageBlack: { specular: 0.18, shininess: 20 },
+};
+
 /** default heights (mm) for the fallback shapes of unmodeled visuals */
 export const OBJECT_HEIGHTS = {
   prop: 1000,
@@ -475,9 +632,13 @@ export function dashSegments(a: Vec2, b: Vec2, dash: number, gap: number): [Vec2
 export interface Scene3d {
   faces: SceneFace[];
   billboards: Billboard[];
+  /** soft blob shadows on the floor under seats and stage elements (#347) */
+  shadows: BlobShadow[];
   /** base color per face (walls share one, floors per room material…) */
   colorOf: (id: string, kind: ExtrudedFace["kind"]) => [number, number, number];
   circleColorOf: (id: string) => [number, number, number];
+  /** surface material per face sub-id (specular…); matte when absent (#347) */
+  materialOf: (id: string) => SurfaceMaterial;
 }
 
 /** kind default colors when neither configuration nor catalog provides one */
@@ -644,8 +805,10 @@ export function buildScene3d(
 ): Scene3d {
   const floorplan = toPackageFloorplan(state.plan.floorplan);
   const billboards: Billboard[] = [];
+  const shadows: BlobShadow[] = [];
   const colorById = new Map<string, [number, number, number]>();
   const circleColorById = new Map<string, [number, number, number]>();
+  const materialById = new Map<string, SurfaceMaterial>();
   const objectFaces: ExtrudedFace[] = [];
   /** sight-line targets for the cutaway: object tops (plan position + z) */
   const occludees: { x: number; y: number; z: number }[] = [];
@@ -655,6 +818,8 @@ export function buildScene3d(
     const material = room.data?.floorMaterial;
     if (material && SCENE_COLORS.floorMaterials[material]) {
       colorById.set(room.id, SCENE_COLORS.floorMaterials[material]);
+      const finish = FLOOR_FINISHES[material];
+      if (finish) materialById.set(room.id, finish);
     }
   }
 
@@ -677,7 +842,16 @@ export function buildScene3d(
     billboards.push(...emission.billboards);
     for (const [id, c] of emission.colors) colorById.set(id, c);
     for (const [id, c] of emission.circleColors) circleColorById.set(id, c);
+    for (const [id, m] of emission.materials) materialById.set(id, m);
     occludees.push({ x: cx, y: cy, z: emission.topMm });
+    shadows.push({
+      id: `${obj.id}-shadow`,
+      x: cx,
+      y: cy,
+      radiusXMm: (obj.widthMm / 2) * 1.12,
+      radiusYMm: (obj.heightMm / 2) * 1.12,
+      rotationDeg: obj.rotationDeg ?? 0,
+    });
   }
 
   // stage elements: catalog model when available, else the fallback shapes
@@ -714,7 +888,16 @@ export function buildScene3d(
       billboards.push(...emission.billboards);
       for (const [id, c] of emission.colors) colorById.set(id, c);
       for (const [id, c] of emission.circleColors) circleColorById.set(id, c);
+      for (const [id, m] of emission.materials) materialById.set(id, m);
       occludees.push({ x, y, z: emission.topMm });
+      shadows.push({
+        id: `${el.id}-shadow`,
+        x,
+        y,
+        radiusXMm: (w / 2) * 1.15,
+        radiusYMm: (h / 2) * 1.15,
+        rotationDeg,
+      });
       continue;
     }
 
@@ -748,6 +931,14 @@ export function buildScene3d(
         y,
         z: OBJECT_HEIGHTS.characterBody + 2 * OBJECT_HEIGHTS.characterHeadRadius,
       });
+      shadows.push({
+        id: `${el.id}-shadow`,
+        x,
+        y,
+        radiusXMm: r * 1.15,
+        radiusYMm: r * 1.15,
+        rotationDeg: 0,
+      });
     } else {
       objectFaces.push(
         ...boxPrism({
@@ -762,6 +953,14 @@ export function buildScene3d(
       );
       colorById.set(el.id, SCENE_COLORS.prop);
       occludees.push({ x, y, z: OBJECT_HEIGHTS.prop });
+      shadows.push({
+        id: `${el.id}-shadow`,
+        x,
+        y,
+        radiusXMm: (w / 2) * 1.15,
+        radiusYMm: (h / 2) * 1.15,
+        rotationDeg,
+      });
     }
   }
 
@@ -811,6 +1010,7 @@ export function buildScene3d(
     // them locally against characters (#330)
     faces: subdivideLargeFaces(faces),
     billboards,
+    shadows,
     colorOf: (id, kind) => {
       if (kind === "room-floor") return colorById.get(id) ?? SCENE_COLORS.floorDefault;
       if (kind === "floor-marking") return colorById.get(id) ?? SCENE_COLORS.marking;
@@ -818,5 +1018,6 @@ export function buildScene3d(
       return colorById.get(id) ?? SCENE_COLORS.prop;
     },
     circleColorOf: (id) => circleColorById.get(id) ?? SCENE_COLORS.characterHead,
+    materialOf: (id) => materialById.get(id) ?? {},
   };
 }

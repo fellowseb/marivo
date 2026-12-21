@@ -37,6 +37,14 @@ export interface Billboard {
   radius: number;
 }
 
+/** surface finish for the renderer's shading model (#347) */
+export interface SurfaceMaterial {
+  /** Blinn-Phong specular strength 0..1; absent = matte */
+  specular?: number;
+  /** specular exponent (renderer default: 32) */
+  shininess?: number;
+}
+
 interface PrimBase {
   /** offset from the item origin; z = base elevation (sphere: bottom) */
   x?: number;
@@ -50,6 +58,10 @@ interface PrimBase {
   colorParam?: string;
   /** fixed RGB overriding colorParam (heads, flames…) */
   colorFixed?: [number, number, number];
+  /** specular highlight strength 0..1 (metal, varnish…); default matte (#347) */
+  specular?: number;
+  /** specular exponent; the renderer defaults to 32 (#347) */
+  shininess?: number;
 }
 
 export interface PrimBox extends PrimBase {
@@ -101,6 +113,8 @@ export interface ModelEmission {
   colors: Map<string, [number, number, number]>;
   /** base color per billboard sub-id */
   circleColors: Map<string, [number, number, number]>;
+  /** surface material per face sub-id (specular…); absent = matte (#347) */
+  materials: Map<string, SurfaceMaterial>;
   /** highest point of the model in mm (cutaway occludees) */
   topMm: number;
 }
@@ -122,6 +136,7 @@ export function emitModel(model: ItemModel, inst: ModelInstance): ModelEmission 
   const billboards: Billboard[] = [];
   const colors = new Map<string, [number, number, number]>();
   const circleColors = new Map<string, [number, number, number]>();
+  const materials = new Map<string, SurfaceMaterial>();
   let topMm = 0;
 
   model.primitives.forEach((prim, i) => {
@@ -214,6 +229,9 @@ export function emitModel(model: ItemModel, inst: ModelInstance): ModelEmission 
         normal: xformNormal(f.normal),
       });
       colors.set(subId, color);
+      if (prim.specular) {
+        materials.set(subId, { specular: prim.specular, shininess: prim.shininess });
+      }
     }
     if (localBillboard) {
       const c = xform(localBillboard.center);
@@ -222,7 +240,7 @@ export function emitModel(model: ItemModel, inst: ModelInstance): ModelEmission 
     }
   });
 
-  return { faces, billboards, colors, circleColors, topMm };
+  return { faces, billboards, colors, circleColors, materials, topMm };
 }
 
 /* ------------------------------------------------------------------------- */
@@ -275,7 +293,16 @@ export const ITEM_MODELS: Record<string, ItemModel> = {
   },
   "prop-table": {
     primitives: [
-      { type: "box", w: 3000, d: 1000, h: 90, z: 810, colorParam: "color" },
+      {
+        type: "box",
+        w: 3000,
+        d: 1000,
+        h: 90,
+        z: 810,
+        colorParam: "color",
+        specular: 0.15,
+        shininess: 20,
+      },
       { type: "box", w: 90, d: 90, h: 810, x: -1400, y: -430, colorParam: "color" },
       { type: "box", w: 90, d: 90, h: 810, x: 1400, y: -430, colorParam: "color" },
       { type: "box", w: 90, d: 90, h: 810, x: -1400, y: 430, colorParam: "color" },
@@ -285,11 +312,61 @@ export const ITEM_MODELS: Record<string, ItemModel> = {
   "prop-chair": {
     primitives: [
       { type: "box", w: 480, d: 480, h: 70, z: 430, colorParam: "fabric" },
-      { type: "box", w: 480, d: 60, h: 520, z: 450, y: 210, colorParam: "color" },
-      { type: "box", w: 50, d: 50, h: 430, x: -215, y: -215, colorParam: "color" },
-      { type: "box", w: 50, d: 50, h: 430, x: 215, y: -215, colorParam: "color" },
-      { type: "box", w: 50, d: 50, h: 430, x: -215, y: 215, colorParam: "color" },
-      { type: "box", w: 50, d: 50, h: 430, x: 215, y: 215, colorParam: "color" },
+      {
+        type: "box",
+        w: 480,
+        d: 60,
+        h: 520,
+        z: 450,
+        y: 210,
+        colorParam: "color",
+        specular: 0.12,
+        shininess: 16,
+      },
+      {
+        type: "box",
+        w: 50,
+        d: 50,
+        h: 430,
+        x: -215,
+        y: -215,
+        colorParam: "color",
+        specular: 0.12,
+        shininess: 16,
+      },
+      {
+        type: "box",
+        w: 50,
+        d: 50,
+        h: 430,
+        x: 215,
+        y: -215,
+        colorParam: "color",
+        specular: 0.12,
+        shininess: 16,
+      },
+      {
+        type: "box",
+        w: 50,
+        d: 50,
+        h: 430,
+        x: -215,
+        y: 215,
+        colorParam: "color",
+        specular: 0.12,
+        shininess: 16,
+      },
+      {
+        type: "box",
+        w: 50,
+        d: 50,
+        h: 430,
+        x: 215,
+        y: 215,
+        colorParam: "color",
+        specular: 0.12,
+        shininess: 16,
+      },
     ],
   },
   "prop-rug": {
@@ -297,9 +374,35 @@ export const ITEM_MODELS: Record<string, ItemModel> = {
   },
   "prop-candelabra": {
     primitives: [
-      { type: "cylinder", r: 130, h: 30, sides: 12, colorParam: "color" },
-      { type: "cylinder", r: 22, h: 780, z: 30, sides: 8, colorParam: "color" },
-      { type: "box", w: 300, d: 40, h: 30, z: 780, colorParam: "color" },
+      {
+        type: "cylinder",
+        r: 130,
+        h: 30,
+        sides: 12,
+        colorParam: "color",
+        specular: 0.35,
+        shininess: 48,
+      },
+      {
+        type: "cylinder",
+        r: 22,
+        h: 780,
+        z: 30,
+        sides: 8,
+        colorParam: "color",
+        specular: 0.35,
+        shininess: 48,
+      },
+      {
+        type: "box",
+        w: 300,
+        d: 40,
+        h: 30,
+        z: 780,
+        colorParam: "color",
+        specular: 0.35,
+        shininess: 48,
+      },
       { type: "sphere", r: 35, z: 810, x: -130, colorFixed: FLAME },
       { type: "sphere", r: 35, z: 810, colorFixed: FLAME },
       { type: "sphere", r: 35, z: 810, x: 130, colorFixed: FLAME },
@@ -307,8 +410,25 @@ export const ITEM_MODELS: Record<string, ItemModel> = {
   },
   "prop-floor-lamp": {
     primitives: [
-      { type: "cylinder", r: 140, h: 40, sides: 12, colorParam: "color" },
-      { type: "cylinder", r: 24, h: 1440, z: 40, sides: 8, colorParam: "color" },
+      {
+        type: "cylinder",
+        r: 140,
+        h: 40,
+        sides: 12,
+        colorParam: "color",
+        specular: 0.3,
+        shininess: 40,
+      },
+      {
+        type: "cylinder",
+        r: 24,
+        h: 1440,
+        z: 40,
+        sides: 8,
+        colorParam: "color",
+        specular: 0.3,
+        shininess: 40,
+      },
       { type: "sphere", r: 110, z: 1480, colorParam: "shade" },
     ],
   },

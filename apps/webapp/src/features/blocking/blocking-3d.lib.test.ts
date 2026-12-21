@@ -10,6 +10,7 @@ import {
   depthOf,
   emitWallWithOpenings,
   fitProjection,
+  projectFloorEllipse,
   projectIso,
   projectScene,
   rotatePlanVec,
@@ -20,6 +21,7 @@ import { toPackageFloorplan } from "./floorplan-bridge.lib";
 import {
   createEmptyStagePlanState,
   addCharacter,
+  createConfiguration,
   createProp,
   updateElement,
 } from "./stage-state.lib";
@@ -869,5 +871,181 @@ describe("buildScene3d openings (#330)", () => {
     // opening faces take the wall color
     const f = scene.faces.find((face) => face.id.startsWith("wall-back-opening-"))!;
     expect(scene.colorOf(f.id, f.kind)).toEqual(SCENE_COLORS.wall);
+  });
+});
+
+describe("lighting model (#347)", () => {
+  const base: [number, number, number] = [200, 200, 200];
+  const brightness = (rgb: string) => Number(rgb.match(/\d+/)![0]);
+
+  it("shade orders up-facing > side > down-facing (hemispheric ambient + key light)", () => {
+    const top = brightness(shade(v3(0, 0, 1), base));
+    const side = brightness(shade(v3(1, 0, 0), base));
+    const bottom = brightness(shade(v3(0, 0, -1), base));
+    expect(top).toBeGreaterThan(side);
+    expect(side).toBeGreaterThan(bottom);
+  });
+
+  it("shade lifts faces the key light misses via the fill light", () => {
+    // (1,0,0) is turned away from the key light (dot < 0) but toward the
+    // fill light → brighter than the legacy flat 0.45 ambient (90 here)
+    expect(brightness(shade(v3(1, 0, 0), base))).toBeGreaterThan(200 * 0.45);
+  });
+
+  it("shade adds a Blinn-Phong highlight only with a specular material", () => {
+    const norm = (v: Vec3): Vec3 => {
+      const l = Math.hypot(v.x, v.y, v.z);
+      return { x: v.x / l, y: v.y / l, z: v.z / l };
+    };
+    const key = norm(v3(-0.35, -0.5, 0.79));
+    const view = norm(v3(1, 1, 1));
+    const half = norm(v3(key.x + view.x, key.y + view.y, key.z + view.z));
+    const matte = shade(half, base);
+    const glossy = shade(half, base, { specular: 0.6, shininess: 24 });
+    expect(brightness(glossy)).toBeGreaterThan(brightness(matte));
+    // default material is matte: identical to the 2-argument call
+    expect(shade(half, base, {})).toBe(matte);
+    // facing away from the half vector: no highlight even with specular
+    expect(shade(v3(0, 0, -1), base, { specular: 1 })).toBe(shade(v3(0, 0, -1), base));
+  });
+
+  it("projectScene stores normals in the camera frame, so the fixed light follows the camera yaw", () => {
+    const f = face(
+      "object-side",
+      v3(0, 1, 0),
+      [v3(0, 0, 0), v3(100, 0, 0), v3(100, 0, 100)],
+      "side",
+    );
+    const at0 = projectScene([f], [], 0).find((s) => s.kind === "polygon");
+    const at90 = projectScene([f], [], 90).find((s) => s.kind === "polygon");
+    if (!at0 || at0.kind !== "polygon" || !at90 || at90.kind !== "polygon") {
+      throw new Error("expected visible polygons at both orientations");
+    }
+    expect(at0.normal).toEqual(v3(0, 1, 0));
+    // rotated by -90° into the camera frame
+    expect(at90.normal.x).toBeCloseTo(1, 6);
+    expect(at90.normal.y).toBeCloseTo(0, 6);
+    expect(at90.normal.z).toBeCloseTo(0, 6);
+  });
+});
+
+describe("blob shadows (#347)", () => {
+  it("projectFloorEllipse maps a world circle to an axis-aligned screen ellipse at any yaw", () => {
+    for (const orientationDeg of [0, 45, 90]) {
+      const proj = projectFloorEllipse(1000, 2000, 300, 300, 30, orientationDeg);
+      expect(proj.radiusX).toBeCloseTo(300 * Math.sqrt(1.5), 6);
+      expect(proj.radiusY).toBeCloseTo(300 * Math.sqrt(0.5), 6);
+      // axis-aligned: rotation ≈ 0 (mod π — the eigenvector sign is arbitrary)
+      expect(Math.abs(Math.sin(proj.rotation))).toBeCloseTo(0, 6);
+    }
+  });
+
+  it("projectFloorEllipse centers the ellipse at the projected plan position", () => {
+    const proj = projectFloorEllipse(1000, 2000, 300, 300, 0, 0);
+    const expected = projectIso(v3(1000, 2000, 0));
+    expect(proj.center.x).toBeCloseTo(expected.x, 6);
+    expect(proj.center.y).toBeCloseTo(expected.y, 6);
+  });
+
+  it("projectFloorEllipse keeps an elongated footprint elongated", () => {
+    const proj = projectFloorEllipse(0, 0, 2000, 500, 0, 0);
+    expect(proj.radiusX).toBeGreaterThan(proj.radiusY * 3);
+  });
+
+  it("projectScene sorts shadows after the floor and before the object standing on them", () => {
+    const floor = face(
+      "room-floor",
+      v3(0, 0, 1),
+      [v3(0, 0, 0), v3(4000, 0, 0), v3(4000, 4000, 0), v3(0, 4000, 0)],
+      "floor",
+    );
+    const top = face(
+      "object-top",
+      v3(0, 0, 1),
+      [v3(900, 900, 500), v3(1100, 900, 500), v3(1100, 1100, 500), v3(900, 1100, 500)],
+      "obj",
+    );
+    const shapes = projectScene([floor, top], [], 0, [
+      { id: "obj-shadow", x: 1000, y: 1000, radiusXMm: 200, radiusYMm: 200, rotationDeg: 0 },
+    ]);
+    const kinds = shapes.map((s) => s.kind);
+    expect(kinds[0]).toBe("polygon"); // the room floor draws first (rank 0)
+    expect(kinds.indexOf("shadow")).toBeGreaterThan(0);
+    expect(kinds.indexOf("shadow")).toBeLessThan(kinds.length - 1); // object top last
+    const shadow = shapes.find((s) => s.kind === "shadow");
+    if (!shadow || shadow.kind !== "shadow") throw new Error("expected a shadow shape");
+    expect(shadow.id).toBe("obj-shadow");
+    // plan depth at z = 0 in the camera frame
+    expect(shadow.sortKey).toBeCloseTo(2000, 6);
+  });
+
+  it("buildScene3d adds a blob shadow per seat and on-stage element, none off-stage", () => {
+    const state = createEmptyStagePlanState("Test");
+    state.elements = [
+      {
+        id: "prop-1",
+        kind: "prop",
+        label: "Table",
+        xMm: 2000,
+        yMm: 2000,
+        layer: "props",
+        widthMm: 800,
+        heightMm: 600,
+      },
+      {
+        id: "char-1",
+        kind: "character",
+        label: "Alice",
+        xMm: 3000,
+        yMm: 3000,
+        layer: "characters",
+        widthMm: 600,
+        heightMm: 600,
+        onStage: false,
+      },
+    ] as typeof state.elements;
+    const scene = buildScene3d(state);
+    const ids = scene.shadows.map((s) => s.id);
+    // 24 default armchairs + the on-stage prop; the off-stage character: none
+    expect(ids).toHaveLength(25);
+    expect(ids).toContain("prop-1-shadow");
+    expect(ids).not.toContain("char-1-shadow");
+    const prop = scene.shadows.find((s) => s.id === "prop-1-shadow")!;
+    expect(prop.x).toBe(2000);
+    expect(prop.y).toBe(2000);
+    expect(prop.radiusXMm).toBeCloseTo(400 * 1.15, 6);
+    expect(prop.radiusYMm).toBeCloseTo(300 * 1.15, 6);
+  });
+
+  it("buildScene3d exposes catalog specular materials and matte defaults", () => {
+    const state = createEmptyStagePlanState("Test");
+    const cfg = createConfiguration({
+      name: "Candelabra",
+      visualId: "prop-candelabra",
+      widthMm: 400,
+      heightMm: 400,
+    });
+    state.elements = [
+      {
+        id: "prop-1",
+        kind: "prop",
+        label: "Candelabra",
+        xMm: 2000,
+        yMm: 2000,
+        layer: "props",
+        widthMm: 400,
+        heightMm: 400,
+        configurations: [cfg],
+        activeConfigurationId: cfg.id,
+      },
+    ] as typeof state.elements;
+    const scene = buildScene3d(state);
+    // candelabra metal: specular finish on the first primitive's faces
+    expect(scene.materialOf("prop-1#0")).toEqual({ specular: 0.35, shininess: 48 });
+    // flames are sphere billboards: no face material
+    expect(scene.materialOf("prop-1#3")).toEqual({});
+    // walls and unconfigured faces stay matte
+    const wall = scene.faces.find((f) => f.kind === "wall-top")!;
+    expect(scene.materialOf(wall.id)).toEqual({});
   });
 });
