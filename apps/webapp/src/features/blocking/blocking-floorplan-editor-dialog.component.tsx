@@ -6,7 +6,7 @@ import { dist, type Vec2 } from "@marivo/floorplan";
 import Button from "../../components/button.component";
 import { Dialog } from "../../components/dialog.component";
 import { STAGE_COLORS } from "./blocking.config";
-import { SeatShapeNodes } from "./blocking-visual-render";
+import { ProjectedModelNodes, seatTopDownShapes } from "./blocking-visual-render";
 import {
   FLOOR_MATERIALS,
   FloorplanEditorHistory,
@@ -988,10 +988,10 @@ export function FloorplanEditorDialog(props: FloorplanEditorDialogProps) {
                         />
                       ))
                     : null}
-                  {/* seats */}
+                  {/* seats: top-down projection of the armchair model (#339) */}
                   {objects.map((obj) => (
                     <KonvaGroup key={obj.id}>
-                      <SeatShapeNodes obj={obj} />
+                      <ProjectedModelNodes shapes={seatTopDownShapes(obj)} />
                       {selection?.kind === "object" && selection.id === obj.id ? (
                         <Rect
                           x={obj.xMm - 60}
@@ -1071,7 +1071,9 @@ export function FloorplanEditorDialog(props: FloorplanEditorDialogProps) {
                   {/* seat placement ghost (#330) */}
                   {seatGhost ? (
                     <KonvaGroup opacity={0.5} listening={false}>
-                      <SeatShapeNodes obj={makeSeatObject("seat-ghost", seatGhost)} />
+                      <ProjectedModelNodes
+                        shapes={seatTopDownShapes(makeSeatObject("seat-ghost", seatGhost))}
+                      />
                     </KonvaGroup>
                   ) : null}
                   {/* opening placement ghost (#330): colinear with the host

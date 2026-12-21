@@ -11,11 +11,30 @@ import {
   snapMmToGrid,
   wallDrawSegments,
 } from "./stage-state.lib";
-import { findVisual } from "./blocking-visuals.lib";
-import { CharacterMarkerNodes, PropShapeNodes, SeatShapeNodes } from "./blocking-visual-render";
+import {
+  DEFAULT_CHARACTER_VISUAL_ID,
+  DEFAULT_PROP_VISUAL_ID,
+  findVisual,
+} from "./blocking-visuals.lib";
+import {
+  CharacterMarkerNodes,
+  ProjectedModelNodes,
+  PropShapeNodes,
+  seatTopDownShapes,
+  SeatShapeNodes,
+} from "./blocking-visual-render";
+import {
+  KIND_DEFAULT_COLORS,
+  OBJECT_HEIGHTS,
+  projectEmissionTopDown,
+  resolveParamColor,
+  SCENE_COLORS,
+} from "./blocking-3d.lib";
+import { emitModel, ITEM_MODELS, type ModelEmission } from "./blocking-models.lib";
+import { boxPrism, cylinderPrism } from "@marivo/floorplan";
 import { floorMaterialColor, toPackageFloorplan } from "./floorplan-bridge.lib";
 import type { Pose } from "./blocking.models";
-import type { StagePlanState } from "./stage-plan.models";
+import type { ElementConfiguration, StagePlanState } from "./stage-plan.models";
 import styles from "./blocking-stage-viewer.module.css";
 
 /**
@@ -145,6 +164,73 @@ export interface StageCanvasProps {
    */
   placementDraft?: { widthMm: number; heightMm: number } | null;
   onPlaceDraft?: (xMm: number, yMm: number) => void;
+}
+
+/**
+ * Emission for a stage element (#339): the catalog model when one exists,
+ * else the same fallback shapes the 3D view uses (box prop, cylinder body +
+ * sphere head). Emitted at the local origin with no rotation — the Konva
+ * group carries position/rotation — then projected top-down for the 2D view.
+ */
+function elementEmission(
+  el: StagePlanState["elements"][number],
+  cfg: ElementConfiguration | undefined,
+  w: number,
+  h: number,
+): ModelEmission {
+  const visualId =
+    cfg?.visualId ??
+    (el.kind === "character" ? DEFAULT_CHARACTER_VISUAL_ID : DEFAULT_PROP_VISUAL_ID);
+  const item = findVisual(visualId);
+  const model = ITEM_MODELS[visualId];
+  const kindDefault = KIND_DEFAULT_COLORS[el.kind] ?? SCENE_COLORS.prop;
+  if (model && item) {
+    return emitModel(model, {
+      id: el.id,
+      cx: 0,
+      cy: 0,
+      widthMm: w,
+      heightMm: h,
+      rotationDeg: 0,
+      refWidthMm: item.defaultWidthMm,
+      refHeightMm: item.defaultHeightMm,
+      resolveColor: (param) => resolveParamColor(param, cfg, item, kindDefault),
+    });
+  }
+  if (el.kind === "character") {
+    const headId = `${el.id}-head`;
+    return {
+      faces: cylinderPrism({
+        id: el.id,
+        cx: 0,
+        cy: 0,
+        radius: w / 2,
+        height: OBJECT_HEIGHTS.characterBody,
+        sides: 10,
+      }),
+      billboards: [
+        {
+          id: headId,
+          center: {
+            x: 0,
+            y: 0,
+            z: OBJECT_HEIGHTS.characterBody + OBJECT_HEIGHTS.characterHeadRadius,
+          },
+          radius: OBJECT_HEIGHTS.characterHeadRadius,
+        },
+      ],
+      colors: new Map([[el.id, SCENE_COLORS.character]]),
+      circleColors: new Map([[headId, SCENE_COLORS.characterHead]]),
+      topMm: OBJECT_HEIGHTS.characterBody + 2 * OBJECT_HEIGHTS.characterHeadRadius,
+    };
+  }
+  return {
+    faces: boxPrism({ id: el.id, cx: 0, cy: 0, width: w, depth: h, height: OBJECT_HEIGHTS.prop }),
+    billboards: [],
+    colors: new Map([[el.id, SCENE_COLORS.prop]]),
+    circleColors: new Map(),
+    topMm: OBJECT_HEIGHTS.prop,
+  };
 }
 
 /**
@@ -407,9 +493,15 @@ export function BlockingStageCanvas(props: StageCanvasProps) {
             </KonvaGroup>
           );
         })}
-        {fp.objects.map((obj) => (
-          <SeatShapeNodes key={obj.id} obj={obj} simplified={props.simplified} />
-        ))}
+        {fp.objects.map((obj) =>
+          props.simplified ? (
+            <SeatShapeNodes key={obj.id} obj={obj} simplified />
+          ) : (
+            /* seats render as the top-down projection of the same armchair
+               model the 3D view uses (#339) */
+            <ProjectedModelNodes key={obj.id} shapes={seatTopDownShapes(obj)} />
+          ),
+        )}
       </>
     );
   };
@@ -527,19 +619,28 @@ export function BlockingStageCanvas(props: StageCanvasProps) {
         props.onTransformEnd(el.id, patch);
       },
     };
+    // top-down projection of the same model the 3D view renders (#339);
+    // the simplified B&W mode keeps its symbolic glyphs
+    const projected = props.simplified
+      ? null
+      : projectEmissionTopDown(elementEmission(el, cfg, w, h));
     if (el.kind === "character") {
       const r = w / 2;
       const accessory = findVisual(cfg?.visualId ?? "")?.accessory;
       return (
         <KonvaGroup key={el.id} {...common}>
-          <CharacterMarkerNodes
-            r={r}
-            color={bodyColor}
-            accessory={accessory}
-            stroke={stroke}
-            strokeWidth={strokeWidth}
-            simplified={props.simplified}
-          />
+          {projected ? (
+            <ProjectedModelNodes shapes={projected} stroke={stroke} strokeWidth={strokeWidth} />
+          ) : (
+            <CharacterMarkerNodes
+              r={r}
+              color={bodyColor}
+              accessory={accessory}
+              stroke={stroke}
+              strokeWidth={strokeWidth}
+              simplified={props.simplified}
+            />
+          )}
           {/* orientation arrow: scene-graph overlay added a posteriori, not
               part of the character visual itself — points downstage (+y) at
               rotation 0, inside the marker circle */}
@@ -566,16 +667,20 @@ export function BlockingStageCanvas(props: StageCanvasProps) {
     }
     return (
       <KonvaGroup key={el.id} {...common}>
-        <PropShapeNodes
-          w={w}
-          h={h}
-          color={bodyColor}
-          visualId={cfg?.visualId ?? "prop-rect"}
-          stroke={stroke}
-          strokeWidth={strokeWidth}
-          params={cfg?.params}
-          simplified={props.simplified}
-        />
+        {projected ? (
+          <ProjectedModelNodes shapes={projected} stroke={stroke} strokeWidth={strokeWidth} />
+        ) : (
+          <PropShapeNodes
+            w={w}
+            h={h}
+            color={bodyColor}
+            visualId={cfg?.visualId ?? "prop-rect"}
+            stroke={stroke}
+            strokeWidth={strokeWidth}
+            params={cfg?.params}
+            simplified={props.simplified}
+          />
+        )}
         {showLabel ? (
           <Text
             text={el.label}
