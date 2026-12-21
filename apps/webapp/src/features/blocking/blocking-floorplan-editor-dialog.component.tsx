@@ -150,6 +150,9 @@ export function FloorplanEditorDialog(props: FloorplanEditorDialogProps) {
   const [roomNameDraft, setRoomNameDraft] = useState<string | null>(null);
   // wall length draft (#339): meters in the input, null = show the live value
   const [wallLengthDraft, setWallLengthDraft] = useState<string | null>(null);
+  // inline editor opened by clicking the on-canvas length label (#339):
+  // meters value being edited, null = closed
+  const [labelEditValue, setLabelEditValue] = useState<string | null>(null);
   const [hoverTarget, setHoverTarget] = useState<HoverTarget>(null);
   const [dragging, setDragging] = useState(false);
   const [showGrid, setShowGrid] = useState(true);
@@ -278,6 +281,13 @@ export function FloorplanEditorDialog(props: FloorplanEditorDialogProps) {
   // Holding Alt bypasses snapping (released on keyup or window blur).
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
+      if (labelEditValue !== null) {
+        if (e.key === "Escape") {
+          setLabelEditValue(null);
+          e.preventDefault();
+        }
+        return;
+      }
       if (e.key === "Alt") {
         setSnapping(false);
         e.preventDefault();
@@ -325,6 +335,7 @@ export function FloorplanEditorDialog(props: FloorplanEditorDialogProps) {
   useEffect(() => {
     setRoomNameDraft(null);
     setWallLengthDraft(null);
+    setLabelEditValue(null);
   }, [selection?.kind, selection?.id]);
 
   // Hover affordances only apply to select mode.
@@ -410,6 +421,10 @@ export function FloorplanEditorDialog(props: FloorplanEditorDialogProps) {
     a === b || (a !== null && b !== null && a.kind === b.kind && a.id === b.id);
 
   const handleMouseDown = (e: Konva.KonvaEventObject<MouseEvent>) => {
+    const targetName =
+      typeof (e.target as Konva.Node).name === "function" ? (e.target as Konva.Node).name() : "";
+    if (targetName === "wallLengthLabel") return; // opened via the label's onClick
+    if (labelEditValue !== null) setLabelEditValue(null);
     const raw = toMm(e);
     if (mode === "drawWall" || mode === "drawSeparator") {
       const p = snapDraw(raw);
@@ -638,6 +653,47 @@ export function FloorplanEditorDialog(props: FloorplanEditorDialogProps) {
     });
   };
 
+  /**
+   * Apply the inline label editor (#339): the named screen side of the wall
+   * moves, the opposite end stays fixed ("Apply right" moves the right end,
+   * etc.). Vertical walls use top/bottom instead of left/right.
+   */
+  const applyLabelLength = (side: "right" | "left" | "top" | "bottom") => {
+    if (!selectedWall || labelEditValue === null) return;
+    const meters = parseFloat(labelEditValue);
+    setLabelEditValue(null);
+    if (!Number.isFinite(meters)) return;
+    const mm = Math.min(100000, Math.max(100, Math.round(meters * 1000)));
+    const wall = selectedWall;
+    if (mm === Math.round(wallLengthMm(wall))) return;
+    let moving: Vec2;
+    let fixed: Vec2;
+    if (side === "right" || side === "left") {
+      const aIsRight = wall.a.x >= wall.b.x;
+      const right = aIsRight ? wall.a : wall.b;
+      const left = aIsRight ? wall.b : wall.a;
+      moving = side === "right" ? right : left;
+      fixed = side === "right" ? left : right;
+    } else {
+      const aIsBottom = wall.a.y >= wall.b.y;
+      const bottom = aIsBottom ? wall.a : wall.b;
+      const top = aIsBottom ? wall.b : wall.a;
+      moving = side === "bottom" ? bottom : top;
+      fixed = side === "bottom" ? top : bottom;
+    }
+    const dx = moving.x - fixed.x;
+    const dy = moving.y - fixed.y;
+    const len = Math.hypot(dx, dy);
+    if (len < 1e-9) return;
+    const target = {
+      x: Math.round(fixed.x + (dx / len) * mm),
+      y: Math.round(fixed.y + (dy / len) * mm),
+    };
+    mutate(() => {
+      fp.dragVertex(moving, target);
+    });
+  };
+
   const commitRoomName = () => {
     if (!selectedRoom || roomNameDraft === null) return;
     const name = roomNameDraft;
@@ -726,6 +782,19 @@ export function FloorplanEditorDialog(props: FloorplanEditorDialogProps) {
         };
       })()
     : null;
+  // inline label editor position in stage px (#339): the Stage is centered in
+  // the canvas box, so the overlay uses calc(50% - W/2 + px)
+  const labelEditPx =
+    selectedWallLabel && labelEditValue !== null
+      ? {
+          x: offsetX + selectedWallLabel.x * scale,
+          y: offsetY + selectedWallLabel.y * scale,
+        }
+      : null;
+  // vertical walls get top/bottom apply buttons, others left/right (#339)
+  const labelEditVertical =
+    selectedWall !== null &&
+    Math.abs(selectedWall.b.y - selectedWall.a.y) > Math.abs(selectedWall.b.x - selectedWall.a.x);
   // opening markers (#330): jamb ticks at both span ends; windows keep a thin
   // center line; the selected/hovered opening gets an accent span line
   const openingMarkers = openings.flatMap((o) => {
@@ -1021,9 +1090,11 @@ export function FloorplanEditorDialog(props: FloorplanEditorDialogProps) {
                       ) : null}
                     </KonvaGroup>
                   ))}
-                  {/* length label of the selected wall (#339) */}
-                  {selectedWallLabel ? (
+                  {/* length label of the selected wall (#339): click to edit
+                      inline (hidden while the HTML editor is open) */}
+                  {selectedWallLabel && labelEditValue === null ? (
                     <Text
+                      name="wallLengthLabel"
                       x={selectedWallLabel.x}
                       y={selectedWallLabel.y}
                       offsetX={1000}
@@ -1034,7 +1105,22 @@ export function FloorplanEditorDialog(props: FloorplanEditorDialogProps) {
                       text={selectedWallLabel.text}
                       fontSize={220}
                       fill={STAGE_COLORS.current}
-                      listening={false}
+                      onClick={() =>
+                        selectedWall &&
+                        setLabelEditValue((wallLengthMm(selectedWall) / 1000).toFixed(2))
+                      }
+                      onTap={() =>
+                        selectedWall &&
+                        setLabelEditValue((wallLengthMm(selectedWall) / 1000).toFixed(2))
+                      }
+                      onMouseEnter={(e) => {
+                        const container = e.target.getStage()?.container();
+                        if (container) container.style.cursor = "pointer";
+                      }}
+                      onMouseLeave={(e) => {
+                        const container = e.target.getStage()?.container();
+                        if (container) container.style.cursor = "";
+                      }}
                     />
                   ) : null}
                   {/* vertex handles of the selected wall */}
@@ -1199,6 +1285,53 @@ export function FloorplanEditorDialog(props: FloorplanEditorDialogProps) {
                 </KonvaGroup>
               </Layer>
             </Stage>
+            {/* inline wall-length editor (#339): opened by clicking the
+                on-canvas label; positioned over it via the centering calc */}
+            {labelEditPx && selectedWall ? (
+              <div
+                className={styles.labelEditor}
+                data-testid="wall-length-editor"
+                style={{
+                  left: `calc(50% - ${EDITOR_CANVAS_W / 2}px + ${labelEditPx.x}px)`,
+                  top: `calc(50% - ${EDITOR_CANVAS_H / 2}px + ${labelEditPx.y}px)`,
+                }}
+              >
+                <input
+                  autoFocus
+                  type="number"
+                  min={0.1}
+                  max={100}
+                  step={0.01}
+                  aria-label={t("floorplanEditor.wallLength")}
+                  value={labelEditValue ?? ""}
+                  onChange={(e) => setLabelEditValue(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter") {
+                      applyLabelLength(labelEditVertical ? "bottom" : "right");
+                    }
+                  }}
+                />
+                {labelEditVertical ? (
+                  <>
+                    <Button size="small" onClick={() => applyLabelLength("top")}>
+                      {t("floorplanEditor.applyTop")}
+                    </Button>
+                    <Button size="small" onClick={() => applyLabelLength("bottom")}>
+                      {t("floorplanEditor.applyBottom")}
+                    </Button>
+                  </>
+                ) : (
+                  <>
+                    <Button size="small" onClick={() => applyLabelLength("left")}>
+                      {t("floorplanEditor.applyLeft")}
+                    </Button>
+                    <Button size="small" onClick={() => applyLabelLength("right")}>
+                      {t("floorplanEditor.applyRight")}
+                    </Button>
+                  </>
+                )}
+              </div>
+            ) : null}
           </div>
         </div>
         <aside className={styles.tools}>

@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import {
   CANVAS_MARGIN_PX,
   EDITOR_CANVAS_H,
@@ -753,5 +753,86 @@ describe("wall length label orientation (#339)", () => {
     mouseDownAtMm(1500, 1600);
     mouseUp();
     expect(labelRotation()).toBeCloseTo(45, 6);
+  });
+});
+
+describe("inline wall length editor (#339)", () => {
+  afterEach(() => {
+    cleanup();
+    lineProps.current = [];
+    circleProps.current = [];
+    rectProps.current = [];
+    textProps.current = [];
+  });
+
+  const wallState = (a = { x: 0, y: 0 }, b = { x: 4000, y: 0 }): StagePlanState => {
+    const st = baseState();
+    st.plan.floorplan.walls = [
+      { id: "w1", a, b, thickness: 100, data: { semantics: { type: "wall" } } },
+    ];
+    return st;
+  };
+
+  /** select the wall, then click its on-canvas length label */
+  const openLabelEditor = (at: { x: number; y: number }) => {
+    mouseDownAtMm(at.x, at.y);
+    mouseUp();
+    const label = textProps.current.find((p) => p.text === "4.00 m")!;
+    act(() => (label.onClick as () => void)());
+    return screen.getByTestId("wall-length-editor");
+  };
+
+  it("opens from the label click with the current length and side buttons", () => {
+    renderDialog(wallState());
+    const editor = openLabelEditor({ x: 2000, y: 100 });
+    const input = within(editor).getByRole("spinbutton") as HTMLInputElement;
+    expect(input.value).toBe("4.00");
+    expect(within(editor).getByRole("button", { name: "Apply right" })).toBeTruthy();
+    expect(within(editor).getByRole("button", { name: "Apply left" })).toBeTruthy();
+  });
+
+  it("Apply right moves the right end, keeping the left end fixed", () => {
+    const props = renderDialog(wallState());
+    const editor = openLabelEditor({ x: 2000, y: 100 });
+    fireEvent.change(within(editor).getByRole("spinbutton"), { target: { value: "6" } });
+    fireEvent.click(within(editor).getByRole("button", { name: "Apply right" }));
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    const saved = props.onSave.mock.calls[0][0] as StagePlanState;
+    expect(saved.plan.floorplan.walls[0].a).toEqual({ x: 0, y: 0 });
+    expect(saved.plan.floorplan.walls[0].b).toEqual({ x: 6000, y: 0 });
+  });
+
+  it("Apply left moves the left end, keeping the right end fixed", () => {
+    const props = renderDialog(wallState());
+    const editor = openLabelEditor({ x: 2000, y: 100 });
+    fireEvent.change(within(editor).getByRole("spinbutton"), { target: { value: "6" } });
+    fireEvent.click(within(editor).getByRole("button", { name: "Apply left" }));
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    const saved = props.onSave.mock.calls[0][0] as StagePlanState;
+    expect(saved.plan.floorplan.walls[0].a).toEqual({ x: -2000, y: 0 });
+    expect(saved.plan.floorplan.walls[0].b).toEqual({ x: 4000, y: 0 });
+  });
+
+  it("offers Apply top/bottom on vertical walls and moves the bottom end", () => {
+    const props = renderDialog(wallState({ x: 0, y: 0 }, { x: 0, y: 4000 }));
+    const editor = openLabelEditor({ x: 100, y: 2000 });
+    expect(within(editor).queryByRole("button", { name: "Apply right" })).toBeNull();
+    fireEvent.change(within(editor).getByRole("spinbutton"), { target: { value: "6" } });
+    fireEvent.click(within(editor).getByRole("button", { name: "Apply bottom" }));
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    const saved = props.onSave.mock.calls[0][0] as StagePlanState;
+    expect(saved.plan.floorplan.walls[0].a).toEqual({ x: 0, y: 0 });
+    expect(saved.plan.floorplan.walls[0].b).toEqual({ x: 0, y: 6000 });
+  });
+
+  it("Escape closes the editor without changing the wall", () => {
+    const props = renderDialog(wallState());
+    const editor = openLabelEditor({ x: 2000, y: 100 });
+    fireEvent.change(within(editor).getByRole("spinbutton"), { target: { value: "6" } });
+    fireEvent.keyDown(within(editor).getByRole("spinbutton"), { key: "Escape" });
+    expect(screen.queryByTestId("wall-length-editor")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    const saved = props.onSave.mock.calls[0][0] as StagePlanState;
+    expect(saved.plan.floorplan.walls[0].b).toEqual({ x: 4000, y: 0 });
   });
 });
