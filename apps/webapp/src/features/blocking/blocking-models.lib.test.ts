@@ -196,4 +196,28 @@ describe("model catalog (#330 phase 5)", () => {
     expect(emission.faces).toHaveLength(24); // 4 boxes x 6 faces
     expect(emission.topMm).toBe(930); // backrest 450 + 480
   });
+
+  it("propagates per-primitive surface materials, matte when absent (#347)", () => {
+    const model: ItemModel = {
+      primitives: [
+        { type: "box", w: 800, d: 600, h: 1000, specular: 0.35, shininess: 48 },
+        { type: "box", w: 100, d: 100, h: 100 },
+      ],
+    };
+    const emission = emitModel(model, instance());
+    expect(emission.materials.get("el-1#0")).toEqual({ specular: 0.35, shininess: 48 });
+    expect(emission.materials.has("el-1#1")).toBe(false);
+  });
+
+  it("catalog metals carry a specular finish, flames and fabric stay matte (#347)", () => {
+    const candelabra = emitModel(ITEM_MODELS["prop-candelabra"], instance());
+    expect(candelabra.materials.get("el-1#0")?.specular).toBe(0.35);
+    expect(candelabra.materials.get("el-1#1")?.shininess).toBe(48);
+    // flames are sphere billboards: no face material
+    expect(candelabra.materials.has("el-1#3")).toBe(false);
+    const chair = emitModel(ITEM_MODELS["prop-chair"], instance());
+    // fabric seat matte, wood frame slightly glossy
+    expect(chair.materials.has("el-1#0")).toBe(false);
+    expect(chair.materials.get("el-1#1")?.specular).toBe(0.12);
+  });
 });

@@ -61,18 +61,19 @@ export function BlockingStage3d(props: BlockingStage3dProps) {
     [props.state, props.poseByElement, orientationDeg],
   );
   const shapes = useMemo(
-    () => projectScene(scene.faces, scene.billboards, orientationDeg),
+    () => projectScene(scene.faces, scene.billboards, orientationDeg, scene.shadows),
     [scene, orientationDeg],
   );
   const fit = useMemo(() => {
-    const points = shapes.flatMap((s) =>
-      s.kind === "polygon"
-        ? s.points
-        : [
-            { x: s.center.x - s.radius, y: s.center.y - s.radius },
-            { x: s.center.x + s.radius, y: s.center.y + s.radius },
-          ],
-    );
+    const points = shapes.flatMap((s) => {
+      if (s.kind === "polygon") return s.points;
+      // circles and shadows: bound by the center ± the largest semi-axis
+      const r = s.kind === "circle" ? s.radius : Math.max(s.radiusX, s.radiusY);
+      return [
+        { x: s.center.x - r, y: s.center.y - r },
+        { x: s.center.x + r, y: s.center.y + r },
+      ];
+    });
     return fitProjection(points, size?.width ?? 0, size?.height ?? 0);
   }, [shapes, size]);
 
@@ -122,6 +123,28 @@ function drawShape(
   toScreen: (p: { x: number; y: number }) => { x: number; y: number },
   scale: number,
 ) {
+  if (shape.kind === "shadow") {
+    // soft blob shadow (#347): unit-circle radial gradient mapped through
+    // translate/rotate/scale onto the projected floor ellipse
+    const c = toScreen(shape.center);
+    const rx = shape.radiusX * scale;
+    const ry = shape.radiusY * scale;
+    if (rx < 0.5 || ry < 0.5) return;
+    ctx.save();
+    ctx.translate(c.x, c.y);
+    ctx.rotate(shape.rotation);
+    ctx.scale(rx, ry);
+    const gradient = ctx.createRadialGradient(0, 0, 0, 0, 0, 1);
+    gradient.addColorStop(0, "rgba(15, 12, 10, 0.32)");
+    gradient.addColorStop(0.55, "rgba(15, 12, 10, 0.2)");
+    gradient.addColorStop(1, "rgba(15, 12, 10, 0)");
+    ctx.fillStyle = gradient;
+    ctx.beginPath();
+    ctx.arc(0, 0, 1, 0, 2 * Math.PI);
+    ctx.fill();
+    ctx.restore();
+    return;
+  }
   if (shape.kind === "circle") {
     const c = toScreen(shape.center);
     ctx.beginPath();
@@ -140,7 +163,11 @@ function drawShape(
     else ctx.lineTo(s.x, s.y);
   });
   ctx.closePath();
-  ctx.fillStyle = shade(shape.normal, scene.colorOf(shape.id, shape.faceKind));
+  ctx.fillStyle = shade(
+    shape.normal,
+    scene.colorOf(shape.id, shape.faceKind),
+    scene.materialOf(shape.id),
+  );
   ctx.fill();
   if (shape.strokeEdges) {
     // subdivided cell: seal antialiasing seams between cells with a
