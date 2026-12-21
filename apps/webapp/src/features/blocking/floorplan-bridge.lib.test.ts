@@ -9,6 +9,7 @@ import {
   roomAtPoint,
   toPackageFloorplan,
   vertexNear,
+  wallEndpointAtLength,
   wallMidpoint,
 } from "./floorplan-bridge.lib";
 import { createDefaultFloorplan, createEmptyStagePlanState } from "./stage-state.lib";
@@ -141,5 +142,27 @@ describe("FloorplanEditorHistory (#330)", () => {
     expect(history.canUndo).toBe(false);
     expect(history.undo()).toBe(false);
     expect(history.redo()).toBe(false);
+  });
+});
+
+describe("wallEndpointAtLength (#339)", () => {
+  it("stretches a horizontal wall keeping endpoint a fixed", () => {
+    const wall = { a: { x: 0, y: 0 }, b: { x: 4000, y: 0 } };
+    expect(wallEndpointAtLength(wall, 6000)).toEqual({ x: 6000, y: 0 });
+    expect(wallEndpointAtLength(wall, 2500)).toEqual({ x: 2500, y: 0 });
+  });
+
+  it("follows the wall direction for diagonal walls", () => {
+    // 3-4-5 triangle: length 5000
+    const wall = { a: { x: 0, y: 0 }, b: { x: 3000, y: 4000 } };
+    expect(wallEndpointAtLength(wall, 2500)).toEqual({ x: 1500, y: 2000 });
+    expect(wallEndpointAtLength(wall, 10000)).toEqual({ x: 6000, y: 8000 });
+  });
+
+  it("rounds to integer millimeters and handles degenerate walls", () => {
+    const wall = { a: { x: 100, y: 100 }, b: { x: 400, y: 100 } };
+    expect(wallEndpointAtLength(wall, 333)).toEqual({ x: 433, y: 100 });
+    const degenerate = { a: { x: 5, y: 5 }, b: { x: 5, y: 5 } };
+    expect(wallEndpointAtLength(degenerate, 1000)).toEqual({ x: 5, y: 5 });
   });
 });
