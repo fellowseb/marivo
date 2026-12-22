@@ -800,6 +800,19 @@ export function FloorplanEditorDialog(props: FloorplanEditorDialogProps) {
     );
   };
 
+  const commitZoneFrName = (id: string, frName: string) => {
+    const zone = zonesRef.current.find((z) => z.id === id);
+    const trimmed = frName.trim();
+    if (!zone || trimmed === (zone.frName ?? "")) return;
+    mutate(() =>
+      applyZones(
+        zonesRef.current.map((z) =>
+          z.id === id ? { ...z, frName: trimmed === "" ? undefined : trimmed } : z,
+        ),
+      ),
+    );
+  };
+
   const deleteZone = (id: string) => {
     mutate(() => applyZones(zonesRef.current.filter((z) => z.id !== id)));
     if (selection?.kind === "zone" && selection.id === id) setSelection(null);
@@ -1765,17 +1778,32 @@ export function FloorplanEditorDialog(props: FloorplanEditorDialogProps) {
                           );
                         }}
                       />
-                      <input
-                        type="text"
-                        key={`${z.id}-name-${z.name}`}
-                        defaultValue={z.name}
-                        title={t("floorplanEditor.zoneName")}
-                        onClick={(e) => e.stopPropagation()}
-                        onBlur={(e) => commitZoneName(z.id, e.target.value)}
-                        onKeyDown={(e) => {
-                          if (e.key === "Enter") e.currentTarget.blur();
-                        }}
-                      />
+                      <div className={styles.zoneNames}>
+                        <input
+                          type="text"
+                          key={`${z.id}-name-${z.name}`}
+                          defaultValue={z.name}
+                          title={t("floorplanEditor.zoneNameEn")}
+                          placeholder={t("floorplanEditor.zoneNameEn")}
+                          onClick={(e) => e.stopPropagation()}
+                          onBlur={(e) => commitZoneName(z.id, e.target.value)}
+                          onKeyDown={(e) => {
+                            if (e.key === "Enter") e.currentTarget.blur();
+                          }}
+                        />
+                        <input
+                          type="text"
+                          key={`${z.id}-fr-${z.frName ?? ""}`}
+                          defaultValue={z.frName ?? ""}
+                          title={t("floorplanEditor.zoneNameFr")}
+                          placeholder={t("floorplanEditor.zoneNameFr")}
+                          onClick={(e) => e.stopPropagation()}
+                          onBlur={(e) => commitZoneFrName(z.id, e.target.value)}
+                          onKeyDown={(e) => {
+                            if (e.key === "Enter") e.currentTarget.blur();
+                          }}
+                        />
+                      </div>
                       <input
                         type="text"
                         className={styles.zoneShorthand}

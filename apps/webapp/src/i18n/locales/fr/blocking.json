@@ -283,11 +283,12 @@
     "addZone": "Ajouter une zone",
     "zoneFromRoom": "Zone depuis la salle",
     "newZone": "Nouvelle zone",
-    "zoneName": "Nom",
     "zoneShorthand": "Abréviation",
     "gridSource_wall": "Bord public détecté depuis la ligne de face",
     "gridSource_seats": "Bord public déduit de la position des sièges",
     "gridSource_default": "Pas de ligne de face ni de sièges : public supposé en bas du plan",
-    "gridOrientationHint": "Aucune ligne de face trouvée — l'orientation de la grille a été déduite (survolez le bouton pour le détail). Tracez une ligne de face ou placez des sièges pour la contrôler."
+    "gridOrientationHint": "Aucune ligne de face trouvée — l'orientation de la grille a été déduite (survolez le bouton pour le détail). Tracez une ligne de face ou placez des sièges pour la contrôler.",
+    "zoneNameEn": "Nom (EN)",
+    "zoneNameFr": "Nom (FR)"
   }
 }

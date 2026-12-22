@@ -232,3 +232,17 @@
 .zoneRowActive .zoneShorthand {
   flex: 0 0 52px;
 }
+
+/* EN + FR name inputs stacked, so the panel matches the bilingual canvas
+   labels (issue 352) */
+.zoneNames {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  flex: 1;
+  min-width: 0;
+}
+
+.zoneNames input {
+  width: 100%;
+}

@@ -986,4 +986,22 @@ describe("FloorplanEditorDialog zones (#352)", () => {
     const dsl = saved.zones!.find((z) => z.shorthand === "DSL")!;
     expect(dsl.rect).toEqual({ xMm: 2667, yMm: 2000, widthMm: 1333, heightMm: 1000 });
   });
+
+  it("shows and edits the French zone name in the panel (matches the canvas labels)", () => {
+    const props = renderDialog(stateWithStageFront());
+    fireEvent.click(screen.getByRole("button", { name: "Generate 9-grid" }));
+    // the panel shows the same bilingual labels as the canvas
+    expect(screen.getByDisplayValue("Downstage left")).toBeTruthy();
+    const frInput = screen.getByDisplayValue("avant-scène cour") as HTMLInputElement;
+    expect(frInput.title).toBe("Name (FR)");
+
+    // editing the French name commits on blur and saves
+    fireEvent.change(frInput, { target: { value: "avant cour" } });
+    fireEvent.blur(frInput);
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    const saved = props.onSave.mock.calls[0][0] as StagePlanState;
+    expect(saved.zones!.find((z) => z.shorthand === "DSL")!.frName).toBe("avant cour");
+    // the English name is untouched
+    expect(saved.zones!.find((z) => z.shorthand === "DSL")!.name).toBe("Downstage left");
+  });
 });
