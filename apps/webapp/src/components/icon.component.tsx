@@ -82,7 +82,7 @@ const ICON_CLASSES = {
   voiceRecording: iconsStyles.voiceRecording,
   web: iconsStyles.web,
   wall: iconsStyles.wall,
-  roomSeparator: iconsStyles.roomSeparator,
+  separator: iconsStyles.separator,
   door: iconsStyles.door,
   window: iconsStyles.window,
   seat: iconsStyles.seat,

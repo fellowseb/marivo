@@ -325,7 +325,7 @@
   mask-image: url("/src/assets/icons/wall.svg");
 }
 
-.roomSeparator {
+.separator {
   mask-image: url("/src/assets/icons/room-separator.svg");
 }
 

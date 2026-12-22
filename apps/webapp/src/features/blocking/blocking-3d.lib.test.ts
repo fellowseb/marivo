@@ -401,7 +401,7 @@ describe("buildScene3d (#330 phase 4)", () => {
       a: { x: 3500, y: 50 },
       b: { x: 3500, y: 5000 },
       thickness: 100,
-      data: { semantics: { type: "generic" }, style: { role: "roomSeparator" } },
+      data: { semantics: { type: "generic" }, style: { role: "separator" } },
     });
     const scene = buildScene3d(state);
     expect(scene.faces.some((f) => f.id === "sep-1" && f.kind.startsWith("wall"))).toBe(false);
@@ -411,6 +411,25 @@ describe("buildScene3d (#330 phase 4)", () => {
     // 4950mm long, 300mm dash + 150mm gap -> 11 dashes
     expect(dashes).toHaveLength(11);
     expect(scene.colorOf(dashes[0].id, "floor-marking")).toEqual(SCENE_COLORS.marking);
+  });
+
+  it("renders curtains as velvet red floor markings, not extruded walls (#356)", () => {
+    const state = createEmptyStagePlanState("Test");
+    state.plan.floorplan.walls.push({
+      id: "curtain-1",
+      a: { x: 3500, y: 50 },
+      b: { x: 3500, y: 5000 },
+      thickness: 100,
+      data: { semantics: { type: "curtain" } },
+    });
+    const scene = buildScene3d(state);
+    expect(scene.faces.some((f) => f.id === "curtain-1" && f.kind.startsWith("wall"))).toBe(false);
+    const dashes = scene.faces.filter(
+      (f) => f.kind === "floor-marking" && f.id.startsWith("curtain-1-curtain-"),
+    );
+    expect(dashes.length).toBeGreaterThan(0);
+    // velvet red marking color
+    expect(scene.colorOf(dashes[0].id, "floor-marking")).toEqual([185, 28, 28]);
   });
 
   it("animates elements along their playhead poses (#249)", () => {

@@ -61,6 +61,7 @@ export const STAGE_COLORS = {
   backgroundStroke: "#6b7280",
   backgroundFill: "rgba(107, 114, 128, 0.08)",
   armchairSeat: "#b91c1c", // velvet red
+  curtain: "#b91c1c", // velvet red curtain walls (#356)
   armchairBack: "#7f1d1d", // darker velvet red
   character: "#3b82f6",
   prop: "#f97316",
