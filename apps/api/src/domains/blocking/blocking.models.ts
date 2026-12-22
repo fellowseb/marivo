@@ -248,6 +248,13 @@ export const StageZoneSchema = z.object({
     widthMm: z.number().int().positive(),
     heightMm: z.number().int().positive(),
   }),
+  /**
+   * Outline polygon in plan mm (#356): set on 9-grid cells clipped to a
+   * stage area, so the painted cell excludes the parts overflowing the
+   * area. When present, `rect` is the polygon's bounding box and
+   * rendering / hit-testing / label anchoring use the polygon.
+   */
+  points: z.array(PtMmSchema).min(3).optional(),
   color: z.string().optional(),
 });
 

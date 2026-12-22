@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  clipPolygonToRect,
   detectStageFront,
   frontFromAreaWalls,
   frontMarkerPoints,
@@ -9,8 +10,11 @@ import {
   nextZoneColor,
   resizeZoneEdge,
   stageRectMm,
+  stageSideClipPolygon,
   zoneAtPoint,
   zoneEdgeNear,
+  zoneLabelCenter,
+  zoneOutlinePoints,
   resolveStageFront,
   ZONE_COLOR_PALETTE,
   zoneLabel,
@@ -18,6 +22,7 @@ import {
   type StageFront,
   type StageZone,
 } from "./blocking-zones.lib";
+import { pointInPolygon, polygonArea } from "@marivo/floorplan";
 import { createDefaultFloorplan, DEFAULT_PLAN_DIMENSIONS_MM } from "./stage-state.lib";
 import type { PlanDimensionsMm, PlanFloorplan } from "./stage-plan.models";
 
@@ -638,5 +643,306 @@ describe("frontFromAreaWalls (#356)", () => {
       expect(z.rect.xMm + z.rect.widthMm).toBeLessThanOrEqual(3000);
       expect(z.rect.yMm + z.rect.heightMm).toBeLessThanOrEqual(2500);
     }
+  });
+});
+
+describe("grid clipping to the stage area (#356)", () => {
+  const rect = { xMm: 1000, yMm: 1000, widthMm: 2000, heightMm: 2000 };
+
+  describe("clipPolygonToRect", () => {
+    it("returns the rect corners when the rect is inside the polygon", () => {
+      const square = [
+        { x: 0, y: 0 },
+        { x: 5000, y: 0 },
+        { x: 5000, y: 5000 },
+        { x: 0, y: 5000 },
+      ];
+      const clipped = clipPolygonToRect(square, rect);
+      expect(clipped).toHaveLength(4);
+      expect(polygonArea(clipped)).toBe(2000 * 2000);
+      for (const p of clipped) {
+        expect(p.x).toBeGreaterThanOrEqual(1000);
+        expect(p.x).toBeLessThanOrEqual(3000);
+        expect(p.y).toBeGreaterThanOrEqual(1000);
+        expect(p.y).toBeLessThanOrEqual(3000);
+      }
+    });
+
+    it("returns the polygon when it is inside the rect", () => {
+      const small = [
+        { x: 1500, y: 1500 },
+        { x: 2500, y: 1500 },
+        { x: 2500, y: 2500 },
+        { x: 1500, y: 2500 },
+      ];
+      expect(clipPolygonToRect(small, rect)).toEqual(small);
+    });
+
+    it("cuts a polygon overflowing one side", () => {
+      const wide = [
+        { x: 0, y: 1500 },
+        { x: 5000, y: 1500 },
+        { x: 5000, y: 2500 },
+        { x: 0, y: 2500 },
+      ];
+      const clipped = clipPolygonToRect(wide, rect);
+      expect(polygonArea(clipped)).toBe(2000 * 1000);
+      expect(Math.min(...clipped.map((p) => p.x))).toBe(1000);
+      expect(Math.max(...clipped.map((p) => p.x))).toBe(3000);
+    });
+
+    it("excludes the notch of a concave polygon", () => {
+      // L-shape: full 3000x3000 minus the top-right 2000x2000 notch
+      const lShape = [
+        { x: 0, y: 0 },
+        { x: 1000, y: 0 },
+        { x: 1000, y: 1000 },
+        { x: 3000, y: 1000 },
+        { x: 3000, y: 3000 },
+        { x: 0, y: 3000 },
+      ];
+      // clip window covers the notch region only: the result is a
+      // zero-area degenerate trace along the notch boundary (Sutherland–
+      // Hodgman keeps boundary-touching vertices), which generateGridZones
+      // skips via its area guard — nothing paints in the notch.
+      const clipped = clipPolygonToRect(lShape, {
+        xMm: 1000,
+        yMm: 0,
+        widthMm: 2000,
+        heightMm: 1000,
+      });
+      expect(polygonArea(clipped)).toBe(0);
+    });
+
+    it("returns [] when there is no overlap", () => {
+      const far = [
+        { x: 5000, y: 5000 },
+        { x: 6000, y: 5000 },
+        { x: 6000, y: 6000 },
+      ];
+      expect(clipPolygonToRect(far, rect)).toEqual([]);
+    });
+  });
+
+  describe("generateGridZones with a clip polygon", () => {
+    // L-shaped stage area on a 3000x3000 plan: full square minus the
+    // top-right 1500x1500 notch
+    const lArea = [
+      { x: 0, y: 0 },
+      { x: 1500, y: 0 },
+      { x: 1500, y: 1500 },
+      { x: 3000, y: 1500 },
+      { x: 3000, y: 3000 },
+      { x: 0, y: 3000 },
+    ];
+    const lDims = { width: 3000, height: 3000 };
+    const front: StageFront = {
+      edge: "bottom",
+      offsetMm: 3000,
+      fillRect: { xMm: 0, yMm: 0, widthMm: 3000, heightMm: 3000 },
+      clipPolygon: lArea,
+    };
+
+    it("paints no cell outside the area and covers the whole area surface", () => {
+      const zones = generateGridZones(lDims, front);
+      expect(zones.length).toBeGreaterThan(0);
+      expect(zones.length).toBeLessThan(9); // notch cells are clipped away
+      for (const z of zones) {
+        expect(z.points).toBeDefined();
+        // every outline vertex lies inside (or on) the area
+        for (const p of z.points!) {
+          expect(pointInPolygon({ x: p.xMm, y: p.yMm }, lArea, 1)).toBe(true);
+        }
+        // rect is the outline bbox
+        const xs = z.points!.map((p) => p.xMm);
+        const ys = z.points!.map((p) => p.yMm);
+        expect(z.rect.xMm).toBe(Math.min(...xs));
+        expect(z.rect.yMm).toBe(Math.min(...ys));
+        expect(z.rect.widthMm).toBe(Math.max(...xs) - Math.min(...xs));
+        expect(z.rect.heightMm).toBe(Math.max(...ys) - Math.min(...ys));
+      }
+      // coverage: the painted area equals the area polygon area
+      const painted = zones.reduce(
+        (sum, z) => sum + polygonArea(z.points!.map((p) => ({ x: p.xMm, y: p.yMm }))),
+        0,
+      );
+      expect(painted).toBeCloseTo(polygonArea(lArea), 0);
+      // coverage: sampled interior points all resolve to a zone
+      for (let x = 150; x < 3000; x += 300) {
+        for (let y = 150; y < 3000; y += 300) {
+          if (!pointInPolygon({ x, y }, lArea, 1)) continue;
+          expect(zoneAtPoint(zones, x, y)).not.toBeNull();
+        }
+      }
+      // the notch itself resolves to no zone
+      expect(zoneAtPoint(zones, 2250, 750)).toBeNull();
+    });
+
+    it("keeps rect-only cells when no clip polygon is given", () => {
+      const zones = generateGridZones(lDims, { ...front, clipPolygon: undefined });
+      expect(zones).toHaveLength(9);
+      expect(zones.every((z) => z.points === undefined)).toBe(true);
+    });
+  });
+
+  describe("polygon zones: hit-testing, labels, editing guards", () => {
+    // L-shaped cell: 300x300 square minus the top-right 200x200 notch
+    const lCell = customZone({
+      id: "grid-dsl",
+      kind: "grid",
+      rect: { xMm: 0, yMm: 0, widthMm: 300, heightMm: 300 },
+      points: [
+        { xMm: 0, yMm: 0 },
+        { xMm: 100, yMm: 0 },
+        { xMm: 100, yMm: 100 },
+        { xMm: 300, yMm: 100 },
+        { xMm: 300, yMm: 300 },
+        { xMm: 0, yMm: 300 },
+      ],
+    });
+
+    it("zoneAtPoint uses the outline, not the bounding box", () => {
+      expect(zoneAtPoint([lCell], 50, 50)?.id).toBe("grid-dsl"); // inside the L
+      expect(zoneAtPoint([lCell], 250, 50)).toBeNull(); // in the notch (inside bbox)
+      expect(zoneAtPoint([lCell], 250, 250)?.id).toBe("grid-dsl");
+    });
+
+    it("zoneLabelCenter is the painted-outline centroid, not the bbox center", () => {
+      const c = zoneLabelCenter(lCell);
+      // bbox center would be (150, 150); the centroid shifts toward the
+      // painted mass (down-left), excluding the notch
+      expect(c.xMm).toBeCloseTo(135.71, 1);
+      expect(c.yMm).toBeCloseTo(178.57, 1);
+      expect(c.xMm).not.toBe(150);
+      expect(c.yMm).not.toBe(150);
+      // rect zones keep the rect center
+      expect(zoneLabelCenter(customZone())).toEqual({ xMm: 500, yMm: 500 });
+    });
+
+    it("zoneOutlinePoints flattens the outline, null for rect zones", () => {
+      expect(zoneOutlinePoints(lCell)).toEqual([
+        0, 0, 100, 0, 100, 100, 300, 100, 300, 300, 0, 300,
+      ]);
+      expect(zoneOutlinePoints(customZone())).toBeNull();
+    });
+
+    it("moveZone translates the outline with the rect", () => {
+      const moved = moveZone([lCell], "grid-dsl", 10, 20)[0];
+      expect(moved.rect).toEqual({ xMm: 10, yMm: 20, widthMm: 300, heightMm: 300 });
+      expect(moved.points![0]).toEqual({ xMm: 10, yMm: 20 });
+      expect(moved.points![4]).toEqual({ xMm: 310, yMm: 320 });
+    });
+
+    it("clipped cells are not edge-resizable (reshape via regeneration)", () => {
+      expect(zoneEdgeNear(lCell, { x: 0, y: 150 }, 50)).toBeNull();
+      expect(resizeZoneEdge([lCell], "grid-dsl", "left", 50)).toEqual([lCell]);
+      // plain grid cells still resize
+      const plain = customZone({ id: "g", kind: "grid" });
+      expect(zoneEdgeNear(plain, { x: 0, y: 500 }, 50)).toBe("left");
+    });
+  });
+});
+
+describe("grid definition starts from the front edge (#356)", () => {
+  // a 3000x3000 square area whose front line crosses it at y=1500
+  // (interior front wall): the audience side must not be gridded and the
+  // rows must stack upstage from the front line
+  const square = [
+    { x: 0, y: 0 },
+    { x: 3000, y: 0 },
+    { x: 3000, y: 3000 },
+    { x: 0, y: 3000 },
+  ];
+  const dims = { width: 3000, height: 3000 };
+
+  it("stageSideClipPolygon keeps only the stage side of the front line", () => {
+    const front: StageFront = { edge: "bottom", offsetMm: 1500 };
+    const clipped = stageSideClipPolygon(square, front);
+    expect(Math.max(...clipped.map((p) => p.y))).toBe(1500);
+    expect(polygonArea(clipped)).toBeCloseTo(3000 * 1500, 0);
+    // an area entirely on the stage side is unchanged
+    const inside = stageSideClipPolygon(square, { edge: "bottom", offsetMm: 3000 });
+    expect(polygonArea(inside)).toBeCloseTo(polygonArea(square), 0);
+  });
+
+  it("anchors the rows on the front line and paints nothing audience-side", () => {
+    const front: StageFront = {
+      edge: "bottom",
+      offsetMm: 1500,
+      clipPolygon: square,
+    };
+    const zones = generateGridZones(dims, front);
+    expect(zones.length).toBeGreaterThan(0);
+    // nothing paints beyond the front line (y > 1500)
+    for (const z of zones) {
+      for (const p of z.points!) {
+        expect(p.yMm).toBeLessThanOrEqual(1500);
+      }
+    }
+    // rows anchored on the front line: depth = 1500, thirds at 0/500/1000/1500;
+    // the downstage row touches the front edge
+    const dsc = zones.find((z) => z.shorthand === "DSC")!;
+    expect(dsc.rect.yMm + dsc.rect.heightMm).toBe(1500);
+    expect(dsc.rect.yMm).toBe(1000);
+    const usc = zones.find((z) => z.shorthand === "USC")!;
+    expect(usc.rect.yMm).toBe(0);
+    expect(usc.rect.yMm + usc.rect.heightMm).toBe(500);
+    // painted surface = the stage side only
+    const painted = zones.reduce(
+      (sum, z) => sum + polygonArea(z.points!.map((p) => ({ x: p.xMm, y: p.yMm }))),
+      0,
+    );
+    expect(painted).toBeCloseTo(3000 * 1500, 0);
+    // hit-testing: audience side resolves to no zone, stage side is covered
+    expect(zoneAtPoint(zones, 1500, 2000)).toBeNull();
+    for (let x = 150; x < 3000; x += 300) {
+      for (let y = 150; y < 1500; y += 300) {
+        expect(zoneAtPoint(zones, x, y)).not.toBeNull();
+      }
+    }
+  });
+
+  it("anchors on the front line for the other edges too", () => {
+    // audience above (edge top), front line at y=1500: stage side is y >= 1500,
+    // downstage row touches the line from below
+    const zones = generateGridZones(dims, {
+      edge: "top",
+      offsetMm: 1500,
+      clipPolygon: square,
+    });
+    const dsc = zones.find((z) => z.shorthand === "DSC")!;
+    expect(dsc.rect.yMm).toBe(1500);
+    for (const z of zones) {
+      for (const p of z.points!) {
+        expect(p.yMm).toBeGreaterThanOrEqual(1500);
+      }
+    }
+    // audience at low x (edge left), front line at x=1500
+    const zonesLeft = generateGridZones(dims, {
+      edge: "left",
+      offsetMm: 1500,
+      clipPolygon: square,
+    });
+    const dsl = zonesLeft.find((z) => z.shorthand === "DSL")!;
+    expect(dsl.rect.xMm).toBe(1500);
+    for (const z of zonesLeft) {
+      for (const p of z.points!) {
+        expect(p.xMm).toBeGreaterThanOrEqual(1500);
+      }
+    }
+  });
+
+  it("returns no grid when the area lies entirely on the audience side", () => {
+    const zones = generateGridZones(dims, {
+      edge: "bottom",
+      offsetMm: 100, // front line near the top: almost everything is audience-side
+      clipPolygon: [
+        { x: 0, y: 2000 },
+        { x: 3000, y: 2000 },
+        { x: 3000, y: 3000 },
+        { x: 0, y: 3000 },
+      ],
+    });
+    expect(zones).toEqual([]);
   });
 });

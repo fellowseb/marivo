@@ -36,7 +36,9 @@ import {
   stageRectMm,
   zoneEdgeNear,
   zoneLabel,
+  zoneLabelCenter,
   zoneLabelLangForLanguage,
+  zoneOutlinePoints,
   pickFrontWallId,
   frontMarkerPoints,
   type ZoneEdge,
@@ -751,13 +753,27 @@ export function FloorplanEditorDialog(props: FloorplanEditorDialogProps) {
   };
 
   /** deep copy of the zones draft, for drag replays (#352) */
-  const snapshotZones = () => zonesRef.current.map((z) => ({ ...z, rect: { ...z.rect } }));
+  const snapshotZones = () =>
+    zonesRef.current.map((z) => ({
+      ...z,
+      rect: { ...z.rect },
+      points: z.points?.map((p) => ({ ...p })),
+    }));
 
   /** replace the grid cells with a fresh 9-grid template (#352) */
   const generateZoneTemplate = () => {
     mutate(() => {
       const kept = zonesRef.current.filter((z) => z.kind !== "grid");
-      applyZones([...kept, ...generateGridZones(dims, stageFront)]);
+      // #356: clip the grid cells to the stage area outline so the whole
+      // area is covered and nothing paints outside it
+      const stageArea = stageFrontInfo.areaId
+        ? areas.find((a) => a.id === stageFrontInfo.areaId)
+        : undefined;
+      const front =
+        stageArea && stageArea.polygon.length >= 3
+          ? { ...stageFront, clipPolygon: stageArea.polygon }
+          : stageFront;
+      applyZones([...kept, ...generateGridZones(dims, front)]);
     });
   };
 
@@ -1278,23 +1294,40 @@ export function FloorplanEditorDialog(props: FloorplanEditorDialogProps) {
                   {zones.map((z) => {
                     const isSel = selection?.kind === "zone" && selection.id === z.id;
                     const r = z.rect;
+                    const outline = zoneOutlinePoints(z);
+                    // label anchored on the painted outline's centroid (#356)
+                    const c = zoneLabelCenter(z);
+                    const color = z.color ?? STAGE_COLORS.current;
                     return (
                       <KonvaGroup key={`zone-${z.id}`}>
-                        <Rect
-                          x={r.xMm}
-                          y={r.yMm}
-                          width={r.widthMm}
-                          height={r.heightMm}
-                          fill={z.color ?? STAGE_COLORS.current}
-                          opacity={isSel ? 0.3 : 0.18}
-                          stroke={z.color ?? STAGE_COLORS.current}
-                          strokeWidth={isSel ? 40 : 20}
-                          dash={[120, 80]}
-                          listening={false}
-                        />
+                        {outline ? (
+                          <Line
+                            points={outline}
+                            closed
+                            fill={color}
+                            opacity={isSel ? 0.3 : 0.18}
+                            stroke={color}
+                            strokeWidth={isSel ? 40 : 20}
+                            dash={[120, 80]}
+                            listening={false}
+                          />
+                        ) : (
+                          <Rect
+                            x={r.xMm}
+                            y={r.yMm}
+                            width={r.widthMm}
+                            height={r.heightMm}
+                            fill={color}
+                            opacity={isSel ? 0.3 : 0.18}
+                            stroke={color}
+                            strokeWidth={isSel ? 40 : 20}
+                            dash={[120, 80]}
+                            listening={false}
+                          />
+                        )}
                         <Text
-                          x={r.xMm}
-                          y={r.yMm}
+                          x={c.xMm - r.widthMm / 2}
+                          y={c.yMm - r.heightMm / 2}
                           width={r.widthMm}
                           height={r.heightMm}
                           align="center"
@@ -1304,7 +1337,7 @@ export function FloorplanEditorDialog(props: FloorplanEditorDialogProps) {
                           fill={STAGE_COLORS.current}
                           listening={false}
                         />
-                        {isSel
+                        {isSel && !outline
                           ? (["left", "right", "top", "bottom"] as ZoneEdge[]).map((edge) => {
                               const hx =
                                 edge === "left"

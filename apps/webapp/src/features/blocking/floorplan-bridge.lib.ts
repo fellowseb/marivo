@@ -161,7 +161,11 @@ export class FloorplanEditorHistory {
       json: this.fp.snapshot(),
       objects: this.getObjects().map((o) => ({ ...o })),
       openings: this.getOpenings().map((o) => ({ ...o })),
-      zones: this.getZones().map((z) => ({ ...z, rect: { ...z.rect } })),
+      zones: this.getZones().map((z) => ({
+        ...z,
+        rect: { ...z.rect },
+        points: z.points?.map((p) => ({ ...p })),
+      })),
     };
   }
 
@@ -169,7 +173,13 @@ export class FloorplanEditorHistory {
     this.fp.restore(snapshot.json);
     this.setObjects(snapshot.objects.map((o) => ({ ...o })));
     this.setOpenings(snapshot.openings.map((o) => ({ ...o })));
-    this.setZones(snapshot.zones.map((z) => ({ ...z, rect: { ...z.rect } })));
+    this.setZones(
+      snapshot.zones.map((z) => ({
+        ...z,
+        rect: { ...z.rect },
+        points: z.points?.map((p) => ({ ...p })),
+      })),
+    );
   }
 
   record(): void {

@@ -1056,6 +1056,60 @@ describe("FloorplanEditorDialog zones (#352)", () => {
     expect(maxY).toBe(3000);
   });
 
+  it("clips the generated grid to the stage area outline (#356)", () => {
+    const state = baseState();
+    state.plan.floorplan.walls = [
+      { id: "w1", a: { x: 0, y: 0 }, b: { x: 4000, y: 0 }, thickness: 100 },
+      { id: "w2", a: { x: 4000, y: 0 }, b: { x: 4000, y: 3000 }, thickness: 100 },
+      { id: "w3", a: { x: 4000, y: 3000 }, b: { x: 0, y: 3000 }, thickness: 100 },
+      { id: "w4", a: { x: 0, y: 3000 }, b: { x: 0, y: 0 }, thickness: 100 },
+    ];
+    state.plan.floorplan.objects = [
+      { id: "s1", kind: "seat", xMm: 1000, yMm: 3200, widthMm: 500, heightMm: 500 },
+    ];
+    const props = renderDialog(state);
+    mouseDownAtMm(2000, 1500); // select the derived area
+    mouseUp();
+    fireEvent.click(screen.getByRole("button", { name: "Mark as stage" }));
+    fireEvent.click(screen.getByRole("button", { name: "Generate 9-grid" }));
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    const saved = props.onSave.mock.calls[0][0] as StagePlanState;
+    expect(saved.zones).toHaveLength(9);
+    // every cell carries its clipped outline; for a rectangular area the
+    // outline is the exact cell and stays inside the area
+    for (const z of saved.zones!) {
+      expect(z.points).toBeDefined();
+      expect(z.points!.length).toBeGreaterThanOrEqual(4);
+      const xs = z.points!.map((p) => p.xMm);
+      const ys = z.points!.map((p) => p.yMm);
+      // rect is the outline bbox
+      expect(z.rect).toEqual({
+        xMm: Math.min(...xs),
+        yMm: Math.min(...ys),
+        widthMm: Math.max(...xs) - Math.min(...xs),
+        heightMm: Math.max(...ys) - Math.min(...ys),
+      });
+      for (const p of z.points!) {
+        expect(p.xMm).toBeGreaterThanOrEqual(0);
+        expect(p.xMm).toBeLessThanOrEqual(4000);
+        expect(p.yMm).toBeGreaterThanOrEqual(0);
+        expect(p.yMm).toBeLessThanOrEqual(3000);
+      }
+    }
+    // rendered as closed filled outlines (Konva Lines), not plain Rects
+    const zoneOutlines = lineProps.current.filter(
+      (p) => p.closed === true && Array.isArray(p.dash) && p.fill && !p.name,
+    );
+    expect(zoneOutlines.length).toBe(9);
+    // one label per zone, anchored on the outline centroid (rect area:
+    // centroid = cell center, so the label box matches the cell rect)
+    const dsl = saved.zones!.find((z) => z.shorthand === "DSL")!;
+    const label = textProps.current.find((p) => p.text === "DSL");
+    expect(label).toBeTruthy();
+    expect(label!.x).toBe(dsl.rect.xMm);
+    expect(label!.y).toBe(dsl.rect.yMm);
+  });
+
   it("front edge moves only via the armed pick button, wall clicks select the wall (#356)", () => {
     const state = baseState();
     state.plan.floorplan.walls = [
