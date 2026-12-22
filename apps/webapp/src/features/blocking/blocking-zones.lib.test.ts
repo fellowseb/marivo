@@ -3,11 +3,13 @@ import {
   detectStageFront,
   generateGridZones,
   moveZone,
+  nextZoneColor,
   resizeZoneEdge,
   stageRectMm,
   zoneAtPoint,
   zoneEdgeNear,
   resolveStageFront,
+  ZONE_COLOR_PALETTE,
   zoneLabel,
   type StageZone,
 } from "./blocking-zones.lib";
@@ -417,5 +419,29 @@ describe("resolveStageFront fallbacks (#352)", () => {
       front: { edge: "bottom", offsetMm: 7000 },
       source: "default",
     });
+  });
+});
+
+describe("zone default colors (#352)", () => {
+  const DIMS = { width: 7000, height: 7000 };
+  const FRONT = { edge: "bottom", offsetMm: 5000 } as const;
+
+  it("assigns a distinct palette color to each generated grid cell", () => {
+    const zones = generateGridZones(DIMS, FRONT);
+    const colors = zones.map((z) => z.color);
+    expect(colors.every((c) => typeof c === "string" && c.startsWith("#"))).toBe(true);
+    expect(new Set(colors).size).toBe(9);
+    // assigned by zone number: DSL (1) gets the first palette color
+    expect(zones.find((z) => z.shorthand === "DSL")?.color).toBe(ZONE_COLOR_PALETTE[0]);
+    expect(zones.find((z) => z.shorthand === "USR")?.color).toBe(ZONE_COLOR_PALETTE[8]);
+  });
+
+  it("nextZoneColor picks the least-used palette color", () => {
+    expect(nextZoneColor([])).toBe(ZONE_COLOR_PALETTE[0]);
+    const zones = generateGridZones(DIMS, FRONT);
+    // all 9 palette colors used once -> wraps around to the first
+    expect(nextZoneColor(zones)).toBe(ZONE_COLOR_PALETTE[0]);
+    const withExtra = [...zones, customZone({ color: ZONE_COLOR_PALETTE[0] })];
+    expect(nextZoneColor(withExtra)).toBe(ZONE_COLOR_PALETTE[1]);
   });
 });

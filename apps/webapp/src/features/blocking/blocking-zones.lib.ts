@@ -114,6 +114,41 @@ export function stageRectMm(dims: PlanDimensionsMm, front: StageFront): ZoneRect
   }
 }
 
+/**
+ * Default zone colors (#352): the Tableau-10 categorical palette (minus
+ * gray) — distinguishable hues, assigned by zone number so the 9 template
+ * cells are visually distinct from the moment they are generated.
+ */
+export const ZONE_COLOR_PALETTE = [
+  "#4e79a7", // blue
+  "#f28e2b", // orange
+  "#e15759", // red
+  "#76b7b2", // teal
+  "#59a14f", // green
+  "#edc948", // yellow
+  "#b07aa1", // purple
+  "#ff9da7", // pink
+  "#9c755f", // brown
+] as const;
+
+/** Default color for a newly added zone: the least-used palette color. */
+export function nextZoneColor(zones: StageZone[]): string {
+  const used = new Map<string, number>();
+  for (const z of zones) {
+    if (z.color) used.set(z.color, (used.get(z.color) ?? 0) + 1);
+  }
+  let best: string = ZONE_COLOR_PALETTE[0];
+  let bestCount = Infinity;
+  for (const color of ZONE_COLOR_PALETTE) {
+    const count = used.get(color) ?? 0;
+    if (count < bestCount) {
+      best = color;
+      bestCount = count;
+    }
+  }
+  return best;
+}
+
 /** The 9 template cells with their labels (#352 annex). Rows: fond→avant; cols: jardin→cour (actor's right→left). */
 const GRID_CELLS = [
   {
@@ -261,6 +296,7 @@ export function generateGridZones(dims: PlanDimensionsMm, front: StageFront): St
       code: cell.code,
       number: cell.number,
       kind: "grid",
+      color: ZONE_COLOR_PALETTE[cell.number - 1],
       rect: { xMm: x0, yMm: y0, widthMm: x1 - x0, heightMm: y1 - y0 },
     };
   });

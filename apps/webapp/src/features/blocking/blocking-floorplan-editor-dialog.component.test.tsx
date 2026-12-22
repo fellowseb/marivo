@@ -899,6 +899,10 @@ describe("FloorplanEditorDialog zones (#352)", () => {
     const dsl = saved.zones!.find((z) => z.shorthand === "DSL")!;
     expect(dsl.rect).toEqual({ xMm: 2667, yMm: 1333, widthMm: 1333, heightMm: 667 });
     expect(dsl.frName).toBe("avant-scène cour");
+    // default colors apply immediately: 9 distinct palette colors, no re-edit needed
+    const colors = saved.zones!.map((z) => z.color);
+    expect(colors.every((col) => typeof col === "string" && col.startsWith("#"))).toBe(true);
+    expect(new Set(colors).size).toBe(9);
   });
 
   it("adds a custom zone centered on the stage", () => {
@@ -914,6 +918,7 @@ describe("FloorplanEditorDialog zones (#352)", () => {
       kind: "custom",
       rect: { xMm: 1500, yMm: 750, widthMm: 1000, heightMm: 500 },
     });
+    expect(saved.zones![0].color).toMatch(/^#[0-9a-f]{6}$/i);
   });
 
   it("drags a named zone body to move it (snapped to the 250mm grid)", () => {

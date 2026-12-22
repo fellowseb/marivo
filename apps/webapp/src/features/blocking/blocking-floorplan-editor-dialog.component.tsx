@@ -30,6 +30,7 @@ import type { PlanObject, StageOpening, StagePlanState, StageZone } from "./stag
 import {
   generateGridZones,
   moveZone,
+  nextZoneColor,
   resolveStageFront,
   resizeZoneEdge,
   stageRectMm,
@@ -740,6 +741,7 @@ export function FloorplanEditorDialog(props: FloorplanEditorDialogProps) {
       id: `zone-${crypto.randomUUID()}`,
       name: t("floorplanEditor.newZone"),
       kind: "custom",
+      color: nextZoneColor(zonesRef.current),
       rect: {
         xMm: stage.xMm + Math.round((stage.widthMm - widthMm) / 2),
         yMm: stage.yMm + Math.round((stage.heightMm - heightMm) / 2),
@@ -764,6 +766,7 @@ export function FloorplanEditorDialog(props: FloorplanEditorDialogProps) {
       id: `zone-${crypto.randomUUID()}`,
       name: selectedRoom.data?.name ?? t("floorplanEditor.newZone"),
       kind: "functional",
+      color: nextZoneColor(zonesRef.current),
       rect: {
         xMm: Math.round(x0),
         yMm: Math.round(y0),
@@ -1167,7 +1170,7 @@ export function FloorplanEditorDialog(props: FloorplanEditorDialogProps) {
                           width={r.widthMm}
                           height={r.heightMm}
                           fill={z.color ?? STAGE_COLORS.current}
-                          opacity={isSel ? 0.22 : 0.1}
+                          opacity={isSel ? 0.3 : 0.18}
                           stroke={z.color ?? STAGE_COLORS.current}
                           strokeWidth={isSel ? 40 : 20}
                           dash={[120, 80]}
