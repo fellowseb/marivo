@@ -382,3 +382,57 @@ describe("stage view zoom controls (#360)", () => {
     expect(after.y).toBeCloseTo(25 + (before.y - 25) * 1.25);
   });
 });
+
+describe("content-based fit (#360)", () => {
+  afterEach(() => {
+    cleanup();
+    konvaNodes.length = 0;
+  });
+
+  it("the fit shows items outside the plan dimensions, and reframe keeps them visible", () => {
+    const far = createProp(baseState(), "Far prop", 250, undefined, { xMm: 20000, yMm: 20000 });
+    const farId = far.elements[0].id;
+    renderEditor({ state: far });
+
+    const world = () => {
+      const worlds = konvaNodes.filter((n) => n.props.name === "world");
+      return worlds[worlds.length - 1].props as { x: number; y: number; scaleX: number };
+    };
+    const w = world();
+    const el = konvaNodes.filter((n) => n.props.id === farId).pop()!.props as {
+      x: number;
+      y: number;
+    };
+    // the far prop center maps inside the 50x50 jsdom viewport
+    const sx = w.x + el.x * w.scaleX;
+    const sy = w.y + el.y * w.scaleX;
+    expect(sx).toBeGreaterThanOrEqual(0);
+    expect(sx).toBeLessThanOrEqual(50);
+    expect(sy).toBeGreaterThanOrEqual(0);
+    expect(sy).toBeLessThanOrEqual(50);
+
+    // the view zoomed out compared to the plan-only fit
+    const fitWithFar = w.scaleX;
+    cleanup();
+    konvaNodes.length = 0;
+    renderEditor();
+    const planOnly = konvaNodes.filter((n) => n.props.name === "world").pop()!.props
+      .scaleX as number;
+    expect(planOnly).toBeGreaterThan(fitWithFar);
+
+    // reframe keeps the far item visible (zoom reset on the content fit)
+    cleanup();
+    konvaNodes.length = 0;
+    renderEditor({ state: far });
+    fireEvent.click(screen.getByRole("button", { name: "Zoom in" }));
+    fireEvent.click(screen.getByRole("button", { name: "Reframe (show all)" }));
+    const w2 = world();
+    const el2 = konvaNodes.filter((n) => n.props.id === farId).pop()!.props as {
+      x: number;
+      y: number;
+    };
+    const sx2 = w2.x + el2.x * w2.scaleX;
+    expect(sx2).toBeGreaterThanOrEqual(0);
+    expect(sx2).toBeLessThanOrEqual(50);
+  });
+});

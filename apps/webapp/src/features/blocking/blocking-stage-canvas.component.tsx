@@ -8,6 +8,7 @@ import {
   activeConfiguration,
   fitScalePxPerMm,
   openingsOf,
+  sceneBoundsMm,
   snapMmToGrid,
   wallDrawSegments,
 } from "./stage-state.lib";
@@ -245,16 +246,24 @@ export function BlockingStageCanvas(props: StageCanvasProps) {
   // fit with a margin around the scene, then center the plan in the viewport
   // (view is a placeholder until the first measurement; the Stage only mounts then)
   const view = size ?? { width: 800, height: 300 };
+  // fit the CONTENT bounds (#360): the plan rectangle unioned with every
+  // rendered item (walls, floorplan objects, placed elements), so the
+  // reframe button really shows the whole scene — items outside the plan
+  // dimensions are not cut off. Identical to the plan-rect fit when
+  // nothing overflows it.
+  const bounds = sceneBoundsMm(state);
+  const contentW = Math.max(1, bounds.maxX - bounds.minX);
+  const contentH = Math.max(1, bounds.maxY - bounds.minY);
   const baseScale = fitScalePxPerMm(
-    state.plan.dimensionsMm,
+    { width: contentW, height: contentH },
     view.width - 2 * STAGE_VIEW_MARGIN_PX,
     view.height - 2 * STAGE_VIEW_MARGIN_PX,
   );
   const { width: planW, height: planH } = state.plan.dimensionsMm;
   const baseFit = {
     scale: baseScale,
-    offsetX: (view.width - planW * baseScale) / 2,
-    offsetY: (view.height - planH * baseScale) / 2,
+    offsetX: (view.width - contentW * baseScale) / 2 - bounds.minX * baseScale,
+    offsetY: (view.height - contentH * baseScale) / 2 - bounds.minY * baseScale,
   };
   // effective world transform: the fit projection with the user zoom applied
   const {
