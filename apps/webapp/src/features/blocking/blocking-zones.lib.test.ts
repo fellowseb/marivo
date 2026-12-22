@@ -7,6 +7,7 @@ import {
   stageRectMm,
   zoneAtPoint,
   zoneEdgeNear,
+  resolveStageFront,
   zoneLabel,
   type StageZone,
 } from "./blocking-zones.lib";
@@ -338,5 +339,83 @@ describe("zone editing helpers (#352 milestone 3)", () => {
     // beyond the segment end: distance to the endpoint counts
     expect(zoneEdgeNear(zone, { x: 1000, y: 2100 }, 150)).toBe("left");
     expect(zoneEdgeNear(zone, { x: 1000, y: 2100 }, 50)).toBeNull();
+  });
+});
+
+describe("resolveStageFront fallbacks (#352)", () => {
+  const DIMS = { width: 7000, height: 7000 };
+
+  const floorplanWith = (
+    walls: PlanFloorplan["walls"],
+    objects: PlanFloorplan["objects"],
+  ): PlanFloorplan => ({
+    version: 1,
+    walls,
+    rooms: [],
+    objects,
+  });
+
+  const seat = (xMm: number, yMm: number) => ({
+    id: `seat-${xMm}-${yMm}`,
+    kind: "seat" as const,
+    xMm,
+    yMm,
+    widthMm: 600,
+    heightMm: 450,
+  });
+
+  it("prefers the stageFront wall over seats", () => {
+    const fp = floorplanWith(
+      [
+        {
+          id: "sf",
+          a: { x: 0, y: 5000 },
+          b: { x: 7000, y: 5000 },
+          thickness: 100,
+          data: { semantics: { type: "generic" }, style: { role: "stageFront" } },
+        },
+      ],
+      [seat(1000, 5500)], // seats below the line — the seats path would give offset 5500
+    );
+    // the wall path wins: offset comes from the wall (5000), not the seats (5500)
+    expect(resolveStageFront(fp, DIMS)).toEqual({
+      front: { edge: "bottom", offsetMm: 5000 },
+      source: "wall",
+    });
+  });
+
+  it("infers the audience edge from the seats and stops the grid at the seat strip", () => {
+    // plan-26-like: no stageFront wall, 24 seats at y 5250..6700
+    const seats = [seat(1000, 5250), seat(3000, 5250), seat(1000, 6250), seat(3000, 6250)];
+    const fp = floorplanWith([], seats);
+    expect(resolveStageFront(fp, DIMS)).toEqual({
+      front: { edge: "bottom", offsetMm: 5250 },
+      source: "seats",
+    });
+  });
+
+  it("detects a top audience from seats", () => {
+    const fp = floorplanWith([], [seat(1000, 200), seat(3000, 650)]);
+    // rearmost seat bottom = 650 + 450 = 1100 -> stage starts below the strip
+    expect(resolveStageFront(fp, DIMS)).toEqual({
+      front: { edge: "top", offsetMm: 1100 },
+      source: "seats",
+    });
+  });
+
+  it("detects a left audience from seats", () => {
+    const fp = floorplanWith([], [seat(100, 1000), seat(100, 3000)]);
+    // rightmost seat edge = 100 + 600 = 700 -> stage starts at x=700
+    expect(resolveStageFront(fp, DIMS)).toEqual({
+      front: { edge: "left", offsetMm: 700 },
+      source: "seats",
+    });
+  });
+
+  it("defaults to the bottom edge over the full plan when there is nothing to detect", () => {
+    expect(resolveStageFront(floorplanWith([], []), DIMS)).toEqual({
+      front: { edge: "bottom", offsetMm: 7000 },
+      source: "default",
+    });
   });
 });

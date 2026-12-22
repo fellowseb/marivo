@@ -964,4 +964,21 @@ describe("FloorplanEditorDialog zones (#352)", () => {
     const saved = props.onSave.mock.calls[0][0] as StagePlanState;
     expect(saved.zones).toBeUndefined();
   });
+
+  it("generates the grid without a stageFront wall (fallback orientation + hint)", () => {
+    // baseState: no walls, no seats -> default fallback (audience at the bottom)
+    const props = renderDialog(baseState());
+    const btn = screen.getByRole("button", { name: "Generate 9-grid" }) as HTMLButtonElement;
+    expect(btn.disabled).toBe(false);
+    expect(btn.title).toContain("bottom edge");
+    expect(screen.getByText(/No stage-front line found/)).toBeTruthy();
+
+    fireEvent.click(btn);
+    expect(screen.getAllByPlaceholderText("Shorthand")).toHaveLength(9);
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    const saved = props.onSave.mock.calls[0][0] as StagePlanState;
+    // full 4000x3000 plan gridded, audience at the bottom -> DSL bottom-right
+    const dsl = saved.zones!.find((z) => z.shorthand === "DSL")!;
+    expect(dsl.rect).toEqual({ xMm: 2667, yMm: 2000, widthMm: 1333, heightMm: 1000 });
+  });
 });

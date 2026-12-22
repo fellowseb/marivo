@@ -284,6 +284,10 @@
     "zoneFromRoom": "Zone from room",
     "newZone": "New zone",
     "zoneName": "Name",
-    "zoneShorthand": "Shorthand"
+    "zoneShorthand": "Shorthand",
+    "gridSource_wall": "Audience edge detected from the stage-front line",
+    "gridSource_seats": "Audience edge inferred from the seat positions",
+    "gridSource_default": "No stage-front line or seats: audience assumed at the bottom edge",
+    "gridOrientationHint": "No stage-front line found — the grid orientation was inferred (hover the button for details). Draw a stage-front line or place seats to control it."
   }
 }

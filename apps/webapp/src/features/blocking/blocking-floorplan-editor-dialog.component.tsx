@@ -28,9 +28,9 @@ import {
 } from "./room-templates.lib";
 import type { PlanObject, StageOpening, StagePlanState, StageZone } from "./stage-plan.models";
 import {
-  detectStageFront,
   generateGridZones,
   moveZone,
+  resolveStageFront,
   resizeZoneEdge,
   stageRectMm,
   zoneEdgeNear,
@@ -211,8 +211,10 @@ export function FloorplanEditorDialog(props: FloorplanEditorDialogProps) {
     selection?.kind === "zone" ? (zones.find((z) => z.id === selection.id) ?? null) : null;
 
   // audience edge for the zone grid template (#352), derived from the current
-  // (mutable) floorplan + objects on every render
-  const stageFront = detectStageFront(fromPackageFloorplan(fp, objectsRef.current), dims);
+  // (mutable) floorplan + objects on every render; falls back to the seats,
+  // then to the bottom edge, when no stageFront wall exists
+  const stageFrontInfo = resolveStageFront(fromPackageFloorplan(fp, objectsRef.current), dims);
+  const stageFront = stageFrontInfo.front;
 
   // Snapping is on by default (grid, existing vertices, orthogonal wall/room
   // moves); holding Alt bypasses it. A ref, not state: handlers read it at
@@ -721,7 +723,6 @@ export function FloorplanEditorDialog(props: FloorplanEditorDialogProps) {
 
   /** replace the grid cells with a fresh 9-grid template (#352) */
   const generateZoneTemplate = () => {
-    if (!stageFront) return;
     mutate(() => {
       const kept = zonesRef.current.filter((z) => z.kind !== "grid");
       applyZones([...kept, ...generateGridZones(dims, stageFront)]);
@@ -1721,11 +1722,17 @@ export function FloorplanEditorDialog(props: FloorplanEditorDialogProps) {
           <section>
             <h3>{t("floorplanEditor.zones")}</h3>
             <div className={styles.toolRow}>
-              <Button onClick={generateZoneTemplate} disabled={!stageFront}>
+              <Button
+                onClick={generateZoneTemplate}
+                title={t(`floorplanEditor.gridSource_${stageFrontInfo.source}`)}
+              >
                 {t("floorplanEditor.generateGrid")}
               </Button>
               <Button onClick={addZone}>{t("floorplanEditor.addZone")}</Button>
             </div>
+            {stageFrontInfo.source !== "wall" ? (
+              <p className={styles.hint}>{t("floorplanEditor.gridOrientationHint")}</p>
+            ) : null}
             {selectedRoom ? (
               <div className={styles.toolRow} style={{ marginTop: 4 }}>
                 <Button onClick={zoneFromRoom}>{t("floorplanEditor.zoneFromRoom")}</Button>

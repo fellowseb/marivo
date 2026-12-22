@@ -478,3 +478,69 @@ export function zoneEdgeNear(
   }
   return null;
 }
+
+/* ------------------------------------------------------------------------- */
+/* Audience edge resolution with fallbacks (#352, real-world plans)           */
+/* ------------------------------------------------------------------------- */
+
+export type StageFrontSource = "wall" | "seats" | "default";
+
+export interface ResolvedStageFront {
+  front: StageFront;
+  source: StageFrontSource;
+}
+
+/**
+ * Resolve the audience edge for the grid template, with fallbacks for plans
+ * that don't carry a stageFront-role wall (real plans often mark the front
+ * with a room separator, or have no walls at all):
+ *   1. "wall"    — the stageFront-role wall (exact detection),
+ *   2. "seats"   — the seat objects: audience side = plan edge nearest the
+ *      seat centroid; offset = the seat strip boundary so the audience strip
+ *      is not gridded,
+ *   3. "default" — audience at the bottom edge (plan convention: y down,
+ *      audience strip at the front), full plan rect.
+ */
+export function resolveStageFront(
+  floorplan: PlanFloorplan,
+  dims: PlanDimensionsMm,
+): ResolvedStageFront {
+  const exact = detectStageFront(floorplan, dims);
+  if (exact) return { front: exact, source: "wall" };
+
+  const seats = floorplan.objects.filter((o) => o.kind === "seat");
+  if (seats.length > 0) {
+    const cx = seats.reduce((s, o) => s + o.xMm + o.widthMm / 2, 0) / seats.length;
+    const cy = seats.reduce((s, o) => s + o.yMm + o.heightMm / 2, 0) / seats.length;
+    const distances: [StageEdge, number][] = [
+      ["top", cy],
+      ["bottom", dims.height - cy],
+      ["left", cx],
+      ["right", dims.width - cx],
+    ];
+    distances.sort((a, b) => a[1] - b[1]);
+    const edge = distances[0][0];
+    let offset: number;
+    switch (edge) {
+      case "bottom":
+        offset = Math.min(...seats.map((o) => o.yMm));
+        break;
+      case "top":
+        offset = Math.max(...seats.map((o) => o.yMm + o.heightMm));
+        break;
+      case "left":
+        offset = Math.max(...seats.map((o) => o.xMm + o.widthMm));
+        break;
+      case "right":
+        offset = Math.min(...seats.map((o) => o.xMm));
+        break;
+    }
+    const size = edge === "top" || edge === "bottom" ? dims.height : dims.width;
+    return {
+      front: { edge, offsetMm: Math.max(0, Math.min(Math.round(offset), size)) },
+      source: "seats",
+    };
+  }
+
+  return { front: { edge: "bottom", offsetMm: dims.height }, source: "default" };
+}
