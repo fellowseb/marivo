@@ -44,7 +44,7 @@ describe("collection stage library (real Postgres)", () => {
             data: { semantics: { type: "wall" } },
           },
         ],
-        rooms: [],
+        areas: [],
         objects: [],
       },
     },

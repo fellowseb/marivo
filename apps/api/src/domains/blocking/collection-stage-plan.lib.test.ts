@@ -13,7 +13,7 @@ function stateWith(
     plan: {
       name: "p",
       dimensionsMm: { width, height },
-      floorplan: { version: 1, walls, rooms: [], objects },
+      floorplan: { version: 1, walls, areas: [], objects },
       collectionStagePlanId: null,
     },
     elements: [],

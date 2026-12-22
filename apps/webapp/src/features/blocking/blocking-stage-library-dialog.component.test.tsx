@@ -58,7 +58,7 @@ const previewState = {
           data: { semantics: { type: "wall" } },
         },
       ],
-      rooms: [],
+      areas: [],
       objects: [
         {
           id: "s1",

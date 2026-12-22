@@ -130,7 +130,7 @@ describe("StagePlanStateSchema tracks (#249)", () => {
       plan: {
         name: "Blocking",
         dimensionsMm: { width: 7000, height: 7000 },
-        floorplan: { version: 1, walls: [], rooms: [], objects: [] },
+        floorplan: { version: 1, walls: [], areas: [], objects: [] },
       },
       elements: [],
       tracks: [
@@ -166,7 +166,7 @@ describe("StagePlanStateSchema tracks (#249)", () => {
       plan: {
         name: "Blocking",
         dimensionsMm: { width: 7000, height: 7000 },
-        floorplan: { version: 1, walls: [], rooms: [], objects: [] },
+        floorplan: { version: 1, walls: [], areas: [], objects: [] },
       },
       elements: [],
     });
@@ -181,7 +181,7 @@ describe("StagePlanStateSchema lineTimings (#211)", () => {
     plan: {
       name: "Blocking",
       dimensionsMm: { width: 7000, height: 7000 },
-      floorplan: { version: 1, walls: [], rooms: [], objects: [] },
+      floorplan: { version: 1, walls: [], areas: [], objects: [] },
     },
     elements: [],
   };
@@ -224,7 +224,7 @@ describe("StagePlanStateSchema zones (#352)", () => {
     plan: {
       name: "Blocking",
       dimensionsMm: { width: 7000, height: 7000 },
-      floorplan: { version: 1 as const, walls: [], rooms: [], objects: [] },
+      floorplan: { version: 1 as const, walls: [], areas: [], objects: [] },
     },
     elements: [],
   };

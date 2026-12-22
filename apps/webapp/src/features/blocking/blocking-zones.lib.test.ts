@@ -59,7 +59,7 @@ describe("detectStageFront (#352)", () => {
           data: { style: { role: "stageFront" } },
         },
       ],
-      rooms: [],
+      areas: [],
       objects: [],
     };
     // line at y=2000, closer to the top edge -> audience on top
@@ -82,7 +82,7 @@ describe("detectStageFront (#352)", () => {
           data: { style: { role: "stageFront" } },
         },
       ],
-      rooms: [],
+      areas: [],
       objects: [],
     };
     expect(detectStageFront(floorplan, DIMS)).toEqual({
@@ -403,7 +403,7 @@ describe("resolveStageFront fallbacks (#352)", () => {
   ): PlanFloorplan => ({
     version: 1,
     walls,
-    rooms: [],
+    areas: [],
     objects,
   });
 

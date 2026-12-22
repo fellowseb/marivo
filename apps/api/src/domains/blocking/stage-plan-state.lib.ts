@@ -98,15 +98,41 @@ function migrateLegacyWallSemantics(value: unknown): unknown {
 }
 
 /**
+ * Read-time migration (#356): plans persisted before the rooms → areas
+ * rename carry `plan.floorplan.rooms`; serve them as `areas`. The next save
+ * persists the renamed key. Area objects keep their shape ({ id, wallIds,
+ * data }) — only the array key changes.
+ */
+function migrateRoomsToAreas(value: unknown): unknown {
+  if (typeof value !== "object" || value === null) return value;
+  const state = value as { plan?: { floorplan?: Record<string, unknown> } };
+  const floorplan = state.plan?.floorplan;
+  if (typeof floorplan !== "object" || floorplan === null) return value;
+  if (!("rooms" in floorplan) || "areas" in floorplan) return value;
+  const { rooms, ...rest } = floorplan;
+  return {
+    ...state,
+    plan: {
+      ...(typeof state.plan === "object" && state.plan !== null ? state.plan : {}),
+      floorplan: { ...rest, areas: rooms },
+    },
+  };
+}
+
+/**
  * Parse a stored stage-plan state (#330). Rows holding a legacy (pre-v2)
  * schemaVersion are served a fresh empty v2 plan — that data is scrapped by
  * design so plays keep working and plans can be rebuilt — while genuinely
  * corrupt v2 rows raise an InternalServerError. Walls carrying a removed
- * semantic type are migrated on read (see migrateLegacyWallSemantics).
+ * semantic type are migrated on read (see migrateLegacyWallSemantics), and
+ * pre-#356 plans carrying `floorplan.rooms` are served as `areas`
+ * (see migrateRoomsToAreas).
  */
 export function parseStoredStagePlanState(raw: unknown, name: string): StagePlanState {
   const value = parseJsonb(raw);
-  const parsed = StagePlanStateSchema.safeParse(migrateLegacyWallSemantics(value));
+  const parsed = StagePlanStateSchema.safeParse(
+    migrateRoomsToAreas(migrateLegacyWallSemantics(value)),
+  );
   if (parsed.success) return parsed.data;
   const version = (value as { schemaVersion?: unknown } | null)?.schemaVersion;
   if (version !== 2) {

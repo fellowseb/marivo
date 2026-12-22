@@ -179,10 +179,10 @@ export function projectScene(
       sortKey: depthOf(center),
     };
   });
-  // Painter's algorithm: room floors are the ground plane (z = 0) and
+  // Painter's algorithm: area floors are the ground plane (z = 0) and
   // nothing renders below them, so they always draw FIRST; everything else
   // sorts by depth. Sorting floors by their mean vertex depth instead made
-  // a large floor (mean = room center) draw AFTER objects standing in its
+  // a large floor (mean = area center) draw AFTER objects standing in its
   // far half, painting the floor over them — which objects land in the far
   // half depends on the camera yaw, so the clipping appeared when the
   // orientation changed (#330).
@@ -430,7 +430,7 @@ export const SCENE_COLORS = {
   character: [59, 130, 246] as [number, number, number],
   characterHead: [255, 255, 255] as [number, number, number],
   seat: [185, 28, 28] as [number, number, number],
-  /** floor markings: light grey dashes (room separators), darker stage front */
+  /** floor markings: light grey dashes (area separators), darker stage front */
   marking: [209, 213, 219] as [number, number, number],
   markingStrong: [107, 114, 128] as [number, number, number],
 };
@@ -475,7 +475,7 @@ export function dashSegments(a: Vec2, b: Vec2, dash: number, gap: number): [Vec2
 export interface Scene3d {
   faces: SceneFace[];
   billboards: Billboard[];
-  /** base color per face (walls share one, floors per room material…) */
+  /** base color per face (walls share one, floors per area material…) */
   colorOf: (id: string, kind: ExtrudedFace["kind"]) => [number, number, number];
   circleColorOf: (id: string) => [number, number, number];
 }
@@ -615,16 +615,16 @@ export function emitWallWithOpenings(
 
 /**
  * Build the 3D scene from a stage plan state: extruded floorplan (walls +
- * room floors), seats via the armchair model, stage elements via their
+ * area floors), seats via the armchair model, stage elements via their
  * catalog visual's `model3d` (#330 phase 5 milestone 1) — with the phase-4
  * fallback shapes (box prop, cylinder + sphere character) for unmodeled
  * visuals. View-only: no picking yet (plan milestone 4).
  *
  * Two rendering rules on top of the raw extrusion (#330 phase 4 fixes):
- * - non-structural delimitations (room separators, stage-front lines) are
+ * - non-structural delimitations (area separators, stage-front lines) are
  *   not extruded as walls: they become flat floor markings, dashed for
  *   separators like in the 2D editor;
- * - dollhouse cutaway: walls standing between the camera and a room floor
+ * - dollhouse cutaway: walls standing between the camera and an area floor
  *   or an object (prop/character/seat) are dropped so the stage stays
  *   visible.
  *
@@ -650,11 +650,11 @@ export function buildScene3d(
   /** sight-line targets for the cutaway: object tops (plan position + z) */
   const occludees: { x: number; y: number; z: number }[] = [];
 
-  // room floors take their floor material color when set
-  for (const room of floorplan.getRooms()) {
-    const material = room.data?.floorMaterial;
+  // area floors take their floor material color when set
+  for (const area of floorplan.getRooms()) {
+    const material = area.data?.floorMaterial;
     if (material && SCENE_COLORS.floorMaterials[material]) {
-      colorById.set(room.id, SCENE_COLORS.floorMaterials[material]);
+      colorById.set(area.id, SCENE_COLORS.floorMaterials[material]);
     }
   }
 

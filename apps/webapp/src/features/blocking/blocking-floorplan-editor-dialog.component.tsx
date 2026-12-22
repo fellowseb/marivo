@@ -13,7 +13,7 @@ import {
   floorMaterialColor,
   fromPackageFloorplan,
   makeSeatObject,
-  roomAtPoint,
+  areaAtPoint,
   toPackageFloorplan,
   vertexNear,
   wallEndpointAtLength,
@@ -21,11 +21,11 @@ import {
   type EditorFloorplan,
 } from "./floorplan-bridge.lib";
 import {
-  ROOM_TEMPLATES,
+  AREA_TEMPLATES,
   findTemplate,
   templateWallsAt,
-  type RoomTemplate,
-} from "./room-templates.lib";
+  type AreaTemplate,
+} from "./area-templates.lib";
 import type { PlanObject, StageOpening, StagePlanState, StageZone } from "./stage-plan.models";
 import {
   generateGridZones,
@@ -58,11 +58,11 @@ import styles from "./blocking-floorplan-editor-dialog.module.css";
 
 /**
  * Topology-based floorplan editor (#330): walls are center-lines edited through
- * the @marivo/floorplan model, so stretching a wall reshapes the derived rooms
- * and their floor materials follow. Rooms can be selected, renamed, given a
- * floor material and dragged as a unit (neighbouring rooms stretch). Seats are
+ * the @marivo/floorplan model, so stretching a wall reshapes the derived areas
+ * and their floor materials follow. Areas can be selected, renamed, given a
+ * floor material and dragged as a unit (neighbouring areas stretch). Seats are
  * placed as floorplan objects. Changes are local until "Save".
- * Snapping (grid, existing vertices, orthogonal wall/room moves) is on by
+ * Snapping (grid, existing vertices, orthogonal wall/area moves) is on by
  * default; holding Alt bypasses it. Hovering a wall highlights it with a
  * halo and shows a grab cursor (grabbing while dragging, crosshair in the
  * draw/place tools).
@@ -75,7 +75,7 @@ type EditMode =
   | "placeSeat"
   | "placeTemplate"
   | "placeOpening";
-type Selection = { kind: "wall" | "room" | "object" | "opening" | "zone"; id: string } | null;
+type Selection = { kind: "wall" | "area" | "object" | "opening" | "zone"; id: string } | null;
 /** what the cursor hovers in select mode (drives halo + grab cursor) */
 type HoverTarget = { kind: "wall" | "vertex" | "object" | "opening"; id: string } | null;
 
@@ -173,7 +173,7 @@ export function FloorplanEditorDialog(props: FloorplanEditorDialogProps) {
   const [selection, setSelection] = useState<Selection>(null);
   const [drawStart, setDrawStart] = useState<Vec2 | null>(null);
   const [cursor, setCursor] = useState<Vec2 | null>(null);
-  const [roomNameDraft, setRoomNameDraft] = useState<string | null>(null);
+  const [areaNameDraft, setAreaNameDraft] = useState<string | null>(null);
   // wall length draft (#339): meters in the input, null = show the live value
   const [wallLengthDraft, setWallLengthDraft] = useState<string | null>(null);
   // inline editor opened by clicking the on-canvas length label (#339):
@@ -182,14 +182,14 @@ export function FloorplanEditorDialog(props: FloorplanEditorDialogProps) {
   const [hoverTarget, setHoverTarget] = useState<HoverTarget>(null);
   const [dragging, setDragging] = useState(false);
   const [showGrid, setShowGrid] = useState(true);
-  // room templates (#330 phase 2): click-to-place pending template, HTML5
+  // area templates (#330 phase 2): click-to-place pending template, HTML5
   // drag & drop ghost { templateId, point } while dragging over the canvas
   const [pendingTemplateId, setPendingTemplateId] = useState<string | null>(null);
   const [dragGhost, setDragGhost] = useState<{ templateId: string; point: Vec2 } | null>(null);
   const [draggingTemplateId, setDraggingTemplateId] = useState<string | null>(null);
   const canvasBoxRef = useRef<HTMLDivElement>(null);
   const drag = useRef<{
-    kind: "wall" | "vertex" | "room" | "object" | "opening" | "zone" | "zoneEdge";
+    kind: "wall" | "vertex" | "area" | "object" | "opening" | "zone" | "zoneEdge";
     id: string;
     startMm: Vec2;
     from?: Vec2;
@@ -204,10 +204,10 @@ export function FloorplanEditorDialog(props: FloorplanEditorDialogProps) {
   const { scale, offsetX, offsetY } = editorFit(dims);
 
   const walls = fp.getWalls();
-  const rooms = fp.getRooms();
+  const areas = fp.getRooms();
   const selectedWall = selection?.kind === "wall" ? (fp.getWall(selection.id) ?? null) : null;
-  const selectedRoom =
-    selection?.kind === "room" ? (rooms.find((r) => r.id === selection.id) ?? null) : null;
+  const selectedArea =
+    selection?.kind === "area" ? (areas.find((r) => r.id === selection.id) ?? null) : null;
   const selectedObject =
     selection?.kind === "object" ? (objects.find((o) => o.id === selection.id) ?? null) : null;
   const selectedOpening =
@@ -221,7 +221,7 @@ export function FloorplanEditorDialog(props: FloorplanEditorDialogProps) {
   const stageFrontInfo = resolveStageFront(fromPackageFloorplan(fp, objectsRef.current), dims);
   const stageFront = stageFrontInfo.front;
 
-  // Snapping is on by default (grid, existing vertices, orthogonal wall/room
+  // Snapping is on by default (grid, existing vertices, orthogonal wall/area
   // moves); holding Alt bypasses it. A ref, not state: handlers read it at
   // event time and it must not trigger re-renders on its own.
   const snappingRef = useRef(true);
@@ -255,7 +255,7 @@ export function FloorplanEditorDialog(props: FloorplanEditorDialogProps) {
     Math.round(v / DEFAULT_STAGE_GRID_MM) * DEFAULT_STAGE_GRID_MM;
 
   /**
-   * Delta for wall/room drags: locked to the dominant axis and kept on the
+   * Delta for wall/area drags: locked to the dominant axis and kept on the
    * grid while snapping is on; free (integer-mm) while Alt is held.
    */
   const dragDelta = (from: Vec2, to: Vec2): Vec2 => {
@@ -279,19 +279,19 @@ export function FloorplanEditorDialog(props: FloorplanEditorDialogProps) {
   };
 
   /**
-   * Stamp a room template centered on `center` (#330 phase 2): one addWalls
+   * Stamp a area template centered on `center` (#330 phase 2): one addWalls
    * batch (endpoints weld to existing walls), then the floor material on the
-   * derived room under the drop point. A single history record via mutate.
+   * derived area under the drop point. A single history record via mutate.
    */
-  const stampTemplate = (template: RoomTemplate, center: Vec2) => {
+  const stampTemplate = (template: AreaTemplate, center: Vec2) => {
     mutate(() => {
       fp.addWalls(templateWallsAt(template, center));
-      const room = roomAtPoint(fp, center);
-      if (room) {
+      const area = areaAtPoint(fp, center);
+      if (area) {
         if (template.floorMaterial) {
-          fp.setRoomData(room.id, { ...room.data, floorMaterial: template.floorMaterial });
+          fp.setRoomData(area.id, { ...area.data, floorMaterial: template.floorMaterial });
         }
-        setSelection({ kind: "room", id: room.id });
+        setSelection({ kind: "area", id: area.id });
       }
     });
   };
@@ -369,9 +369,9 @@ export function FloorplanEditorDialog(props: FloorplanEditorDialogProps) {
     };
   });
 
-  // Reset the room name and wall length drafts when the selection changes.
+  // Reset the area name and wall length drafts when the selection changes.
   useEffect(() => {
-    setRoomNameDraft(null);
+    setAreaNameDraft(null);
     setWallLengthDraft(null);
     setLabelEditValue(null);
   }, [selection?.kind, selection?.id]);
@@ -517,7 +517,7 @@ export function FloorplanEditorDialog(props: FloorplanEditorDialogProps) {
       return;
     }
     // select mode: vertex handle of the selected wall first, then wall body,
-    // then seat object, then room, then deselect
+    // then seat object, then area, then deselect
     const p = raw;
     if (selectedWall) {
       const vertex = [selectedWall.a, selectedWall.b].find((pt) => dist(pt, p) <= NODE_TOL_MM);
@@ -591,12 +591,12 @@ export function FloorplanEditorDialog(props: FloorplanEditorDialogProps) {
       setDragging(true);
       return;
     }
-    const room = roomAtPoint(fp, p);
-    if (room) {
-      setSelection({ kind: "room", id: room.id });
+    const area = areaAtPoint(fp, p);
+    if (area) {
+      setSelection({ kind: "area", id: area.id });
       drag.current = {
-        kind: "room",
-        id: room.id,
+        kind: "area",
+        id: area.id,
         startMm: p,
         snapshot: fp.snapshot(),
         moved: false,
@@ -693,12 +693,12 @@ export function FloorplanEditorDialog(props: FloorplanEditorDialogProps) {
       applyZones(resizeZoneEdge(d.origZones, d.id, d.edge, position));
       return;
     }
-    // Wall, vertex and room drags replay from the drag-start snapshot so the
+    // Wall, vertex and area drags replay from the drag-start snapshot so the
     // delta is always measured from the original geometry.
     fp.restore(d.snapshot);
     if (d.kind === "vertex" && d.from) {
       fp.dragVertex(d.from, snapDraw(p));
-    } else if (d.kind === "wall" || d.kind === "room") {
+    } else if (d.kind === "wall" || d.kind === "area") {
       const delta = dragDelta(d.startMm, p);
       if (d.kind === "wall") {
         fp.translateWall(d.id, delta);
@@ -757,18 +757,18 @@ export function FloorplanEditorDialog(props: FloorplanEditorDialogProps) {
     setSelection({ kind: "zone", id: zone.id });
   };
 
-  /** pre-fill a functional zone from the selected room's bounding box (#352) */
-  const zoneFromRoom = () => {
-    if (!selectedRoom || selectedRoom.polygon.length === 0) return;
-    const xs = selectedRoom.polygon.map((p) => p.x);
-    const ys = selectedRoom.polygon.map((p) => p.y);
+  /** pre-fill a functional zone from the selected area's bounding box (#352) */
+  const zoneFromArea = () => {
+    if (!selectedArea || selectedArea.polygon.length === 0) return;
+    const xs = selectedArea.polygon.map((p) => p.x);
+    const ys = selectedArea.polygon.map((p) => p.y);
     const x0 = Math.min(...xs);
     const x1 = Math.max(...xs);
     const y0 = Math.min(...ys);
     const y1 = Math.max(...ys);
     const zone: StageZone = {
       id: `zone-${crypto.randomUUID()}`,
-      name: selectedRoom.data?.name ?? t("floorplanEditor.newZone"),
+      name: selectedArea.data?.name ?? t("floorplanEditor.newZone"),
       kind: "functional",
       color: nextZoneColor(zonesRef.current),
       rect: {
@@ -922,12 +922,12 @@ export function FloorplanEditorDialog(props: FloorplanEditorDialogProps) {
     });
   };
 
-  const commitRoomName = () => {
-    if (!selectedRoom || roomNameDraft === null) return;
-    const name = roomNameDraft;
-    setRoomNameDraft(null);
-    if (name === (selectedRoom.data?.name ?? "")) return;
-    mutate(() => fp.setRoomData(selectedRoom.id, { ...selectedRoom.data, name }));
+  const commitAreaName = () => {
+    if (!selectedArea || areaNameDraft === null) return;
+    const name = areaNameDraft;
+    setAreaNameDraft(null);
+    if (name === (selectedArea.data?.name ?? "")) return;
+    mutate(() => fp.setRoomData(selectedArea.id, { ...selectedArea.data, name }));
   };
 
   const hint =
@@ -945,7 +945,7 @@ export function FloorplanEditorDialog(props: FloorplanEditorDialogProps) {
   // (the event handlers apply the same helpers at event time).
   const snapCursor =
     cursor && (mode === "drawWall" || mode === "drawSeparator") ? snapDraw(cursor) : null;
-  // room template ghost: HTML5 drag & drop, or click-to-place hover preview
+  // area template ghost: HTML5 drag & drop, or click-to-place hover preview
   const ghost =
     dragGhost ??
     (mode === "placeTemplate" && pendingTemplateId && cursor
@@ -1185,14 +1185,14 @@ export function FloorplanEditorDialog(props: FloorplanEditorDialogProps) {
                       listening={false}
                     />
                   ))}
-                  {/* derived rooms: floor material tint + selection outline */}
-                  {rooms.map((room) => {
-                    const color = floorMaterialColor(room.data?.floorMaterial);
-                    const isSel = selection?.kind === "room" && selection.id === room.id;
+                  {/* derived areas: floor material tint + selection outline */}
+                  {areas.map((area) => {
+                    const color = floorMaterialColor(area.data?.floorMaterial);
+                    const isSel = selection?.kind === "area" && selection.id === area.id;
                     return (
                       <Line
-                        key={`room-${room.id}`}
-                        points={room.polygon.flatMap((p) => [p.x, p.y])}
+                        key={`area-${area.id}`}
+                        points={area.polygon.flatMap((p) => [p.x, p.y])}
                         closed
                         fill={color ?? undefined}
                         opacity={color ? 0.35 : 1}
@@ -1496,7 +1496,7 @@ export function FloorplanEditorDialog(props: FloorplanEditorDialogProps) {
                       listening={false}
                     />
                   ) : null}
-                  {/* room template ghost while dragging / click-to-placing */}
+                  {/* area template ghost while dragging / click-to-placing */}
                   {ghostWalls.map((w, i) => (
                     <Line
                       key={`template-ghost-${i}`}
@@ -1737,12 +1737,12 @@ export function FloorplanEditorDialog(props: FloorplanEditorDialogProps) {
               </div>
             ) : null}
           </section>
-          {/* room template library (#330 phase 2): drag onto the canvas, or
+          {/* area template library (#330 phase 2): drag onto the canvas, or
               click then click the plan (touch-friendly fallback) */}
           <section>
             <h3>{t("floorplanEditor.templates")}</h3>
             <div className={styles.templateList}>
-              {ROOM_TEMPLATES.map((tpl) => {
+              {AREA_TEMPLATES.map((tpl) => {
                 const active = mode === "placeTemplate" && pendingTemplateId === tpl.id;
                 return (
                   <button
@@ -1794,9 +1794,9 @@ export function FloorplanEditorDialog(props: FloorplanEditorDialogProps) {
             {stageFrontInfo.source !== "wall" ? (
               <p className={styles.hint}>{t("floorplanEditor.gridOrientationHint")}</p>
             ) : null}
-            {selectedRoom ? (
+            {selectedArea ? (
               <div className={styles.toolRow} style={{ marginTop: 4 }}>
-                <Button onClick={zoneFromRoom}>{t("floorplanEditor.zoneFromRoom")}</Button>
+                <Button onClick={zoneFromArea}>{t("floorplanEditor.zoneFromArea")}</Button>
               </div>
             ) : null}
             {zones.length > 0 ? (
@@ -1876,30 +1876,30 @@ export function FloorplanEditorDialog(props: FloorplanEditorDialogProps) {
               </div>
             ) : null}
           </section>
-          {selectedRoom ? (
+          {selectedArea ? (
             <section>
-              <h3>{t("floorplanEditor.rooms")}</h3>
+              <h3>{t("floorplanEditor.areas")}</h3>
               <label className={styles.field}>
-                <span>{t("floorplanEditor.roomName")}</span>
+                <span>{t("floorplanEditor.areaName")}</span>
                 <input
                   type="text"
-                  value={roomNameDraft ?? selectedRoom.data?.name ?? ""}
-                  onChange={(e) => setRoomNameDraft(e.target.value)}
-                  onBlur={commitRoomName}
+                  value={areaNameDraft ?? selectedArea.data?.name ?? ""}
+                  onChange={(e) => setAreaNameDraft(e.target.value)}
+                  onBlur={commitAreaName}
                   onKeyDown={(e) => {
-                    if (e.key === "Enter") commitRoomName();
+                    if (e.key === "Enter") commitAreaName();
                   }}
                 />
               </label>
               <label className={styles.field}>
                 <span>{t("floorplanEditor.floorMaterial")}</span>
                 <select
-                  value={selectedRoom.data?.floorMaterial ?? ""}
+                  value={selectedArea.data?.floorMaterial ?? ""}
                   onChange={(e) => {
                     const id = e.target.value;
                     mutate(() =>
-                      fp.setRoomData(selectedRoom.id, {
-                        ...selectedRoom.data,
+                      fp.setRoomData(selectedArea.id, {
+                        ...selectedArea.data,
                         floorMaterial: id === "" ? undefined : id,
                       }),
                     );

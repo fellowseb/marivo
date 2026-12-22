@@ -304,9 +304,9 @@ export function BlockingStageCanvas(props: StageCanvasProps) {
     }
   };
 
-  // Derived rooms (#330): polygons recomputed from the wall topology, used
+  // Derived areas (#330, renamed #356): polygons recomputed from the wall topology, used
   // to tint floors that carry a material. Memoized on the persisted floorplan.
-  const derivedRooms = useMemo(
+  const derivedAreas = useMemo(
     () => toPackageFloorplan(state.plan.floorplan).getRooms(),
     [state.plan.floorplan],
   );
@@ -314,21 +314,21 @@ export function BlockingStageCanvas(props: StageCanvasProps) {
   /**
    * Floorplan renderer (#330): center-line walls drawn as thick lines
    * (square caps cover the butt joints at corners), role-tagged walls keep
-   * their special look (stage-front line, dashed room separators), and
-   * non-wall objects (audience seating) keep the armchair glyph. Room floor
+   * their special look (stage-front line, dashed area separators), and
+   * non-wall objects (audience seating) keep the armchair glyph. Area floor
    * polygons are derived client-side and rendered by the #330 editor.
    */
   const renderFloorplan = () => {
     const fp = state.plan.floorplan;
     return (
       <>
-        {derivedRooms.map((room) => {
-          const color = floorMaterialColor(room.data?.floorMaterial);
+        {derivedAreas.map((area) => {
+          const color = floorMaterialColor(area.data?.floorMaterial);
           if (!color) return null;
           return (
             <Line
-              key={`room-${room.id}`}
-              points={room.polygon.flatMap((p) => [p.x, p.y])}
+              key={`area-${area.id}`}
+              points={area.polygon.flatMap((p) => [p.x, p.y])}
               closed
               fill={color}
               opacity={0.35}

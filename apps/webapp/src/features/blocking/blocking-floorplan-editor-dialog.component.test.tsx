@@ -50,7 +50,7 @@ const { scale: SCALE, offsetX: OFFSET_X, offsetY: OFFSET_Y } = editorFit(DIMS);
 function baseState(): StagePlanState {
   const s = createEmptyStagePlanState("Test");
   s.plan.dimensionsMm = { ...DIMS };
-  s.plan.floorplan = { version: 1, walls: [], rooms: [], objects: [] };
+  s.plan.floorplan = { version: 1, walls: [], areas: [], objects: [] };
   return s;
 }
 
@@ -138,7 +138,7 @@ describe("FloorplanEditorDialog (#330)", () => {
     renderDialog();
     expect(screen.getByText("Edit floorplan")).toBeTruthy();
     expect(screen.getByRole("button", { name: "Draw wall" })).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Room separator" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Separator" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Seat" })).toBeTruthy();
     expect((screen.getByRole("button", { name: "Undo" }) as HTMLButtonElement).disabled).toBe(true);
     expect((screen.getByRole("button", { name: "Redo" }) as HTMLButtonElement).disabled).toBe(true);
@@ -146,7 +146,7 @@ describe("FloorplanEditorDialog (#330)", () => {
 
   it("tool buttons are icon-only and keep their tooltips", () => {
     renderDialog();
-    for (const name of ["Draw wall", "Room separator", "Seat"]) {
+    for (const name of ["Draw wall", "Separator", "Seat"]) {
       const btn = screen.getByRole("button", { name });
       expect(btn.getAttribute("title")).toBe(name);
       expect(btn.textContent).toBe("");
@@ -197,9 +197,9 @@ describe("FloorplanEditorDialog (#330)", () => {
     expect(gridLines().length).toBeGreaterThan(0);
   });
 
-  it("click-to-place stamps a room template with its floor material in one undo step", () => {
+  it("click-to-place stamps an area template with its floor material in one undo step", () => {
     const props = renderDialog(); // empty 4000x3000 plan
-    fireEvent.click(screen.getByRole("button", { name: /Small room/ }));
+    fireEvent.click(screen.getByRole("button", { name: /Small area/ }));
 
     // ghost preview follows the cursor while in place-template mode
     mouseMoveAtMm(2000, 1500);
@@ -210,9 +210,9 @@ describe("FloorplanEditorDialog (#330)", () => {
     const fp = savedFloorplan(props);
     expect(fp.walls).toHaveLength(4);
     expect(fp.walls[0]).toMatchObject({ a: { x: 0, y: 0 }, b: { x: 4000, y: 0 } });
-    expect(fp.rooms).toHaveLength(1);
-    expect(fp.rooms[0].data).toMatchObject({ floorMaterial: "parquet" });
-    // the stamped room is selected
+    expect(fp.areas).toHaveLength(1);
+    expect(fp.areas[0].data).toMatchObject({ floorMaterial: "parquet" });
+    // the stamped area is selected
     expect(screen.getByText("Floor material")).toBeTruthy();
 
     // a single undo removes the whole stamp
@@ -238,7 +238,7 @@ describe("FloorplanEditorDialog (#330)", () => {
         toJSON: () => ({}),
       }) as DOMRect;
 
-    const templateBtn = screen.getByRole("button", { name: /Small room/ });
+    const templateBtn = screen.getByRole("button", { name: /Small area/ });
     fireDomDrag("dragstart", templateBtn, {
       dataTransfer: { setData: vi.fn(), effectAllowed: "" },
     });
@@ -259,7 +259,7 @@ describe("FloorplanEditorDialog (#330)", () => {
     const fp = savedFloorplan(props);
     expect(fp.walls).toHaveLength(4);
     expect(fp.walls[0]).toMatchObject({ a: { x: 0, y: 0 }, b: { x: 4000, y: 0 } });
-    expect(fp.rooms[0].data).toMatchObject({ floorMaterial: "parquet" });
+    expect(fp.areas[0].data).toMatchObject({ floorMaterial: "parquet" });
   });
 
   it("draw wall: two clicks create a wall, Enter ends the chain, Save commits it", () => {
@@ -298,9 +298,9 @@ describe("FloorplanEditorDialog (#330)", () => {
     expect(walls[1]).toMatchObject({ a: { x: 2500, y: 500 }, b: { x: 2500, y: 2500 } });
   });
 
-  it("room separator creates a generic dashed wall", () => {
+  it("separator creates a generic dashed wall", () => {
     const props = renderDialog();
-    fireEvent.click(screen.getByRole("button", { name: "Room separator" }));
+    fireEvent.click(screen.getByRole("button", { name: "Separator" }));
     mouseDownAtMm(0, 0);
     mouseDownAtMm(0, 2000);
     fireEvent.keyDown(document, { key: "Enter" });
@@ -527,7 +527,7 @@ describe("FloorplanEditorDialog (#330)", () => {
     expect(savedFloorplan(props, 1).walls).toHaveLength(1);
   });
 
-  it("selecting a room lets the user rename it and set its floor material", () => {
+  it("selecting an area lets the user rename it and set its floor material", () => {
     const state = baseState();
     state.plan.floorplan.walls = [
       { id: "w1", a: { x: 0, y: 0 }, b: { x: 4000, y: 0 }, thickness: 100 },
@@ -536,15 +536,15 @@ describe("FloorplanEditorDialog (#330)", () => {
       { id: "w4", a: { x: 0, y: 3000 }, b: { x: 0, y: 0 }, thickness: 100 },
     ];
     const props = renderDialog(state);
-    mouseDownAtMm(2000, 1500); // inside the derived room
+    mouseDownAtMm(2000, 1500); // inside the derived area
     const nameInput = screen.getByLabelText("Name") as HTMLInputElement;
     fireEvent.change(nameInput, { target: { value: "Main stage" } });
     fireEvent.blur(nameInput);
     fireEvent.change(screen.getByLabelText("Floor material"), { target: { value: "parquet" } });
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
-    const rooms = savedFloorplan(props).rooms;
-    expect(rooms).toHaveLength(1);
-    expect(rooms[0].data).toMatchObject({ name: "Main stage", floorMaterial: "parquet" });
+    const areas = savedFloorplan(props).areas;
+    expect(areas).toHaveLength(1);
+    expect(areas[0].data).toMatchObject({ name: "Main stage", floorMaterial: "parquet" });
   });
 
   it("ESC cancels the pending draw chain first, then closes the dialog", () => {

@@ -1,7 +1,7 @@
 /**
  * Bridge between the persisted floorplan (schema v2, #330) and the
  * @marivo/floorplan package model, plus the editor-only helpers: floor
- * material catalog, seat factory, room hit-testing and the editor history
+ * material catalog, seat factory, area hit-testing and the editor history
  * (which also covers the non-wall objects, unlike the package history).
  */
 
@@ -15,7 +15,7 @@ import {
   type Wall,
 } from "@marivo/floorplan";
 import type {
-  FloorplanRoom,
+  FloorplanArea,
   FloorplanWall,
   PlanFloorplan,
   PlanObject,
@@ -24,20 +24,22 @@ import type {
 } from "./stage-plan.models";
 import { ARMCHAIR_SIZE_MM } from "./stage-state.lib";
 
-/** Marivo payloads carried by walls and rooms (#330). */
+/** Marivo payloads carried by walls and areas (#330, renamed #356). */
 export type WallPayload = NonNullable<FloorplanWall["data"]>;
-export type RoomPayload = NonNullable<FloorplanRoom["data"]>;
-export type EditorFloorplan = Floorplan<WallPayload, RoomPayload>;
+export type AreaPayload = NonNullable<FloorplanArea["data"]>;
+// The @marivo/floorplan package keeps its internal Room naming (#356): the
+// bridge below is the translation layer between persisted areas and it.
+export type EditorFloorplan = Floorplan<WallPayload, AreaPayload>;
 
 /**
  * Build the package model from the persisted floorplan. Coordinates already
- * mirror the package Vec2, so walls/rooms map 1:1. `epsilon` is the welding
+ * mirror the package Vec2, so walls/areas map 1:1. `epsilon` is the welding
  * tolerance in mm: 1 keeps the topology exact — the editor does its own
  * (larger) vertex snapping before calling package commands.
  */
 export function toPackageFloorplan(persisted: PlanFloorplan, epsilon = 1): EditorFloorplan {
-  return Floorplan.fromJSON<WallPayload, RoomPayload>(
-    { version: 1, walls: persisted.walls, rooms: persisted.rooms },
+  return Floorplan.fromJSON<WallPayload, AreaPayload>(
+    { version: 1, walls: persisted.walls, rooms: persisted.areas },
     { epsilon },
   );
 }
@@ -45,7 +47,7 @@ export function toPackageFloorplan(persisted: PlanFloorplan, epsilon = 1): Edito
 /** Serialize back to the persisted shape, keeping the non-wall objects. */
 export function fromPackageFloorplan(fp: EditorFloorplan, objects: PlanObject[]): PlanFloorplan {
   const json = fp.toJSON();
-  return { version: 1, walls: json.walls, rooms: json.rooms, objects };
+  return { version: 1, walls: json.walls, areas: json.rooms, objects };
 }
 
 /** Floor material catalog (#330): id + fill color; labels come from i18n. */
@@ -90,11 +92,11 @@ export function wallEndpointAtLength(wall: { a: Vec2; b: Vec2 }, lengthMm: numbe
   return { x: Math.round(wall.a.x + dx * f), y: Math.round(wall.a.y + dy * f) };
 }
 
-/** Topmost derived room containing `p`, or null (rooms don't overlap). */
-export function roomAtPoint(fp: EditorFloorplan, p: Vec2): Room<RoomPayload> | null {
-  const rooms = fp.getRooms();
-  for (let i = rooms.length - 1; i >= 0; i--) {
-    if (pointInPolygon(p, rooms[i].polygon, 1)) return rooms[i];
+/** Topmost derived area containing `p`, or null (areas don't overlap). */
+export function areaAtPoint(fp: EditorFloorplan, p: Vec2): Room<AreaPayload> | null {
+  const areas = fp.getRooms();
+  for (let i = areas.length - 1; i >= 0; i--) {
+    if (pointInPolygon(p, areas[i].polygon, 1)) return areas[i];
   }
   return null;
 }
@@ -116,7 +118,7 @@ export function vertexNear(fp: EditorFloorplan, p: Vec2, tolerance: number): Vec
 }
 
 interface EditorSnapshot {
-  json: FloorplanJSON<WallPayload, RoomPayload>;
+  json: FloorplanJSON<WallPayload, AreaPayload>;
   objects: PlanObject[];
   openings: StageOpening[];
   zones: StageZone[];

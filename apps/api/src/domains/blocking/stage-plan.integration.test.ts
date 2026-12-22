@@ -40,7 +40,7 @@ describe("blocking stage plans (real Postgres)", () => {
             data: { semantics: { type: "wall" } },
           },
         ],
-        rooms: [],
+        areas: [],
         objects: [],
       },
     },

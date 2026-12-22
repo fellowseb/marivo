@@ -18,7 +18,7 @@ const v2State = {
           data: { semantics: { type: "wall" } },
         },
       ],
-      rooms: [{ id: "r1", wallIds: ["w1"], data: { floorMaterial: "parquet" } }],
+      areas: [{ id: "r1", wallIds: ["w1"], data: { floorMaterial: "parquet" } }],
       objects: [
         {
           id: "s1",
@@ -40,11 +40,11 @@ const v2State = {
 };
 
 describe("parseStoredStagePlanState (#330)", () => {
-  it("parses a valid v2 state, including wall/room payloads and objects", () => {
+  it("parses a valid v2 state, including wall/area payloads and objects", () => {
     const state = parseStoredStagePlanState(v2State, "Blocking");
     expect(state.schemaVersion).toBe(2);
     expect(state.plan.floorplan.walls[0].data).toEqual({ semantics: { type: "wall" } });
-    expect(state.plan.floorplan.rooms[0].data).toEqual({ floorMaterial: "parquet" });
+    expect(state.plan.floorplan.areas[0].data).toEqual({ floorMaterial: "parquet" });
     expect(state.plan.floorplan.objects).toHaveLength(1);
     expect(state.plan.floorplan.objects[0]).toMatchObject({
       label: "Armchair A1",
@@ -53,6 +53,17 @@ describe("parseStoredStagePlanState (#330)", () => {
       visualId: "prop-armchair",
       color: "#b91c1c",
     });
+  });
+
+  it("migrates pre-#356 plans carrying floorplan.rooms to areas (#356)", () => {
+    const legacy = JSON.parse(JSON.stringify(v2State));
+    legacy.plan.floorplan.rooms = legacy.plan.floorplan.areas;
+    delete legacy.plan.floorplan.areas;
+    const state = parseStoredStagePlanState(legacy, "Blocking");
+    expect(state.plan.floorplan.areas).toEqual([
+      { id: "r1", wallIds: ["w1"], data: { floorMaterial: "parquet" } },
+    ]);
+    expect("rooms" in state.plan.floorplan).toBe(false);
   });
 
   it("parses a jsonb raw string", () => {
@@ -74,7 +85,7 @@ describe("parseStoredStagePlanState (#330)", () => {
     expect(state.schemaVersion).toBe(2);
     expect(state.plan.name).toBe("Old plan");
     expect(state.plan.dimensionsMm).toEqual(DEFAULT_STAGE_DIMENSIONS_MM);
-    expect(state.plan.floorplan).toEqual({ version: 1, walls: [], rooms: [], objects: [] });
+    expect(state.plan.floorplan).toEqual({ version: 1, walls: [], areas: [], objects: [] });
     expect(state.elements).toEqual([]);
   });
 

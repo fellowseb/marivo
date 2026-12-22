@@ -1,16 +1,16 @@
 import { describe, expect, it } from "vitest";
 import {
-  ROOM_TEMPLATES,
+  AREA_TEMPLATES,
   findTemplate,
   templateCenter,
   templateWallsAt,
-} from "./room-templates.lib";
+} from "./area-templates.lib";
 import { DEFAULT_STAGE_GRID_MM, WALL_THICKNESS_MM } from "./stage-state.lib";
 
-describe("room templates (#330 phase 2)", () => {
+describe("area templates (#330 phase 2, renamed #356)", () => {
   it("library presets have grid-aligned dimensions and closed wall loops", () => {
-    expect(ROOM_TEMPLATES.length).toBeGreaterThanOrEqual(4);
-    for (const t of ROOM_TEMPLATES) {
+    expect(AREA_TEMPLATES.length).toBeGreaterThanOrEqual(4);
+    for (const t of AREA_TEMPLATES) {
       expect(t.widthMm % 500).toBe(0);
       expect(t.heightMm % 500).toBe(0);
       // closed loop: each wall's b is the next wall's a (last wraps to first)
@@ -36,7 +36,7 @@ describe("room templates (#330 phase 2)", () => {
   });
 
   it("dropping on a grid point keeps every wall endpoint on the grid", () => {
-    for (const t of ROOM_TEMPLATES) {
+    for (const t of AREA_TEMPLATES) {
       const center = templateCenter(t);
       // drop centered on a grid multiple
       const drop = {

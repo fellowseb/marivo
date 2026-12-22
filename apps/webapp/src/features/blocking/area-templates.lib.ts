@@ -1,20 +1,20 @@
 /**
- * Room template library (#330 phase 2): built-in presets stamped into the
+ * Area template library (#330 phase 2, renamed #356): built-in presets stamped into the
  * plan by drag & drop (or click-to-place). A template is a set of walls
  * relative to its top-left corner plus an optional floor material applied
- * to the derived room after stamping. Stamping uses the package's
+ * to the derived area after stamping. Stamping uses the package's
  * `addWalls` batch command, so endpoints weld to existing walls and the
  * whole stamp is a single undo step.
  *
- * Extension point: user-saved templates (persist a derived room as a
- * template) would plug into the same `RoomTemplate` shape.
+ * Extension point: user-saved templates (persist a derived area as a
+ * template) would plug into the same `AreaTemplate` shape.
  */
 
 import type { StampWall, Vec2 } from "@marivo/floorplan";
 import type { WallPayload } from "./floorplan-bridge.lib";
 import { WALL_THICKNESS_MM } from "./stage-state.lib";
 
-export interface RoomTemplate {
+export interface AreaTemplate {
   id: string;
   /** i18n key under `floorplanEditor.` */
   nameKey: string;
@@ -43,7 +43,7 @@ const lShapeWalls = (): { a: Vec2; b: Vec2 }[] => [
   { a: { x: 0, y: 2000 }, b: { x: 0, y: 0 } },
 ];
 
-export const ROOM_TEMPLATES: RoomTemplate[] = [
+export const AREA_TEMPLATES: AreaTemplate[] = [
   {
     id: "small",
     nameKey: "template_small",
@@ -77,17 +77,17 @@ export const ROOM_TEMPLATES: RoomTemplate[] = [
   },
 ];
 
-export function findTemplate(id: string): RoomTemplate | undefined {
-  return ROOM_TEMPLATES.find((t) => t.id === id);
+export function findTemplate(id: string): AreaTemplate | undefined {
+  return AREA_TEMPLATES.find((t) => t.id === id);
 }
 
 /** Center of the template's bounding box — the point that follows the cursor. */
-export function templateCenter(t: RoomTemplate): Vec2 {
+export function templateCenter(t: AreaTemplate): Vec2 {
   return { x: t.widthMm / 2, y: t.heightMm / 2 };
 }
 
 /** Template walls translated so the template's center sits at `center`. */
-export function templateWallsAt(t: RoomTemplate, center: Vec2): StampWall<WallPayload>[] {
+export function templateWallsAt(t: AreaTemplate, center: Vec2): StampWall<WallPayload>[] {
   const c = templateCenter(t);
   const dx = center.x - c.x;
   const dy = center.y - c.y;

@@ -34,7 +34,7 @@ export function stageDepthMm(heightMm: number): number {
 /**
  * Default floor plan (#330): center-line walls at the back and on both sides
  * (the downstage edge is open visually, but the stage-front line closes the
- * topology so the stage area is a derived room that can carry a floor
+ * topology so the stage area is a derived area that can carry a floor
  * material), then 3 rows of spectator armchairs in the audience area.
  */
 export function createDefaultFloorplan(dims: { width: number; height: number }): PlanFloorplan {
@@ -80,7 +80,7 @@ export function createDefaultFloorplan(dims: { width: number; height: number }):
       });
     }
   }
-  return { version: 1, walls, rooms: [], objects };
+  return { version: 1, walls, areas: [], objects };
 }
 
 /** Stage snap grid in millimeters (25 cm). The 500 ms grid is timeline-only. */
