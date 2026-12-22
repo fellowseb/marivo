@@ -9,6 +9,8 @@ import {
 import type { Pose } from "./blocking.models";
 import type { StagePlanState } from "./stage-plan.models";
 import { useAnimatedOrientation } from "./use-animated-orientation";
+import BlockingZoomControls from "./blocking-zoom-controls.component";
+import { REFRAME_VIEW, ZOOM_STEP, zoomBy, zoomedFit, type ZoomView } from "./stage-zoom.lib";
 
 export interface BlockingStage3dProps {
   state: StagePlanState;
@@ -35,6 +37,8 @@ export function BlockingStage3d(props: BlockingStage3dProps) {
   const wrapRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [size, setSize] = useState<{ width: number; height: number } | null>(null);
+  // user zoom on top of the fit projection (#360), same model as the 2D view
+  const [zoomView, setZoomView] = useState<ZoomView>(REFRAME_VIEW);
 
   // measure the container (clientWidth/Height exclude any border)
   useEffect(() => {
@@ -76,6 +80,12 @@ export function BlockingStage3d(props: BlockingStage3dProps) {
     return fitProjection(points, size?.width ?? 0, size?.height ?? 0);
   }, [shapes, size]);
 
+  // effective projection: the fit transform with the user zoom applied
+  const view = useMemo(
+    () => (size ? zoomedFit(fit, size.width, size.height, zoomView) : fit),
+    [fit, size, zoomView],
+  );
+
   // draw whenever the projection, fit or size changes
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -89,19 +99,23 @@ export function BlockingStage3d(props: BlockingStage3dProps) {
     ctx.clearRect(0, 0, size.width, size.height);
 
     const toScreen = (p: { x: number; y: number }) => ({
-      x: p.x * fit.scale + fit.offsetX,
-      y: p.y * fit.scale + fit.offsetY,
+      x: p.x * view.scale + view.offsetX,
+      y: p.y * view.scale + view.offsetY,
     });
 
     for (const shape of shapes) {
-      drawShape(ctx, shape, scene, toScreen, fit.scale);
+      drawShape(ctx, shape, scene, toScreen, view.scale);
     }
-  }, [shapes, fit, size, scene]);
+  }, [shapes, view, size, scene]);
+
+  const zoomIn = () => setZoomView((v) => zoomBy(v, ZOOM_STEP));
+  const zoomOut = () => setZoomView((v) => zoomBy(v, 1 / ZOOM_STEP));
+  const reframe = () => setZoomView(REFRAME_VIEW);
 
   return (
     <div
       ref={wrapRef}
-      style={{ width: "100%", height: "100%" }}
+      style={{ width: "100%", height: "100%", position: "relative" }}
       role="img"
       aria-label={props.label}
     >
@@ -111,6 +125,7 @@ export function BlockingStage3d(props: BlockingStage3dProps) {
           style={{ width: size.width, height: size.height, display: "block" }}
         />
       ) : null}
+      <BlockingZoomControls onZoomIn={zoomIn} onZoomOut={zoomOut} onReframe={reframe} />
     </div>
   );
 }

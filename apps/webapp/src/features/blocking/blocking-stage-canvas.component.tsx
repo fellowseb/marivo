@@ -17,6 +17,8 @@ import { floorMaterialColor, toPackageFloorplan } from "./floorplan-bridge.lib";
 import type { Pose } from "./blocking.models";
 import type { StagePlanState } from "./stage-plan.models";
 import styles from "./blocking-stage-viewer.module.css";
+import BlockingZoomControls from "./blocking-zoom-controls.component";
+import { REFRAME_VIEW, ZOOM_STEP, zoomBy, zoomedFit, type ZoomView } from "./stage-zoom.lib";
 
 /**
  * Build a Konva dragBoundFunc that snaps in the parent (mm) coordinate space:
@@ -166,6 +168,9 @@ export function BlockingStageCanvas(props: StageCanvasProps) {
   const [liveGhost, setLiveGhost] = useState<{ which: "from" | "to"; pose: Pose } | null>(null);
   // cursor position (plan mm) while a placement draft is armed (#330)
   const [draftCursor, setDraftCursor] = useState<{ x: number; y: number } | null>(null);
+  // user zoom on top of the fit projection (#360): steps around the
+  // viewport center; reframe restores the plain fit
+  const [zoomView, setZoomView] = useState<ZoomView>(REFRAME_VIEW);
   // in movement-cue edit mode, which ghost (from/to) is selected — the
   // transformer attaches to it so its rotation can be edited too
   const [selectedGhost, setSelectedGhost] = useState<"from" | "to" | null>(null);
@@ -240,14 +245,23 @@ export function BlockingStageCanvas(props: StageCanvasProps) {
   // fit with a margin around the scene, then center the plan in the viewport
   // (view is a placeholder until the first measurement; the Stage only mounts then)
   const view = size ?? { width: 800, height: 300 };
-  const scale = fitScalePxPerMm(
+  const baseScale = fitScalePxPerMm(
     state.plan.dimensionsMm,
     view.width - 2 * STAGE_VIEW_MARGIN_PX,
     view.height - 2 * STAGE_VIEW_MARGIN_PX,
   );
   const { width: planW, height: planH } = state.plan.dimensionsMm;
-  const worldX = (view.width - planW * scale) / 2;
-  const worldY = (view.height - planH * scale) / 2;
+  const baseFit = {
+    scale: baseScale,
+    offsetX: (view.width - planW * baseScale) / 2,
+    offsetY: (view.height - planH * baseScale) / 2,
+  };
+  // effective world transform: the fit projection with the user zoom applied
+  const {
+    scale,
+    offsetX: worldX,
+    offsetY: worldY,
+  } = zoomedFit(baseFit, view.width, view.height, zoomView);
 
   // attach the transformer to the selected node — the selected element, or
   // the selected from/to ghost in movement-cue edit mode (rotation editing)
@@ -749,6 +763,10 @@ export function BlockingStageCanvas(props: StageCanvasProps) {
     ? state.elements.find((el) => el.id === props.focusMovementCue?.elementId)
     : undefined;
 
+  const zoomIn = () => setZoomView((v) => zoomBy(v, ZOOM_STEP));
+  const zoomOut = () => setZoomView((v) => zoomBy(v, 1 / ZOOM_STEP));
+  const reframe = () => setZoomView(REFRAME_VIEW);
+
   return (
     <div
       ref={wrapRef}
@@ -758,6 +776,7 @@ export function BlockingStageCanvas(props: StageCanvasProps) {
       tabIndex={editable ? 0 : -1}
       onKeyDown={props.onKeyDown}
     >
+      <BlockingZoomControls onZoomIn={zoomIn} onZoomOut={zoomOut} onReframe={reframe} />
       {!size ? (
         // container not measured yet: show a loader instead of a mis-scaled plan
         <div className={styles.loader}>
@@ -787,7 +806,7 @@ export function BlockingStageCanvas(props: StageCanvasProps) {
               fill={STAGE_COLORS.floorFill}
               listening={false}
             />
-            <KonvaGroup x={worldX} y={worldY} scaleX={scale} scaleY={scale}>
+            <KonvaGroup name="world" x={worldX} y={worldY} scaleX={scale} scaleY={scale}>
               {/* stage playing area (above the stage-front line) in grey; only
                 when a stage-front line exists — otherwise the user has not
                 defined the stage area yet */}

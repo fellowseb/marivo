@@ -1,0 +1,23 @@
+.root {
+  position: absolute;
+  right: 12px;
+  bottom: 12px;
+  z-index: 40;
+  display: flex;
+  gap: 6px;
+}
+
+.button {
+  display: flex;
+  padding: 6px;
+  /* same border color as the viewer container */
+  border: 1px solid var(--color-bg);
+  border-radius: var(--radius-sm);
+  /* plain white, no shadow at rest (same as the stage cog buttons) */
+  background-color: var(--color-white);
+  cursor: pointer;
+}
+
+.button:hover {
+  box-shadow: var(--shadow-sm);
+}

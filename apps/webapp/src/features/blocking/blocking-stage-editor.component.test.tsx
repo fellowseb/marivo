@@ -340,3 +340,45 @@ describe("movement-covered elements are not movable (#293 option A)", () => {
     );
   });
 });
+
+describe("stage view zoom controls (#360)", () => {
+  afterEach(() => cleanup());
+
+  /** scaleX of the world group from the latest render pass */
+  function worldScale(): number {
+    const worlds = konvaNodes.filter((n) => n.props.name === "world");
+    expect(worlds.length).toBeGreaterThan(0);
+    return worlds[worlds.length - 1].props.scaleX as number;
+  }
+
+  it("zoom in/out scale the world view around the fit, reframe restores it", () => {
+    renderEditor();
+    const fit = worldScale();
+    expect(fit).toBeGreaterThan(0);
+
+    fireEvent.click(screen.getByRole("button", { name: "Zoom in" }));
+    expect(worldScale()).toBeCloseTo(fit * 1.25);
+
+    fireEvent.click(screen.getByRole("button", { name: "Zoom out" }));
+    fireEvent.click(screen.getByRole("button", { name: "Zoom out" }));
+    expect(worldScale()).toBeCloseTo(fit / 1.25);
+
+    fireEvent.click(screen.getByRole("button", { name: "Reframe (show all)" }));
+    expect(worldScale()).toBeCloseTo(fit);
+  });
+
+  it("the world group stays centered on the viewport center while zooming", () => {
+    renderEditor();
+    const world = () => {
+      const worlds = konvaNodes.filter((n) => n.props.name === "world");
+      return worlds[worlds.length - 1].props as { x: number; y: number; scaleX: number };
+    };
+    const before = world();
+    fireEvent.click(screen.getByRole("button", { name: "Zoom in" }));
+    const after = world();
+    // zoom pivots around the viewport center (jsdom measures 50x50):
+    // offset' = c + (offset - c) * zoom with c = 25
+    expect(after.x).toBeCloseTo(25 + (before.x - 25) * 1.25);
+    expect(after.y).toBeCloseTo(25 + (before.y - 25) * 1.25);
+  });
+});

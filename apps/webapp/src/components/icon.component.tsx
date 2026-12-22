@@ -87,6 +87,9 @@ const ICON_CLASSES = {
   window: iconsStyles.window,
   seat: iconsStyles.seat,
   grid: iconsStyles.grid,
+  zoomIn: iconsStyles.zoomIn,
+  zoomOut: iconsStyles.zoomOut,
+  reframe: iconsStyles.reframe,
 };
 
 export type IconValue = keyof typeof ICON_CLASSES;
