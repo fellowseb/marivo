@@ -200,8 +200,6 @@ export function FloorplanEditorDialog(props: FloorplanEditorDialogProps) {
     origObject?: PlanObject;
     origOpening?: StageOpening;
     origZones?: StageZone[];
-    /** #356: boundary wall of the selected stage area clicked without dragging */
-    frontPick?: string;
     moved: boolean;
   } | null>(null);
 
@@ -378,7 +376,12 @@ export function FloorplanEditorDialog(props: FloorplanEditorDialogProps) {
     setAreaNameDraft(null);
     setWallLengthDraft(null);
     setLabelEditValue(null);
+    setFrontPickArmed(false);
   }, [selection?.kind, selection?.id]);
+
+  // front-edge picking (#356): armed from the panel button, then the next
+  // click on a boundary wall of the selected stage area sets the front edge.
+  const [frontPickArmed, setFrontPickArmed] = useState(false);
 
   // Hover affordances only apply to select mode.
   useEffect(() => {
@@ -520,6 +523,26 @@ export function FloorplanEditorDialog(props: FloorplanEditorDialogProps) {
       setMode("select");
       return;
     }
+    // armed front-edge picking (#356): the next click either sets the front
+    // edge (boundary wall of the selected stage area) or cancels the picking;
+    // normal selection is not performed for that click.
+    if (frontPickArmed && mode === "select") {
+      const wall = fp.wallAt(raw, HIT_TOL_MM);
+      if (wall && selectedArea?.data?.isStage && selectedArea.wallIds.includes(wall.id)) {
+        if (selectedArea.data.frontWallId !== wall.id) {
+          mutate(() =>
+            fp.setRoomData(selectedArea.id, {
+              ...selectedArea.data,
+              frontWallId: wall.id,
+            }),
+          );
+        }
+        setSelection({ kind: "area", id: selectedArea.id });
+      }
+      setFrontPickArmed(false);
+      return;
+    }
+
     // select mode: vertex handle of the selected wall first, then wall body,
     // then seat object, then area, then deselect
     const p = raw;
@@ -570,19 +593,13 @@ export function FloorplanEditorDialog(props: FloorplanEditorDialogProps) {
     }
     const wall = fp.wallAt(p, HIT_TOL_MM);
     if (wall) {
-      // front-edge picking (#356): a click (no drag) on a boundary wall of the
-      // selected stage area moves the front marker to that edge; a drag moves
-      // the wall as usual. Selection for these walls is decided on mouseup.
-      const frontPick =
-        selectedArea?.data?.isStage && selectedArea.wallIds.includes(wall.id) ? wall.id : undefined;
-      if (!frontPick) setSelection({ kind: "wall", id: wall.id });
+      setSelection({ kind: "wall", id: wall.id });
       drag.current = {
         kind: "wall",
         id: wall.id,
         startMm: p,
         snapshot: fp.snapshot(),
         moved: false,
-        frontPick,
       };
       setDragging(true);
       return;
@@ -723,22 +740,6 @@ export function FloorplanEditorDialog(props: FloorplanEditorDialogProps) {
     const d = drag.current;
     drag.current = null;
     setDragging(false);
-    if (d?.frontPick) {
-      if (!d.moved && selectedArea?.data?.isStage) {
-        // click without drag on a boundary edge: move the front marker (#356)
-        if (selectedArea.data.frontWallId !== d.frontPick) {
-          mutate(() =>
-            fp.setRoomData(selectedArea.id, {
-              ...selectedArea.data,
-              frontWallId: d.frontPick,
-            }),
-          );
-        }
-        setSelection({ kind: "area", id: selectedArea.id });
-      } else if (d.moved) {
-        setSelection({ kind: "wall", id: d.id });
-      }
-    }
     if (d?.moved) {
       history.record();
       bump();
@@ -915,6 +916,7 @@ export function FloorplanEditorDialog(props: FloorplanEditorDialogProps) {
         delete data.isStage;
         delete data.frontWallId;
         fp.setRoomData(selectedArea.id, data);
+        setFrontPickArmed(false);
       }
     });
   };
@@ -2044,8 +2046,13 @@ export function FloorplanEditorDialog(props: FloorplanEditorDialogProps) {
                     ? t("floorplanEditor.unsetStage")
                     : t("floorplanEditor.setStage")}
                 </Button>
+                {selectedArea.data?.isStage ? (
+                  <Button onClick={() => setFrontPickArmed((v) => !v)} active={frontPickArmed}>
+                    {t("floorplanEditor.pickFrontEdge")}
+                  </Button>
+                ) : null}
               </div>
-              {selectedArea.data?.isStage ? (
+              {selectedArea.data?.isStage && frontPickArmed ? (
                 <p className={styles.hint}>{t("floorplanEditor.frontEdgeHint")}</p>
               ) : null}
             </section>

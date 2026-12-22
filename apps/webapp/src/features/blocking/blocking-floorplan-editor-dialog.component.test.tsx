@@ -1030,7 +1030,7 @@ describe("FloorplanEditorDialog zones (#352)", () => {
 
     // warning cleared, front-edge hint shown, purple outline + triangle drawn
     expect(screen.queryByText(/No area is marked as stage/)).toBeNull();
-    expect(screen.getByText(/Click one of the area's edges/)).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Pick front edge" })).toBeTruthy();
     expect(
       lineProps.current.some(
         (p) => p.name === "stageAreaOutline" && p.stroke === STAGE_COLORS.stageArea,
@@ -1056,7 +1056,7 @@ describe("FloorplanEditorDialog zones (#352)", () => {
     expect(maxY).toBe(3000);
   });
 
-  it("clicking a boundary edge of the selected stage area moves the front marker (#356)", () => {
+  it("front edge moves only via the armed pick button, wall clicks select the wall (#356)", () => {
     const state = baseState();
     state.plan.floorplan.walls = [
       { id: "w1", a: { x: 0, y: 0 }, b: { x: 4000, y: 0 }, thickness: 100 },
@@ -1076,14 +1076,29 @@ describe("FloorplanEditorDialog zones (#352)", () => {
       (props.onSave.mock.calls[0][0] as StagePlanState).plan.floorplan.areas[0].data?.frontWallId,
     ).toBe("w3");
 
-    // click (no drag) on the top wall: the front marker moves to that edge
+    // a plain click on a boundary wall selects the wall (type editable) and
+    // does NOT move the front edge
+    mouseDownAtMm(2000, 0);
+    mouseUp();
+    expect(screen.getByRole("button", { name: "Split" })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    expect(
+      (props.onSave.mock.calls[1][0] as StagePlanState).plan.floorplan.areas[0].data?.frontWallId,
+    ).toBe("w3");
+
+    // re-select the area, arm the pick button, then click the top wall
+    mouseDownAtMm(2000, 1500);
+    mouseUp();
+    fireEvent.click(screen.getByRole("button", { name: "Pick front edge" }));
+    expect(screen.getByText(/Click one of the area's edges/)).toBeTruthy();
     mouseDownAtMm(2000, 0);
     mouseUp();
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
-    const saved = props.onSave.mock.calls[1][0] as StagePlanState;
+    const saved = props.onSave.mock.calls[2][0] as StagePlanState;
     expect(saved.plan.floorplan.areas[0].data?.frontWallId).toBe("w1");
-    // the area stays selected (the wall panel did not take over)
+    // the area stays selected and the picking disarms
     expect(screen.getByRole("button", { name: "Unmark as stage" })).toBeTruthy();
+    expect(screen.queryByText(/Click one of the area's edges/)).toBeNull();
   });
 
   it("follows the designated line when it is dragged sideways", () => {
