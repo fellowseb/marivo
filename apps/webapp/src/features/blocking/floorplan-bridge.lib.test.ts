@@ -29,6 +29,9 @@ describe("floorplan bridge (#330)", () => {
     const areas = fp.getRooms();
     expect(areas).toHaveLength(1);
     expect(areas[0].area).toBeCloseTo(6900 * 4950, -3);
+    // the default plan's stage area payload re-matches by boundary walls (#356)
+    expect(areas[0].data?.isStage).toBe(true);
+    expect(areas[0].data?.frontWallId).toBe("stage-front");
 
     fp.setRoomData(areas[0].id, { name: "Stage", floorMaterial: "parquet" });
     const back = fromPackageFloorplan(fp, persisted.objects);

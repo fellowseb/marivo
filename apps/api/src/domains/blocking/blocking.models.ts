@@ -72,6 +72,10 @@ export const AreaDataSchema = z.object({
   name: z.string().max(100).optional(),
   floorMaterial: z.string().max(50).optional(),
   style: styleSchema.optional(),
+  /** #356: area flagged as the stage (purple outline + front edge marker) */
+  isStage: z.boolean().optional(),
+  /** #356: boundary wall id marking the front edge (audience side) of a stage area */
+  frontWallId: z.string().min(1).optional(),
 });
 
 export const FloorplanAreaSchema = z.object({

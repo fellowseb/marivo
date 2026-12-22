@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
   detectStageFront,
+  frontMarkerPoints,
+  pickFrontWallId,
   generateGridZones,
   moveZone,
   nextZoneColor,
@@ -493,5 +495,77 @@ describe("zone default colors (#352)", () => {
     expect(nextZoneColor(zones)).toBe(ZONE_COLOR_PALETTE[0]);
     const withExtra = [...zones, customZone({ color: ZONE_COLOR_PALETTE[0] })];
     expect(nextZoneColor(withExtra)).toBe(ZONE_COLOR_PALETTE[1]);
+  });
+});
+
+describe("stage area front edge (#356)", () => {
+  const walls = [
+    { id: "top", a: { x: 0, y: 0 }, b: { x: 4000, y: 0 }, thickness: 100 },
+    { id: "bottom", a: { x: 4000, y: 3000 }, b: { x: 0, y: 3000 }, thickness: 100 },
+    { id: "left", a: { x: 0, y: 3000 }, b: { x: 0, y: 0 }, thickness: 100 },
+  ];
+  const seats = [
+    { id: "s1", kind: "seat" as const, xMm: 1000, yMm: 3200, widthMm: 500, heightMm: 500 },
+  ];
+
+  it("resolveStageFront prefers the stage area front edge over legacy sources", () => {
+    const floorplan = {
+      version: 1 as const,
+      walls,
+      areas: [
+        {
+          id: "a1",
+          wallIds: ["top", "bottom", "left"],
+          data: { isStage: true, frontWallId: "top" },
+        },
+      ],
+      objects: seats,
+    };
+    const resolved = resolveStageFront(floorplan, DIMS);
+    expect(resolved.source).toBe("area");
+    // front wall = top wall at y=0, seats below -> audience at the bottom
+    expect(resolved.front.edge).toBe("bottom");
+    expect(resolved.front.offsetMm).toBe(0);
+    expect(resolved.front.spanMm).toEqual({ min: 0, max: 4000 });
+  });
+
+  it("resolveStageFront falls through when the front wall id dangles", () => {
+    const floorplan = {
+      version: 1 as const,
+      walls,
+      areas: [{ id: "a1", wallIds: ["top"], data: { isStage: true, frontWallId: "deleted" } }],
+      objects: seats,
+    };
+    // no legacy role wall -> seats fallback
+    expect(resolveStageFront(floorplan, DIMS).source).toBe("seats");
+  });
+
+  it("pickFrontWallId picks the boundary wall nearest the seats", () => {
+    expect(pickFrontWallId(["top", "bottom", "left"], walls, seats)).toBe("bottom");
+  });
+
+  it("pickFrontWallId falls back to the bottom-most wall without seats", () => {
+    expect(pickFrontWallId(["top", "bottom", "left"], walls, [])).toBe("bottom");
+    expect(pickFrontWallId([], walls, [])).toBeNull();
+  });
+
+  it("frontMarkerPoints points outward from the area centroid", () => {
+    const polygon = [
+      { x: 0, y: 0 },
+      { x: 4000, y: 0 },
+      { x: 4000, y: 3000 },
+      { x: 0, y: 3000 },
+    ];
+    // front wall = bottom wall (y=3000): centroid (2000, 1500) -> outward is +y
+    const pts = frontMarkerPoints(polygon, { a: { x: 4000, y: 3000 }, b: { x: 0, y: 3000 } })!;
+    expect(pts).toHaveLength(6);
+    // tip below the wall (larger y), base above it
+    expect(pts[1]).toBeGreaterThan(3000);
+    expect(pts[3]).toBeLessThan(pts[1]);
+    expect(pts[5]).toBeLessThan(pts[1]);
+    // degenerate: wall midpoint on the centroid
+    expect(
+      frontMarkerPoints(polygon, { a: { x: 2000, y: 1500 }, b: { x: 2000, y: 1500 } }),
+    ).toBeNull();
   });
 });

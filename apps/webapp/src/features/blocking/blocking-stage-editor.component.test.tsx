@@ -139,7 +139,9 @@ describe("movement cue focus on the stage (#249)", () => {
     expect(typeof (c2.props.filters as unknown[])[0]).toBe("function"); // Grayscale filter
     // trajectory: a dashed line + a closed arrowhead triangle
     const lines = konvaNodes.filter((n) => n.name === "Line");
-    const trajLine = lines.find((l) => Array.isArray(l.props.dash));
+    const trajLine = lines.find(
+      (l) => Array.isArray(l.props.dash) && l.props.name !== "stageAreaOutline",
+    );
     const arrow = lines.find(
       (l) =>
         l.props.closed === true &&
@@ -244,7 +246,10 @@ describe("movement cue focus on the stage (#249)", () => {
       (n) => n.name === "Group" && String(n.props.id ?? "").startsWith("ghost-"),
     );
     expect(ghosts).toHaveLength(0);
-    const traj = konvaNodes.filter((n) => n.name === "Line" && Array.isArray(n.props.dash));
+    const traj = konvaNodes.filter(
+      (n) =>
+        n.name === "Line" && Array.isArray(n.props.dash) && n.props.name !== "stageAreaOutline",
+    );
     expect(traj).toHaveLength(0);
   });
 

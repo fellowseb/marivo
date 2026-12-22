@@ -21,6 +21,7 @@
  * persisted in the stage-plan state.
  */
 
+import type { Vec2 } from "@marivo/floorplan";
 import type { PlanDimensionsMm, PlanFloorplan, StageZone } from "./stage-plan.models";
 
 export type { StageZone };
@@ -56,15 +57,21 @@ export interface StageFront {
  * else the nearer-plan-edge heuristic (the stage is usually the larger area).
  * Returns null when no stageFront wall exists (template can be skipped).
  */
-export function detectStageFront(
-  floorplan: PlanFloorplan,
-  dims: PlanDimensionsMm,
-): StageFront | null {
-  const wall = floorplan.walls.find((w) => w.data?.style?.role === "stageFront");
-  if (!wall) return null;
+type PlanWall = PlanFloorplan["walls"][number];
+type PlanObject = PlanFloorplan["objects"][number];
 
+/**
+ * Audience edge derived from one wall (#356): orientation from the wall
+ * direction, audience side from the seats when present (else the nearer plan
+ * edge), offset = wall center-line, span = the wall's along-axis extent.
+ */
+export function frontFromWall(
+  wall: PlanWall,
+  objects: PlanObject[],
+  dims: PlanDimensionsMm,
+): StageFront {
   const horizontal = Math.abs(wall.b.x - wall.a.x) >= Math.abs(wall.b.y - wall.a.y);
-  const seats = floorplan.objects.filter((o) => o.kind === "seat");
+  const seats = objects.filter((o) => o.kind === "seat");
   const seatCenter = (o: (typeof seats)[number]) => ({
     x: o.xMm + o.widthMm / 2,
     y: o.yMm + o.heightMm / 2,
@@ -99,6 +106,20 @@ export function detectStageFront(
     offsetMm: Math.round(offset),
     spanMm: { min: Math.min(wall.a.y, wall.b.y), max: Math.max(wall.a.y, wall.b.y) },
   };
+}
+
+/**
+ * Legacy (#352, deprecated by #356): the audience edge from a wall carrying
+ * the stageFront role. Kept as a fallback for plans persisted before stage
+ * areas existed; new designations happen on the stage area's front edge.
+ */
+export function detectStageFront(
+  floorplan: PlanFloorplan,
+  dims: PlanDimensionsMm,
+): StageFront | null {
+  const wall = floorplan.walls.find((w) => w.data?.style?.role === "stageFront");
+  if (!wall) return null;
+  return frontFromWall(wall, floorplan.objects, dims);
 }
 
 /* ------------------------------------------------------------------------- */
@@ -543,7 +564,7 @@ export function zoneEdgeNear(
 /* Audience edge resolution with fallbacks (#352, real-world plans)           */
 /* ------------------------------------------------------------------------- */
 
-export type StageFrontSource = "wall" | "seats" | "default";
+export type StageFrontSource = "area" | "wall" | "seats" | "default";
 
 export interface ResolvedStageFront {
   front: StageFront;
@@ -551,20 +572,26 @@ export interface ResolvedStageFront {
 }
 
 /**
- * Resolve the audience edge for the grid template, with fallbacks for plans
- * that don't carry a stageFront-role wall (real plans often mark the front
- * with a separator-role wall, or have no walls at all):
- *   1. "wall"    — the stageFront-role wall (exact detection),
- *   2. "seats"   — the seat objects: audience side = plan edge nearest the
+ * Resolve the audience edge for the grid template, with fallbacks:
+ *   1. "area"    — the front edge of the area flagged as stage (#356),
+ *   2. "wall"    — legacy stageFront-role wall (pre-#356 plans),
+ *   3. "seats"   — the seat objects: audience side = plan edge nearest the
  *      seat centroid; offset = the seat strip boundary so the audience strip
  *      is not gridded,
- *   3. "default" — audience at the bottom edge (plan convention: y down,
+ *   4. "default" — audience at the bottom edge (plan convention: y down,
  *      audience strip at the front), full plan rect.
  */
 export function resolveStageFront(
   floorplan: PlanFloorplan,
   dims: PlanDimensionsMm,
 ): ResolvedStageFront {
+  const stageArea = floorplan.areas.find((a) => a.data?.isStage);
+  const frontWallId = stageArea?.data?.frontWallId;
+  if (frontWallId) {
+    const wall = floorplan.walls.find((w) => w.id === frontWallId);
+    if (wall) return { front: frontFromWall(wall, floorplan.objects, dims), source: "area" };
+  }
+
   const exact = detectStageFront(floorplan, dims);
   if (exact) return { front: exact, source: "wall" };
 
@@ -603,4 +630,65 @@ export function resolveStageFront(
   }
 
   return { front: { edge: "bottom", offsetMm: dims.height }, source: "default" };
+}
+
+/* ------------------------------------------------------------------------- */
+/* Stage area front edge (#356)                                               */
+/* ------------------------------------------------------------------------- */
+
+/**
+ * Auto-pick the front edge of a stage area: the boundary wall nearest the
+ * seat centroid when seats exist, else the bottom-most wall (audience-at-
+ * bottom convention); ties break toward the longer wall. Returns null when
+ * the area has no boundary walls.
+ */
+export function pickFrontWallId(
+  wallIds: string[],
+  walls: PlanWall[],
+  objects: PlanObject[],
+): string | null {
+  const candidates = walls.filter((w) => wallIds.includes(w.id));
+  if (candidates.length === 0) return null;
+  const mid = (w: PlanWall) => ({ x: (w.a.x + w.b.x) / 2, y: (w.a.y + w.b.y) / 2 });
+  const len = (w: PlanWall) => Math.hypot(w.b.x - w.a.x, w.b.y - w.a.y);
+  const seats = objects.filter((o) => o.kind === "seat");
+  if (seats.length > 0) {
+    const cx = seats.reduce((s, o) => s + o.xMm + o.widthMm / 2, 0) / seats.length;
+    const cy = seats.reduce((s, o) => s + o.yMm + o.heightMm / 2, 0) / seats.length;
+    const dist = (w: PlanWall) => Math.hypot(mid(w).x - cx, mid(w).y - cy);
+    return [...candidates].sort((a, b) => dist(a) - dist(b) || len(b) - len(a))[0].id;
+  }
+  const avgY = (w: PlanWall) => (w.a.y + w.b.y) / 2;
+  return [...candidates].sort((a, b) => avgY(b) - avgY(a) || len(b) - len(a))[0].id;
+}
+
+/**
+ * Purple triangle marker points for a stage area's front edge (#356): an
+ * outward-pointing triangle sitting on the front wall's midpoint, offset
+ * away from the area centroid. Returns null for degenerate geometry.
+ * Format: flat Konva Line points [x1, y1, x2, y2, x3, y3].
+ */
+export function frontMarkerPoints(polygon: Vec2[], wall: { a: Vec2; b: Vec2 }): number[] | null {
+  if (polygon.length < 3) return null;
+  const mx = (wall.a.x + wall.b.x) / 2;
+  const my = (wall.a.y + wall.b.y) / 2;
+  const cx = polygon.reduce((s, p) => s + p.x, 0) / polygon.length;
+  const cy = polygon.reduce((s, p) => s + p.y, 0) / polygon.length;
+  const dx = mx - cx;
+  const dy = my - cy;
+  const d = Math.hypot(dx, dy);
+  if (d < 1e-6) return null;
+  const ux = dx / d;
+  const uy = dy / d;
+  const tip = { x: mx + ux * 600, y: my + uy * 600 };
+  const base = { x: mx + ux * 150, y: my + uy * 150 };
+  const half = 250;
+  return [
+    tip.x,
+    tip.y,
+    base.x - uy * half,
+    base.y + ux * half,
+    base.x + uy * half,
+    base.y - ux * half,
+  ];
 }

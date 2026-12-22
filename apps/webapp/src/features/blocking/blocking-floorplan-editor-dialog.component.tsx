@@ -37,6 +37,8 @@ import {
   zoneEdgeNear,
   zoneLabel,
   zoneLabelLangForLanguage,
+  pickFrontWallId,
+  frontMarkerPoints,
   type ZoneEdge,
 } from "./blocking-zones.lib";
 import {
@@ -198,6 +200,8 @@ export function FloorplanEditorDialog(props: FloorplanEditorDialogProps) {
     origObject?: PlanObject;
     origOpening?: StageOpening;
     origZones?: StageZone[];
+    /** #356: boundary wall of the selected stage area clicked without dragging */
+    frontPick?: string;
     moved: boolean;
   } | null>(null);
 
@@ -566,13 +570,19 @@ export function FloorplanEditorDialog(props: FloorplanEditorDialogProps) {
     }
     const wall = fp.wallAt(p, HIT_TOL_MM);
     if (wall) {
-      setSelection({ kind: "wall", id: wall.id });
+      // front-edge picking (#356): a click (no drag) on a boundary wall of the
+      // selected stage area moves the front marker to that edge; a drag moves
+      // the wall as usual. Selection for these walls is decided on mouseup.
+      const frontPick =
+        selectedArea?.data?.isStage && selectedArea.wallIds.includes(wall.id) ? wall.id : undefined;
+      if (!frontPick) setSelection({ kind: "wall", id: wall.id });
       drag.current = {
         kind: "wall",
         id: wall.id,
         startMm: p,
         snapshot: fp.snapshot(),
         moved: false,
+        frontPick,
       };
       setDragging(true);
       return;
@@ -713,6 +723,22 @@ export function FloorplanEditorDialog(props: FloorplanEditorDialogProps) {
     const d = drag.current;
     drag.current = null;
     setDragging(false);
+    if (d?.frontPick) {
+      if (!d.moved && selectedArea?.data?.isStage) {
+        // click without drag on a boundary edge: move the front marker (#356)
+        if (selectedArea.data.frontWallId !== d.frontPick) {
+          mutate(() =>
+            fp.setRoomData(selectedArea.id, {
+              ...selectedArea.data,
+              frontWallId: d.frontPick,
+            }),
+          );
+        }
+        setSelection({ kind: "area", id: selectedArea.id });
+      } else if (d.moved) {
+        setSelection({ kind: "wall", id: d.id });
+      }
+    }
     if (d?.moved) {
       history.record();
       bump();
@@ -867,17 +893,28 @@ export function FloorplanEditorDialog(props: FloorplanEditorDialogProps) {
    * zone grid anchors to (#352). The designation is exclusive: setting it on
    * one wall clears it from any other.
    */
-  const toggleStageFront = () => {
-    if (!selectedWall) return;
-    const makeFront = selectedWall.data?.style?.role !== "stageFront";
+  /**
+   * Flag (or unflag) the selected area as the stage (#356). Flagging auto-
+   * picks the front edge (boundary wall nearest the seats) when none is set.
+   */
+  const toggleStageArea = () => {
+    if (!selectedArea) return;
+    const isStage = !selectedArea.data?.isStage;
     mutate(() => {
-      for (const w of fp.getWalls()) {
-        const isTarget = w.id === selectedWall.id;
-        if (!isTarget && w.data?.style?.role !== "stageFront") continue;
-        const style: Record<string, unknown> = { ...w.data?.style };
-        if (isTarget && makeFront) style.role = "stageFront";
-        else delete style.role;
-        fp.setWallData(w.id, { ...w.data, style });
+      if (isStage) {
+        const frontWallId =
+          selectedArea.data?.frontWallId ??
+          pickFrontWallId(selectedArea.wallIds, fp.getWalls(), objectsRef.current);
+        fp.setRoomData(selectedArea.id, {
+          ...selectedArea.data,
+          isStage: true,
+          frontWallId: frontWallId ?? undefined,
+        });
+      } else {
+        const data = { ...selectedArea.data };
+        delete data.isStage;
+        delete data.frontWallId;
+        fp.setRoomData(selectedArea.id, data);
       }
     });
   };
@@ -1393,6 +1430,38 @@ export function FloorplanEditorDialog(props: FloorplanEditorDialogProps) {
                       </KonvaGroup>
                     );
                   })}
+                  {/* stage areas (#356): purple dashed outline above the walls,
+                      plus the front-edge triangle marker */}
+                  {areas
+                    .filter((a) => a.data?.isStage)
+                    .map((area) => {
+                      const frontWall = area.data?.frontWallId
+                        ? walls.find((w) => w.id === area.data?.frontWallId)
+                        : undefined;
+                      const marker = frontWall ? frontMarkerPoints(area.polygon, frontWall) : null;
+                      return (
+                        <KonvaGroup key={`stage-${area.id}`}>
+                          <Line
+                            name="stageAreaOutline"
+                            points={area.polygon.flatMap((pt) => [pt.x, pt.y])}
+                            closed
+                            stroke={STAGE_COLORS.stageArea}
+                            strokeWidth={60}
+                            dash={[200, 120]}
+                            listening={false}
+                          />
+                          {marker ? (
+                            <Line
+                              name="stageAreaMarker"
+                              points={marker}
+                              closed
+                              fill={STAGE_COLORS.stageArea}
+                              listening={false}
+                            />
+                          ) : null}
+                        </KonvaGroup>
+                      );
+                    })}
                   {/* opening markers (#330) */}
                   {openingMarkers.map(({ o, a, b, n, tick, accent, isSel }) => (
                     <KonvaGroup key={o.id}>
@@ -1727,13 +1796,6 @@ export function FloorplanEditorDialog(props: FloorplanEditorDialogProps) {
                     {t("floorplanEditor.delete")}
                   </Button>
                 </div>
-                <div className={styles.toolRow} style={{ marginTop: 4 }}>
-                  <Button onClick={toggleStageFront}>
-                    {selectedWall.data?.style?.role === "stageFront"
-                      ? t("floorplanEditor.unsetStageFront")
-                      : t("floorplanEditor.setStageFront")}
-                  </Button>
-                </div>
                 {/* wall length (#339): shows the live length, edits stretch
                     the wall along its direction (endpoint a stays fixed) */}
                 <label className={styles.field}>
@@ -1851,8 +1913,11 @@ export function FloorplanEditorDialog(props: FloorplanEditorDialogProps) {
                 {t("floorplanEditor.clearZones")}
               </Button>
             </div>
-            {stageFrontInfo.source !== "wall" ? (
+            {stageFrontInfo.source === "seats" || stageFrontInfo.source === "default" ? (
               <p className={styles.hint}>{t("floorplanEditor.gridOrientationHint")}</p>
+            ) : null}
+            {!areas.some((a) => a.data?.isStage) ? (
+              <p className={styles.hint}>{t("floorplanEditor.noStageArea")}</p>
             ) : null}
             {selectedArea ? (
               <div className={styles.toolRow} style={{ marginTop: 4 }}>
@@ -1973,6 +2038,16 @@ export function FloorplanEditorDialog(props: FloorplanEditorDialogProps) {
                   ))}
                 </select>
               </label>
+              <div className={styles.toolRow} style={{ marginTop: 4 }}>
+                <Button onClick={toggleStageArea} active={selectedArea.data?.isStage === true}>
+                  {selectedArea.data?.isStage
+                    ? t("floorplanEditor.unsetStage")
+                    : t("floorplanEditor.setStage")}
+                </Button>
+              </div>
+              {selectedArea.data?.isStage ? (
+                <p className={styles.hint}>{t("floorplanEditor.frontEdgeHint")}</p>
+              ) : null}
             </section>
           ) : null}
           <section>

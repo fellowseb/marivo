@@ -80,7 +80,20 @@ export function createDefaultFloorplan(dims: { width: number; height: number }):
       });
     }
   }
-  return { version: 1, walls, areas: [], objects };
+  return {
+    version: 1,
+    walls,
+    // the derived stage area, flagged as stage with its front edge (#356);
+    // the package re-matches it to the derived room by shared boundary walls
+    areas: [
+      {
+        id: "stage-area",
+        wallIds: walls.map((w) => w.id),
+        data: { name: "Stage", isStage: true, frontWallId: "stage-front" },
+      },
+    ],
+    objects,
+  };
 }
 
 /** Stage snap grid in millimeters (25 cm). The 500 ms grid is timeline-only. */
