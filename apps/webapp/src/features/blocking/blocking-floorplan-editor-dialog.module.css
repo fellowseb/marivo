@@ -172,3 +172,53 @@
 .labelEditor input {
   width: 72px;
 }
+
+/* stage zones panel (issue 352) */
+.zoneList {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-top: 6px;
+  max-height: 180px;
+  overflow-y: auto;
+}
+
+.zoneRow,
+.zoneRowActive {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 4px;
+  border: 1px solid var(--color-border);
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.zoneRowActive {
+  border-color: var(--color-accent);
+  background: var(--color-accent-a10);
+}
+
+.zoneRow input[type="color"],
+.zoneRowActive input[type="color"] {
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: none;
+  background: none;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.zoneRow input[type="text"],
+.zoneRowActive input[type="text"] {
+  min-width: 0;
+  flex: 1;
+  font-size: 12px;
+  padding: 2px 4px;
+}
+
+.zoneRow .zoneShorthand,
+.zoneRowActive .zoneShorthand {
+  flex: 0 0 52px;
+}

@@ -9,7 +9,8 @@ import {
 } from "./blocking-floorplan-editor-dialog.component";
 import { createEmptyStagePlanState } from "./stage-state.lib";
 import { STAGE_COLORS } from "./blocking.config";
-import type { StagePlanState } from "./stage-plan.models";
+import type { StagePlanState, StageZone } from "./stage-plan.models";
+import { detectStageFront, generateGridZones } from "./blocking-zones.lib";
 
 // react-konva needs a real canvas; replace it with DOM stubs and capture the
 // Stage props so tests can fire synthetic mouse events at mm coordinates.
@@ -834,5 +835,133 @@ describe("inline wall length editor (#339)", () => {
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
     const saved = props.onSave.mock.calls[0][0] as StagePlanState;
     expect(saved.plan.floorplan.walls[0].b).toEqual({ x: 4000, y: 0 });
+  });
+});
+
+describe("FloorplanEditorDialog zones (#352)", () => {
+  afterEach(() => {
+    cleanup();
+    lineProps.current = [];
+    circleProps.current = [];
+    rectProps.current = [];
+    textProps.current = [];
+  });
+
+  /** test plan with a stageFront line at y=2000 (audience at the bottom) */
+  function stateWithStageFront(): StagePlanState {
+    const s = baseState();
+    s.plan.floorplan.walls = [
+      {
+        id: "stage-front",
+        a: { x: 0, y: 2000 },
+        b: { x: 4000, y: 2000 },
+        thickness: 100,
+        data: { semantics: { type: "generic" }, style: { role: "stageFront" } },
+      },
+    ];
+    return s;
+  }
+
+  function stateWithZone(zone: StageZone): StagePlanState {
+    const s = baseState();
+    s.zones = [zone];
+    return s;
+  }
+
+  const balcony: StageZone = {
+    id: "zone-balcony",
+    name: "Balcony",
+    kind: "functional",
+    rect: { xMm: 500, yMm: 500, widthMm: 1000, heightMm: 800 },
+  };
+
+  it("renders zones from the state with their labels", () => {
+    renderDialog(stateWithZone(balcony));
+    expect(textProps.current.some((p) => p.text === "Balcony")).toBe(true);
+    expect(
+      rectProps.current.some(
+        (p) => p.x === 500 && p.y === 500 && p.width === 1000 && p.height === 800,
+      ),
+    ).toBe(true);
+  });
+
+  it("generates the 9-grid template from the stageFront line and saves it", () => {
+    const props = renderDialog(stateWithStageFront());
+    fireEvent.click(screen.getByRole("button", { name: "Generate 9-grid" }));
+    expect(screen.getAllByPlaceholderText("Shorthand")).toHaveLength(9);
+
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    const saved = props.onSave.mock.calls[0][0] as StagePlanState;
+    expect(saved.zones).toHaveLength(9);
+    const shorthands = saved.zones!.map((z) => z.shorthand).sort();
+    expect(shorthands).toEqual(["C", "DSL", "DSC", "DSR", "SL", "SR", "USL", "USC", "USR"].sort());
+    // stage rect = [0,4000]x[0,2000]; DSL = bottom-right cell
+    const dsl = saved.zones!.find((z) => z.shorthand === "DSL")!;
+    expect(dsl.rect).toEqual({ xMm: 2667, yMm: 1333, widthMm: 1333, heightMm: 667 });
+    expect(dsl.frName).toBe("avant-scène cour");
+  });
+
+  it("adds a custom zone centered on the stage", () => {
+    const props = renderDialog(stateWithStageFront());
+    fireEvent.click(screen.getByRole("button", { name: "Add zone" }));
+    expect(screen.getAllByPlaceholderText("Shorthand")).toHaveLength(1);
+
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    const saved = props.onSave.mock.calls[0][0] as StagePlanState;
+    expect(saved.zones).toHaveLength(1);
+    expect(saved.zones![0]).toMatchObject({
+      name: "New zone",
+      kind: "custom",
+      rect: { xMm: 1500, yMm: 750, widthMm: 1000, heightMm: 500 },
+    });
+  });
+
+  it("drags a named zone body to move it (snapped to the 250mm grid)", () => {
+    const props = renderDialog(stateWithZone(balcony));
+    mouseDownAtMm(1000, 900); // inside the zone body
+    mouseMoveAtMm(1500, 1150); // delta (500, 250)
+    mouseUp();
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    const saved = props.onSave.mock.calls[0][0] as StagePlanState;
+    expect(saved.zones![0].rect).toEqual({ xMm: 1000, yMm: 750, widthMm: 1000, heightMm: 800 });
+  });
+
+  it("drags a grid cell edge and moves the whole connected boundary line", () => {
+    const s = stateWithStageFront();
+    const front = detectStageFront(s.plan.floorplan, DIMS)!;
+    s.zones = generateGridZones(DIMS, front);
+    const props = renderDialog(s);
+
+    // select the DSL cell by clicking its body (grid cells don't body-drag)
+    mouseDownAtMm(3500, 1700);
+    mouseUp();
+    // grab its left edge (x=2667) and drag the boundary line to x=3000
+    mouseDownAtMm(2667, 1667);
+    mouseMoveAtMm(3000, 1667);
+    mouseUp();
+
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    const saved = props.onSave.mock.calls[0][0] as StagePlanState;
+    const byShorthand = (sh: string) => saved.zones!.find((z) => z.shorthand === sh)!;
+    // the 6 cells on the line moved; the cour column's left edges and the
+    // centre column's right edges are all at x=3000 now
+    expect(byShorthand("DSL").rect.xMm).toBe(3000);
+    expect(byShorthand("SL").rect.xMm).toBe(3000);
+    expect(byShorthand("USL").rect.xMm).toBe(3000);
+    expect(byShorthand("DSC").rect.xMm + byShorthand("DSC").rect.widthMm).toBe(3000);
+    expect(byShorthand("C").rect.xMm + byShorthand("C").rect.widthMm).toBe(3000);
+    // off-line cells untouched
+    expect(byShorthand("USR").rect.xMm).toBe(0);
+    expect(byShorthand("DSR").rect.xMm).toBe(0);
+  });
+
+  it("deletes the selected zone with the Delete key", () => {
+    const props = renderDialog(stateWithZone(balcony));
+    mouseDownAtMm(1000, 900); // select the zone on the canvas
+    mouseUp();
+    fireEvent.keyDown(document, { key: "Delete" });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    const saved = props.onSave.mock.calls[0][0] as StagePlanState;
+    expect(saved.zones).toBeUndefined();
   });
 });

@@ -13,7 +13,7 @@ import {
   wallMidpoint,
 } from "./floorplan-bridge.lib";
 import { createDefaultFloorplan, createEmptyStagePlanState } from "./stage-state.lib";
-import type { PlanObject } from "./stage-plan.models";
+import type { PlanObject, StageZone } from "./stage-plan.models";
 
 describe("floorplan bridge (#330)", () => {
   it("round-trips persisted floorplan -> package -> persisted, keeping identities and payloads", () => {
@@ -142,6 +142,48 @@ describe("FloorplanEditorHistory (#330)", () => {
     expect(history.canUndo).toBe(false);
     expect(history.undo()).toBe(false);
     expect(history.redo()).toBe(false);
+  });
+
+  it("snapshots and restores zones together with walls and objects (#352)", () => {
+    const state = createEmptyStagePlanState("Test");
+    const fp = toPackageFloorplan(state.plan.floorplan);
+    let objects: PlanObject[] = [...state.plan.floorplan.objects];
+    let zones: StageZone[] = [];
+    const history = new FloorplanEditorHistory(
+      fp,
+      () => objects,
+      (next) => {
+        objects = next;
+      },
+      () => [],
+      () => {},
+      () => zones,
+      (next) => {
+        zones = next;
+      },
+    );
+    const zone: StageZone = {
+      id: "zone-1",
+      name: "Balcony",
+      kind: "functional",
+      rect: { xMm: 100, yMm: 200, widthMm: 1000, heightMm: 500 },
+    };
+    zones = [zone];
+    history.record();
+    expect(zones).toHaveLength(1);
+
+    expect(history.undo()).toBe(true);
+    expect(zones).toHaveLength(0);
+
+    expect(history.redo()).toBe(true);
+    expect(zones).toHaveLength(1);
+    expect(zones[0]).toEqual(zone);
+    // restoring deep-copies: mutating the restored rect must not corrupt the snapshot
+    zones[0].rect.xMm = 9999;
+    expect(history.redo()).toBe(false);
+    history.undo();
+    history.redo();
+    expect(zones[0].rect.xMm).toBe(100);
   });
 });
 

@@ -265,7 +265,7 @@
     "material_stageBlack": "Stage black",
     "furniture": "Theatre furniture",
     "seat": "Seat",
-    "hintSelect": "Click a wall, room or seat to select it; drag walls and rooms to move them, drag a wall's endpoints to reshape it. Delete removes the selection.",
+    "hintSelect": "Click a wall, room, seat or zone to select it; drag walls, rooms and named zones to move them, drag a wall's endpoints or a zone's edges to reshape (grid-cell edges move their whole boundary line). Delete removes the selection.",
     "hintDrawWall": "Click to start a wall, click again to finish it; keep clicking to chain walls. Double-click, Enter or ESC ends the chain.",
     "hintPlaceSeat": "Click on the plan to place a seat.",
     "snappingOn": "Snapping: on — grid, vertices, orthogonal moves. Hold Alt to bypass.",
@@ -277,6 +277,13 @@
     "template_large": "Large room",
     "template_lshape": "L-shaped room",
     "hintPlaceTemplate": "Click on the plan to stamp the room, or drag a template onto the plan.",
-    "hintPlaceOpening": "Click a wall to place the opening; drag an opening along the walls to move it (it hops across corners). Delete removes the selected opening."
+    "hintPlaceOpening": "Click a wall to place the opening; drag an opening along the walls to move it (it hops across corners). Delete removes the selected opening.",
+    "zones": "Zones",
+    "generateGrid": "Generate 9-grid",
+    "addZone": "Add zone",
+    "zoneFromRoom": "Zone from room",
+    "newZone": "New zone",
+    "zoneName": "Name",
+    "zoneShorthand": "Shorthand"
   }
 }

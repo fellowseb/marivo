@@ -265,7 +265,7 @@
     "material_stageBlack": "Noir de scène",
     "furniture": "Mobilier de théâtre",
     "seat": "Siège",
-    "hintSelect": "Cliquez sur un mur, une salle ou un siège pour le sélectionner ; faites glisser les murs et les salles pour les déplacer, ou les extrémités d'un mur pour le déformer. Suppr supprime la sélection.",
+    "hintSelect": "Cliquez sur un mur, une salle, un siège ou une zone pour le sélectionner ; faites glisser les murs, salles et zones nommées pour les déplacer, ou les extrémités d'un mur / les bords d'une zone pour les déformer (les bords des cellules de la grille déplacent toute la ligne). Suppr supprime la sélection.",
     "hintDrawWall": "Cliquez pour commencer un mur, cliquez à nouveau pour le terminer ; continuez à cliquer pour enchaîner les murs. Double-clic, Entrée ou Échap termine la chaîne.",
     "hintPlaceSeat": "Cliquez sur le plan pour placer un siège.",
     "snappingOn": "Aimantation : active — grille, sommets, déplacements orthogonaux. Maintenez Alt pour la contourner.",
@@ -277,6 +277,13 @@
     "template_large": "Grande salle",
     "template_lshape": "Salle en L",
     "hintPlaceTemplate": "Cliquez sur le plan pour poser la salle, ou glissez un modèle sur le plan.",
-    "hintPlaceOpening": "Cliquez sur un mur pour placer l'ouverture ; faites glisser une ouverture le long des murs pour la déplacer (elle passe les angles). Suppr retire l'ouverture sélectionnée."
+    "hintPlaceOpening": "Cliquez sur un mur pour placer l'ouverture ; faites glisser une ouverture le long des murs pour la déplacer (elle passe les angles). Suppr retire l'ouverture sélectionnée.",
+    "zones": "Zones",
+    "generateGrid": "Générer la grille (9 zones)",
+    "addZone": "Ajouter une zone",
+    "zoneFromRoom": "Zone depuis la salle",
+    "newZone": "Nouvelle zone",
+    "zoneName": "Nom",
+    "zoneShorthand": "Abréviation"
   }
 }

@@ -2,8 +2,11 @@ import { describe, expect, it } from "vitest";
 import {
   detectStageFront,
   generateGridZones,
+  moveZone,
+  resizeZoneEdge,
   stageRectMm,
   zoneAtPoint,
+  zoneEdgeNear,
   zoneLabel,
   type StageZone,
 } from "./blocking-zones.lib";
@@ -241,5 +244,99 @@ describe("zoneLabel (#352)", () => {
     expect(zoneLabel(zone, "en")).toBe("BAL");
     expect(zoneLabel(zone, "fr")).toBe("Balcony");
     expect(zoneLabel(zone, "both")).toBe("BAL");
+  });
+});
+
+describe("zone editing helpers (#352 milestone 3)", () => {
+  const DIMS = { width: 7000, height: 7000 };
+  const FRONT = { edge: "bottom", offsetMm: 5000 } as const;
+
+  it("moveZone translates a zone, rounds, and no-ops on zero delta", () => {
+    const zones = generateGridZones(DIMS, FRONT);
+    const dsl = zones.find((z) => z.shorthand === "DSL")!;
+    const moved = moveZone(zones, dsl.id, 100.4, -50.6);
+    const movedDsl = moved.find((z) => z.id === dsl.id)!;
+    expect(movedDsl.rect.xMm).toBe(dsl.rect.xMm + 100);
+    expect(movedDsl.rect.yMm).toBe(dsl.rect.yMm - 51);
+    expect(moveZone(zones, dsl.id, 0, 0)).toBe(zones);
+    // other zones untouched
+    expect(moved.find((z) => z.shorthand === "USR")?.rect).toEqual(
+      zones.find((z) => z.shorthand === "USR")?.rect,
+    );
+  });
+
+  it("resizeZoneEdge resizes a named zone independently, clamped to the minimum size", () => {
+    const zone = customZone({ rect: { xMm: 1000, yMm: 1000, widthMm: 2000, heightMm: 1000 } });
+    const resized = resizeZoneEdge([zone], zone.id, "left", 1500);
+    expect(resized[0].rect).toEqual({ xMm: 1500, yMm: 1000, widthMm: 1500, heightMm: 1000 });
+    // dragging the left edge past right-MIN clamps at MIN_ZONE_MM width
+    const clamped = resizeZoneEdge([zone], zone.id, "left", 99999);
+    expect(clamped[0].rect.widthMm).toBe(100);
+    expect(clamped[0].rect.xMm).toBe(2900);
+    // no-op returns the same array
+    expect(resizeZoneEdge([zone], zone.id, "left", 1000)).toEqual([zone]);
+    expect(resizeZoneEdge([zone], zone.id, "left", 1000)[0]).toBe(zone);
+  });
+
+  it("resizeZoneEdge drags the whole connected grid boundary line (hybrid linked edges)", () => {
+    const zones = generateGridZones(DIMS, FRONT);
+    // vertical line x=4667 shared by 6 cells (3 cour-column left edges + 3 centre-column right edges)
+    const dsl = zones.find((z) => z.shorthand === "DSL")!;
+    const next = resizeZoneEdge(zones, dsl.id, "left", 5000);
+    const byId = (id: string) => next.find((z) => z.id === id)!;
+    const edgeX = (z: StageZone, e: "left" | "right") =>
+      e === "left" ? z.rect.xMm : z.rect.xMm + z.rect.widthMm;
+    // all 6 cells on the line moved to x=5000
+    for (const s of ["DSL", "SL", "USL"]) {
+      expect(edgeX(byId(`grid-${s.toLowerCase()}`), "left")).toBe(5000);
+    }
+    for (const s of ["DSC", "C", "USC"]) {
+      expect(edgeX(byId(`grid-${s.toLowerCase()}`), "right")).toBe(5000);
+    }
+    // cells off the line are untouched
+    expect(byId("grid-usr").rect).toEqual(zones.find((z) => z.shorthand === "USR")!.rect);
+    // the grid is still a gapless partition of the stage
+    const area = next.reduce((s, z) => s + z.rect.widthMm * z.rect.heightMm, 0);
+    expect(area).toBe(7000 * 5000);
+  });
+
+  it("resizeZoneEdge links horizontal lines too", () => {
+    const zones = generateGridZones(DIMS, FRONT);
+    // horizontal line y=1667 between the fond and milieu rows
+    const c = zones.find((z) => z.shorthand === "C")!;
+    const next = resizeZoneEdge(zones, c.id, "top", 2000);
+    const byShorthand = (s: string) => next.find((z) => z.shorthand === s)!;
+    // fond-row cells' bottom edges and milieu-row cells' top edges all at y=2000
+    for (const s of ["USL", "USC", "USR"]) {
+      const z = byShorthand(s);
+      expect(z.rect.yMm + z.rect.heightMm).toBe(2000);
+    }
+    for (const s of ["SL", "C", "SR"]) {
+      expect(byShorthand(s).rect.yMm).toBe(2000);
+    }
+    // avant row untouched
+    expect(byShorthand("DSL").rect.yMm).toBe(3333);
+  });
+
+  it("resizeZoneEdge never shrinks a zone below the minimum, even when linked", () => {
+    const zones = generateGridZones(DIMS, FRONT);
+    const dsl = zones.find((z) => z.shorthand === "DSL")!;
+    const next = resizeZoneEdge(zones, dsl.id, "left", -100000);
+    for (const z of next) {
+      expect(z.rect.widthMm).toBeGreaterThanOrEqual(100);
+      expect(z.rect.heightMm).toBeGreaterThanOrEqual(100);
+    }
+  });
+
+  it("zoneEdgeNear hit-tests edge segments with point-to-segment distance", () => {
+    const zone = customZone({ rect: { xMm: 1000, yMm: 1000, widthMm: 2000, heightMm: 1000 } });
+    expect(zoneEdgeNear(zone, { x: 1000, y: 1500 }, 50)).toBe("left");
+    expect(zoneEdgeNear(zone, { x: 3000, y: 1500 }, 50)).toBe("right");
+    expect(zoneEdgeNear(zone, { x: 2000, y: 1000 }, 50)).toBe("top");
+    expect(zoneEdgeNear(zone, { x: 2000, y: 2000 }, 50)).toBe("bottom");
+    expect(zoneEdgeNear(zone, { x: 2000, y: 1500 }, 50)).toBeNull();
+    // beyond the segment end: distance to the endpoint counts
+    expect(zoneEdgeNear(zone, { x: 1000, y: 2100 }, 150)).toBe("left");
+    expect(zoneEdgeNear(zone, { x: 1000, y: 2100 }, 50)).toBeNull();
   });
 });
