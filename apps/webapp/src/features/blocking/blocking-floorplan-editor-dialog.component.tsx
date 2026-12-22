@@ -822,6 +822,33 @@ export function FloorplanEditorDialog(props: FloorplanEditorDialogProps) {
     if (selection?.kind === "zone" && selection.id === id) setSelection(null);
   };
 
+  /** remove every zone (grid cells + named zones) (#352) */
+  const clearZones = () => {
+    if (zonesRef.current.length === 0) return;
+    mutate(() => applyZones([]));
+    if (selection?.kind === "zone") setSelection(null);
+  };
+
+  /**
+   * Designate (or undesignate) the selected wall as the stage front line the
+   * zone grid anchors to (#352). The designation is exclusive: setting it on
+   * one wall clears it from any other.
+   */
+  const toggleStageFront = () => {
+    if (!selectedWall) return;
+    const makeFront = selectedWall.data?.style?.role !== "stageFront";
+    mutate(() => {
+      for (const w of fp.getWalls()) {
+        const isTarget = w.id === selectedWall.id;
+        if (!isTarget && w.data?.style?.role !== "stageFront") continue;
+        const style: Record<string, unknown> = { ...w.data?.style };
+        if (isTarget && makeFront) style.role = "stageFront";
+        else delete style.role;
+        fp.setWallData(w.id, { ...w.data, style });
+      }
+    });
+  };
+
   const handleSave = () => {
     const wallIds = new Set(fp.getWalls().map((w) => w.id));
     const kept = openingsRef.current.filter((o) => wallIds.has(o.wallId));
@@ -1640,6 +1667,13 @@ export function FloorplanEditorDialog(props: FloorplanEditorDialogProps) {
                     {t("floorplanEditor.delete")}
                   </Button>
                 </div>
+                <div className={styles.toolRow} style={{ marginTop: 4 }}>
+                  <Button onClick={toggleStageFront}>
+                    {selectedWall.data?.style?.role === "stageFront"
+                      ? t("floorplanEditor.unsetStageFront")
+                      : t("floorplanEditor.setStageFront")}
+                  </Button>
+                </div>
                 {/* wall length (#339): shows the live length, edits stretch
                     the wall along its direction (endpoint a stays fixed) */}
                 <label className={styles.field}>
@@ -1753,6 +1787,9 @@ export function FloorplanEditorDialog(props: FloorplanEditorDialogProps) {
                 {t("floorplanEditor.generateGrid")}
               </Button>
               <Button onClick={addZone}>{t("floorplanEditor.addZone")}</Button>
+              <Button onClick={clearZones} disabled={zones.length === 0}>
+                {t("floorplanEditor.clearZones")}
+              </Button>
             </div>
             {stageFrontInfo.source !== "wall" ? (
               <p className={styles.hint}>{t("floorplanEditor.gridOrientationHint")}</p>
