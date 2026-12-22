@@ -327,6 +327,11 @@ export function zoneAtPoint(zones: StageZone[], xMm: number, yMm: number): Stage
   return containing.sort((a, b) => rank(a) - rank(b) || area(a) - area(b))[0];
 }
 
+/** Map an i18next language tag ("en", "fr-FR", …) to the zone label language. */
+export function zoneLabelLangForLanguage(language: string): ZoneLabelLang {
+  return language.toLowerCase().startsWith("fr") ? "fr" : "en";
+}
+
 /**
  * Display label for a zone. en → shorthand (fallback name); fr → frName
  * (fallback name); both → "SHORTHAND · frName" when a French name exists.

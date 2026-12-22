@@ -11,6 +11,7 @@ import { createEmptyStagePlanState } from "./stage-state.lib";
 import { STAGE_COLORS } from "./blocking.config";
 import type { StagePlanState, StageZone } from "./stage-plan.models";
 import { detectStageFront, generateGridZones } from "./blocking-zones.lib";
+import i18n from "../../i18n/i18n";
 
 // react-konva needs a real canvas; replace it with DOM stubs and capture the
 // Stage props so tests can fire synthetic mouse events at mm coordinates.
@@ -903,6 +904,28 @@ describe("FloorplanEditorDialog zones (#352)", () => {
     const colors = saved.zones!.map((z) => z.color);
     expect(colors.every((col) => typeof col === "string" && col.startsWith("#"))).toBe(true);
     expect(new Set(colors).size).toBe(9);
+  });
+
+  it("labels grid zones in English when the UI language is English", () => {
+    renderDialog(stateWithStageFront());
+    fireEvent.click(screen.getByRole("button", { name: "Generate 9-grid" }));
+    const texts = textProps.current.map((p) => p.text);
+    expect(texts).toContain("DSL");
+    expect(texts).not.toContain("DSL · avant-scène cour");
+    expect(texts).not.toContain("avant-scène cour");
+  });
+
+  it("labels grid zones in French when the UI language is French", async () => {
+    await i18n.changeLanguage("fr");
+    try {
+      renderDialog(stateWithStageFront());
+      fireEvent.click(screen.getByRole("button", { name: "Générer la grille (9 zones)" }));
+      const texts = textProps.current.map((p) => p.text);
+      expect(texts).toContain("avant-scène cour");
+      expect(texts).not.toContain("DSL");
+    } finally {
+      await i18n.changeLanguage("en");
+    }
   });
 
   it("adds a custom zone centered on the stage", () => {

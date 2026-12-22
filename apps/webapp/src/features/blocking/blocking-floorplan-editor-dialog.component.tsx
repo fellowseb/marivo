@@ -36,6 +36,7 @@ import {
   stageRectMm,
   zoneEdgeNear,
   zoneLabel,
+  zoneLabelLangForLanguage,
   type ZoneEdge,
 } from "./blocking-zones.lib";
 import {
@@ -111,7 +112,10 @@ const OPENING_SNAP_MM = 500; // wall snap distance for opening placement/drag
 const VERTEX_SNAP_MM = 150; // draw/drag snapping to existing vertices
 
 export function FloorplanEditorDialog(props: FloorplanEditorDialogProps) {
-  const { t } = useTranslation("blocking");
+  const { t, i18n } = useTranslation("blocking");
+  // Zone canvas labels follow the UI language (#352): English users see the
+  // shorthand, French users see the French name.
+  const zoneLang = zoneLabelLangForLanguage(i18n.language);
   const dims = props.state.plan.dimensionsMm;
 
   // The package model is mutable: keep it in a ref and bump `tick` to re-render.
@@ -1192,7 +1196,7 @@ export function FloorplanEditorDialog(props: FloorplanEditorDialogProps) {
                         <Text
                           x={r.xMm + 60}
                           y={r.yMm + 60}
-                          text={zoneLabel(z, "both")}
+                          text={zoneLabel(z, zoneLang)}
                           fontSize={180}
                           fill={STAGE_COLORS.current}
                           listening={false}

@@ -11,6 +11,7 @@ import {
   resolveStageFront,
   ZONE_COLOR_PALETTE,
   zoneLabel,
+  zoneLabelLangForLanguage,
   type StageZone,
 } from "./blocking-zones.lib";
 import { createDefaultFloorplan, DEFAULT_PLAN_DIMENSIONS_MM } from "./stage-state.lib";
@@ -247,6 +248,17 @@ describe("zoneLabel (#352)", () => {
     expect(zoneLabel(zone, "en")).toBe("BAL");
     expect(zoneLabel(zone, "fr")).toBe("Balcony");
     expect(zoneLabel(zone, "both")).toBe("BAL");
+  });
+});
+
+describe("zoneLabelLangForLanguage (#352)", () => {
+  it("maps i18next language tags to the zone label language", () => {
+    expect(zoneLabelLangForLanguage("en")).toBe("en");
+    expect(zoneLabelLangForLanguage("en-US")).toBe("en");
+    expect(zoneLabelLangForLanguage("fr")).toBe("fr");
+    expect(zoneLabelLangForLanguage("fr-FR")).toBe("fr");
+    expect(zoneLabelLangForLanguage("FR")).toBe("fr");
+    expect(zoneLabelLangForLanguage("de")).toBe("en");
   });
 });
 
