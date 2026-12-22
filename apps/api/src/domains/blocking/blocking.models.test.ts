@@ -217,3 +217,69 @@ describe("StagePlanStateSchema lineTimings (#211)", () => {
     expect(badSource.success).toBe(false);
   });
 });
+
+describe("StagePlanStateSchema zones (#352)", () => {
+  const baseState = {
+    schemaVersion: 2 as const,
+    plan: {
+      name: "Blocking",
+      dimensionsMm: { width: 7000, height: 7000 },
+      floorplan: { version: 1 as const, walls: [], rooms: [], objects: [] },
+    },
+    elements: [],
+  };
+
+  it("accepts zones and still parses plans without them", () => {
+    expect(StagePlanStateSchema.safeParse(baseState).success).toBe(true);
+    const withZones = StagePlanStateSchema.safeParse({
+      ...baseState,
+      zones: [
+        {
+          id: "grid-dsl",
+          name: "Downstage left",
+          shorthand: "DSL",
+          frName: "avant-scène cour",
+          code: "A-CO",
+          number: 1,
+          kind: "grid",
+          rect: { xMm: 4667, yMm: 3333, widthMm: 2333, heightMm: 1667 },
+        },
+        {
+          id: "zone-balcony",
+          name: "Balcony",
+          kind: "functional",
+          rect: { xMm: 0, yMm: 0, widthMm: 3000, heightMm: 1500 },
+          color: "#f59e0b",
+        },
+      ],
+    });
+    expect(withZones.success).toBe(true);
+  });
+
+  it("rejects invalid zones (non-positive rect dimension, unknown kind)", () => {
+    const badRect = StagePlanStateSchema.safeParse({
+      ...baseState,
+      zones: [
+        {
+          id: "z",
+          name: "Bad",
+          kind: "custom",
+          rect: { xMm: 0, yMm: 0, widthMm: 0, heightMm: 100 },
+        },
+      ],
+    });
+    expect(badRect.success).toBe(false);
+    const badKind = StagePlanStateSchema.safeParse({
+      ...baseState,
+      zones: [
+        {
+          id: "z",
+          name: "Bad",
+          kind: "weird",
+          rect: { xMm: 0, yMm: 0, widthMm: 100, heightMm: 100 },
+        },
+      ],
+    });
+    expect(badKind.success).toBe(false);
+  });
+});

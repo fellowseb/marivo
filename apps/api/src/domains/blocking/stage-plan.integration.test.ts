@@ -340,4 +340,42 @@ describe("blocking stage plans (real Postgres)", () => {
     `;
     expect(Number(count.count)).toBe(0);
   });
+
+  it("persists zones with the stage plan (#352 save/load round-trip)", async () => {
+    const owner = makeUseCases(ownerId);
+    const stateWithZones: StagePlanState = {
+      ...sampleState,
+      zones: [
+        {
+          id: "grid-dsl",
+          name: "Downstage left",
+          shorthand: "DSL",
+          frName: "avant-scène cour",
+          code: "A-CO",
+          number: 1,
+          kind: "grid",
+          rect: { xMm: 8000, yMm: 5333, widthMm: 4000, heightMm: 2667 },
+        },
+        {
+          id: "zone-balcony",
+          name: "Balcony",
+          kind: "functional",
+          rect: { xMm: 0, yMm: 0, widthMm: 3000, heightMm: 1500 },
+          color: "#f59e0b",
+        },
+      ],
+    };
+    // fresh plan name + version 1: creates a new plan, isolated from other tests
+    const saved = await owner.save.execute({
+      uri: playUri,
+      name: "zones-plan",
+      state: stateWithZones,
+      version: 1,
+    });
+    expect(saved.isOk()).toBe(true);
+
+    const got = await owner.get.execute({ uri: playUri, name: "zones-plan" });
+    expect(got.isOk()).toBe(true);
+    expect(got.dataOrThrow().plan.state.zones).toEqual(stateWithZones.zones);
+  });
 });

@@ -218,6 +218,34 @@ export const OpeningSchema = z.object({
   widthMm: z.number().int().positive(),
 });
 
+/**
+ * A stage zone (#352): a directorial overlay rectangle on the mm-precise
+ * stage model — 9-grid template cell, functional zone or custom named zone.
+ * The mm pose stays the source of truth; the zone is a derived label and an
+ * input shortcut. `rect` uses the plan coordinate system (origin = stage
+ * top-left, y down, integer mm).
+ */
+export const StageZoneSchema = z.object({
+  id: z.string().min(1),
+  name: z.string().min(1).max(100),
+  /** EN shorthand ("DSL"); optional on custom zones */
+  shorthand: z.string().max(20).optional(),
+  /** French name ("avant-scène cour"); falls back to `name` when absent */
+  frName: z.string().max(100).optional(),
+  /** compact FR code ("A-CO") */
+  code: z.string().max(20).optional(),
+  /** numbered zone 1–9 (grid template only) */
+  number: z.number().int().positive().optional(),
+  kind: z.enum(["grid", "functional", "custom"]),
+  rect: z.object({
+    xMm: mmInt,
+    yMm: mmInt,
+    widthMm: z.number().int().positive(),
+    heightMm: z.number().int().positive(),
+  }),
+  color: z.string().optional(),
+});
+
 export const StagePlanStateSchema = z.object({
   schemaVersion: z.literal(2),
   plan: z.object({
@@ -260,6 +288,12 @@ export const StagePlanStateSchema = z.object({
       }),
     )
     .optional(),
+  /**
+   * Stage zones (#352): directorial overlays on the mm-precise stage model
+   * (9-grid template cells, functional zones, custom named rectangles).
+   * Optional so stage plans persisted before #352 still parse.
+   */
+  zones: z.array(StageZoneSchema).optional(),
 });
 
 export type PtMm = z.infer<typeof PtMmSchema>;
@@ -276,6 +310,7 @@ export type StageElement = z.infer<typeof StageElementSchema>;
 export type StageGroup = z.infer<typeof StageGroupSchema>;
 export type StagePlanState = z.infer<typeof StagePlanStateSchema>;
 export type Opening = z.infer<typeof OpeningSchema>;
+export type StageZone = z.infer<typeof StageZoneSchema>;
 
 export interface StagePlan {
   id: number;

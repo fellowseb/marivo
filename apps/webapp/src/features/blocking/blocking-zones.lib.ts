@@ -1,5 +1,5 @@
 /**
- * Stage zones (#352, milestone 1 — pure math, no UI, no persistence yet).
+ * Stage zones (#352, milestone 1 — pure math, no UI yet).
  *
  * Zones are a human vocabulary layer on top of the mm-precise stage model:
  * the millimeter pose stays the source of truth, a zone is a derived label
@@ -17,38 +17,19 @@
  * The grid covers the STAGE side of the stageFront line only (the default
  * plan includes an audience strip that must not be gridded).
  *
- * The StageZone interface is webapp-local for now; milestone 2 aligns it
- * with the API zod schema (persisted in the stage-plan state).
+ * StageZone is inferred from the API zod schema (#352 milestone 2),
+ * persisted in the stage-plan state.
  */
 
-import type { PlanDimensionsMm, PlanFloorplan } from "./stage-plan.models";
+import type { PlanDimensionsMm, PlanFloorplan, StageZone } from "./stage-plan.models";
 
-export type ZoneKind = "grid" | "functional" | "custom";
+export type { StageZone };
+
 export type StageEdge = "top" | "right" | "bottom" | "left";
 export type ZoneLabelLang = "en" | "fr" | "both";
 
-export interface ZoneRect {
-  xMm: number;
-  yMm: number;
-  widthMm: number;
-  heightMm: number;
-}
-
-export interface StageZone {
-  id: string;
-  name: string;
-  /** EN shorthand ("DSL"); optional on custom zones */
-  shorthand?: string;
-  /** French name ("avant-scène cour"); defaults to `name` when absent */
-  frName?: string;
-  /** compact FR code ("A-CO") */
-  code?: string;
-  /** numbered zone 1–9 (grid template only) */
-  number?: number;
-  kind: ZoneKind;
-  rect: ZoneRect;
-  color?: string;
-}
+/** Rectangle in plan mm (origin = stage top-left, y down) */
+export type ZoneRect = StageZone["rect"];
 
 /** The audience edge: which plan edge the public sits on + the stageFront line offset. */
 export interface StageFront {
