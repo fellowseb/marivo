@@ -3,7 +3,6 @@ import { Group as KonvaGroup, Layer, Line, Rect, Stage, Text, Transformer } from
 import Konva from "konva";
 import DotsLoader from "../../components/dots-loader.component";
 import { STAGE_COLORS, STAGE_VIEW_MARGIN_PX, stageDevicePixelRatio } from "./blocking.config";
-import { frontMarkerPoints } from "./blocking-zones.lib";
 import { currentLineColors } from "./blocking-colors.lib";
 import {
   activeConfiguration,
@@ -422,37 +421,6 @@ export function BlockingStageCanvas(props: StageCanvasProps) {
             </KonvaGroup>
           );
         })}
-        {/* stage areas (#356): purple dashed outline + front-edge triangle */}
-        {derivedAreas
-          .filter((a) => a.data?.isStage)
-          .map((area) => {
-            const frontWall = area.data?.frontWallId
-              ? fp.walls.find((w) => w.id === area.data?.frontWallId)
-              : undefined;
-            const marker = frontWall ? frontMarkerPoints(area.polygon, frontWall) : null;
-            return (
-              <KonvaGroup key={`stage-${area.id}`}>
-                <Line
-                  name="stageAreaOutline"
-                  points={area.polygon.flatMap((pt) => [pt.x, pt.y])}
-                  closed
-                  stroke={STAGE_COLORS.stageArea}
-                  strokeWidth={60}
-                  dash={[200, 120]}
-                  listening={false}
-                />
-                {marker ? (
-                  <Line
-                    name="stageAreaMarker"
-                    points={marker}
-                    closed
-                    fill={STAGE_COLORS.stageArea}
-                    listening={false}
-                  />
-                ) : null}
-              </KonvaGroup>
-            );
-          })}
         {fp.objects.map((obj) => (
           <SeatShapeNodes key={obj.id} obj={obj} simplified={props.simplified} />
         ))}

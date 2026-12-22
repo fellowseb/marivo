@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   detectStageFront,
+  frontFromAreaWalls,
   frontMarkerPoints,
   pickFrontWallId,
   generateGridZones,
@@ -523,10 +524,18 @@ describe("stage area front edge (#356)", () => {
     };
     const resolved = resolveStageFront(floorplan, DIMS);
     expect(resolved.source).toBe("area");
-    // front wall = top wall at y=0, seats below -> audience at the bottom
-    expect(resolved.front.edge).toBe("bottom");
+    // front wall = top wall at y=0; the area lies BELOW it -> audience above
+    // (edge from the area position, not the seats heuristic)
+    expect(resolved.front.edge).toBe("top");
     expect(resolved.front.offsetMm).toBe(0);
     expect(resolved.front.spanMm).toEqual({ min: 0, max: 4000 });
+    // the grid fills the stage area (boundary walls bbox 0..4000 x 0..3000)
+    expect(resolved.front.fillRect).toEqual({
+      xMm: 0,
+      yMm: 0,
+      widthMm: 4000,
+      heightMm: 3000,
+    });
   });
 
   it("resolveStageFront falls through when the front wall id dangles", () => {
@@ -549,23 +558,85 @@ describe("stage area front edge (#356)", () => {
     expect(pickFrontWallId([], walls, [])).toBeNull();
   });
 
-  it("frontMarkerPoints points outward from the area centroid", () => {
+  it("frontMarkerPoints draws a small triangle orthogonal to the edge", () => {
     const polygon = [
       { x: 0, y: 0 },
       { x: 4000, y: 0 },
       { x: 4000, y: 3000 },
       { x: 0, y: 3000 },
     ];
-    // front wall = bottom wall (y=3000): centroid (2000, 1500) -> outward is +y
+    // front wall = bottom wall (y=3000): outward (away from the area) is +y
     const pts = frontMarkerPoints(polygon, { a: { x: 4000, y: 3000 }, b: { x: 0, y: 3000 } })!;
     expect(pts).toHaveLength(6);
-    // tip below the wall (larger y), base above it
-    expect(pts[1]).toBeGreaterThan(3000);
-    expect(pts[3]).toBeLessThan(pts[1]);
-    expect(pts[5]).toBeLessThan(pts[1]);
-    // degenerate: wall midpoint on the centroid
+    // axis orthogonal to the (horizontal) edge: the tip and the base
+    // midpoint share x = 2000 (the wall midpoint)
+    expect(pts[0]).toBe(2000);
+    expect((pts[2] + pts[4]) / 2).toBe(2000);
+    // tip 350mm out from the wall, base 80mm out, base parallel to the edge
+    expect(pts[1]).toBe(3350);
+    expect(pts[3]).toBe(3080);
+    expect(pts[5]).toBe(3080);
+    // base half-width 140mm along the edge
+    expect(Math.abs(pts[2] - pts[4])).toBe(280);
+    // degenerate geometry -> null
     expect(
       frontMarkerPoints(polygon, { a: { x: 2000, y: 1500 }, b: { x: 2000, y: 1500 } }),
     ).toBeNull();
+    expect(frontMarkerPoints([], { a: { x: 0, y: 0 }, b: { x: 1, y: 0 } })).toBeNull();
+  });
+});
+
+describe("frontFromAreaWalls (#356)", () => {
+  // a 2000x2000mm room at x 1000..3000, y 500..2500
+  const room = [
+    { id: "top", a: { x: 1000, y: 500 }, b: { x: 3000, y: 500 }, thickness: 100 },
+    { id: "bottom", a: { x: 3000, y: 2500 }, b: { x: 1000, y: 2500 }, thickness: 100 },
+    { id: "left", a: { x: 1000, y: 2500 }, b: { x: 1000, y: 500 }, thickness: 100 },
+    { id: "right", a: { x: 3000, y: 500 }, b: { x: 3000, y: 2500 }, thickness: 100 },
+  ];
+  const byId = (id: string) => room.find((w) => w.id === id)!;
+
+  it("orients the audience edge opposite the area, whatever the front wall", () => {
+    // front = bottom wall: area above -> audience below
+    expect(frontFromAreaWalls(byId("bottom"), room).edge).toBe("bottom");
+    // front = top wall: area below -> audience above
+    expect(frontFromAreaWalls(byId("top"), room).edge).toBe("top");
+    // front = left wall: area right -> audience left
+    expect(frontFromAreaWalls(byId("left"), room).edge).toBe("left");
+    // front = right wall: area left -> audience right
+    expect(frontFromAreaWalls(byId("right"), room).edge).toBe("right");
+  });
+
+  it("fills the area clipped to the stage side of the front line", () => {
+    for (const id of ["top", "bottom", "left", "right"]) {
+      const front = frontFromAreaWalls(byId(id), room);
+      expect(front.fillRect).toEqual({ xMm: 1000, yMm: 500, widthMm: 2000, heightMm: 2000 });
+    }
+  });
+
+  it("stageRectMm returns the fill rectangle when present", () => {
+    const front = frontFromAreaWalls(byId("bottom"), room);
+    expect(stageRectMm(DIMS, front)).toEqual({
+      xMm: 1000,
+      yMm: 500,
+      widthMm: 2000,
+      heightMm: 2000,
+    });
+  });
+
+  it("generateGridZones orients the downstage row towards the front edge", () => {
+    // front = top wall (audience above): downstage cells sit at low y,
+    // upstage cells at high y, all inside the area fill rectangle
+    const front = frontFromAreaWalls(byId("top"), room);
+    const zones = generateGridZones(DIMS, front);
+    const ds = zones.find((z) => z.shorthand === "DSC")!;
+    const us = zones.find((z) => z.shorthand === "USC")!;
+    expect(ds.rect.yMm).toBeLessThan(us.rect.yMm);
+    for (const z of zones) {
+      expect(z.rect.xMm).toBeGreaterThanOrEqual(1000);
+      expect(z.rect.yMm).toBeGreaterThanOrEqual(500);
+      expect(z.rect.xMm + z.rect.widthMm).toBeLessThanOrEqual(3000);
+      expect(z.rect.yMm + z.rect.heightMm).toBeLessThanOrEqual(2500);
+    }
   });
 });

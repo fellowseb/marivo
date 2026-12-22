@@ -44,6 +44,13 @@ export interface StageFront {
    * the seats/default fallbacks, which span the whole plan.
    */
   spanMm?: { min: number; max: number };
+  /**
+   * Rectangle the grid must fill, in mm (#356): set for stage-area fronts so
+   * the 9-grid covers the stage AREA (clipped to the stage side of the front
+   * edge) instead of the plan-edge-to-line strip. Absent for the legacy
+   * wall/seats/default sources.
+   */
+  fillRect?: ZoneRect;
 }
 
 /* ------------------------------------------------------------------------- */
@@ -109,6 +116,83 @@ export function frontFromWall(
 }
 
 /**
+ * Audience edge derived from a stage area's front wall (#356): unlike
+ * frontFromWall (seats/plan heuristic), the audience side is the side of the
+ * front wall OPPOSITE the area, so the grid is always oriented towards the
+ * chosen front edge. The grid fill rectangle is the area's extent (bounding
+ * box of its boundary walls' endpoints) clipped to the stage side of the
+ * front line, so the 9-grid fills the stage area.
+ */
+export function frontFromAreaWalls(frontWall: PlanWall, boundaryWalls: PlanWall[]): StageFront {
+  const pts = boundaryWalls.flatMap((w) => [w.a, w.b]);
+  const minX = Math.min(...pts.map((p) => p.x));
+  const maxX = Math.max(...pts.map((p) => p.x));
+  const minY = Math.min(...pts.map((p) => p.y));
+  const maxY = Math.max(...pts.map((p) => p.y));
+  const cx = (minX + maxX) / 2;
+  const cy = (minY + maxY) / 2;
+  const horizontal =
+    Math.abs(frontWall.b.x - frontWall.a.x) >= Math.abs(frontWall.b.y - frontWall.a.y);
+  let edge: StageEdge;
+  let offset: number;
+  let spanMm: { min: number; max: number };
+  if (horizontal) {
+    offset = (frontWall.a.y + frontWall.b.y) / 2;
+    // area above the line -> audience below it, and conversely
+    edge = cy < offset ? "bottom" : "top";
+    spanMm = {
+      min: Math.min(frontWall.a.x, frontWall.b.x),
+      max: Math.max(frontWall.a.x, frontWall.b.x),
+    };
+  } else {
+    offset = (frontWall.a.x + frontWall.b.x) / 2;
+    // area left of the line -> audience right of it, and conversely
+    edge = cx < offset ? "right" : "left";
+    spanMm = {
+      min: Math.min(frontWall.a.y, frontWall.b.y),
+      max: Math.max(frontWall.a.y, frontWall.b.y),
+    };
+  }
+  // fill rectangle: area bbox clipped to the stage side of the front line
+  let fillRect: ZoneRect;
+  switch (edge) {
+    case "bottom": // stage above the line (y < offset)
+      fillRect = {
+        xMm: minX,
+        yMm: minY,
+        widthMm: maxX - minX,
+        heightMm: Math.max(0, Math.min(offset, maxY) - minY),
+      };
+      break;
+    case "top": // stage below the line (y > offset)
+      fillRect = {
+        xMm: minX,
+        yMm: Math.max(offset, minY),
+        widthMm: maxX - minX,
+        heightMm: Math.max(0, maxY - Math.max(offset, minY)),
+      };
+      break;
+    case "left": // stage right of the line (x > offset)
+      fillRect = {
+        xMm: Math.max(offset, minX),
+        yMm: minY,
+        widthMm: Math.max(0, maxX - Math.max(offset, minX)),
+        heightMm: maxY - minY,
+      };
+      break;
+    case "right": // stage left of the line (x < offset)
+      fillRect = {
+        xMm: minX,
+        yMm: minY,
+        widthMm: Math.max(0, Math.min(offset, maxX) - minX),
+        heightMm: maxY - minY,
+      };
+      break;
+  }
+  return { edge, offsetMm: Math.round(offset), spanMm, fillRect };
+}
+
+/**
  * Legacy (#352, deprecated by #356): the audience edge from a wall carrying
  * the stageFront role. Kept as a fallback for plans persisted before stage
  * areas existed; new designations happen on the stage area's front edge.
@@ -131,6 +215,7 @@ export function detectStageFront(
  * stageFront line (the audience strip is excluded).
  */
 export function stageRectMm(dims: PlanDimensionsMm, front: StageFront): ZoneRect {
+  if (front.fillRect) return front.fillRect;
   const horizontal = front.edge === "top" || front.edge === "bottom";
   const offset = Math.max(0, Math.min(front.offsetMm, horizontal ? dims.height : dims.width));
   // Along-axis extent: the designated line's own span when known (so the
@@ -587,9 +672,16 @@ export function resolveStageFront(
 ): ResolvedStageFront {
   const stageArea = floorplan.areas.find((a) => a.data?.isStage);
   const frontWallId = stageArea?.data?.frontWallId;
-  if (frontWallId) {
+  if (frontWallId && stageArea) {
     const wall = floorplan.walls.find((w) => w.id === frontWallId);
-    if (wall) return { front: frontFromWall(wall, floorplan.objects, dims), source: "area" };
+    if (wall) {
+      const boundaryWalls = floorplan.walls.filter((w) => stageArea.wallIds.includes(w.id));
+      const front =
+        boundaryWalls.length > 0
+          ? frontFromAreaWalls(wall, boundaryWalls)
+          : frontFromWall(wall, floorplan.objects, dims);
+      return { front, source: "area" };
+    }
   }
 
   const exact = detectStageFront(floorplan, dims);
@@ -663,9 +755,10 @@ export function pickFrontWallId(
 }
 
 /**
- * Purple triangle marker points for a stage area's front edge (#356): an
- * outward-pointing triangle sitting on the front wall's midpoint, offset
- * away from the area centroid. Returns null for degenerate geometry.
+ * Purple triangle marker points for a stage area's front edge (#356): a
+ * small triangle whose axis is orthogonal to the front wall, sitting on the
+ * wall's midpoint and pointing away from the area (toward the audience).
+ * Returns null for degenerate geometry.
  * Format: flat Konva Line points [x1, y1, x2, y2, x3, y3].
  */
 export function frontMarkerPoints(polygon: Vec2[], wall: { a: Vec2; b: Vec2 }): number[] | null {
@@ -674,21 +767,29 @@ export function frontMarkerPoints(polygon: Vec2[], wall: { a: Vec2; b: Vec2 }): 
   const my = (wall.a.y + wall.b.y) / 2;
   const cx = polygon.reduce((s, p) => s + p.x, 0) / polygon.length;
   const cy = polygon.reduce((s, p) => s + p.y, 0) / polygon.length;
-  const dx = mx - cx;
-  const dy = my - cy;
-  const d = Math.hypot(dx, dy);
-  if (d < 1e-6) return null;
-  const ux = dx / d;
-  const uy = dy / d;
-  const tip = { x: mx + ux * 600, y: my + uy * 600 };
-  const base = { x: mx + ux * 150, y: my + uy * 150 };
-  const half = 250;
+  // wall direction and its normal; the normal is oriented away from the area
+  const wdx = wall.b.x - wall.a.x;
+  const wdy = wall.b.y - wall.a.y;
+  const wlen = Math.hypot(wdx, wdy);
+  if (wlen < 1e-6) return null;
+  let nx = -wdy / wlen;
+  let ny = wdx / wlen;
+  if (nx * (mx - cx) + ny * (my - cy) < 0) {
+    nx = -nx;
+    ny = -ny;
+  }
+  if (Math.hypot(mx - cx, my - cy) < 1e-6) return null;
+  const ux = wdx / wlen; // along the edge (triangle base direction)
+  const uy = wdy / wlen;
+  const tip = { x: mx + nx * 350, y: my + ny * 350 };
+  const base = { x: mx + nx * 80, y: my + ny * 80 };
+  const half = 140;
   return [
     tip.x,
     tip.y,
-    base.x - uy * half,
-    base.y + ux * half,
-    base.x + uy * half,
-    base.y - ux * half,
+    base.x + ux * half,
+    base.y + uy * half,
+    base.x - ux * half,
+    base.y - uy * half,
   ];
 }
