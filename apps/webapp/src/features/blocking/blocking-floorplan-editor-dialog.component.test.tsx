@@ -876,9 +876,17 @@ describe("FloorplanEditorDialog zones (#352)", () => {
     rect: { xMm: 500, yMm: 500, widthMm: 1000, heightMm: 800 },
   };
 
-  it("renders zones from the state with their labels", () => {
+  it("renders zones from the state with their labels centered in the zone", () => {
     renderDialog(stateWithZone(balcony));
-    expect(textProps.current.some((p) => p.text === "Balcony")).toBe(true);
+    const label = textProps.current.find((p) => p.text === "Balcony")!;
+    expect(label).toMatchObject({
+      x: 500,
+      y: 500,
+      width: 1000,
+      height: 800,
+      align: "center",
+      verticalAlign: "middle",
+    });
     expect(
       rectProps.current.some(
         (p) => p.x === 500 && p.y === 500 && p.width === 1000 && p.height === 800,

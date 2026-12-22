@@ -1194,8 +1194,12 @@ export function FloorplanEditorDialog(props: FloorplanEditorDialogProps) {
                           listening={false}
                         />
                         <Text
-                          x={r.xMm + 60}
-                          y={r.yMm + 60}
+                          x={r.xMm}
+                          y={r.yMm}
+                          width={r.widthMm}
+                          height={r.heightMm}
+                          align="center"
+                          verticalAlign="middle"
                           text={zoneLabel(z, zoneLang)}
                           fontSize={180}
                           fill={STAGE_COLORS.current}
