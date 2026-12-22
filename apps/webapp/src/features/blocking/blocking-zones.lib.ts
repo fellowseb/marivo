@@ -21,7 +21,13 @@
  * persisted in the stage-plan state.
  */
 
-import { pointInPolygon, polygonArea, polygonCentroid, type Vec2 } from "@marivo/floorplan";
+import {
+  pointInPolygon,
+  polygonArea,
+  polygonCentroid,
+  polygonSignedArea,
+  type Vec2,
+} from "@marivo/floorplan";
 import type { PlanDimensionsMm, PlanFloorplan, StageZone } from "./stage-plan.models";
 
 export type { StageZone };
@@ -58,6 +64,13 @@ export interface StageFront {
    * from the derived area polygon (the persisted plan only stores wall ids).
    */
   clipPolygon?: Vec2[];
+  /**
+   * Front line geometry (#356): the front wall segment. When present
+   * together with a clip polygon, the grid is generated in the front-edge
+   * frame — rows parallel to the edge, columns ORTHOGONAL to it, definition
+   * anchored on the line — instead of the plan axes.
+   */
+  line?: { a: Vec2; b: Vec2 };
 }
 
 /* ------------------------------------------------------------------------- */
@@ -104,6 +117,7 @@ export function frontFromWall(
       edge,
       offsetMm: Math.round(offset),
       spanMm: { min: Math.min(wall.a.x, wall.b.x), max: Math.max(wall.a.x, wall.b.x) },
+      line: { a: wall.a, b: wall.b },
     };
   }
 
@@ -119,6 +133,7 @@ export function frontFromWall(
     edge,
     offsetMm: Math.round(offset),
     spanMm: { min: Math.min(wall.a.y, wall.b.y), max: Math.max(wall.a.y, wall.b.y) },
+    line: { a: wall.a, b: wall.b },
   };
 }
 
@@ -198,7 +213,13 @@ export function frontFromAreaWalls(frontWall: PlanWall, boundaryWalls: PlanWall[
       };
       break;
   }
-  return { edge, offsetMm: Math.round(offset), spanMm, fillRect };
+  return {
+    edge,
+    offsetMm: Math.round(offset),
+    spanMm,
+    fillRect,
+    line: { a: frontWall.a, b: frontWall.b },
+  };
 }
 
 /**
@@ -450,6 +471,50 @@ export function clipPolygonToRect(polygon: Vec2[], rect: ZoneRect): Vec2[] {
   return output;
 }
 
+/**
+ * Clip a polygon against a CONVEX clip polygon (Sutherland–Hodgman, #356).
+ * The subject may be concave; the clip polygon may have any winding.
+ * Disjoint result parts stay connected by zero-width corridors along the
+ * clip boundary — invisible when filled, area-neutral for centroid math.
+ */
+export function clipPolygonByConvex(subject: Vec2[], clip: Vec2[]): Vec2[] {
+  if (subject.length < 3 || clip.length < 3) return [];
+  const orient = Math.sign(polygonSignedArea(clip)) || 1;
+  let output = subject;
+  for (let i = 0; i < clip.length; i++) {
+    const p = clip[i];
+    const q = clip[(i + 1) % clip.length];
+    const ex = q.x - p.x;
+    const ey = q.y - p.y;
+    if (ex === 0 && ey === 0) continue;
+    const inside = (x: Vec2) => (ex * (x.y - p.y) - ey * (x.x - p.x)) * orient >= -1e-9;
+    const intersect = (a: Vec2, b: Vec2): Vec2 => {
+      const dx = b.x - a.x;
+      const dy = b.y - a.y;
+      const denom = ex * dy - ey * dx;
+      if (Math.abs(denom) < 1e-12) return { x: b.x, y: b.y };
+      const t = ((a.x - p.x) * dy - (a.y - p.y) * dx) / denom;
+      return { x: p.x + t * ex, y: p.y + t * ey };
+    };
+    const input = output;
+    output = [];
+    for (let j = 0; j < input.length; j++) {
+      const cur = input[j];
+      const prev = input[(j + input.length - 1) % input.length];
+      const curIn = inside(cur);
+      const prevIn = inside(prev);
+      if (curIn) {
+        if (!prevIn) output.push(intersect(prev, cur));
+        output.push(cur);
+      } else if (prevIn) {
+        output.push(intersect(prev, cur));
+      }
+    }
+    if (output.length === 0) break;
+  }
+  return output;
+}
+
 /** Bounding box of a polygon, in plan mm. Null when degenerate. */
 export function polygonBbox(
   polygon: Vec2[],
@@ -498,15 +563,21 @@ export function stageSideClipPolygon(polygon: Vec2[], front: StageFront): Vec2[]
 
 export function generateGridZones(dims: PlanDimensionsMm, front: StageFront): StageZone[] {
   const areaPolygon = front.clipPolygon && front.clipPolygon.length >= 3 ? front.clipPolygon : null;
+  const line = front.line;
+  const lineLen = line ? Math.hypot(line.b.x - line.a.x, line.b.y - line.a.y) : 0;
+
+  // #356: stage area + front wall geometry — generate in the FRONT-EDGE
+  // frame: rows parallel to the edge, columns orthogonal to it, definition
+  // anchored on the line (the downstage row touches the front edge).
+  if (areaPolygon && line && lineLen > 1e-6) {
+    return gridZonesInFrontFrame(areaPolygon, front, lineLen);
+  }
+
   let stage: ZoneRect;
   let clip: Vec2[] | null = null;
   if (areaPolygon) {
-    // #356: the grid definition starts from the front edge. The griddable
-    // region is the area clipped to the stage side of the front line, and
-    // the definition rect is anchored ON the front line (perpendicular
-    // axis), extending upstage to the area's far edge — so the downstage
-    // row always touches the front edge and nothing is gridded on the
-    // audience side, even when the front line crosses the area.
+    // axis-aligned fallback (no wall geometry): area clipped to the stage
+    // side of the front line, definition rect anchored on the line
     clip = stageSideClipPolygon(areaPolygon, front);
     const bbox = polygonBbox(clip);
     if (!bbox || polygonArea(clip) < 1) return [];
@@ -586,46 +657,150 @@ export function generateGridZones(dims: PlanDimensionsMm, front: StageFront): St
         y1 = ys[3 - col];
         break;
     }
-    const base = {
-      id: `grid-${cell.shorthand.toLowerCase()}`,
-      name: cell.name,
-      shorthand: cell.shorthand,
-      frName: cell.frName,
-      code: cell.code,
-      number: cell.number,
-      kind: "grid" as const,
-      color: ZONE_COLOR_PALETTE[cell.number - 1],
-    };
+    const base = gridCellBase(cell);
     if (!clip) {
       zones.push({ ...base, rect: { xMm: x0, yMm: y0, widthMm: x1 - x0, heightMm: y1 - y0 } });
       continue;
     }
-    // #356: clip the cell to the stage area outline so nothing paints
-    // outside the area; skip cells with no meaningful overlap.
-    const clipped = clipPolygonToRect(clip, {
-      xMm: x0,
-      yMm: y0,
-      widthMm: x1 - x0,
-      heightMm: y1 - y0,
-    });
-    if (clipped.length < 3 || polygonArea(clipped) < 1) continue;
-    const pts = clipped.map((p) => ({ xMm: Math.round(p.x), yMm: Math.round(p.y) }));
-    // drop consecutive duplicates introduced by integer rounding
-    const deduped = pts.filter((p, i) => {
-      const q = pts[(i + pts.length - 1) % pts.length];
-      return p.xMm !== q.xMm || p.yMm !== q.yMm;
-    });
-    if (deduped.length < 3) continue;
-    const minX = Math.min(...deduped.map((p) => p.xMm));
-    const maxX = Math.max(...deduped.map((p) => p.xMm));
-    const minY = Math.min(...deduped.map((p) => p.yMm));
-    const maxY = Math.max(...deduped.map((p) => p.yMm));
-    if (maxX - minX < 1 || maxY - minY < 1) continue;
-    zones.push({
-      ...base,
-      rect: { xMm: minX, yMm: minY, widthMm: maxX - minX, heightMm: maxY - minY },
-      points: deduped,
-    });
+    pushClippedCell(
+      zones,
+      base,
+      clipPolygonToRect(clip, {
+        xMm: x0,
+        yMm: y0,
+        widthMm: x1 - x0,
+        heightMm: y1 - y0,
+      }),
+    );
+  }
+  return zones;
+}
+
+/** Common fields of a generated 9-grid cell (#352). */
+function gridCellBase(cell: (typeof GRID_CELLS)[number]) {
+  return {
+    id: `grid-${cell.shorthand.toLowerCase()}`,
+    name: cell.name,
+    shorthand: cell.shorthand,
+    frName: cell.frName,
+    code: cell.code,
+    number: cell.number,
+    kind: "grid" as const,
+    color: ZONE_COLOR_PALETTE[cell.number - 1],
+  };
+}
+
+/**
+ * Push a grid cell clipped to a region (#356): rounds the outline to integer
+ * mm, drops rounding duplicates, and stores the outline in `points` with
+ * `rect` as its bounding box. Skips degenerate/empty clips.
+ */
+function pushClippedCell(
+  zones: StageZone[],
+  base: ReturnType<typeof gridCellBase>,
+  clipped: Vec2[],
+): void {
+  if (clipped.length < 3 || polygonArea(clipped) < 1) return;
+  const pts = clipped.map((p) => ({ xMm: Math.round(p.x), yMm: Math.round(p.y) }));
+  const deduped = pts.filter((p, i) => {
+    const q = pts[(i + pts.length - 1) % pts.length];
+    return p.xMm !== q.xMm || p.yMm !== q.yMm;
+  });
+  if (deduped.length < 3) return;
+  const minX = Math.min(...deduped.map((p) => p.xMm));
+  const maxX = Math.max(...deduped.map((p) => p.xMm));
+  const minY = Math.min(...deduped.map((p) => p.yMm));
+  const maxY = Math.max(...deduped.map((p) => p.yMm));
+  if (maxX - minX < 1 || maxY - minY < 1) return;
+  zones.push({
+    ...base,
+    rect: { xMm: minX, yMm: minY, widthMm: maxX - minX, heightMm: maxY - minY },
+    points: deduped,
+  });
+}
+
+/**
+ * Generate the 9-grid in the front-edge frame (#356): the grid axes are the
+ * front wall direction (rows parallel to the edge) and its normal (columns
+ * orthogonal to the edge), so cells are orthogonal to the front edge whatever
+ * its angle. The griddable region is the area clipped to the stage side of
+ * the TRUE front line; the definition is anchored on the line (s = 0) and
+ * extends upstage to the region's far edge. Cell (row, col): row 0 = upstage
+ * (far from the line), row 2 = downstage (touching the line); col 0 = actor's
+ * right (jardin), col 2 = actor's left (cour) — the actor faces the audience.
+ */
+function gridZonesInFrontFrame(
+  areaPolygon: Vec2[],
+  front: StageFront,
+  lineLen: number,
+): StageZone[] {
+  const line = front.line!;
+  const a = line.a;
+  const d = { x: (line.b.x - a.x) / lineLen, y: (line.b.y - a.y) / lineLen };
+  const mid = { x: (a.x + line.b.x) / 2, y: (a.y + line.b.y) / 2 };
+  const bbox = polygonBbox(areaPolygon);
+  const c = bbox ? { x: (bbox.minX + bbox.maxX) / 2, y: (bbox.minY + bbox.maxY) / 2 } : mid;
+  // upstage normal: perpendicular to the edge, pointing toward the area
+  let n = { x: -d.y, y: d.x };
+  const sideDot = (c.x - mid.x) * n.x + (c.y - mid.y) * n.y;
+  if (sideDot < -1e-6) {
+    n = { x: d.y, y: -d.x };
+  } else if (Math.abs(sideDot) <= 1e-6) {
+    // tie: the front line crosses the area center — follow the edge
+    // derivation so the audience side does not depend on the wall's draw
+    // direction
+    const upstageByEdge = {
+      bottom: { x: 0, y: -1 },
+      top: { x: 0, y: 1 },
+      left: { x: 1, y: 0 },
+      right: { x: -1, y: 0 },
+    }[front.edge];
+    if (n.x * upstageByEdge.x + n.y * upstageByEdge.y < 0) n = { x: d.y, y: -d.x };
+  }
+  const f = { x: -n.x, y: -n.y }; // the actor faces the audience
+  const L = { x: f.y, y: -f.x }; // actor's left (screen coords, y down)
+
+  // griddable region: area clipped to the stage side of the true front line
+  const BIG = 10_000_000;
+  const halfPlaneQuad = [
+    { x: a.x - BIG * d.x, y: a.y - BIG * d.y },
+    { x: a.x + BIG * d.x, y: a.y + BIG * d.y },
+    { x: a.x + BIG * d.x + BIG * n.x, y: a.y + BIG * d.y + BIG * n.y },
+    { x: a.x - BIG * d.x + BIG * n.x, y: a.y - BIG * d.y + BIG * n.y },
+  ];
+  const region = clipPolygonByConvex(areaPolygon, halfPlaneQuad);
+  if (region.length < 3 || polygonArea(region) < 1) return [];
+
+  // project the region on the frame axes: u along the actor's left, s along
+  // the upstage normal (s = 0 on the front line)
+  let uMin = Infinity;
+  let uMax = -Infinity;
+  let sMax = -Infinity;
+  for (const p of region) {
+    const rx = p.x - a.x;
+    const ry = p.y - a.y;
+    const u = rx * L.x + ry * L.y;
+    const s = rx * n.x + ry * n.y;
+    uMin = Math.min(uMin, u);
+    uMax = Math.max(uMax, u);
+    sMax = Math.max(sMax, s);
+  }
+  const uSpan = uMax - uMin;
+  const depth = sMax;
+  if (uSpan < 1 || depth < 1) return [];
+  const P = (u: number, s: number): Vec2 => ({
+    x: a.x + u * L.x + s * n.x,
+    y: a.y + u * L.y + s * n.y,
+  });
+
+  const zones: StageZone[] = [];
+  for (const cell of GRID_CELLS) {
+    const u0 = uMin + (cell.col * uSpan) / 3;
+    const u1 = u0 + uSpan / 3;
+    const s0 = ((2 - cell.row) * depth) / 3;
+    const s1 = s0 + depth / 3;
+    const quad = [P(u0, s0), P(u1, s0), P(u1, s1), P(u0, s1)];
+    pushClippedCell(zones, gridCellBase(cell), clipPolygonByConvex(region, quad));
   }
   return zones;
 }

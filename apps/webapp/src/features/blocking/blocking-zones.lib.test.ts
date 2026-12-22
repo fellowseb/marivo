@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  clipPolygonByConvex,
   clipPolygonToRect,
   detectStageFront,
   frontFromAreaWalls,
@@ -46,6 +47,7 @@ describe("detectStageFront (#352)", () => {
       offsetMm: 5000,
       // the default stage-front wall is inset by half the wall thickness
       spanMm: { min: 50, max: 6950 },
+      line: { a: { x: 50, y: 5000 }, b: { x: 6950, y: 5000 } },
     });
   });
 
@@ -75,6 +77,7 @@ describe("detectStageFront (#352)", () => {
       edge: "top",
       offsetMm: 2000,
       spanMm: { min: 0, max: 7000 },
+      line: { a: { x: 0, y: 2000 }, b: { x: 7000, y: 2000 } },
     });
   });
 
@@ -97,6 +100,7 @@ describe("detectStageFront (#352)", () => {
       edge: "left",
       offsetMm: 2000,
       spanMm: { min: 0, max: 7000 },
+      line: { a: { x: 2000, y: 0 }, b: { x: 2000, y: 7000 } },
     });
   });
 
@@ -439,7 +443,12 @@ describe("resolveStageFront fallbacks (#352)", () => {
     );
     // the wall path wins: offset comes from the wall (5000), not the seats (5500)
     expect(resolveStageFront(fp, DIMS)).toEqual({
-      front: { edge: "bottom", offsetMm: 5000, spanMm: { min: 0, max: 7000 } },
+      front: {
+        edge: "bottom",
+        offsetMm: 5000,
+        spanMm: { min: 0, max: 7000 },
+        line: { a: { x: 0, y: 5000 }, b: { x: 7000, y: 5000 } },
+      },
       source: "wall",
     });
   });
@@ -944,5 +953,195 @@ describe("grid definition starts from the front edge (#356)", () => {
       ],
     });
     expect(zones).toEqual([]);
+  });
+});
+
+describe("grid orthogonal to the front edge (#356)", () => {
+  // the axis-aligned reference config (square area 0..3000, front wall at
+  // y=2250, audience at high y) rotated by 30°: the grid must follow the
+  // edge, not the plan axes
+  const TH = Math.PI / 6;
+  const cos = Math.cos(TH);
+  const sin = Math.sin(TH);
+  const R = (x: number, y: number) => ({ x: x * cos - y * sin, y: x * sin + y * cos });
+  const square = [R(0, 0), R(3000, 0), R(3000, 3000), R(0, 3000)];
+  const lineA = R(0, 2250);
+  const lineB = R(3000, 2250);
+  const d = R(1, 0); // along the edge
+  const n = R(0, -1); // upstage normal (toward the area)
+  const f = { x: -n.x, y: -n.y }; // facing the audience
+  const L = { x: f.y, y: -f.x }; // actor's left
+  const sOf = (p: { xMm: number; yMm: number }) =>
+    (p.xMm - lineA.x) * n.x + (p.yMm - lineA.y) * n.y;
+  const uOf = (p: { xMm: number; yMm: number }) =>
+    (p.xMm - lineA.x) * L.x + (p.yMm - lineA.y) * L.y;
+  const front: StageFront = {
+    edge: "bottom",
+    offsetMm: Math.round((lineA.y + lineB.y) / 2),
+    clipPolygon: square,
+    line: { a: lineA, b: lineB },
+  };
+  const dims = { width: 7000, height: 7000 };
+
+  it("generates cells orthogonal to a diagonal front edge", () => {
+    const zones = generateGridZones(dims, front);
+    // the griddable region is the rotated 3000x2250 rect -> 9 unclipped cells
+    expect(zones).toHaveLength(9);
+    for (const z of zones) {
+      expect(z.points).toHaveLength(4);
+      // every outline edge is parallel to the edge (d) or orthogonal to it (n)
+      const pts = z.points!;
+      for (let i = 0; i < pts.length; i++) {
+        const p = pts[i];
+        const q = pts[(i + 1) % pts.length];
+        const ex = q.xMm - p.xMm;
+        const ey = q.yMm - p.yMm;
+        const len = Math.hypot(ex, ey);
+        expect(len).toBeGreaterThan(100);
+        const ux = ex / len;
+        const uy = ey / len;
+        const alongEdge = Math.abs(ux * d.x + uy * d.y);
+        const alongNormal = Math.abs(ux * n.x + uy * n.y);
+        expect(Math.max(alongEdge, alongNormal)).toBeGreaterThan(0.999);
+      }
+    }
+  });
+
+  it("anchors the downstage row on the true front line, nothing audience-side", () => {
+    const zones = generateGridZones(dims, front);
+    for (const z of zones) {
+      for (const p of z.points!) {
+        expect(sOf(p)).toBeGreaterThanOrEqual(-2); // stage side only (rounding)
+        expect(sOf(p)).toBeLessThanOrEqual(2252);
+      }
+      if (z.shorthand!.startsWith("DS")) {
+        // downstage row touches the front line (s = 0)
+        expect(Math.min(...z.points!.map(sOf))).toBeLessThanOrEqual(2);
+      }
+      if (z.shorthand!.startsWith("US")) {
+        expect(Math.max(...z.points!.map(sOf))).toBeGreaterThanOrEqual(2248);
+      }
+    }
+    // painted surface = the stage side of the square (3000 x 2250)
+    const painted = zones.reduce(
+      (sum, z) => sum + polygonArea(z.points!.map((p) => ({ x: p.xMm, y: p.yMm }))),
+      0,
+    );
+    expect(painted).toBeGreaterThan(6_700_000);
+    expect(painted).toBeLessThan(6_800_000);
+  });
+
+  it("covers the stage side and labels cour/jardin from the actor's perspective", () => {
+    const zones = generateGridZones(dims, front);
+    // coverage: sampled frame points inside the area and on the stage side
+    for (let u = 100; u < 3000; u += 250) {
+      for (let s = 100; s < 2250; s += 250) {
+        const p = {
+          x: lineA.x + u * L.x + s * n.x,
+          y: lineA.y + u * L.y + s * n.y,
+        };
+        if (!pointInPolygon(p, square, 1)) continue;
+        expect(zoneAtPoint(zones, p.x, p.y)).not.toBeNull();
+      }
+    }
+    // audience side resolves to no zone
+    const audiencePt = { x: lineA.x + 1500 * L.x - 200 * n.x, y: lineA.y + 1500 * L.y - 200 * n.y };
+    expect(zoneAtPoint(zones, audiencePt.x, audiencePt.y)).toBeNull();
+    // cour (actor's left) = high u: DSL sits at higher u than DSR
+    const uOfZone = (shorthand: string) => {
+      const c = zoneLabelCenter(zones.find((z) => z.shorthand === shorthand)!);
+      return uOf(c);
+    };
+    expect(uOfZone("DSL")).toBeGreaterThan(uOfZone("DSR"));
+    // downstage cells sit at lower s than upstage cells
+    const sOfZone = (shorthand: string) => {
+      const c = zoneLabelCenter(zones.find((z) => z.shorthand === shorthand)!);
+      return sOf(c);
+    };
+    expect(sOfZone("DSC")).toBeLessThan(sOfZone("USC"));
+  });
+
+  it("breaks the center-tie by the edge derivation, whatever the wall direction", () => {
+    // horizontal front line through the area center (y=1500): edge derivation
+    // says audience at low y ("top"), so the stage side is y >= 1500
+    const axisSquare = [
+      { x: 0, y: 0 },
+      { x: 3000, y: 0 },
+      { x: 3000, y: 3000 },
+      { x: 0, y: 3000 },
+    ];
+    for (const line of [
+      { a: { x: 0, y: 1500 }, b: { x: 3000, y: 1500 } },
+      { a: { x: 3000, y: 1500 }, b: { x: 0, y: 1500 } }, // reversed draw direction
+    ]) {
+      const zones = generateGridZones(dims, {
+        edge: "top",
+        offsetMm: 1500,
+        clipPolygon: axisSquare,
+        line,
+      });
+      expect(zones.length).toBeGreaterThan(0);
+      for (const z of zones) {
+        for (const p of z.points!) {
+          expect(p.yMm).toBeGreaterThanOrEqual(1498);
+        }
+      }
+    }
+  });
+});
+
+describe("clipPolygonByConvex (#356)", () => {
+  const subject = [
+    { x: 0, y: 0 },
+    { x: 4000, y: 0 },
+    { x: 4000, y: 4000 },
+    { x: 0, y: 4000 },
+  ];
+  // a diamond (rotated square) fully inside the subject
+  const diamond = [
+    { x: 2000, y: 500 },
+    { x: 3500, y: 2000 },
+    { x: 2000, y: 3500 },
+    { x: 500, y: 2000 },
+  ];
+
+  it("clips a subject by a rotated convex quad", () => {
+    const clipped = clipPolygonByConvex(subject, diamond);
+    expect(polygonArea(clipped)).toBeCloseTo(polygonArea(diamond), 0);
+    for (const p of clipped) {
+      expect(pointInPolygon(p, diamond, 1)).toBe(true);
+    }
+  });
+
+  it("is winding-agnostic", () => {
+    const a = clipPolygonByConvex(subject, diamond);
+    const b = clipPolygonByConvex(subject, [...diamond].reverse());
+    expect(polygonArea(a)).toBeCloseTo(polygonArea(b), 6);
+  });
+
+  it("handles concave subjects and returns [] without overlap", () => {
+    const lShape = [
+      { x: 0, y: 0 },
+      { x: 1000, y: 0 },
+      { x: 1000, y: 1000 },
+      { x: 3000, y: 1000 },
+      { x: 3000, y: 3000 },
+      { x: 0, y: 3000 },
+    ];
+    // clip quad covering only the notch
+    const notch = [
+      { x: 1000, y: -500 },
+      { x: 3500, y: -500 },
+      { x: 3500, y: 1000 },
+      { x: 1000, y: 1000 },
+    ];
+    expect(polygonArea(clipPolygonByConvex(lShape, notch))).toBe(0);
+    const far = [
+      { x: 10000, y: 10000 },
+      { x: 11000, y: 10000 },
+      { x: 11000, y: 11000 },
+      { x: 10000, y: 11000 },
+    ];
+    expect(clipPolygonByConvex(subject, far)).toEqual([]);
   });
 });
