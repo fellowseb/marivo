@@ -36,6 +36,13 @@ export interface StageFront {
   edge: StageEdge;
   /** position of the stageFront line along the perpendicular axis, in mm */
   offsetMm: number;
+  /**
+   * Along-axis extent of the designated line (x-range for a horizontal
+   * front, y-range for a vertical one), in mm. The grid spans this range so
+   * it follows the line when the stage is moved sideways (#352). Absent for
+   * the seats/default fallbacks, which span the whole plan.
+   */
+  spanMm?: { min: number; max: number };
 }
 
 /* ------------------------------------------------------------------------- */
@@ -72,7 +79,11 @@ export function detectStageFront(
     } else {
       edge = offset < dims.height / 2 ? "top" : "bottom";
     }
-    return { edge, offsetMm: Math.round(offset) };
+    return {
+      edge,
+      offsetMm: Math.round(offset),
+      spanMm: { min: Math.min(wall.a.x, wall.b.x), max: Math.max(wall.a.x, wall.b.x) },
+    };
   }
 
   const offset = (wall.a.x + wall.b.x) / 2;
@@ -83,7 +94,11 @@ export function detectStageFront(
   } else {
     edge = offset < dims.width / 2 ? "left" : "right";
   }
-  return { edge, offsetMm: Math.round(offset) };
+  return {
+    edge,
+    offsetMm: Math.round(offset),
+    spanMm: { min: Math.min(wall.a.y, wall.b.y), max: Math.max(wall.a.y, wall.b.y) },
+  };
 }
 
 /* ------------------------------------------------------------------------- */
@@ -95,22 +110,26 @@ export function detectStageFront(
  * stageFront line (the audience strip is excluded).
  */
 export function stageRectMm(dims: PlanDimensionsMm, front: StageFront): ZoneRect {
-  const offset = Math.max(
-    0,
-    Math.min(
-      front.offsetMm,
-      front.edge === "top" || front.edge === "bottom" ? dims.height : dims.width,
-    ),
-  );
+  const horizontal = front.edge === "top" || front.edge === "bottom";
+  const offset = Math.max(0, Math.min(front.offsetMm, horizontal ? dims.height : dims.width));
+  // Along-axis extent: the designated line's own span when known (so the
+  // grid follows the line sideways), else the whole plan. A degenerate span
+  // (zero-length line) falls back to the whole plan.
+  const planSpan = horizontal ? dims.width : dims.height;
+  const span =
+    front.spanMm && front.spanMm.max - front.spanMm.min >= 1
+      ? front.spanMm
+      : { min: 0, max: planSpan };
+  const spanSize = span.max - span.min;
   switch (front.edge) {
     case "bottom":
-      return { xMm: 0, yMm: 0, widthMm: dims.width, heightMm: offset };
+      return { xMm: span.min, yMm: 0, widthMm: spanSize, heightMm: offset };
     case "top":
-      return { xMm: 0, yMm: offset, widthMm: dims.width, heightMm: dims.height - offset };
+      return { xMm: span.min, yMm: offset, widthMm: spanSize, heightMm: dims.height - offset };
     case "left":
-      return { xMm: offset, yMm: 0, widthMm: dims.width - offset, heightMm: dims.height };
+      return { xMm: offset, yMm: span.min, widthMm: dims.width - offset, heightMm: spanSize };
     case "right":
-      return { xMm: 0, yMm: 0, widthMm: offset, heightMm: dims.height };
+      return { xMm: 0, yMm: span.min, widthMm: offset, heightMm: spanSize };
   }
 }
 

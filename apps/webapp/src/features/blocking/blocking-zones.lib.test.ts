@@ -12,6 +12,7 @@ import {
   ZONE_COLOR_PALETTE,
   zoneLabel,
   zoneLabelLangForLanguage,
+  type StageFront,
   type StageZone,
 } from "./blocking-zones.lib";
 import { createDefaultFloorplan, DEFAULT_PLAN_DIMENSIONS_MM } from "./stage-state.lib";
@@ -32,7 +33,12 @@ const customZone = (overrides: Partial<StageZone> = {}): StageZone => ({
 describe("detectStageFront (#352)", () => {
   it("detects the default floorplan: audience at the bottom, line at y=5000", () => {
     const floorplan = createDefaultFloorplan(DEFAULT_PLAN_DIMENSIONS_MM);
-    expect(detectStageFront(floorplan, DIMS)).toEqual({ edge: "bottom", offsetMm: 5000 });
+    expect(detectStageFront(floorplan, DIMS)).toEqual({
+      edge: "bottom",
+      offsetMm: 5000,
+      // the default stage-front wall is inset by half the wall thickness
+      spanMm: { min: 50, max: 6950 },
+    });
   });
 
   it("returns null when no wall carries the stageFront role", () => {
@@ -57,7 +63,11 @@ describe("detectStageFront (#352)", () => {
       objects: [],
     };
     // line at y=2000, closer to the top edge -> audience on top
-    expect(detectStageFront(floorplan, DIMS)).toEqual({ edge: "top", offsetMm: 2000 });
+    expect(detectStageFront(floorplan, DIMS)).toEqual({
+      edge: "top",
+      offsetMm: 2000,
+      spanMm: { min: 0, max: 7000 },
+    });
   });
 
   it("detects a vertical stageFront line (left/right edges)", () => {
@@ -75,7 +85,11 @@ describe("detectStageFront (#352)", () => {
       rooms: [],
       objects: [],
     };
-    expect(detectStageFront(floorplan, DIMS)).toEqual({ edge: "left", offsetMm: 2000 });
+    expect(detectStageFront(floorplan, DIMS)).toEqual({
+      edge: "left",
+      offsetMm: 2000,
+      spanMm: { min: 0, max: 7000 },
+    });
   });
 
   it("lets the seats override the nearer-edge heuristic", () => {
@@ -112,6 +126,30 @@ describe("stageRectMm (#352)", () => {
       widthMm: 5000,
       heightMm: 7000,
     });
+  });
+
+  it("spans the designated line's extent so the grid follows it sideways", () => {
+    const front: StageFront = { edge: "bottom", offsetMm: 5000, spanMm: { min: 1000, max: 5000 } };
+    expect(stageRectMm(DIMS, front)).toEqual({ xMm: 1000, yMm: 0, widthMm: 4000, heightMm: 5000 });
+
+    const zones = generateGridZones(DIMS, front);
+    expect(Math.min(...zones.map((z) => z.rect.xMm))).toBe(1000);
+    expect(Math.max(...zones.map((z) => z.rect.xMm + z.rect.widthMm))).toBe(5000);
+  });
+
+  it("spans the line's y-extent for a vertical front", () => {
+    const front: StageFront = { edge: "left", offsetMm: 2000, spanMm: { min: 500, max: 4500 } };
+    expect(stageRectMm(DIMS, front)).toEqual({
+      xMm: 2000,
+      yMm: 500,
+      widthMm: 5000,
+      heightMm: 4000,
+    });
+  });
+
+  it("falls back to the whole plan for a degenerate span", () => {
+    const front: StageFront = { edge: "bottom", offsetMm: 5000, spanMm: { min: 100, max: 100 } };
+    expect(stageRectMm(DIMS, front)).toEqual({ xMm: 0, yMm: 0, widthMm: 7000, heightMm: 5000 });
   });
 });
 
@@ -393,7 +431,7 @@ describe("resolveStageFront fallbacks (#352)", () => {
     );
     // the wall path wins: offset comes from the wall (5000), not the seats (5500)
     expect(resolveStageFront(fp, DIMS)).toEqual({
-      front: { edge: "bottom", offsetMm: 5000 },
+      front: { edge: "bottom", offsetMm: 5000, spanMm: { min: 0, max: 7000 } },
       source: "wall",
     });
   });

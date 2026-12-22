@@ -1064,6 +1064,22 @@ describe("FloorplanEditorDialog zones (#352)", () => {
     ]);
   });
 
+  it("follows the designated line when it is dragged sideways", () => {
+    const props = renderDialog(stateWithStageFront());
+    // drag the stageFront wall (y=2000, x 0..4000) left by 1000mm
+    mouseDownAtMm(2000, 2000);
+    mouseMoveAtMm(1000, 2000);
+    mouseUp();
+
+    fireEvent.click(screen.getByRole("button", { name: "Generate 9-grid" }));
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    const saved = props.onSave.mock.calls[0][0] as StagePlanState;
+    // the wall now spans x -1000..3000: the grid follows it instead of
+    // spanning the whole plan width
+    expect(Math.min(...saved.zones!.map((z) => z.rect.xMm))).toBe(-1000);
+    expect(Math.max(...saved.zones!.map((z) => z.rect.xMm + z.rect.widthMm))).toBe(3000);
+  });
+
   it("adds a custom zone centered on the stage", () => {
     const props = renderDialog(stateWithStageFront());
     fireEvent.click(screen.getByRole("button", { name: "Add zone" }));
