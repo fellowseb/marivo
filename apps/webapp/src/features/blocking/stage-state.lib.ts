@@ -157,8 +157,24 @@ export interface SceneBoundsMm {
   maxY: number;
 }
 
+/** Minimal wall shape needed for bounds: both the persisted and package walls match. */
+export interface BoundsWall {
+  a: { x: number; y: number };
+  b: { x: number; y: number };
+  thickness: number;
+}
+
+/** Minimal floorplan object shape needed for bounds. */
+export interface BoundsObject {
+  xMm: number;
+  yMm: number;
+  widthMm: number;
+  heightMm: number;
+  rotationDeg?: number;
+}
+
 /**
- * Bounding box of everything rendered on the 2D stage (#360): the plan
+ * Bounding box of everything rendered on a stage view (#360): the plan
  * rectangle unioned with the floorplan walls (thickness included) and
  * objects (rotation-aware), and the placed elements (active configuration
  * footprint, rotation around the center pose). Off-stage elements
@@ -166,8 +182,13 @@ export interface SceneBoundsMm {
  * (poseByElement) so playback never rescales the view. Used to fit the
  * viewer so that no item is cut off — the reframe button restores this fit.
  */
-export function sceneBoundsMm(state: StagePlanState): SceneBoundsMm {
-  const { width, height } = state.plan.dimensionsMm;
+export function contentBoundsMm(
+  dims: { width: number; height: number },
+  walls: readonly BoundsWall[],
+  objects: readonly BoundsObject[],
+  elements: readonly StageElement[],
+): SceneBoundsMm {
+  const { width, height } = dims;
   let minX = 0;
   let minY = 0;
   let maxX = width;
@@ -178,7 +199,7 @@ export function sceneBoundsMm(state: StagePlanState): SceneBoundsMm {
     maxX = Math.max(maxX, x1);
     maxY = Math.max(maxY, y1);
   };
-  for (const w of state.plan.floorplan.walls) {
+  for (const w of walls) {
     const t = w.thickness / 2;
     grow(
       Math.min(w.a.x, w.b.x) - t,
@@ -187,7 +208,7 @@ export function sceneBoundsMm(state: StagePlanState): SceneBoundsMm {
       Math.max(w.a.y, w.b.y) + t,
     );
   }
-  for (const o of state.plan.floorplan.objects) {
+  for (const o of objects) {
     // objects render at (xMm, yMm) with rotation around that origin and the
     // footprint extending +width/+height: rotate the four corners exactly
     const rot = ((o.rotationDeg ?? 0) * Math.PI) / 180;
@@ -204,7 +225,7 @@ export function sceneBoundsMm(state: StagePlanState): SceneBoundsMm {
       grow(rx, ry, rx, ry);
     }
   }
-  for (const el of state.elements) {
+  for (const el of elements) {
     if (el.onStage === false) continue;
     const cfg = activeConfiguration(el);
     const w = cfg?.widthMm ?? el.widthMm ?? 800;
@@ -216,6 +237,16 @@ export function sceneBoundsMm(state: StagePlanState): SceneBoundsMm {
     grow(el.xMm - hx, el.yMm - hy, el.xMm + hx, el.yMm + hy);
   }
   return { minX, minY, maxX, maxY };
+}
+
+/** Content bounds of a whole stage plan state (#360). */
+export function sceneBoundsMm(state: StagePlanState): SceneBoundsMm {
+  return contentBoundsMm(
+    state.plan.dimensionsMm,
+    state.plan.floorplan.walls,
+    state.plan.floorplan.objects,
+    state.elements,
+  );
 }
 
 export function findElement(state: StagePlanState, id: string): StageElement | undefined {
