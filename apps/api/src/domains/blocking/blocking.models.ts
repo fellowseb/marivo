@@ -72,6 +72,10 @@ export const AreaDataSchema = z.object({
   name: z.string().max(100).optional(),
   floorMaterial: z.string().max(50).optional(),
   style: styleSchema.optional(),
+  /** #356: area flagged as the stage (purple outline + front edge marker) */
+  isStage: z.boolean().optional(),
+  /** #356: boundary wall id marking the front edge (audience side) of a stage area */
+  frontWallId: z.string().min(1).optional(),
 });
 
 export const FloorplanAreaSchema = z.object({
@@ -244,6 +248,13 @@ export const StageZoneSchema = z.object({
     widthMm: z.number().int().positive(),
     heightMm: z.number().int().positive(),
   }),
+  /**
+   * Outline polygon in plan mm (#356): set on 9-grid cells clipped to a
+   * stage area, so the painted cell excludes the parts overflowing the
+   * area. When present, `rect` is the polygon's bounding box and
+   * rendering / hit-testing / label anchoring use the polygon.
+   */
+  points: z.array(PtMmSchema).min(3).optional(),
   color: z.string().optional(),
 });
 

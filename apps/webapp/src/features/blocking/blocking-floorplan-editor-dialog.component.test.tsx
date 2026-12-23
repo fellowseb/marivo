@@ -1007,88 +1007,152 @@ describe("FloorplanEditorDialog zones (#352)", () => {
     expect(maxY).toBe(2500);
   });
 
-  it("designates a wall as stage front so the grid follows it when moved", () => {
-    const s = baseState();
-    // dashed separator (no stageFront role) + audience seats below it: the
-    // grid would anchor to the seats without an explicit designation
-    s.plan.floorplan.walls = [
-      {
-        id: "sep",
-        a: { x: 0, y: 2000 },
-        b: { x: 4000, y: 2000 },
-        thickness: 100,
-        data: { semantics: { type: "generic" }, style: { role: "separator" } },
-      },
+  it("marking an area as stage auto-picks the front edge and anchors the grid (#356)", () => {
+    const state = baseState();
+    // rectangle room + audience seats below it
+    state.plan.floorplan.walls = [
+      { id: "w1", a: { x: 0, y: 0 }, b: { x: 4000, y: 0 }, thickness: 100 },
+      { id: "w2", a: { x: 4000, y: 0 }, b: { x: 4000, y: 3000 }, thickness: 100 },
+      { id: "w3", a: { x: 4000, y: 3000 }, b: { x: 0, y: 3000 }, thickness: 100 },
+      { id: "w4", a: { x: 0, y: 3000 }, b: { x: 0, y: 0 }, thickness: 100 },
     ];
-    s.plan.floorplan.objects = [
-      { id: "seat-1", kind: "seat", xMm: 1000, yMm: 2200, widthMm: 500, heightMm: 500 },
+    state.plan.floorplan.objects = [
+      { id: "s1", kind: "seat", xMm: 1000, yMm: 3200, widthMm: 500, heightMm: 500 },
+      { id: "s2", kind: "seat", xMm: 2000, yMm: 3200, widthMm: 500, heightMm: 500 },
     ];
-    const props = renderDialog(s);
+    const props = renderDialog(state);
+    // the no-stage warning shows before any area is flagged
+    expect(screen.getByText(/No area is marked as stage/)).toBeTruthy();
 
-    // select the separator, then designate it as the stage front
-    mouseDownAtMm(2000, 2000);
+    mouseDownAtMm(2000, 1500); // select the derived area
     mouseUp();
-    fireEvent.click(screen.getByRole("button", { name: "Set as stage front" }));
-    expect(screen.getByRole("button", { name: "Unset stage front" })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Mark as stage" }));
 
-    // move the designated line up to y=1000 and regenerate: the grid must
-    // anchor to the line (max y = 1000), not to the seats (y=2200)
-    mouseDownAtMm(2000, 2000);
-    mouseMoveAtMm(2000, 1000);
+    // warning cleared, front-edge hint shown, purple outline + triangle drawn
+    expect(screen.queryByText(/No area is marked as stage/)).toBeNull();
+    expect(screen.getByRole("button", { name: "Pick front edge" })).toBeTruthy();
+    expect(
+      lineProps.current.some(
+        (p) => p.name === "stageAreaOutline" && p.stroke === STAGE_COLORS.stageArea,
+      ),
+    ).toBe(true);
+    expect(
+      lineProps.current.some(
+        (p) => p.name === "stageAreaMarker" && p.fill === STAGE_COLORS.stageArea,
+      ),
+    ).toBe(true);
+
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    const saved = props.onSave.mock.calls[0][0] as StagePlanState;
+    // front edge auto-picked: the bottom wall, nearest the seats
+    expect(saved.plan.floorplan.areas[0].data?.isStage).toBe(true);
+    expect(saved.plan.floorplan.areas[0].data?.frontWallId).toBe("w3");
+
+    // the grid anchors to the area front edge (bottom wall at y=3000)
+    fireEvent.click(screen.getByRole("button", { name: "Generate 9-grid" }));
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    const gridded = props.onSave.mock.calls[1][0] as StagePlanState;
+    const maxY = Math.max(...gridded.zones!.map((z) => z.rect.yMm + z.rect.heightMm));
+    expect(maxY).toBe(3000);
+  });
+
+  it("clips the generated grid to the stage area outline (#356)", () => {
+    const state = baseState();
+    state.plan.floorplan.walls = [
+      { id: "w1", a: { x: 0, y: 0 }, b: { x: 4000, y: 0 }, thickness: 100 },
+      { id: "w2", a: { x: 4000, y: 0 }, b: { x: 4000, y: 3000 }, thickness: 100 },
+      { id: "w3", a: { x: 4000, y: 3000 }, b: { x: 0, y: 3000 }, thickness: 100 },
+      { id: "w4", a: { x: 0, y: 3000 }, b: { x: 0, y: 0 }, thickness: 100 },
+    ];
+    state.plan.floorplan.objects = [
+      { id: "s1", kind: "seat", xMm: 1000, yMm: 3200, widthMm: 500, heightMm: 500 },
+    ];
+    const props = renderDialog(state);
+    mouseDownAtMm(2000, 1500); // select the derived area
     mouseUp();
+    fireEvent.click(screen.getByRole("button", { name: "Mark as stage" }));
     fireEvent.click(screen.getByRole("button", { name: "Generate 9-grid" }));
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
     const saved = props.onSave.mock.calls[0][0] as StagePlanState;
-    const maxY = Math.max(...saved.zones!.map((z) => z.rect.yMm + z.rect.heightMm));
-    expect(maxY).toBe(1000);
-    expect(saved.plan.floorplan.walls[0].data?.style?.role).toBe("stageFront");
+    expect(saved.zones).toHaveLength(9);
+    // every cell carries its clipped outline; for a rectangular area the
+    // outline is the exact cell and stays inside the area
+    for (const z of saved.zones!) {
+      expect(z.points).toBeDefined();
+      expect(z.points!.length).toBeGreaterThanOrEqual(4);
+      const xs = z.points!.map((p) => p.xMm);
+      const ys = z.points!.map((p) => p.yMm);
+      // rect is the outline bbox
+      expect(z.rect).toEqual({
+        xMm: Math.min(...xs),
+        yMm: Math.min(...ys),
+        widthMm: Math.max(...xs) - Math.min(...xs),
+        heightMm: Math.max(...ys) - Math.min(...ys),
+      });
+      for (const p of z.points!) {
+        expect(p.xMm).toBeGreaterThanOrEqual(0);
+        expect(p.xMm).toBeLessThanOrEqual(4000);
+        expect(p.yMm).toBeGreaterThanOrEqual(0);
+        expect(p.yMm).toBeLessThanOrEqual(3000);
+      }
+    }
+    // rendered as closed filled outlines (Konva Lines), not plain Rects
+    const zoneOutlines = lineProps.current.filter(
+      (p) => p.closed === true && Array.isArray(p.dash) && p.fill && !p.name,
+    );
+    expect(zoneOutlines.length).toBe(9);
+    // one label per zone, anchored on the outline centroid (rect area:
+    // centroid = cell center, so the label box matches the cell rect)
+    const dsl = saved.zones!.find((z) => z.shorthand === "DSL")!;
+    const label = textProps.current.find((p) => p.text === "DSL");
+    expect(label).toBeTruthy();
+    expect(label!.x).toBe(dsl.rect.xMm);
+    expect(label!.y).toBe(dsl.rect.yMm);
   });
 
-  it("moves the stage front designation between walls and unsets it", () => {
-    const s = baseState();
-    s.plan.floorplan.walls = [
-      {
-        id: "w1",
-        a: { x: 0, y: 2000 },
-        b: { x: 2000, y: 2000 },
-        thickness: 100,
-        data: { semantics: { type: "wall" } },
-      },
-      {
-        id: "w2",
-        a: { x: 0, y: 1000 },
-        b: { x: 4000, y: 1000 },
-        thickness: 100,
-        data: { semantics: { type: "wall" } },
-      },
+  it("front edge moves only via the armed pick button, wall clicks select the wall (#356)", () => {
+    const state = baseState();
+    state.plan.floorplan.walls = [
+      { id: "w1", a: { x: 0, y: 0 }, b: { x: 4000, y: 0 }, thickness: 100 },
+      { id: "w2", a: { x: 4000, y: 0 }, b: { x: 4000, y: 3000 }, thickness: 100 },
+      { id: "w3", a: { x: 4000, y: 3000 }, b: { x: 0, y: 3000 }, thickness: 100 },
+      { id: "w4", a: { x: 0, y: 3000 }, b: { x: 0, y: 0 }, thickness: 100 },
     ];
-    const props = renderDialog(s);
-
-    mouseDownAtMm(1000, 2000);
+    state.plan.floorplan.objects = [
+      { id: "s1", kind: "seat", xMm: 1000, yMm: 3200, widthMm: 500, heightMm: 500 },
+    ];
+    const props = renderDialog(state);
+    mouseDownAtMm(2000, 1500); // select the area
     mouseUp();
-    fireEvent.click(screen.getByRole("button", { name: "Set as stage front" }));
+    fireEvent.click(screen.getByRole("button", { name: "Mark as stage" }));
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    expect(
+      (props.onSave.mock.calls[0][0] as StagePlanState).plan.floorplan.areas[0].data?.frontWallId,
+    ).toBe("w3");
 
-    // designating w2 clears the role from w1 (exclusive designation).
-    // w2 sits on its own line: collinear walls sharing a vertex would be
-    // merged into one by the package topology resolve.
-    mouseDownAtMm(3000, 1000);
+    // a plain click on a boundary wall selects the wall (type editable) and
+    // does NOT move the front edge
+    mouseDownAtMm(2000, 0);
     mouseUp();
-    fireEvent.click(screen.getByRole("button", { name: "Set as stage front" }));
+    expect(screen.getByRole("button", { name: "Split" })).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
-    let saved = props.onSave.mock.calls[0][0] as StagePlanState;
-    expect(saved.plan.floorplan.walls.map((w) => w.data?.style?.role)).toEqual([
-      undefined,
-      "stageFront",
-    ]);
+    expect(
+      (props.onSave.mock.calls[1][0] as StagePlanState).plan.floorplan.areas[0].data?.frontWallId,
+    ).toBe("w3");
 
-    // toggling again unsets the designation
-    fireEvent.click(screen.getByRole("button", { name: "Unset stage front" }));
+    // re-select the area, arm the pick button, then click the top wall
+    mouseDownAtMm(2000, 1500);
+    mouseUp();
+    fireEvent.click(screen.getByRole("button", { name: "Pick front edge" }));
+    expect(screen.getByText(/Click one of the area's edges/)).toBeTruthy();
+    mouseDownAtMm(2000, 0);
+    mouseUp();
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
-    saved = props.onSave.mock.calls[1][0] as StagePlanState;
-    expect(saved.plan.floorplan.walls.map((w) => w.data?.style?.role)).toEqual([
-      undefined,
-      undefined,
-    ]);
+    const saved = props.onSave.mock.calls[2][0] as StagePlanState;
+    expect(saved.plan.floorplan.areas[0].data?.frontWallId).toBe("w1");
+    // the area stays selected and the picking disarms
+    expect(screen.getByRole("button", { name: "Unmark as stage" })).toBeTruthy();
+    expect(screen.queryByText(/Click one of the area's edges/)).toBeNull();
   });
 
   it("follows the designated line when it is dragged sideways", () => {

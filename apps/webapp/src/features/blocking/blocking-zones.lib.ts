@@ -21,6 +21,13 @@
  * persisted in the stage-plan state.
  */
 
+import {
+  pointInPolygon,
+  polygonArea,
+  polygonCentroid,
+  polygonSignedArea,
+  type Vec2,
+} from "@marivo/floorplan";
 import type { PlanDimensionsMm, PlanFloorplan, StageZone } from "./stage-plan.models";
 
 export type { StageZone };
@@ -43,6 +50,27 @@ export interface StageFront {
    * the seats/default fallbacks, which span the whole plan.
    */
   spanMm?: { min: number; max: number };
+  /**
+   * Rectangle the grid must fill, in mm (#356): set for stage-area fronts so
+   * the 9-grid covers the stage AREA (clipped to the stage side of the front
+   * edge) instead of the plan-edge-to-line strip. Absent for the legacy
+   * wall/seats/default sources.
+   */
+  fillRect?: ZoneRect;
+  /**
+   * Stage area outline in plan mm (#356): when present, each generated grid
+   * cell is clipped to this polygon so no cell paints outside the stage
+   * area and the whole area surface stays covered. Set by the editor dialog
+   * from the derived area polygon (the persisted plan only stores wall ids).
+   */
+  clipPolygon?: Vec2[];
+  /**
+   * Front line geometry (#356): the front wall segment. When present
+   * together with a clip polygon, the grid is generated in the front-edge
+   * frame — rows parallel to the edge, columns ORTHOGONAL to it, definition
+   * anchored on the line — instead of the plan axes.
+   */
+  line?: { a: Vec2; b: Vec2 };
 }
 
 /* ------------------------------------------------------------------------- */
@@ -56,15 +84,21 @@ export interface StageFront {
  * else the nearer-plan-edge heuristic (the stage is usually the larger area).
  * Returns null when no stageFront wall exists (template can be skipped).
  */
-export function detectStageFront(
-  floorplan: PlanFloorplan,
-  dims: PlanDimensionsMm,
-): StageFront | null {
-  const wall = floorplan.walls.find((w) => w.data?.style?.role === "stageFront");
-  if (!wall) return null;
+type PlanWall = PlanFloorplan["walls"][number];
+type PlanObject = PlanFloorplan["objects"][number];
 
+/**
+ * Audience edge derived from one wall (#356): orientation from the wall
+ * direction, audience side from the seats when present (else the nearer plan
+ * edge), offset = wall center-line, span = the wall's along-axis extent.
+ */
+export function frontFromWall(
+  wall: PlanWall,
+  objects: PlanObject[],
+  dims: PlanDimensionsMm,
+): StageFront {
   const horizontal = Math.abs(wall.b.x - wall.a.x) >= Math.abs(wall.b.y - wall.a.y);
-  const seats = floorplan.objects.filter((o) => o.kind === "seat");
+  const seats = objects.filter((o) => o.kind === "seat");
   const seatCenter = (o: (typeof seats)[number]) => ({
     x: o.xMm + o.widthMm / 2,
     y: o.yMm + o.heightMm / 2,
@@ -83,6 +117,7 @@ export function detectStageFront(
       edge,
       offsetMm: Math.round(offset),
       spanMm: { min: Math.min(wall.a.x, wall.b.x), max: Math.max(wall.a.x, wall.b.x) },
+      line: { a: wall.a, b: wall.b },
     };
   }
 
@@ -98,7 +133,107 @@ export function detectStageFront(
     edge,
     offsetMm: Math.round(offset),
     spanMm: { min: Math.min(wall.a.y, wall.b.y), max: Math.max(wall.a.y, wall.b.y) },
+    line: { a: wall.a, b: wall.b },
   };
+}
+
+/**
+ * Audience edge derived from a stage area's front wall (#356): unlike
+ * frontFromWall (seats/plan heuristic), the audience side is the side of the
+ * front wall OPPOSITE the area, so the grid is always oriented towards the
+ * chosen front edge. The grid fill rectangle is the area's extent (bounding
+ * box of its boundary walls' endpoints) clipped to the stage side of the
+ * front line, so the 9-grid fills the stage area.
+ */
+export function frontFromAreaWalls(frontWall: PlanWall, boundaryWalls: PlanWall[]): StageFront {
+  const pts = boundaryWalls.flatMap((w) => [w.a, w.b]);
+  const minX = Math.min(...pts.map((p) => p.x));
+  const maxX = Math.max(...pts.map((p) => p.x));
+  const minY = Math.min(...pts.map((p) => p.y));
+  const maxY = Math.max(...pts.map((p) => p.y));
+  const cx = (minX + maxX) / 2;
+  const cy = (minY + maxY) / 2;
+  const horizontal =
+    Math.abs(frontWall.b.x - frontWall.a.x) >= Math.abs(frontWall.b.y - frontWall.a.y);
+  let edge: StageEdge;
+  let offset: number;
+  let spanMm: { min: number; max: number };
+  if (horizontal) {
+    offset = (frontWall.a.y + frontWall.b.y) / 2;
+    // area above the line -> audience below it, and conversely
+    edge = cy < offset ? "bottom" : "top";
+    spanMm = {
+      min: Math.min(frontWall.a.x, frontWall.b.x),
+      max: Math.max(frontWall.a.x, frontWall.b.x),
+    };
+  } else {
+    offset = (frontWall.a.x + frontWall.b.x) / 2;
+    // area left of the line -> audience right of it, and conversely
+    edge = cx < offset ? "right" : "left";
+    spanMm = {
+      min: Math.min(frontWall.a.y, frontWall.b.y),
+      max: Math.max(frontWall.a.y, frontWall.b.y),
+    };
+  }
+  // fill rectangle: the area bbox clipped to the stage side of the front
+  // line (used for centering new zones; the grid itself re-derives its
+  // definition rect from the clip polygon + front line, see generateGridZones)
+  let fillRect: ZoneRect;
+  switch (edge) {
+    case "bottom":
+      fillRect = {
+        xMm: minX,
+        yMm: minY,
+        widthMm: maxX - minX,
+        heightMm: Math.max(0, Math.min(offset, maxY) - minY),
+      };
+      break;
+    case "top":
+      fillRect = {
+        xMm: minX,
+        yMm: Math.max(offset, minY),
+        widthMm: maxX - minX,
+        heightMm: Math.max(0, maxY - Math.max(offset, minY)),
+      };
+      break;
+    case "left":
+      fillRect = {
+        xMm: Math.max(offset, minX),
+        yMm: minY,
+        widthMm: Math.max(0, maxX - Math.max(offset, minX)),
+        heightMm: maxY - minY,
+      };
+      break;
+    case "right":
+      fillRect = {
+        xMm: minX,
+        yMm: minY,
+        widthMm: Math.max(0, Math.min(offset, maxX) - minX),
+        heightMm: maxY - minY,
+      };
+      break;
+  }
+  return {
+    edge,
+    offsetMm: Math.round(offset),
+    spanMm,
+    fillRect,
+    line: { a: frontWall.a, b: frontWall.b },
+  };
+}
+
+/**
+ * Legacy (#352, deprecated by #356): the audience edge from a wall carrying
+ * the stageFront role. Kept as a fallback for plans persisted before stage
+ * areas existed; new designations happen on the stage area's front edge.
+ */
+export function detectStageFront(
+  floorplan: PlanFloorplan,
+  dims: PlanDimensionsMm,
+): StageFront | null {
+  const wall = floorplan.walls.find((w) => w.data?.style?.role === "stageFront");
+  if (!wall) return null;
+  return frontFromWall(wall, floorplan.objects, dims);
 }
 
 /* ------------------------------------------------------------------------- */
@@ -110,6 +245,7 @@ export function detectStageFront(
  * stageFront line (the audience strip is excluded).
  */
 export function stageRectMm(dims: PlanDimensionsMm, front: StageFront): ZoneRect {
+  if (front.fillRect) return front.fillRect;
   const horizontal = front.edge === "top" || front.edge === "bottom";
   const offset = Math.max(0, Math.min(front.offsetMm, horizontal ? dims.height : dims.width));
   // Along-axis extent: the designated line's own span when known (so the
@@ -269,12 +405,226 @@ function boundaries(start: number, size: number): [number, number, number, numbe
  * right), col 2 = cour (actor's left). The per-edge flips encode the
  * actor-faces-the-audience perspective (#352 page-inversion rule).
  */
+/**
+ * Clip a polygon to an axis-aligned rectangle (Sutherland–Hodgman, #356).
+ * The rectangle is the convex clip window; the subject polygon may be
+ * concave (L-shaped areas). Disjoint result parts stay connected by
+ * zero-width corridors along the clip boundary — invisible when filled and
+ * area-neutral for centroid math. Returns [] when there is no overlap.
+ */
+export function clipPolygonToRect(polygon: Vec2[], rect: ZoneRect): Vec2[] {
+  const x0 = rect.xMm;
+  const y0 = rect.yMm;
+  const x1 = rect.xMm + rect.widthMm;
+  const y1 = rect.yMm + rect.heightMm;
+  const halfPlanes: {
+    inside: (p: Vec2) => boolean;
+    intersect: (a: Vec2, b: Vec2) => Vec2;
+  }[] = [
+    {
+      inside: (p) => p.x >= x0,
+      intersect: (a, b) => {
+        const t = (x0 - a.x) / (b.x - a.x);
+        return { x: x0, y: a.y + t * (b.y - a.y) };
+      },
+    },
+    {
+      inside: (p) => p.x <= x1,
+      intersect: (a, b) => {
+        const t = (x1 - a.x) / (b.x - a.x);
+        return { x: x1, y: a.y + t * (b.y - a.y) };
+      },
+    },
+    {
+      inside: (p) => p.y >= y0,
+      intersect: (a, b) => {
+        const t = (y0 - a.y) / (b.y - a.y);
+        return { x: a.x + t * (b.x - a.x), y: y0 };
+      },
+    },
+    {
+      inside: (p) => p.y <= y1,
+      intersect: (a, b) => {
+        const t = (y1 - a.y) / (b.y - a.y);
+        return { x: a.x + t * (b.x - a.x), y: y1 };
+      },
+    },
+  ];
+  let output = polygon;
+  for (const hp of halfPlanes) {
+    const input = output;
+    output = [];
+    for (let i = 0; i < input.length; i++) {
+      const cur = input[i];
+      const prev = input[(i + input.length - 1) % input.length];
+      const curIn = hp.inside(cur);
+      const prevIn = hp.inside(prev);
+      if (curIn) {
+        if (!prevIn) output.push(hp.intersect(prev, cur));
+        output.push(cur);
+      } else if (prevIn) {
+        output.push(hp.intersect(prev, cur));
+      }
+    }
+    if (output.length === 0) break;
+  }
+  return output;
+}
+
+/**
+ * Clip a polygon against a CONVEX clip polygon (Sutherland–Hodgman, #356).
+ * The subject may be concave; the clip polygon may have any winding.
+ * Disjoint result parts stay connected by zero-width corridors along the
+ * clip boundary — invisible when filled, area-neutral for centroid math.
+ */
+export function clipPolygonByConvex(subject: Vec2[], clip: Vec2[]): Vec2[] {
+  if (subject.length < 3 || clip.length < 3) return [];
+  const orient = Math.sign(polygonSignedArea(clip)) || 1;
+  let output = subject;
+  for (let i = 0; i < clip.length; i++) {
+    const p = clip[i];
+    const q = clip[(i + 1) % clip.length];
+    const ex = q.x - p.x;
+    const ey = q.y - p.y;
+    if (ex === 0 && ey === 0) continue;
+    const inside = (x: Vec2) => (ex * (x.y - p.y) - ey * (x.x - p.x)) * orient >= -1e-9;
+    const intersect = (a: Vec2, b: Vec2): Vec2 => {
+      const dx = b.x - a.x;
+      const dy = b.y - a.y;
+      const denom = ex * dy - ey * dx;
+      if (Math.abs(denom) < 1e-12) return { x: b.x, y: b.y };
+      const t = ((a.x - p.x) * dy - (a.y - p.y) * dx) / denom;
+      return { x: p.x + t * ex, y: p.y + t * ey };
+    };
+    const input = output;
+    output = [];
+    for (let j = 0; j < input.length; j++) {
+      const cur = input[j];
+      const prev = input[(j + input.length - 1) % input.length];
+      const curIn = inside(cur);
+      const prevIn = inside(prev);
+      if (curIn) {
+        if (!prevIn) output.push(intersect(prev, cur));
+        output.push(cur);
+      } else if (prevIn) {
+        output.push(intersect(prev, cur));
+      }
+    }
+    if (output.length === 0) break;
+  }
+  return output;
+}
+
+/** Bounding box of a polygon, in plan mm. Null when degenerate. */
+export function polygonBbox(
+  polygon: Vec2[],
+): { minX: number; maxX: number; minY: number; maxY: number } | null {
+  if (polygon.length < 3) return null;
+  const xs = polygon.map((p) => p.x);
+  const ys = polygon.map((p) => p.y);
+  return {
+    minX: Math.min(...xs),
+    maxX: Math.max(...xs),
+    minY: Math.min(...ys),
+    maxY: Math.max(...ys),
+  };
+}
+
+/**
+ * The griddable region (#356): the stage area outline clipped to the STAGE
+ * side of the front line. The 9-grid definition starts from the front edge —
+ * nothing is painted on the audience side, whenever the front line crosses
+ * the area (interior or diagonal front wall).
+ */
+export function stageSideClipPolygon(polygon: Vec2[], front: StageFront): Vec2[] {
+  const BIG = 10_000_000;
+  const o = front.offsetMm;
+  switch (front.edge) {
+    case "bottom": // audience at high y: stage side is y <= offset
+      return clipPolygonToRect(polygon, {
+        xMm: -BIG,
+        yMm: -BIG,
+        widthMm: 2 * BIG,
+        heightMm: BIG + o,
+      });
+    case "top": // audience at low y: stage side is y >= offset
+      return clipPolygonToRect(polygon, { xMm: -BIG, yMm: o, widthMm: 2 * BIG, heightMm: BIG });
+    case "left": // audience at low x: stage side is x >= offset
+      return clipPolygonToRect(polygon, { xMm: o, yMm: -BIG, widthMm: BIG, heightMm: 2 * BIG });
+    case "right": // audience at high x: stage side is x <= offset
+      return clipPolygonToRect(polygon, {
+        xMm: -BIG,
+        yMm: -BIG,
+        widthMm: BIG + o,
+        heightMm: 2 * BIG,
+      });
+  }
+}
+
 export function generateGridZones(dims: PlanDimensionsMm, front: StageFront): StageZone[] {
-  const stage = stageRectMm(dims, front);
+  const areaPolygon = front.clipPolygon && front.clipPolygon.length >= 3 ? front.clipPolygon : null;
+  const line = front.line;
+  const lineLen = line ? Math.hypot(line.b.x - line.a.x, line.b.y - line.a.y) : 0;
+
+  // #356: stage area + front wall geometry — generate in the FRONT-EDGE
+  // frame: rows parallel to the edge, columns orthogonal to it, definition
+  // anchored on the line (the downstage row touches the front edge).
+  if (areaPolygon && line && lineLen > 1e-6) {
+    return gridZonesInFrontFrame(areaPolygon, front, lineLen);
+  }
+
+  let stage: ZoneRect;
+  let clip: Vec2[] | null = null;
+  if (areaPolygon) {
+    // axis-aligned fallback (no wall geometry): area clipped to the stage
+    // side of the front line, definition rect anchored on the line
+    clip = stageSideClipPolygon(areaPolygon, front);
+    const bbox = polygonBbox(clip);
+    if (!bbox || polygonArea(clip) < 1) return [];
+    const o = front.offsetMm;
+    switch (front.edge) {
+      case "bottom":
+        stage = {
+          xMm: bbox.minX,
+          yMm: bbox.minY,
+          widthMm: bbox.maxX - bbox.minX,
+          heightMm: o - bbox.minY,
+        };
+        break;
+      case "top":
+        stage = {
+          xMm: bbox.minX,
+          yMm: o,
+          widthMm: bbox.maxX - bbox.minX,
+          heightMm: bbox.maxY - o,
+        };
+        break;
+      case "left":
+        stage = {
+          xMm: o,
+          yMm: bbox.minY,
+          widthMm: bbox.maxX - o,
+          heightMm: bbox.maxY - bbox.minY,
+        };
+        break;
+      case "right":
+        stage = {
+          xMm: bbox.minX,
+          yMm: bbox.minY,
+          widthMm: o - bbox.minX,
+          heightMm: bbox.maxY - bbox.minY,
+        };
+        break;
+    }
+    if (stage.widthMm < 1 || stage.heightMm < 1) return [];
+  } else {
+    stage = stageRectMm(dims, front);
+  }
   const xs = boundaries(stage.xMm, stage.widthMm);
   const ys = boundaries(stage.yMm, stage.heightMm);
 
-  return GRID_CELLS.map((cell) => {
+  const zones: StageZone[] = [];
+  for (const cell of GRID_CELLS) {
     const { row, col } = cell;
     let x0: number, x1: number, y0: number, y1: number;
     switch (front.edge) {
@@ -307,23 +657,181 @@ export function generateGridZones(dims: PlanDimensionsMm, front: StageFront): St
         y1 = ys[3 - col];
         break;
     }
-    return {
-      id: `grid-${cell.shorthand.toLowerCase()}`,
-      name: cell.name,
-      shorthand: cell.shorthand,
-      frName: cell.frName,
-      code: cell.code,
-      number: cell.number,
-      kind: "grid",
-      color: ZONE_COLOR_PALETTE[cell.number - 1],
-      rect: { xMm: x0, yMm: y0, widthMm: x1 - x0, heightMm: y1 - y0 },
-    };
+    const base = gridCellBase(cell);
+    if (!clip) {
+      zones.push({ ...base, rect: { xMm: x0, yMm: y0, widthMm: x1 - x0, heightMm: y1 - y0 } });
+      continue;
+    }
+    pushClippedCell(
+      zones,
+      base,
+      clipPolygonToRect(clip, {
+        xMm: x0,
+        yMm: y0,
+        widthMm: x1 - x0,
+        heightMm: y1 - y0,
+      }),
+    );
+  }
+  return zones;
+}
+
+/** Common fields of a generated 9-grid cell (#352). */
+function gridCellBase(cell: (typeof GRID_CELLS)[number]) {
+  return {
+    id: `grid-${cell.shorthand.toLowerCase()}`,
+    name: cell.name,
+    shorthand: cell.shorthand,
+    frName: cell.frName,
+    code: cell.code,
+    number: cell.number,
+    kind: "grid" as const,
+    color: ZONE_COLOR_PALETTE[cell.number - 1],
+  };
+}
+
+/**
+ * Push a grid cell clipped to a region (#356): rounds the outline to integer
+ * mm, drops rounding duplicates, and stores the outline in `points` with
+ * `rect` as its bounding box. Skips degenerate/empty clips.
+ */
+function pushClippedCell(
+  zones: StageZone[],
+  base: ReturnType<typeof gridCellBase>,
+  clipped: Vec2[],
+): void {
+  if (clipped.length < 3 || polygonArea(clipped) < 1) return;
+  const pts = clipped.map((p) => ({ xMm: Math.round(p.x), yMm: Math.round(p.y) }));
+  const deduped = pts.filter((p, i) => {
+    const q = pts[(i + pts.length - 1) % pts.length];
+    return p.xMm !== q.xMm || p.yMm !== q.yMm;
   });
+  if (deduped.length < 3) return;
+  const minX = Math.min(...deduped.map((p) => p.xMm));
+  const maxX = Math.max(...deduped.map((p) => p.xMm));
+  const minY = Math.min(...deduped.map((p) => p.yMm));
+  const maxY = Math.max(...deduped.map((p) => p.yMm));
+  if (maxX - minX < 1 || maxY - minY < 1) return;
+  zones.push({
+    ...base,
+    rect: { xMm: minX, yMm: minY, widthMm: maxX - minX, heightMm: maxY - minY },
+    points: deduped,
+  });
+}
+
+/**
+ * Generate the 9-grid in the front-edge frame (#356): the grid axes are the
+ * front wall direction (rows parallel to the edge) and its normal (columns
+ * orthogonal to the edge), so cells are orthogonal to the front edge whatever
+ * its angle. The griddable region is the area clipped to the stage side of
+ * the TRUE front line; the definition is anchored on the line (s = 0) and
+ * extends upstage to the region's far edge. Cell (row, col): row 0 = upstage
+ * (far from the line), row 2 = downstage (touching the line); col 0 = actor's
+ * right (jardin), col 2 = actor's left (cour) — the actor faces the audience.
+ */
+function gridZonesInFrontFrame(
+  areaPolygon: Vec2[],
+  front: StageFront,
+  lineLen: number,
+): StageZone[] {
+  const line = front.line!;
+  const a = line.a;
+  const d = { x: (line.b.x - a.x) / lineLen, y: (line.b.y - a.y) / lineLen };
+  const mid = { x: (a.x + line.b.x) / 2, y: (a.y + line.b.y) / 2 };
+  const bbox = polygonBbox(areaPolygon);
+  const c = bbox ? { x: (bbox.minX + bbox.maxX) / 2, y: (bbox.minY + bbox.maxY) / 2 } : mid;
+  // upstage normal: perpendicular to the edge, pointing toward the area
+  let n = { x: -d.y, y: d.x };
+  const sideDot = (c.x - mid.x) * n.x + (c.y - mid.y) * n.y;
+  if (sideDot < -1e-6) {
+    n = { x: d.y, y: -d.x };
+  } else if (Math.abs(sideDot) <= 1e-6) {
+    // tie: the front line crosses the area center — follow the edge
+    // derivation so the audience side does not depend on the wall's draw
+    // direction
+    const upstageByEdge = {
+      bottom: { x: 0, y: -1 },
+      top: { x: 0, y: 1 },
+      left: { x: 1, y: 0 },
+      right: { x: -1, y: 0 },
+    }[front.edge];
+    if (n.x * upstageByEdge.x + n.y * upstageByEdge.y < 0) n = { x: d.y, y: -d.x };
+  }
+  const f = { x: -n.x, y: -n.y }; // the actor faces the audience
+  const L = { x: f.y, y: -f.x }; // actor's left (screen coords, y down)
+
+  // griddable region: area clipped to the stage side of the true front line
+  const BIG = 10_000_000;
+  const halfPlaneQuad = [
+    { x: a.x - BIG * d.x, y: a.y - BIG * d.y },
+    { x: a.x + BIG * d.x, y: a.y + BIG * d.y },
+    { x: a.x + BIG * d.x + BIG * n.x, y: a.y + BIG * d.y + BIG * n.y },
+    { x: a.x - BIG * d.x + BIG * n.x, y: a.y - BIG * d.y + BIG * n.y },
+  ];
+  const region = clipPolygonByConvex(areaPolygon, halfPlaneQuad);
+  if (region.length < 3 || polygonArea(region) < 1) return [];
+
+  // project the region on the frame axes: u along the actor's left, s along
+  // the upstage normal (s = 0 on the front line)
+  let uMin = Infinity;
+  let uMax = -Infinity;
+  let sMax = -Infinity;
+  for (const p of region) {
+    const rx = p.x - a.x;
+    const ry = p.y - a.y;
+    const u = rx * L.x + ry * L.y;
+    const s = rx * n.x + ry * n.y;
+    uMin = Math.min(uMin, u);
+    uMax = Math.max(uMax, u);
+    sMax = Math.max(sMax, s);
+  }
+  const uSpan = uMax - uMin;
+  const depth = sMax;
+  if (uSpan < 1 || depth < 1) return [];
+  const P = (u: number, s: number): Vec2 => ({
+    x: a.x + u * L.x + s * n.x,
+    y: a.y + u * L.y + s * n.y,
+  });
+
+  const zones: StageZone[] = [];
+  for (const cell of GRID_CELLS) {
+    const u0 = uMin + (cell.col * uSpan) / 3;
+    const u1 = u0 + uSpan / 3;
+    const s0 = ((2 - cell.row) * depth) / 3;
+    const s1 = s0 + depth / 3;
+    const quad = [P(u0, s0), P(u1, s0), P(u1, s1), P(u0, s1)];
+    pushClippedCell(zones, gridCellBase(cell), clipPolygonByConvex(region, quad));
+  }
+  return zones;
 }
 
 /* ------------------------------------------------------------------------- */
 /* Pose → zone derivation + labels                                            */
 /* ------------------------------------------------------------------------- */
+
+/**
+ * Flat Konva outline points for a zone (#356): the clipped polygon when the
+ * zone has one, null for plain rectangle zones.
+ */
+export function zoneOutlinePoints(zone: StageZone): number[] | null {
+  return zone.points && zone.points.length >= 3 ? zone.points.flatMap((p) => [p.xMm, p.yMm]) : null;
+}
+
+/**
+ * Label anchor for a zone (#356): the centroid of the PAINTED outline when
+ * the zone is a clipped polygon (so the label centers on the visible part,
+ * excluding the overflow clipped away), else the rectangle center.
+ */
+export function zoneLabelCenter(zone: StageZone): { xMm: number; yMm: number } {
+  if (zone.points && zone.points.length >= 3) {
+    const c = polygonCentroid(zone.points.map((p) => ({ x: p.xMm, y: p.yMm })));
+    return { xMm: c.x, yMm: c.y };
+  }
+  return {
+    xMm: zone.rect.xMm + zone.rect.widthMm / 2,
+    yMm: zone.rect.yMm + zone.rect.heightMm / 2,
+  };
+}
 
 /**
  * The zone containing a point (element centers are poses). Containment is
@@ -333,15 +841,23 @@ export function generateGridZones(dims: PlanDimensionsMm, front: StageFront): St
  * is outside every zone (e.g. in the audience strip).
  */
 export function zoneAtPoint(zones: StageZone[], xMm: number, yMm: number): StageZone | null {
-  const containing = zones.filter(
-    (z) =>
-      xMm >= z.rect.xMm &&
-      xMm < z.rect.xMm + z.rect.widthMm &&
-      yMm >= z.rect.yMm &&
-      yMm < z.rect.yMm + z.rect.heightMm,
-  );
+  const contains = (z: StageZone) =>
+    z.points && z.points.length >= 3
+      ? pointInPolygon(
+          { x: xMm, y: yMm },
+          z.points.map((p) => ({ x: p.xMm, y: p.yMm })),
+          1,
+        )
+      : xMm >= z.rect.xMm &&
+        xMm < z.rect.xMm + z.rect.widthMm &&
+        yMm >= z.rect.yMm &&
+        yMm < z.rect.yMm + z.rect.heightMm;
+  const containing = zones.filter(contains);
   if (containing.length === 0) return null;
-  const area = (z: StageZone) => z.rect.widthMm * z.rect.heightMm;
+  const area = (z: StageZone) =>
+    z.points && z.points.length >= 3
+      ? polygonArea(z.points.map((p) => ({ x: p.xMm, y: p.yMm })))
+      : z.rect.widthMm * z.rect.heightMm;
   const rank = (z: StageZone) => (z.kind === "grid" ? 1 : 0);
   return containing.sort((a, b) => rank(a) - rank(b) || area(a) - area(b))[0];
 }
@@ -383,7 +899,13 @@ export function moveZone(zones: StageZone[], id: string, dxMm: number, dyMm: num
   const dy = Math.round(dyMm);
   if (dx === 0 && dy === 0) return zones;
   return zones.map((z) =>
-    z.id === id ? { ...z, rect: { ...z.rect, xMm: z.rect.xMm + dx, yMm: z.rect.yMm + dy } } : z,
+    z.id === id
+      ? {
+          ...z,
+          rect: { ...z.rect, xMm: z.rect.xMm + dx, yMm: z.rect.yMm + dy },
+          points: z.points?.map((p) => ({ xMm: p.xMm + dx, yMm: p.yMm + dy })),
+        }
+      : z,
   );
 }
 
@@ -451,6 +973,8 @@ function connectedGridEdges(
     changed = false;
     for (const z of zones) {
       if (z.kind !== "grid" || z.id === target.id || linked.has(z.id)) continue;
+      // clipped cells (#356) keep their polygon outline: no linked edge drag
+      if (z.points && z.points.length >= 3) continue;
       for (const e of candidates()) {
         if (edgeCoord(z, e) !== oldCoord) continue;
         const [a, b] = rangeOf(z);
@@ -482,6 +1006,9 @@ export function resizeZoneEdge(
 ): StageZone[] {
   const target = zones.find((z) => z.id === id);
   if (!target) return zones;
+  // clipped cells (#356) are reshaped by regenerating the grid, not by
+  // dragging bbox edges (the polygon outline would not follow)
+  if (target.points && target.points.length >= 3) return zones;
   const oldCoord = edgeCoord(target, edge);
   const resized = applyEdge(target, edge, positionMm);
   const newCoord = edgeCoord(resized, edge);
@@ -507,6 +1034,7 @@ export function zoneEdgeNear(
   p: { x: number; y: number },
   tolerance: number,
 ): ZoneEdge | null {
+  if (zone.points && zone.points.length >= 3) return null;
   const r = zone.rect;
   const segments: { edge: ZoneEdge; ax: number; ay: number; bx: number; by: number }[] = [
     { edge: "left", ax: r.xMm, ay: r.yMm, bx: r.xMm, by: r.yMm + r.heightMm },
@@ -543,28 +1071,43 @@ export function zoneEdgeNear(
 /* Audience edge resolution with fallbacks (#352, real-world plans)           */
 /* ------------------------------------------------------------------------- */
 
-export type StageFrontSource = "wall" | "seats" | "default";
+export type StageFrontSource = "area" | "wall" | "seats" | "default";
 
 export interface ResolvedStageFront {
   front: StageFront;
   source: StageFrontSource;
+  /** the stage area id when source is "area" (#356) */
+  areaId?: string;
 }
 
 /**
- * Resolve the audience edge for the grid template, with fallbacks for plans
- * that don't carry a stageFront-role wall (real plans often mark the front
- * with a separator-role wall, or have no walls at all):
- *   1. "wall"    — the stageFront-role wall (exact detection),
- *   2. "seats"   — the seat objects: audience side = plan edge nearest the
+ * Resolve the audience edge for the grid template, with fallbacks:
+ *   1. "area"    — the front edge of the area flagged as stage (#356),
+ *   2. "wall"    — legacy stageFront-role wall (pre-#356 plans),
+ *   3. "seats"   — the seat objects: audience side = plan edge nearest the
  *      seat centroid; offset = the seat strip boundary so the audience strip
  *      is not gridded,
- *   3. "default" — audience at the bottom edge (plan convention: y down,
+ *   4. "default" — audience at the bottom edge (plan convention: y down,
  *      audience strip at the front), full plan rect.
  */
 export function resolveStageFront(
   floorplan: PlanFloorplan,
   dims: PlanDimensionsMm,
 ): ResolvedStageFront {
+  const stageArea = floorplan.areas.find((a) => a.data?.isStage);
+  const frontWallId = stageArea?.data?.frontWallId;
+  if (frontWallId && stageArea) {
+    const wall = floorplan.walls.find((w) => w.id === frontWallId);
+    if (wall) {
+      const boundaryWalls = floorplan.walls.filter((w) => stageArea.wallIds.includes(w.id));
+      const front =
+        boundaryWalls.length > 0
+          ? frontFromAreaWalls(wall, boundaryWalls)
+          : frontFromWall(wall, floorplan.objects, dims);
+      return { front, source: "area", areaId: stageArea.id };
+    }
+  }
+
   const exact = detectStageFront(floorplan, dims);
   if (exact) return { front: exact, source: "wall" };
 
@@ -603,4 +1146,74 @@ export function resolveStageFront(
   }
 
   return { front: { edge: "bottom", offsetMm: dims.height }, source: "default" };
+}
+
+/* ------------------------------------------------------------------------- */
+/* Stage area front edge (#356)                                               */
+/* ------------------------------------------------------------------------- */
+
+/**
+ * Auto-pick the front edge of a stage area: the boundary wall nearest the
+ * seat centroid when seats exist, else the bottom-most wall (audience-at-
+ * bottom convention); ties break toward the longer wall. Returns null when
+ * the area has no boundary walls.
+ */
+export function pickFrontWallId(
+  wallIds: string[],
+  walls: PlanWall[],
+  objects: PlanObject[],
+): string | null {
+  const candidates = walls.filter((w) => wallIds.includes(w.id));
+  if (candidates.length === 0) return null;
+  const mid = (w: PlanWall) => ({ x: (w.a.x + w.b.x) / 2, y: (w.a.y + w.b.y) / 2 });
+  const len = (w: PlanWall) => Math.hypot(w.b.x - w.a.x, w.b.y - w.a.y);
+  const seats = objects.filter((o) => o.kind === "seat");
+  if (seats.length > 0) {
+    const cx = seats.reduce((s, o) => s + o.xMm + o.widthMm / 2, 0) / seats.length;
+    const cy = seats.reduce((s, o) => s + o.yMm + o.heightMm / 2, 0) / seats.length;
+    const dist = (w: PlanWall) => Math.hypot(mid(w).x - cx, mid(w).y - cy);
+    return [...candidates].sort((a, b) => dist(a) - dist(b) || len(b) - len(a))[0].id;
+  }
+  const avgY = (w: PlanWall) => (w.a.y + w.b.y) / 2;
+  return [...candidates].sort((a, b) => avgY(b) - avgY(a) || len(b) - len(a))[0].id;
+}
+
+/**
+ * Purple triangle marker points for a stage area's front edge (#356): a
+ * small triangle whose axis is orthogonal to the front wall, sitting on the
+ * wall's midpoint and pointing away from the area (toward the audience).
+ * Returns null for degenerate geometry.
+ * Format: flat Konva Line points [x1, y1, x2, y2, x3, y3].
+ */
+export function frontMarkerPoints(polygon: Vec2[], wall: { a: Vec2; b: Vec2 }): number[] | null {
+  if (polygon.length < 3) return null;
+  const mx = (wall.a.x + wall.b.x) / 2;
+  const my = (wall.a.y + wall.b.y) / 2;
+  const cx = polygon.reduce((s, p) => s + p.x, 0) / polygon.length;
+  const cy = polygon.reduce((s, p) => s + p.y, 0) / polygon.length;
+  // wall direction and its normal; the normal is oriented away from the area
+  const wdx = wall.b.x - wall.a.x;
+  const wdy = wall.b.y - wall.a.y;
+  const wlen = Math.hypot(wdx, wdy);
+  if (wlen < 1e-6) return null;
+  let nx = -wdy / wlen;
+  let ny = wdx / wlen;
+  if (nx * (mx - cx) + ny * (my - cy) < 0) {
+    nx = -nx;
+    ny = -ny;
+  }
+  if (Math.hypot(mx - cx, my - cy) < 1e-6) return null;
+  const ux = wdx / wlen; // along the edge (triangle base direction)
+  const uy = wdy / wlen;
+  const tip = { x: mx + nx * 350, y: my + ny * 350 };
+  const base = { x: mx + nx * 80, y: my + ny * 80 };
+  const half = 140;
+  return [
+    tip.x,
+    tip.y,
+    base.x + ux * half,
+    base.y + uy * half,
+    base.x - ux * half,
+    base.y - uy * half,
+  ];
 }
