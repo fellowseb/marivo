@@ -20,7 +20,7 @@ function makeState(width: number, height: number): StagePlanState {
             data: { semantics: { type: "wall" } },
           },
         ],
-        rooms: [],
+        areas: [],
         objects: [],
       },
     },

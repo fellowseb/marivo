@@ -329,7 +329,7 @@ describe("buildScene3d (#330 phase 4)", () => {
     expect(at60.has("wall-back")).toBe(true);
   });
 
-  it("draws room floors before the objects standing on them at any orientation (#330 clipping)", () => {
+  it("draws area floors before the objects standing on them at any orientation (#330 clipping)", () => {
     // regression: a large floor sorted by mean vertex depth (its center)
     // used to draw AFTER objects standing in its far half, painting the
     // floor over them; which half is "far" depends on the camera yaw, so
@@ -369,7 +369,7 @@ describe("buildScene3d (#330 phase 4)", () => {
 
   it("keeps freestanding walls that occlude nothing", () => {
     const state = createEmptyStagePlanState("Test");
-    // isolated wall behind the stage: no derived room, no sight line crosses it
+    // isolated wall behind the stage: no derived area, no sight line crosses it
     state.plan.floorplan.walls.push({
       id: "free-1",
       a: { x: 1000, y: -3000 },
@@ -393,7 +393,7 @@ describe("buildScene3d (#330 phase 4)", () => {
     expect(scene.colorOf("stage-front-mark", "floor-marking")).toEqual(SCENE_COLORS.markingStrong);
   });
 
-  it("renders room separators as dashed floor markings, not walls", () => {
+  it("renders area separators as dashed floor markings, not walls", () => {
     const state = createEmptyStagePlanState("Test");
     // vertical separator splitting the stage (7000x7000 plan, stage depth 5000)
     state.plan.floorplan.walls.push({

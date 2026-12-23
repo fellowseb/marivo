@@ -43,7 +43,7 @@ const sampleState: StagePlanState = {
           data: { semantics: { type: "wall" } },
         },
       ],
-      rooms: [],
+      areas: [],
       objects: [],
     },
   },

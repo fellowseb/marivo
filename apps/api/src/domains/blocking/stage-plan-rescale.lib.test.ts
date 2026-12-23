@@ -23,7 +23,7 @@ const baseState: StagePlanState = {
           data: { semantics: { type: "wall" } },
         },
       ],
-      rooms: [],
+      areas: [],
       objects: [
         {
           id: "seat-1",

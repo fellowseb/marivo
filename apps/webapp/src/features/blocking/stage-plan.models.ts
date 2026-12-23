@@ -15,8 +15,8 @@ export type StageGroup = NonNullable<StagePlanState["groups"]>[number];
 export type StageZone = NonNullable<StagePlanState["zones"]>[number];
 /** Center-line wall of the persisted floorplan (#330) */
 export type FloorplanWall = StagePlanState["plan"]["floorplan"]["walls"][number];
-/** Derived room of the persisted floorplan (#330) — polygon recomputed client-side */
-export type FloorplanRoom = StagePlanState["plan"]["floorplan"]["rooms"][number];
+/** Derived area of the persisted floorplan (#330, renamed #356) — polygon recomputed client-side */
+export type FloorplanArea = StagePlanState["plan"]["floorplan"]["areas"][number];
 /** Non-wall plan item (audience seating) (#330) */
 export type PlanObject = StagePlanState["plan"]["floorplan"]["objects"][number];
 export type StageOpening = NonNullable<StagePlanState["openings"]>[number];

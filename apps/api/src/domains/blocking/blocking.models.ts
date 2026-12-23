@@ -42,7 +42,7 @@ export const GeometrySchema = z.discriminatedUnion("kind", [
 
 /**
  * Floorplan coordinates mirror @marivo/floorplan `Vec2` exactly ({ x, y })
- * so a FloorplanJSON maps 1:1 onto the persisted walls/rooms (#330).
+ * so a FloorplanJSON maps 1:1 onto the persisted walls/areas (#330, #356).
  * Integer millimeters; negative values are allowed because topology edits
  * can transiently push geometry outside the stage bounds (renderers clip).
  */
@@ -67,17 +67,17 @@ export const FloorplanWallSchema = z.object({
   data: WallDataSchema.optional(),
 });
 
-/** Marivo semantics carried by a room payload (#330). */
-export const RoomDataSchema = z.object({
+/** Marivo semantics carried by an area payload (#356). */
+export const AreaDataSchema = z.object({
   name: z.string().max(100).optional(),
   floorMaterial: z.string().max(50).optional(),
   style: styleSchema.optional(),
 });
 
-export const FloorplanRoomSchema = z.object({
+export const FloorplanAreaSchema = z.object({
   id: z.string().min(1),
   wallIds: z.array(z.string().min(1)),
-  data: RoomDataSchema.optional(),
+  data: AreaDataSchema.optional(),
 });
 
 /**
@@ -104,14 +104,15 @@ export const PlanObjectSchema = z.object({
 });
 
 /**
- * Persisted floorplan (#330): center-line walls + derived rooms, mirroring
- * @marivo/floorplan FloorplanJSON, plus non-wall objects. Rooms carry no
- * geometry — their polygons are derived from the walls client-side.
+ * Persisted floorplan (#330, renamed #356): center-line walls + derived
+ * areas, mirroring @marivo/floorplan FloorplanJSON, plus non-wall objects.
+ * Areas carry no geometry — their polygons are derived from the walls
+ * client-side.
  */
 export const FloorplanSchema = z.object({
   version: z.literal(1),
   walls: z.array(FloorplanWallSchema),
-  rooms: z.array(FloorplanRoomSchema),
+  areas: z.array(FloorplanAreaSchema),
   objects: z.array(PlanObjectSchema),
 });
 
@@ -301,8 +302,8 @@ export type StageSemantics = z.infer<typeof StageSemanticsSchema>;
 export type Geometry = z.infer<typeof GeometrySchema>;
 export type WallData = z.infer<typeof WallDataSchema>;
 export type FloorplanWall = z.infer<typeof FloorplanWallSchema>;
-export type RoomData = z.infer<typeof RoomDataSchema>;
-export type FloorplanRoom = z.infer<typeof FloorplanRoomSchema>;
+export type AreaData = z.infer<typeof AreaDataSchema>;
+export type FloorplanArea = z.infer<typeof FloorplanAreaSchema>;
 export type PlanObject = z.infer<typeof PlanObjectSchema>;
 export type Floorplan = z.infer<typeof FloorplanSchema>;
 export type ElementConfiguration = z.infer<typeof ElementConfigurationSchema>;
@@ -388,7 +389,7 @@ export function emptyStagePlanState(name: string): StagePlanState {
     plan: {
       name,
       dimensionsMm: { ...DEFAULT_STAGE_DIMENSIONS_MM },
-      floorplan: { version: 1, walls: [], rooms: [], objects: [] },
+      floorplan: { version: 1, walls: [], areas: [], objects: [] },
     },
     elements: [],
   };

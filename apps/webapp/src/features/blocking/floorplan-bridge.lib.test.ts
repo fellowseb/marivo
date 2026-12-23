@@ -6,7 +6,7 @@ import {
   floorMaterialColor,
   fromPackageFloorplan,
   makeSeatObject,
-  roomAtPoint,
+  areaAtPoint,
   toPackageFloorplan,
   vertexNear,
   wallEndpointAtLength,
@@ -24,45 +24,45 @@ describe("floorplan bridge (#330)", () => {
     };
     const fp = toPackageFloorplan(persisted);
 
-    // The default plan derives exactly one room: the stage area, bounded by
+    // The default plan derives exactly one area: the stage, bounded by
     // the wall center-lines (inset by half a thickness on each side).
-    const rooms = fp.getRooms();
-    expect(rooms).toHaveLength(1);
-    expect(rooms[0].area).toBeCloseTo(6900 * 4950, -3);
+    const areas = fp.getRooms();
+    expect(areas).toHaveLength(1);
+    expect(areas[0].area).toBeCloseTo(6900 * 4950, -3);
 
-    fp.setRoomData(rooms[0].id, { name: "Stage", floorMaterial: "parquet" });
+    fp.setRoomData(areas[0].id, { name: "Stage", floorMaterial: "parquet" });
     const back = fromPackageFloorplan(fp, persisted.objects);
     expect(back.walls.map((w) => w.id).sort()).toEqual(persisted.walls.map((w) => w.id).sort());
     expect(back.walls[0].data).toEqual({
       semantics: { type: "curtain", open: true },
       style: { role: "stageFront" },
     });
-    expect(back.rooms).toHaveLength(1);
-    expect(back.rooms[0].id).toBe(rooms[0].id);
-    expect(back.rooms[0].data).toEqual({ name: "Stage", floorMaterial: "parquet" });
+    expect(back.areas).toHaveLength(1);
+    expect(back.areas[0].id).toBe(areas[0].id);
+    expect(back.areas[0].data).toEqual({ name: "Stage", floorMaterial: "parquet" });
     expect(back.objects).toBe(persisted.objects); // objects pass through untouched
   });
 
-  it("derives rooms from walls: drawing a divider splits the stage room in two", () => {
+  it("derives areas from walls: drawing a divider splits the stage area in two", () => {
     const fp = toPackageFloorplan(createDefaultFloorplan({ width: 7000, height: 7000 }));
-    const stageRoom = fp.getRooms()[0];
-    fp.setRoomData(stageRoom.id, { floorMaterial: "parquet" });
+    const stageArea = fp.getRooms()[0];
+    fp.setRoomData(stageArea.id, { floorMaterial: "parquet" });
     fp.addWall(vec(3500, 50), vec(3500, 5000), {
       thickness: 100,
       data: { semantics: { type: "wall" } },
     });
-    const rooms = fp.getRooms();
-    expect(rooms).toHaveLength(2);
-    // Exactly one successor keeps the original room id and its payload.
-    const withPayload = rooms.filter((r) => r.data !== undefined);
+    const areas = fp.getRooms();
+    expect(areas).toHaveLength(2);
+    // Exactly one successor keeps the original area id and its payload.
+    const withPayload = areas.filter((r) => r.data !== undefined);
     expect(withPayload).toHaveLength(1);
-    expect(withPayload[0].id).toBe(stageRoom.id);
+    expect(withPayload[0].id).toBe(stageArea.id);
   });
 
-  it("roomAtPoint hits the stage room and misses the audience strip", () => {
+  it("areaAtPoint hits the stage area and misses the audience strip", () => {
     const fp = toPackageFloorplan(createDefaultFloorplan({ width: 7000, height: 7000 }));
-    expect(roomAtPoint(fp, vec(3500, 2500))?.id).toBe(fp.getRooms()[0].id);
-    expect(roomAtPoint(fp, vec(3500, 6000))).toBeNull(); // audience strip: no room
+    expect(areaAtPoint(fp, vec(3500, 2500))?.id).toBe(fp.getRooms()[0].id);
+    expect(areaAtPoint(fp, vec(3500, 6000))).toBeNull(); // audience strip: no area
   });
 
   it("vertexNear snaps to the closest wall endpoint within tolerance", () => {

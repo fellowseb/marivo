@@ -553,7 +553,7 @@ export interface ResolvedStageFront {
 /**
  * Resolve the audience edge for the grid template, with fallbacks for plans
  * that don't carry a stageFront-role wall (real plans often mark the front
- * with a room separator, or have no walls at all):
+ * with a separator-role wall, or have no walls at all):
  *   1. "wall"    — the stageFront-role wall (exact detection),
  *   2. "seats"   — the seat objects: audience side = plan edge nearest the
  *      seat centroid; offset = the seat strip boundary so the audience strip
