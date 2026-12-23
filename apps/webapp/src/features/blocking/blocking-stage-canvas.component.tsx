@@ -351,13 +351,27 @@ export function BlockingStageCanvas(props: StageCanvasProps) {
               />
             );
           }
-          if (role === "roomSeparator") {
+          if (role === "separator") {
             // non-structural, dashed
             return (
               <Line
                 key={w.id}
                 points={points}
                 stroke={STAGE_COLORS.backgroundStroke}
+                strokeWidth={50}
+                dash={[300, 150]}
+                lineCap="round"
+                listening={false}
+              />
+            );
+          }
+          if (w.data?.semantics?.type === "curtain") {
+            // curtain (#356): soft delimitation, velvet red dashes
+            return (
+              <Line
+                key={w.id}
+                points={points}
+                stroke={STAGE_COLORS.curtain}
                 strokeWidth={50}
                 dash={[300, 150]}
                 lineCap="round"

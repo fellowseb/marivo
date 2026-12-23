@@ -397,7 +397,7 @@ export function FloorplanEditorDialog(props: FloorplanEditorDialogProps) {
   const openingHostWalls = (): SnapWall[] =>
     fp.getWalls().filter((w) => {
       const role = w.data?.style?.role;
-      return role !== "stageFront" && role !== "roomSeparator";
+      return role !== "stageFront" && role !== "separator" && w.data?.semantics?.type !== "curtain";
     });
 
   /** Delete a wall and the openings it hosted (#330). */
@@ -471,7 +471,7 @@ export function FloorplanEditorDialog(props: FloorplanEditorDialogProps) {
         return;
       }
       if (dist(drawStart, p) > 1) {
-        const role = mode === "drawSeparator" ? "roomSeparator" : undefined;
+        const role = mode === "drawSeparator" ? "separator" : undefined;
         mutate(() => {
           const wall = fp.addWall(drawStart, p, {
             thickness: WALL_THICKNESS_MM,
@@ -827,6 +827,39 @@ export function FloorplanEditorDialog(props: FloorplanEditorDialogProps) {
     if (zonesRef.current.length === 0) return;
     mutate(() => applyZones([]));
     if (selection?.kind === "zone") setSelection(null);
+  };
+
+  /** wall types editable per wall from the panel (#356) */
+  type WallType = "wall" | "curtain" | "separator";
+
+  const wallTypeOf = (w: typeof selectedWall): WallType => {
+    if (!w) return "wall";
+    if (w.data?.style?.role === "separator") return "separator";
+    if (w.data?.semantics?.type === "curtain") return "curtain";
+    return "wall";
+  };
+
+  const setWallType = (type: WallType) => {
+    if (!selectedWall || wallTypeOf(selectedWall) === type) return;
+    mutate(() => {
+      const data = selectedWall.data ?? {};
+      const style = { ...data.style };
+      if (type === "separator") {
+        style.role = "separator";
+        fp.setWallData(selectedWall.id, {
+          ...data,
+          semantics: { type: "generic" },
+          style,
+        });
+      } else {
+        if (style.role === "separator") delete style.role;
+        fp.setWallData(selectedWall.id, {
+          ...data,
+          semantics: type === "curtain" ? { type: "curtain" } : { type: "wall" },
+          style,
+        });
+      }
+    });
   };
 
   /**
@@ -1294,13 +1327,29 @@ export function FloorplanEditorDialog(props: FloorplanEditorDialogProps) {
                         </KonvaGroup>
                       );
                     }
-                    if (role === "roomSeparator") {
+                    if (role === "separator") {
                       return (
                         <KonvaGroup key={w.id}>
                           {halo}
                           <Line
                             points={points}
                             stroke={isSel ? STAGE_COLORS.current : STAGE_COLORS.backgroundStroke}
+                            strokeWidth={isSel ? 80 : 50}
+                            dash={[300, 150]}
+                            lineCap="round"
+                            listening={false}
+                          />
+                        </KonvaGroup>
+                      );
+                    }
+                    if (w.data?.semantics?.type === "curtain") {
+                      // curtain (#356): soft delimitation, velvet red dashes
+                      return (
+                        <KonvaGroup key={w.id}>
+                          {halo}
+                          <Line
+                            points={points}
+                            stroke={isSel ? STAGE_COLORS.current : STAGE_COLORS.curtain}
                             strokeWidth={isSel ? 80 : 50}
                             dash={[300, 150]}
                             lineCap="round"
@@ -1639,9 +1688,9 @@ export function FloorplanEditorDialog(props: FloorplanEditorDialogProps) {
                 }}
               />
               <Button
-                icon="roomSeparator"
-                ariaLabel={t("floorplanEditor.roomSeparator")}
-                title={t("floorplanEditor.roomSeparator")}
+                icon="separator"
+                ariaLabel={t("floorplanEditor.separator")}
+                title={t("floorplanEditor.separator")}
                 active={mode === "drawSeparator"}
                 onClick={() => {
                   setMode(mode === "drawSeparator" ? "select" : "drawSeparator");
@@ -1651,6 +1700,17 @@ export function FloorplanEditorDialog(props: FloorplanEditorDialogProps) {
             </div>
             {selectedWall ? (
               <>
+                <div className={styles.toolRow} style={{ marginTop: 4 }}>
+                  {(["wall", "curtain", "separator"] as WallType[]).map((type) => (
+                    <Button
+                      key={type}
+                      active={wallTypeOf(selectedWall) === type}
+                      onClick={() => setWallType(type)}
+                    >
+                      {t(`floorplanEditor.wallType_${type}`)}
+                    </Button>
+                  ))}
+                </div>
                 <div className={styles.toolRow} style={{ marginTop: 4 }}>
                   <Button
                     onClick={() => {

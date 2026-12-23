@@ -433,6 +433,7 @@ export const SCENE_COLORS = {
   /** floor markings: light grey dashes (area separators), darker stage front */
   marking: [209, 213, 219] as [number, number, number],
   markingStrong: [107, 114, 128] as [number, number, number],
+  markingCurtain: [185, 28, 28] as [number, number, number], // velvet red (#356)
 };
 
 /** default heights (mm) for the fallback shapes of unmodeled visuals */
@@ -448,11 +449,13 @@ const SEPARATOR_DASH_MM = 300;
 const SEPARATOR_GAP_MM = 150;
 
 /** wall roles that are non-structural delimitations, not 3D walls */
-const MARKING_ROLES = new Set(["roomSeparator", "stageFront"]);
+const MARKING_ROLES = new Set(["separator", "stageFront"]);
 
 const isMarkingWall = (w: Wall<WallPayload>): boolean => {
   const role = w.data?.style?.role;
-  return typeof role === "string" && MARKING_ROLES.has(role);
+  return (
+    (typeof role === "string" && MARKING_ROLES.has(role)) || w.data?.semantics?.type === "curtain"
+  );
 };
 
 /** split a segment into [on, off] dash pairs, mirroring the 2D dashed line */
@@ -797,11 +800,18 @@ export function buildScene3d(
       const id = `${wall.id}-mark`;
       faces.push(floorMarking(id, wall.a, wall.b, MARKING_WIDTH_MM));
       colorById.set(id, SCENE_COLORS.markingStrong);
-    } else if (role === "roomSeparator") {
+    } else if (role === "separator") {
       dashSegments(wall.a, wall.b, SEPARATOR_DASH_MM, SEPARATOR_GAP_MM).forEach(([p, q], i) => {
         const id = `${wall.id}-dash-${i}`;
         faces.push(floorMarking(id, p, q, MARKING_WIDTH_MM));
         colorById.set(id, SCENE_COLORS.marking);
+      });
+    } else if (wall.data?.semantics?.type === "curtain") {
+      // curtain (#356): velvet red dashes, flat on the floor like separators
+      dashSegments(wall.a, wall.b, SEPARATOR_DASH_MM, SEPARATOR_GAP_MM).forEach(([p, q], i) => {
+        const id = `${wall.id}-curtain-${i}`;
+        faces.push(floorMarking(id, p, q, MARKING_WIDTH_MM));
+        colorById.set(id, SCENE_COLORS.markingCurtain);
       });
     }
   }

@@ -120,18 +120,58 @@ function migrateRoomsToAreas(value: unknown): unknown {
 }
 
 /**
+ * Read-time migration (#356): the separator wall role was renamed from
+ * "roomSeparator" to "separator" with the rooms → areas rework. The next
+ * save persists the renamed role value.
+ */
+function migrateSeparatorRole(value: unknown): unknown {
+  if (typeof value !== "object" || value === null) return value;
+  const state = value as { plan?: { floorplan?: { walls?: unknown } } };
+  const walls = state.plan?.floorplan?.walls;
+  if (!Array.isArray(walls)) return value;
+  let changed = false;
+  const nextWalls = walls.map((w) => {
+    if (typeof w !== "object" || w === null) return w;
+    const wall = w as { data?: { style?: { role?: unknown } } };
+    const style = wall.data?.style;
+    if (typeof style !== "object" || style === null || style.role !== "roomSeparator") return w;
+    changed = true;
+    return {
+      ...wall,
+      data: {
+        ...(typeof wall.data === "object" && wall.data !== null ? wall.data : {}),
+        style: { ...style, role: "separator" },
+      },
+    };
+  });
+  if (!changed) return value;
+  const floorplan = state.plan?.floorplan;
+  return {
+    ...state,
+    plan: {
+      ...(typeof state.plan === "object" && state.plan !== null ? state.plan : {}),
+      floorplan: {
+        ...(typeof floorplan === "object" && floorplan !== null ? floorplan : {}),
+        walls: nextWalls,
+      },
+    },
+  };
+}
+
+/**
  * Parse a stored stage-plan state (#330). Rows holding a legacy (pre-v2)
  * schemaVersion are served a fresh empty v2 plan — that data is scrapped by
  * design so plays keep working and plans can be rebuilt — while genuinely
  * corrupt v2 rows raise an InternalServerError. Walls carrying a removed
- * semantic type are migrated on read (see migrateLegacyWallSemantics), and
+ * semantic type are migrated on read (see migrateLegacyWallSemantics),
  * pre-#356 plans carrying `floorplan.rooms` are served as `areas`
- * (see migrateRoomsToAreas).
+ * (see migrateRoomsToAreas), and the separator wall role renamed from
+ * "roomSeparator" to "separator" (see migrateSeparatorRole).
  */
 export function parseStoredStagePlanState(raw: unknown, name: string): StagePlanState {
   const value = parseJsonb(raw);
   const parsed = StagePlanStateSchema.safeParse(
-    migrateRoomsToAreas(migrateLegacyWallSemantics(value)),
+    migrateSeparatorRole(migrateRoomsToAreas(migrateLegacyWallSemantics(value))),
   );
   if (parsed.success) return parsed.data;
   const version = (value as { schemaVersion?: unknown } | null)?.schemaVersion;

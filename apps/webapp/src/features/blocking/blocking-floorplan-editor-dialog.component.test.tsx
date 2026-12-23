@@ -138,7 +138,7 @@ describe("FloorplanEditorDialog (#330)", () => {
     renderDialog();
     expect(screen.getByText("Edit floorplan")).toBeTruthy();
     expect(screen.getByRole("button", { name: "Draw wall" })).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Separator" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Draw separator" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Seat" })).toBeTruthy();
     expect((screen.getByRole("button", { name: "Undo" }) as HTMLButtonElement).disabled).toBe(true);
     expect((screen.getByRole("button", { name: "Redo" }) as HTMLButtonElement).disabled).toBe(true);
@@ -146,7 +146,7 @@ describe("FloorplanEditorDialog (#330)", () => {
 
   it("tool buttons are icon-only and keep their tooltips", () => {
     renderDialog();
-    for (const name of ["Draw wall", "Separator", "Seat"]) {
+    for (const name of ["Draw wall", "Draw separator", "Seat"]) {
       const btn = screen.getByRole("button", { name });
       expect(btn.getAttribute("title")).toBe(name);
       expect(btn.textContent).toBe("");
@@ -199,17 +199,17 @@ describe("FloorplanEditorDialog (#330)", () => {
 
   it("click-to-place stamps an area template with its floor material in one undo step", () => {
     const props = renderDialog(); // empty 4000x3000 plan
-    fireEvent.click(screen.getByRole("button", { name: /Small area/ }));
+    fireEvent.click(screen.getByRole("button", { name: /Square/ }));
 
     // ghost preview follows the cursor while in place-template mode
-    mouseMoveAtMm(2000, 1500);
+    mouseMoveAtMm(2500, 2500);
     expect(lineProps.current.filter((p) => p.opacity === 0.6)).toHaveLength(4);
 
-    mouseDownAtMm(2000, 1500);
+    mouseDownAtMm(2500, 2500);
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
     const fp = savedFloorplan(props);
     expect(fp.walls).toHaveLength(4);
-    expect(fp.walls[0]).toMatchObject({ a: { x: 0, y: 0 }, b: { x: 4000, y: 0 } });
+    expect(fp.walls[0]).toMatchObject({ a: { x: 0, y: 0 }, b: { x: 5000, y: 0 } });
     expect(fp.areas).toHaveLength(1);
     expect(fp.areas[0].data).toMatchObject({ floorMaterial: "parquet" });
     // the stamped area is selected
@@ -238,14 +238,14 @@ describe("FloorplanEditorDialog (#330)", () => {
         toJSON: () => ({}),
       }) as DOMRect;
 
-    const templateBtn = screen.getByRole("button", { name: /Small area/ });
+    const templateBtn = screen.getByRole("button", { name: /Square/ });
     fireDomDrag("dragstart", templateBtn, {
       dataTransfer: { setData: vi.fn(), effectAllowed: "" },
     });
 
-    // drag over the canvas at mm (2000, 1500) -> ghost preview of 4 walls
-    const px = 2000 * SCALE + OFFSET_X;
-    const py = 1500 * SCALE + OFFSET_Y;
+    // drag over the canvas at mm (2500, 2500) -> ghost preview of 4 walls
+    const px = 2500 * SCALE + OFFSET_X;
+    const py = 2500 * SCALE + OFFSET_Y;
     lineProps.current = [];
     fireDomDrag("dragover", box, { clientX: px, clientY: py, dataTransfer: { dropEffect: "" } });
     expect(lineProps.current.filter((p) => p.opacity === 0.6)).toHaveLength(4);
@@ -258,8 +258,35 @@ describe("FloorplanEditorDialog (#330)", () => {
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
     const fp = savedFloorplan(props);
     expect(fp.walls).toHaveLength(4);
-    expect(fp.walls[0]).toMatchObject({ a: { x: 0, y: 0 }, b: { x: 4000, y: 0 } });
+    expect(fp.walls[0]).toMatchObject({ a: { x: 0, y: 0 }, b: { x: 5000, y: 0 } });
     expect(fp.areas[0].data).toMatchObject({ floorMaterial: "parquet" });
+  });
+
+  it("wall type selector switches a wall between wall, curtain and separator (#356)", () => {
+    const state = baseState();
+    state.plan.floorplan.walls = [
+      { id: "w1", a: { x: 0, y: 1000 }, b: { x: 4000, y: 1000 }, thickness: 100 },
+    ];
+    const props = renderDialog(state);
+    mouseDownAtMm(2000, 1000); // select the wall
+    mouseUp();
+
+    fireEvent.click(screen.getByRole("button", { name: "Curtain" }));
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    let saved = savedFloorplan(props);
+    expect(saved.walls[0].data?.semantics).toEqual({ type: "curtain" });
+
+    fireEvent.click(screen.getByRole("button", { name: "Separator" }));
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    saved = savedFloorplan(props, 1);
+    expect(saved.walls[0].data?.semantics).toEqual({ type: "generic" });
+    expect(saved.walls[0].data?.style?.role).toBe("separator");
+
+    fireEvent.click(screen.getByRole("button", { name: "Wall" }));
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    saved = savedFloorplan(props, 2);
+    expect(saved.walls[0].data?.semantics).toEqual({ type: "wall" });
+    expect(saved.walls[0].data?.style?.role).toBeUndefined();
   });
 
   it("draw wall: two clicks create a wall, Enter ends the chain, Save commits it", () => {
@@ -300,7 +327,7 @@ describe("FloorplanEditorDialog (#330)", () => {
 
   it("separator creates a generic dashed wall", () => {
     const props = renderDialog();
-    fireEvent.click(screen.getByRole("button", { name: "Separator" }));
+    fireEvent.click(screen.getByRole("button", { name: "Draw separator" }));
     mouseDownAtMm(0, 0);
     mouseDownAtMm(0, 2000);
     fireEvent.keyDown(document, { key: "Enter" });
@@ -309,7 +336,7 @@ describe("FloorplanEditorDialog (#330)", () => {
     expect(walls).toHaveLength(1);
     expect(walls[0].data).toMatchObject({
       semantics: { type: "generic" },
-      style: { role: "roomSeparator" },
+      style: { role: "separator" },
     });
   });
 
@@ -990,7 +1017,7 @@ describe("FloorplanEditorDialog zones (#352)", () => {
         a: { x: 0, y: 2000 },
         b: { x: 4000, y: 2000 },
         thickness: 100,
-        data: { semantics: { type: "generic" }, style: { role: "roomSeparator" } },
+        data: { semantics: { type: "generic" }, style: { role: "separator" } },
       },
     ];
     s.plan.floorplan.objects = [

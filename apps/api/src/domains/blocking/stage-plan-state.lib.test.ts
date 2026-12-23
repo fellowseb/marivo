@@ -66,6 +66,16 @@ describe("parseStoredStagePlanState (#330)", () => {
     expect("rooms" in state.plan.floorplan).toBe(false);
   });
 
+  it("migrates the roomSeparator wall role to separator (#356)", () => {
+    const legacy = JSON.parse(JSON.stringify(v2State));
+    legacy.plan.floorplan.walls[0].data = {
+      semantics: { type: "generic" },
+      style: { role: "roomSeparator" },
+    };
+    const state = parseStoredStagePlanState(legacy, "Blocking");
+    expect(state.plan.floorplan.walls[0].data?.style?.role).toBe("separator");
+  });
+
   it("parses a jsonb raw string", () => {
     const state = parseStoredStagePlanState(JSON.stringify(v2State), "Blocking");
     expect(state.plan.floorplan.walls).toHaveLength(1);

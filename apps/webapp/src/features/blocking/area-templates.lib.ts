@@ -18,7 +18,10 @@ export interface AreaTemplate {
   id: string;
   /** i18n key under `floorplanEditor.` */
   nameKey: string;
-  /** bounding box, mm — kept as multiples of 500 so centers land on the grid */
+  /**
+   * bounding box, mm — rectangle presets stay on the 500mm grid; polygon
+   * presets snap their vertices to the 250mm grid
+   */
   widthMm: number;
   heightMm: number;
   floorMaterial?: string;
@@ -43,29 +46,59 @@ const lShapeWalls = (): { a: Vec2; b: Vec2 }[] => [
   { a: { x: 0, y: 2000 }, b: { x: 0, y: 0 } },
 ];
 
+/**
+ * Regular-polygon walls (circle, hexagon), vertices snapped to the 250mm
+ * grid and normalized so the bounding box starts at (0, 0).
+ */
+const polygonWalls = (
+  sides: number,
+  radiusMm: number,
+): { walls: { a: Vec2; b: Vec2 }[]; widthMm: number; heightMm: number } => {
+  const pts = Array.from({ length: sides }, (_, i) => {
+    const angle = ((360 / sides) * i * Math.PI) / 180;
+    return {
+      x: Math.round((radiusMm * Math.cos(angle)) / 250) * 250,
+      y: Math.round((radiusMm * Math.sin(angle)) / 250) * 250,
+    };
+  });
+  const minX = Math.min(...pts.map((p) => p.x));
+  const minY = Math.min(...pts.map((p) => p.y));
+  const maxX = Math.max(...pts.map((p) => p.x));
+  const maxY = Math.max(...pts.map((p) => p.y));
+  const normalized = pts.map((p) => ({ x: p.x - minX, y: p.y - minY }));
+  return {
+    walls: normalized.map((p, i) => ({ a: p, b: normalized[(i + 1) % sides] })),
+    widthMm: maxX - minX,
+    heightMm: maxY - minY,
+  };
+};
+
+const circle = polygonWalls(24, 2500);
+const hexagon = polygonWalls(6, 2500);
+
 export const AREA_TEMPLATES: AreaTemplate[] = [
   {
-    id: "small",
-    nameKey: "template_small",
-    widthMm: 4000,
-    heightMm: 3000,
-    floorMaterial: "parquet",
-    walls: rectWalls(4000, 3000),
-  },
-  {
-    id: "medium",
-    nameKey: "template_medium",
-    widthMm: 6000,
-    heightMm: 4000,
-    floorMaterial: "concrete",
-    walls: rectWalls(6000, 4000),
-  },
-  {
-    id: "large",
-    nameKey: "template_large",
-    widthMm: 8000,
+    id: "square",
+    nameKey: "template_square",
+    widthMm: 5000,
     heightMm: 5000,
-    walls: rectWalls(8000, 5000),
+    floorMaterial: "parquet",
+    walls: rectWalls(5000, 5000),
+  },
+  {
+    id: "circle",
+    nameKey: "template_circle",
+    widthMm: circle.widthMm,
+    heightMm: circle.heightMm,
+    floorMaterial: "concrete",
+    walls: circle.walls,
+  },
+  {
+    id: "hexagon",
+    nameKey: "template_hexagon",
+    widthMm: hexagon.widthMm,
+    heightMm: hexagon.heightMm,
+    walls: hexagon.walls,
   },
   {
     id: "lshape",
