@@ -20,6 +20,7 @@ import type {
   PlanFloorplan,
   PlanObject,
   StageOpening,
+  StageZone,
 } from "./stage-plan.models";
 import { ARMCHAIR_SIZE_MM } from "./stage-state.lib";
 
@@ -118,13 +119,14 @@ interface EditorSnapshot {
   json: FloorplanJSON<WallPayload, RoomPayload>;
   objects: PlanObject[];
   openings: StageOpening[];
+  zones: StageZone[];
 }
 
 /**
  * Undo/redo for the floorplan editor (#330). Unlike the package
- * FloorplanHistory, snapshots also cover the non-wall objects and the wall
- * openings, which live outside the package model. Call `record()` after each
- * committed mutation.
+ * FloorplanHistory, snapshots also cover the non-wall objects, the wall
+ * openings and the stage zones (#352), which live outside the package model.
+ * Call `record()` after each committed mutation.
  */
 export class FloorplanEditorHistory {
   private past: EditorSnapshot[] = [];
@@ -137,6 +139,8 @@ export class FloorplanEditorHistory {
     private readonly setObjects: (objects: PlanObject[]) => void,
     private readonly getOpenings: () => StageOpening[] = () => [],
     private readonly setOpenings: (openings: StageOpening[]) => void = () => {},
+    private readonly getZones: () => StageZone[] = () => [],
+    private readonly setZones: (zones: StageZone[]) => void = () => {},
     private readonly limit = 100,
   ) {
     this.present = this.snapshot();
@@ -155,6 +159,7 @@ export class FloorplanEditorHistory {
       json: this.fp.snapshot(),
       objects: this.getObjects().map((o) => ({ ...o })),
       openings: this.getOpenings().map((o) => ({ ...o })),
+      zones: this.getZones().map((z) => ({ ...z, rect: { ...z.rect } })),
     };
   }
 
@@ -162,6 +167,7 @@ export class FloorplanEditorHistory {
     this.fp.restore(snapshot.json);
     this.setObjects(snapshot.objects.map((o) => ({ ...o })));
     this.setOpenings(snapshot.openings.map((o) => ({ ...o })));
+    this.setZones(snapshot.zones.map((z) => ({ ...z, rect: { ...z.rect } })));
   }
 
   record(): void {

@@ -36,6 +36,13 @@ export interface StageFront {
   edge: StageEdge;
   /** position of the stageFront line along the perpendicular axis, in mm */
   offsetMm: number;
+  /**
+   * Along-axis extent of the designated line (x-range for a horizontal
+   * front, y-range for a vertical one), in mm. The grid spans this range so
+   * it follows the line when the stage is moved sideways (#352). Absent for
+   * the seats/default fallbacks, which span the whole plan.
+   */
+  spanMm?: { min: number; max: number };
 }
 
 /* ------------------------------------------------------------------------- */
@@ -72,7 +79,11 @@ export function detectStageFront(
     } else {
       edge = offset < dims.height / 2 ? "top" : "bottom";
     }
-    return { edge, offsetMm: Math.round(offset) };
+    return {
+      edge,
+      offsetMm: Math.round(offset),
+      spanMm: { min: Math.min(wall.a.x, wall.b.x), max: Math.max(wall.a.x, wall.b.x) },
+    };
   }
 
   const offset = (wall.a.x + wall.b.x) / 2;
@@ -83,7 +94,11 @@ export function detectStageFront(
   } else {
     edge = offset < dims.width / 2 ? "left" : "right";
   }
-  return { edge, offsetMm: Math.round(offset) };
+  return {
+    edge,
+    offsetMm: Math.round(offset),
+    spanMm: { min: Math.min(wall.a.y, wall.b.y), max: Math.max(wall.a.y, wall.b.y) },
+  };
 }
 
 /* ------------------------------------------------------------------------- */
@@ -95,23 +110,62 @@ export function detectStageFront(
  * stageFront line (the audience strip is excluded).
  */
 export function stageRectMm(dims: PlanDimensionsMm, front: StageFront): ZoneRect {
-  const offset = Math.max(
-    0,
-    Math.min(
-      front.offsetMm,
-      front.edge === "top" || front.edge === "bottom" ? dims.height : dims.width,
-    ),
-  );
+  const horizontal = front.edge === "top" || front.edge === "bottom";
+  const offset = Math.max(0, Math.min(front.offsetMm, horizontal ? dims.height : dims.width));
+  // Along-axis extent: the designated line's own span when known (so the
+  // grid follows the line sideways), else the whole plan. A degenerate span
+  // (zero-length line) falls back to the whole plan.
+  const planSpan = horizontal ? dims.width : dims.height;
+  const span =
+    front.spanMm && front.spanMm.max - front.spanMm.min >= 1
+      ? front.spanMm
+      : { min: 0, max: planSpan };
+  const spanSize = span.max - span.min;
   switch (front.edge) {
     case "bottom":
-      return { xMm: 0, yMm: 0, widthMm: dims.width, heightMm: offset };
+      return { xMm: span.min, yMm: 0, widthMm: spanSize, heightMm: offset };
     case "top":
-      return { xMm: 0, yMm: offset, widthMm: dims.width, heightMm: dims.height - offset };
+      return { xMm: span.min, yMm: offset, widthMm: spanSize, heightMm: dims.height - offset };
     case "left":
-      return { xMm: offset, yMm: 0, widthMm: dims.width - offset, heightMm: dims.height };
+      return { xMm: offset, yMm: span.min, widthMm: dims.width - offset, heightMm: spanSize };
     case "right":
-      return { xMm: 0, yMm: 0, widthMm: offset, heightMm: dims.height };
+      return { xMm: 0, yMm: span.min, widthMm: offset, heightMm: spanSize };
   }
+}
+
+/**
+ * Default zone colors (#352): the Tableau-10 categorical palette (minus
+ * gray) — distinguishable hues, assigned by zone number so the 9 template
+ * cells are visually distinct from the moment they are generated.
+ */
+export const ZONE_COLOR_PALETTE = [
+  "#4e79a7", // blue
+  "#f28e2b", // orange
+  "#e15759", // red
+  "#76b7b2", // teal
+  "#59a14f", // green
+  "#edc948", // yellow
+  "#b07aa1", // purple
+  "#ff9da7", // pink
+  "#9c755f", // brown
+] as const;
+
+/** Default color for a newly added zone: the least-used palette color. */
+export function nextZoneColor(zones: StageZone[]): string {
+  const used = new Map<string, number>();
+  for (const z of zones) {
+    if (z.color) used.set(z.color, (used.get(z.color) ?? 0) + 1);
+  }
+  let best: string = ZONE_COLOR_PALETTE[0];
+  let bestCount = Infinity;
+  for (const color of ZONE_COLOR_PALETTE) {
+    const count = used.get(color) ?? 0;
+    if (count < bestCount) {
+      best = color;
+      bestCount = count;
+    }
+  }
+  return best;
 }
 
 /** The 9 template cells with their labels (#352 annex). Rows: fond→avant; cols: jardin→cour (actor's right→left). */
@@ -261,6 +315,7 @@ export function generateGridZones(dims: PlanDimensionsMm, front: StageFront): St
       code: cell.code,
       number: cell.number,
       kind: "grid",
+      color: ZONE_COLOR_PALETTE[cell.number - 1],
       rect: { xMm: x0, yMm: y0, widthMm: x1 - x0, heightMm: y1 - y0 },
     };
   });
@@ -291,6 +346,11 @@ export function zoneAtPoint(zones: StageZone[], xMm: number, yMm: number): Stage
   return containing.sort((a, b) => rank(a) - rank(b) || area(a) - area(b))[0];
 }
 
+/** Map an i18next language tag ("en", "fr-FR", …) to the zone label language. */
+export function zoneLabelLangForLanguage(language: string): ZoneLabelLang {
+  return language.toLowerCase().startsWith("fr") ? "fr" : "en";
+}
+
 /**
  * Display label for a zone. en → shorthand (fallback name); fr → frName
  * (fallback name); both → "SHORTHAND · frName" when a French name exists.
@@ -306,4 +366,241 @@ export function zoneLabel(zone: StageZone, lang: ZoneLabelLang): string {
         ? `${zone.shorthand ?? zone.name} · ${zone.frName}`
         : (zone.shorthand ?? zone.name);
   }
+}
+
+/* ------------------------------------------------------------------------- */
+/* Zone editing (#352 milestone 3)                                            */
+/* ------------------------------------------------------------------------- */
+
+export type ZoneEdge = "left" | "right" | "top" | "bottom";
+
+/** minimum zone width/height when resizing, in mm */
+export const MIN_ZONE_MM = 100;
+
+/** Translate a zone by a delta (named zones move freely on the canvas). */
+export function moveZone(zones: StageZone[], id: string, dxMm: number, dyMm: number): StageZone[] {
+  const dx = Math.round(dxMm);
+  const dy = Math.round(dyMm);
+  if (dx === 0 && dy === 0) return zones;
+  return zones.map((z) =>
+    z.id === id ? { ...z, rect: { ...z.rect, xMm: z.rect.xMm + dx, yMm: z.rect.yMm + dy } } : z,
+  );
+}
+
+function edgeCoord(zone: StageZone, edge: ZoneEdge): number {
+  switch (edge) {
+    case "left":
+      return zone.rect.xMm;
+    case "right":
+      return zone.rect.xMm + zone.rect.widthMm;
+    case "top":
+      return zone.rect.yMm;
+    case "bottom":
+      return zone.rect.yMm + zone.rect.heightMm;
+  }
+}
+
+/** Set one edge to an absolute coordinate, clamped to the minimum size. */
+function applyEdge(zone: StageZone, edge: ZoneEdge, coord: number): StageZone {
+  const r = zone.rect;
+  const c = Math.round(coord);
+  switch (edge) {
+    case "left": {
+      const x = Math.min(c, r.xMm + r.widthMm - MIN_ZONE_MM);
+      return { ...zone, rect: { ...r, xMm: x, widthMm: r.xMm + r.widthMm - x } };
+    }
+    case "right": {
+      const x2 = Math.max(c, r.xMm + MIN_ZONE_MM);
+      return { ...zone, rect: { ...r, widthMm: x2 - r.xMm } };
+    }
+    case "top": {
+      const y = Math.min(c, r.yMm + r.heightMm - MIN_ZONE_MM);
+      return { ...zone, rect: { ...r, yMm: y, heightMm: r.yMm + r.heightMm - y } };
+    }
+    case "bottom": {
+      const y2 = Math.max(c, r.yMm + MIN_ZONE_MM);
+      return { ...zone, rect: { ...r, heightMm: y2 - r.yMm } };
+    }
+  }
+}
+
+/**
+ * Grid-cell edges colinear AND connected to the dragged edge (#352 hybrid
+ * decision): wall-vertex semantics generalized to segments — dragging one
+ * segment of a boundary line moves every grid-cell edge on that connected
+ * line, so the grid stays a gapless partition. Named zones never link.
+ * Returns zone id → which of its edges sits on the line (target excluded).
+ */
+function connectedGridEdges(
+  zones: StageZone[],
+  target: StageZone,
+  edge: ZoneEdge,
+  oldCoord: number,
+): Map<string, ZoneEdge> {
+  const vertical = edge === "left" || edge === "right";
+  const rangeOf = (z: StageZone): [number, number] =>
+    vertical
+      ? [z.rect.yMm, z.rect.yMm + z.rect.heightMm]
+      : [z.rect.xMm, z.rect.xMm + z.rect.widthMm];
+  const candidates = (): ZoneEdge[] => (vertical ? ["left", "right"] : ["top", "bottom"]);
+
+  const linked = new Map<string, ZoneEdge>();
+  const ranges: [number, number][] = [rangeOf(target)];
+  let changed = true;
+  while (changed) {
+    changed = false;
+    for (const z of zones) {
+      if (z.kind !== "grid" || z.id === target.id || linked.has(z.id)) continue;
+      for (const e of candidates()) {
+        if (edgeCoord(z, e) !== oldCoord) continue;
+        const [a, b] = rangeOf(z);
+        // overlap OR touch (grid rows share exact boundaries)
+        if (ranges.some(([c, d]) => a <= d && c <= b)) {
+          linked.set(z.id, e);
+          ranges.push([a, b]);
+          changed = true;
+          break;
+        }
+      }
+    }
+  }
+  return linked;
+}
+
+/**
+ * Set one edge of a zone to an absolute position (mm). Named zones resize
+ * independently; grid cells drag their whole connected boundary line along
+ * (hybrid linked edges, #352 decision). The edge cannot cross the opposite
+ * edge (MIN_ZONE_MM clamp, applied per zone). Returns the input array
+ * unchanged when the position is a no-op.
+ */
+export function resizeZoneEdge(
+  zones: StageZone[],
+  id: string,
+  edge: ZoneEdge,
+  positionMm: number,
+): StageZone[] {
+  const target = zones.find((z) => z.id === id);
+  if (!target) return zones;
+  const oldCoord = edgeCoord(target, edge);
+  const resized = applyEdge(target, edge, positionMm);
+  const newCoord = edgeCoord(resized, edge);
+  if (newCoord === oldCoord) return zones;
+  if (target.kind !== "grid") {
+    return zones.map((z) => (z.id === id ? resized : z));
+  }
+  const linked = connectedGridEdges(zones, target, edge, oldCoord);
+  return zones.map((z) => {
+    if (z.id === id) return resized;
+    const linkedEdge = linked.get(z.id);
+    return linkedEdge ? applyEdge(z, linkedEdge, newCoord) : z;
+  });
+}
+
+/**
+ * The edge of a zone whose segment is within `tolerance` mm of a point
+ * (editor edge-handle hit test). Point-to-segment distance, so grabbing
+ * near a corner can match two edges — the first match wins.
+ */
+export function zoneEdgeNear(
+  zone: StageZone,
+  p: { x: number; y: number },
+  tolerance: number,
+): ZoneEdge | null {
+  const r = zone.rect;
+  const segments: { edge: ZoneEdge; ax: number; ay: number; bx: number; by: number }[] = [
+    { edge: "left", ax: r.xMm, ay: r.yMm, bx: r.xMm, by: r.yMm + r.heightMm },
+    {
+      edge: "right",
+      ax: r.xMm + r.widthMm,
+      ay: r.yMm,
+      bx: r.xMm + r.widthMm,
+      by: r.yMm + r.heightMm,
+    },
+    { edge: "top", ax: r.xMm, ay: r.yMm, bx: r.xMm + r.widthMm, by: r.yMm },
+    {
+      edge: "bottom",
+      ax: r.xMm,
+      ay: r.yMm + r.heightMm,
+      bx: r.xMm + r.widthMm,
+      by: r.yMm + r.heightMm,
+    },
+  ];
+  for (const s of segments) {
+    const dx = s.bx - s.ax;
+    const dy = s.by - s.ay;
+    const len2 = dx * dx + dy * dy;
+    const t =
+      len2 === 0 ? 0 : Math.max(0, Math.min(1, ((p.x - s.ax) * dx + (p.y - s.ay) * dy) / len2));
+    const cx = s.ax + t * dx;
+    const cy = s.ay + t * dy;
+    if (Math.hypot(p.x - cx, p.y - cy) <= tolerance) return s.edge;
+  }
+  return null;
+}
+
+/* ------------------------------------------------------------------------- */
+/* Audience edge resolution with fallbacks (#352, real-world plans)           */
+/* ------------------------------------------------------------------------- */
+
+export type StageFrontSource = "wall" | "seats" | "default";
+
+export interface ResolvedStageFront {
+  front: StageFront;
+  source: StageFrontSource;
+}
+
+/**
+ * Resolve the audience edge for the grid template, with fallbacks for plans
+ * that don't carry a stageFront-role wall (real plans often mark the front
+ * with a room separator, or have no walls at all):
+ *   1. "wall"    — the stageFront-role wall (exact detection),
+ *   2. "seats"   — the seat objects: audience side = plan edge nearest the
+ *      seat centroid; offset = the seat strip boundary so the audience strip
+ *      is not gridded,
+ *   3. "default" — audience at the bottom edge (plan convention: y down,
+ *      audience strip at the front), full plan rect.
+ */
+export function resolveStageFront(
+  floorplan: PlanFloorplan,
+  dims: PlanDimensionsMm,
+): ResolvedStageFront {
+  const exact = detectStageFront(floorplan, dims);
+  if (exact) return { front: exact, source: "wall" };
+
+  const seats = floorplan.objects.filter((o) => o.kind === "seat");
+  if (seats.length > 0) {
+    const cx = seats.reduce((s, o) => s + o.xMm + o.widthMm / 2, 0) / seats.length;
+    const cy = seats.reduce((s, o) => s + o.yMm + o.heightMm / 2, 0) / seats.length;
+    const distances: [StageEdge, number][] = [
+      ["top", cy],
+      ["bottom", dims.height - cy],
+      ["left", cx],
+      ["right", dims.width - cx],
+    ];
+    distances.sort((a, b) => a[1] - b[1]);
+    const edge = distances[0][0];
+    let offset: number;
+    switch (edge) {
+      case "bottom":
+        offset = Math.min(...seats.map((o) => o.yMm));
+        break;
+      case "top":
+        offset = Math.max(...seats.map((o) => o.yMm + o.heightMm));
+        break;
+      case "left":
+        offset = Math.max(...seats.map((o) => o.xMm + o.widthMm));
+        break;
+      case "right":
+        offset = Math.min(...seats.map((o) => o.xMm));
+        break;
+    }
+    const size = edge === "top" || edge === "bottom" ? dims.height : dims.width;
+    return {
+      front: { edge, offsetMm: Math.max(0, Math.min(Math.round(offset), size)) },
+      source: "seats",
+    };
+  }
+
+  return { front: { edge: "bottom", offsetMm: dims.height }, source: "default" };
 }

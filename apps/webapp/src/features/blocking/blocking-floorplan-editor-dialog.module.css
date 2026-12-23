@@ -1,5 +1,8 @@
 .dialog {
   width: min(1080px, 94vw);
+  /* issue 352: the zones panel made the sidebar taller than the screen —
+     cap the dialog to the viewport and let the sidebar scroll */
+  max-height: calc(100vh - 24px);
   align-items: stretch;
 }
 
@@ -9,11 +12,14 @@
   gap: 10px;
   width: 100%;
   min-height: 0;
+  flex: 1 1 auto;
+  overflow: hidden;
 }
 
 .canvasColumn {
   flex: 1 1 auto;
   min-width: 0;
+  min-height: 0;
   display: flex;
   flex-direction: column;
   gap: 8px;
@@ -29,6 +35,7 @@
   position: relative;
   flex: 1 1 auto;
   min-width: 0;
+  min-height: 0;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -44,6 +51,9 @@
   flex-direction: column;
   gap: 12px;
   text-align: left;
+  min-height: 0;
+  overflow-y: auto;
+  padding-right: 4px;
 }
 
 .tools h3 {
@@ -171,4 +181,68 @@
 
 .labelEditor input {
   width: 72px;
+}
+
+/* stage zones panel (issue 352) */
+.zoneList {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-top: 6px;
+  max-height: 180px;
+  overflow-y: auto;
+}
+
+.zoneRow,
+.zoneRowActive {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 4px;
+  border: 1px solid var(--color-border);
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.zoneRowActive {
+  border-color: var(--color-accent);
+  background: var(--color-accent-a10);
+}
+
+.zoneRow input[type="color"],
+.zoneRowActive input[type="color"] {
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: none;
+  background: none;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.zoneRow input[type="text"],
+.zoneRowActive input[type="text"] {
+  min-width: 0;
+  flex: 1;
+  font-size: 12px;
+  padding: 2px 4px;
+}
+
+.zoneRow .zoneShorthand,
+.zoneRowActive .zoneShorthand {
+  flex: 0 0 52px;
+}
+
+/* EN + FR name inputs stacked, so the panel matches the bilingual canvas
+   labels (issue 352) */
+.zoneNames {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  flex: 1;
+  min-width: 0;
+}
+
+.zoneNames input {
+  width: 100%;
 }

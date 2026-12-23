@@ -2,9 +2,17 @@ import { describe, expect, it } from "vitest";
 import {
   detectStageFront,
   generateGridZones,
+  moveZone,
+  nextZoneColor,
+  resizeZoneEdge,
   stageRectMm,
   zoneAtPoint,
+  zoneEdgeNear,
+  resolveStageFront,
+  ZONE_COLOR_PALETTE,
   zoneLabel,
+  zoneLabelLangForLanguage,
+  type StageFront,
   type StageZone,
 } from "./blocking-zones.lib";
 import { createDefaultFloorplan, DEFAULT_PLAN_DIMENSIONS_MM } from "./stage-state.lib";
@@ -25,7 +33,12 @@ const customZone = (overrides: Partial<StageZone> = {}): StageZone => ({
 describe("detectStageFront (#352)", () => {
   it("detects the default floorplan: audience at the bottom, line at y=5000", () => {
     const floorplan = createDefaultFloorplan(DEFAULT_PLAN_DIMENSIONS_MM);
-    expect(detectStageFront(floorplan, DIMS)).toEqual({ edge: "bottom", offsetMm: 5000 });
+    expect(detectStageFront(floorplan, DIMS)).toEqual({
+      edge: "bottom",
+      offsetMm: 5000,
+      // the default stage-front wall is inset by half the wall thickness
+      spanMm: { min: 50, max: 6950 },
+    });
   });
 
   it("returns null when no wall carries the stageFront role", () => {
@@ -50,7 +63,11 @@ describe("detectStageFront (#352)", () => {
       objects: [],
     };
     // line at y=2000, closer to the top edge -> audience on top
-    expect(detectStageFront(floorplan, DIMS)).toEqual({ edge: "top", offsetMm: 2000 });
+    expect(detectStageFront(floorplan, DIMS)).toEqual({
+      edge: "top",
+      offsetMm: 2000,
+      spanMm: { min: 0, max: 7000 },
+    });
   });
 
   it("detects a vertical stageFront line (left/right edges)", () => {
@@ -68,7 +85,11 @@ describe("detectStageFront (#352)", () => {
       rooms: [],
       objects: [],
     };
-    expect(detectStageFront(floorplan, DIMS)).toEqual({ edge: "left", offsetMm: 2000 });
+    expect(detectStageFront(floorplan, DIMS)).toEqual({
+      edge: "left",
+      offsetMm: 2000,
+      spanMm: { min: 0, max: 7000 },
+    });
   });
 
   it("lets the seats override the nearer-edge heuristic", () => {
@@ -105,6 +126,30 @@ describe("stageRectMm (#352)", () => {
       widthMm: 5000,
       heightMm: 7000,
     });
+  });
+
+  it("spans the designated line's extent so the grid follows it sideways", () => {
+    const front: StageFront = { edge: "bottom", offsetMm: 5000, spanMm: { min: 1000, max: 5000 } };
+    expect(stageRectMm(DIMS, front)).toEqual({ xMm: 1000, yMm: 0, widthMm: 4000, heightMm: 5000 });
+
+    const zones = generateGridZones(DIMS, front);
+    expect(Math.min(...zones.map((z) => z.rect.xMm))).toBe(1000);
+    expect(Math.max(...zones.map((z) => z.rect.xMm + z.rect.widthMm))).toBe(5000);
+  });
+
+  it("spans the line's y-extent for a vertical front", () => {
+    const front: StageFront = { edge: "left", offsetMm: 2000, spanMm: { min: 500, max: 4500 } };
+    expect(stageRectMm(DIMS, front)).toEqual({
+      xMm: 2000,
+      yMm: 500,
+      widthMm: 5000,
+      heightMm: 4000,
+    });
+  });
+
+  it("falls back to the whole plan for a degenerate span", () => {
+    const front: StageFront = { edge: "bottom", offsetMm: 5000, spanMm: { min: 100, max: 100 } };
+    expect(stageRectMm(DIMS, front)).toEqual({ xMm: 0, yMm: 0, widthMm: 7000, heightMm: 5000 });
   });
 });
 
@@ -241,5 +286,212 @@ describe("zoneLabel (#352)", () => {
     expect(zoneLabel(zone, "en")).toBe("BAL");
     expect(zoneLabel(zone, "fr")).toBe("Balcony");
     expect(zoneLabel(zone, "both")).toBe("BAL");
+  });
+});
+
+describe("zoneLabelLangForLanguage (#352)", () => {
+  it("maps i18next language tags to the zone label language", () => {
+    expect(zoneLabelLangForLanguage("en")).toBe("en");
+    expect(zoneLabelLangForLanguage("en-US")).toBe("en");
+    expect(zoneLabelLangForLanguage("fr")).toBe("fr");
+    expect(zoneLabelLangForLanguage("fr-FR")).toBe("fr");
+    expect(zoneLabelLangForLanguage("FR")).toBe("fr");
+    expect(zoneLabelLangForLanguage("de")).toBe("en");
+  });
+});
+
+describe("zone editing helpers (#352 milestone 3)", () => {
+  const DIMS = { width: 7000, height: 7000 };
+  const FRONT = { edge: "bottom", offsetMm: 5000 } as const;
+
+  it("moveZone translates a zone, rounds, and no-ops on zero delta", () => {
+    const zones = generateGridZones(DIMS, FRONT);
+    const dsl = zones.find((z) => z.shorthand === "DSL")!;
+    const moved = moveZone(zones, dsl.id, 100.4, -50.6);
+    const movedDsl = moved.find((z) => z.id === dsl.id)!;
+    expect(movedDsl.rect.xMm).toBe(dsl.rect.xMm + 100);
+    expect(movedDsl.rect.yMm).toBe(dsl.rect.yMm - 51);
+    expect(moveZone(zones, dsl.id, 0, 0)).toBe(zones);
+    // other zones untouched
+    expect(moved.find((z) => z.shorthand === "USR")?.rect).toEqual(
+      zones.find((z) => z.shorthand === "USR")?.rect,
+    );
+  });
+
+  it("resizeZoneEdge resizes a named zone independently, clamped to the minimum size", () => {
+    const zone = customZone({ rect: { xMm: 1000, yMm: 1000, widthMm: 2000, heightMm: 1000 } });
+    const resized = resizeZoneEdge([zone], zone.id, "left", 1500);
+    expect(resized[0].rect).toEqual({ xMm: 1500, yMm: 1000, widthMm: 1500, heightMm: 1000 });
+    // dragging the left edge past right-MIN clamps at MIN_ZONE_MM width
+    const clamped = resizeZoneEdge([zone], zone.id, "left", 99999);
+    expect(clamped[0].rect.widthMm).toBe(100);
+    expect(clamped[0].rect.xMm).toBe(2900);
+    // no-op returns the same array
+    expect(resizeZoneEdge([zone], zone.id, "left", 1000)).toEqual([zone]);
+    expect(resizeZoneEdge([zone], zone.id, "left", 1000)[0]).toBe(zone);
+  });
+
+  it("resizeZoneEdge drags the whole connected grid boundary line (hybrid linked edges)", () => {
+    const zones = generateGridZones(DIMS, FRONT);
+    // vertical line x=4667 shared by 6 cells (3 cour-column left edges + 3 centre-column right edges)
+    const dsl = zones.find((z) => z.shorthand === "DSL")!;
+    const next = resizeZoneEdge(zones, dsl.id, "left", 5000);
+    const byId = (id: string) => next.find((z) => z.id === id)!;
+    const edgeX = (z: StageZone, e: "left" | "right") =>
+      e === "left" ? z.rect.xMm : z.rect.xMm + z.rect.widthMm;
+    // all 6 cells on the line moved to x=5000
+    for (const s of ["DSL", "SL", "USL"]) {
+      expect(edgeX(byId(`grid-${s.toLowerCase()}`), "left")).toBe(5000);
+    }
+    for (const s of ["DSC", "C", "USC"]) {
+      expect(edgeX(byId(`grid-${s.toLowerCase()}`), "right")).toBe(5000);
+    }
+    // cells off the line are untouched
+    expect(byId("grid-usr").rect).toEqual(zones.find((z) => z.shorthand === "USR")!.rect);
+    // the grid is still a gapless partition of the stage
+    const area = next.reduce((s, z) => s + z.rect.widthMm * z.rect.heightMm, 0);
+    expect(area).toBe(7000 * 5000);
+  });
+
+  it("resizeZoneEdge links horizontal lines too", () => {
+    const zones = generateGridZones(DIMS, FRONT);
+    // horizontal line y=1667 between the fond and milieu rows
+    const c = zones.find((z) => z.shorthand === "C")!;
+    const next = resizeZoneEdge(zones, c.id, "top", 2000);
+    const byShorthand = (s: string) => next.find((z) => z.shorthand === s)!;
+    // fond-row cells' bottom edges and milieu-row cells' top edges all at y=2000
+    for (const s of ["USL", "USC", "USR"]) {
+      const z = byShorthand(s);
+      expect(z.rect.yMm + z.rect.heightMm).toBe(2000);
+    }
+    for (const s of ["SL", "C", "SR"]) {
+      expect(byShorthand(s).rect.yMm).toBe(2000);
+    }
+    // avant row untouched
+    expect(byShorthand("DSL").rect.yMm).toBe(3333);
+  });
+
+  it("resizeZoneEdge never shrinks a zone below the minimum, even when linked", () => {
+    const zones = generateGridZones(DIMS, FRONT);
+    const dsl = zones.find((z) => z.shorthand === "DSL")!;
+    const next = resizeZoneEdge(zones, dsl.id, "left", -100000);
+    for (const z of next) {
+      expect(z.rect.widthMm).toBeGreaterThanOrEqual(100);
+      expect(z.rect.heightMm).toBeGreaterThanOrEqual(100);
+    }
+  });
+
+  it("zoneEdgeNear hit-tests edge segments with point-to-segment distance", () => {
+    const zone = customZone({ rect: { xMm: 1000, yMm: 1000, widthMm: 2000, heightMm: 1000 } });
+    expect(zoneEdgeNear(zone, { x: 1000, y: 1500 }, 50)).toBe("left");
+    expect(zoneEdgeNear(zone, { x: 3000, y: 1500 }, 50)).toBe("right");
+    expect(zoneEdgeNear(zone, { x: 2000, y: 1000 }, 50)).toBe("top");
+    expect(zoneEdgeNear(zone, { x: 2000, y: 2000 }, 50)).toBe("bottom");
+    expect(zoneEdgeNear(zone, { x: 2000, y: 1500 }, 50)).toBeNull();
+    // beyond the segment end: distance to the endpoint counts
+    expect(zoneEdgeNear(zone, { x: 1000, y: 2100 }, 150)).toBe("left");
+    expect(zoneEdgeNear(zone, { x: 1000, y: 2100 }, 50)).toBeNull();
+  });
+});
+
+describe("resolveStageFront fallbacks (#352)", () => {
+  const DIMS = { width: 7000, height: 7000 };
+
+  const floorplanWith = (
+    walls: PlanFloorplan["walls"],
+    objects: PlanFloorplan["objects"],
+  ): PlanFloorplan => ({
+    version: 1,
+    walls,
+    rooms: [],
+    objects,
+  });
+
+  const seat = (xMm: number, yMm: number) => ({
+    id: `seat-${xMm}-${yMm}`,
+    kind: "seat" as const,
+    xMm,
+    yMm,
+    widthMm: 600,
+    heightMm: 450,
+  });
+
+  it("prefers the stageFront wall over seats", () => {
+    const fp = floorplanWith(
+      [
+        {
+          id: "sf",
+          a: { x: 0, y: 5000 },
+          b: { x: 7000, y: 5000 },
+          thickness: 100,
+          data: { semantics: { type: "generic" }, style: { role: "stageFront" } },
+        },
+      ],
+      [seat(1000, 5500)], // seats below the line — the seats path would give offset 5500
+    );
+    // the wall path wins: offset comes from the wall (5000), not the seats (5500)
+    expect(resolveStageFront(fp, DIMS)).toEqual({
+      front: { edge: "bottom", offsetMm: 5000, spanMm: { min: 0, max: 7000 } },
+      source: "wall",
+    });
+  });
+
+  it("infers the audience edge from the seats and stops the grid at the seat strip", () => {
+    // plan-26-like: no stageFront wall, 24 seats at y 5250..6700
+    const seats = [seat(1000, 5250), seat(3000, 5250), seat(1000, 6250), seat(3000, 6250)];
+    const fp = floorplanWith([], seats);
+    expect(resolveStageFront(fp, DIMS)).toEqual({
+      front: { edge: "bottom", offsetMm: 5250 },
+      source: "seats",
+    });
+  });
+
+  it("detects a top audience from seats", () => {
+    const fp = floorplanWith([], [seat(1000, 200), seat(3000, 650)]);
+    // rearmost seat bottom = 650 + 450 = 1100 -> stage starts below the strip
+    expect(resolveStageFront(fp, DIMS)).toEqual({
+      front: { edge: "top", offsetMm: 1100 },
+      source: "seats",
+    });
+  });
+
+  it("detects a left audience from seats", () => {
+    const fp = floorplanWith([], [seat(100, 1000), seat(100, 3000)]);
+    // rightmost seat edge = 100 + 600 = 700 -> stage starts at x=700
+    expect(resolveStageFront(fp, DIMS)).toEqual({
+      front: { edge: "left", offsetMm: 700 },
+      source: "seats",
+    });
+  });
+
+  it("defaults to the bottom edge over the full plan when there is nothing to detect", () => {
+    expect(resolveStageFront(floorplanWith([], []), DIMS)).toEqual({
+      front: { edge: "bottom", offsetMm: 7000 },
+      source: "default",
+    });
+  });
+});
+
+describe("zone default colors (#352)", () => {
+  const DIMS = { width: 7000, height: 7000 };
+  const FRONT = { edge: "bottom", offsetMm: 5000 } as const;
+
+  it("assigns a distinct palette color to each generated grid cell", () => {
+    const zones = generateGridZones(DIMS, FRONT);
+    const colors = zones.map((z) => z.color);
+    expect(colors.every((c) => typeof c === "string" && c.startsWith("#"))).toBe(true);
+    expect(new Set(colors).size).toBe(9);
+    // assigned by zone number: DSL (1) gets the first palette color
+    expect(zones.find((z) => z.shorthand === "DSL")?.color).toBe(ZONE_COLOR_PALETTE[0]);
+    expect(zones.find((z) => z.shorthand === "USR")?.color).toBe(ZONE_COLOR_PALETTE[8]);
+  });
+
+  it("nextZoneColor picks the least-used palette color", () => {
+    expect(nextZoneColor([])).toBe(ZONE_COLOR_PALETTE[0]);
+    const zones = generateGridZones(DIMS, FRONT);
+    // all 9 palette colors used once -> wraps around to the first
+    expect(nextZoneColor(zones)).toBe(ZONE_COLOR_PALETTE[0]);
+    const withExtra = [...zones, customZone({ color: ZONE_COLOR_PALETTE[0] })];
+    expect(nextZoneColor(withExtra)).toBe(ZONE_COLOR_PALETTE[1]);
   });
 });

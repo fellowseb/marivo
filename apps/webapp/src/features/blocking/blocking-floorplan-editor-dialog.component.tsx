@@ -26,7 +26,19 @@ import {
   templateWallsAt,
   type RoomTemplate,
 } from "./room-templates.lib";
-import type { PlanObject, StageOpening, StagePlanState } from "./stage-plan.models";
+import type { PlanObject, StageOpening, StagePlanState, StageZone } from "./stage-plan.models";
+import {
+  generateGridZones,
+  moveZone,
+  nextZoneColor,
+  resolveStageFront,
+  resizeZoneEdge,
+  stageRectMm,
+  zoneEdgeNear,
+  zoneLabel,
+  zoneLabelLangForLanguage,
+  type ZoneEdge,
+} from "./blocking-zones.lib";
 import {
   DEFAULT_OPENING_WIDTH_MM,
   DEFAULT_STAGE_GRID_MM,
@@ -63,7 +75,7 @@ type EditMode =
   | "placeSeat"
   | "placeTemplate"
   | "placeOpening";
-type Selection = { kind: "wall" | "room" | "object" | "opening"; id: string } | null;
+type Selection = { kind: "wall" | "room" | "object" | "opening" | "zone"; id: string } | null;
 /** what the cursor hovers in select mode (drives halo + grab cursor) */
 type HoverTarget = { kind: "wall" | "vertex" | "object" | "opening"; id: string } | null;
 
@@ -100,7 +112,10 @@ const OPENING_SNAP_MM = 500; // wall snap distance for opening placement/drag
 const VERTEX_SNAP_MM = 150; // draw/drag snapping to existing vertices
 
 export function FloorplanEditorDialog(props: FloorplanEditorDialogProps) {
-  const { t } = useTranslation("blocking");
+  const { t, i18n } = useTranslation("blocking");
+  // Zone canvas labels follow the UI language (#352): English users see the
+  // shorthand, French users see the French name.
+  const zoneLang = zoneLabelLangForLanguage(i18n.language);
   const dims = props.state.plan.dimensionsMm;
 
   // The package model is mutable: keep it in a ref and bump `tick` to re-render.
@@ -130,6 +145,15 @@ export function FloorplanEditorDialog(props: FloorplanEditorDialogProps) {
     setOpeningsState(next);
   };
 
+  // Stage zones live outside the package model too (#352): local draft + ref,
+  // snapshotted by the editor history like the objects and openings.
+  const [zones, setZonesState] = useState<StageZone[]>(props.state.zones ?? []);
+  const zonesRef = useRef(zones);
+  const applyZones = (next: StageZone[]) => {
+    zonesRef.current = next;
+    setZonesState(next);
+  };
+
   const historyRef = useRef<FloorplanEditorHistory | null>(null);
   if (historyRef.current === null) {
     historyRef.current = new FloorplanEditorHistory(
@@ -138,6 +162,8 @@ export function FloorplanEditorDialog(props: FloorplanEditorDialogProps) {
       applyObjects,
       () => openingsRef.current,
       applyOpenings,
+      () => zonesRef.current,
+      applyZones,
     );
   }
   const history = historyRef.current;
@@ -163,13 +189,15 @@ export function FloorplanEditorDialog(props: FloorplanEditorDialogProps) {
   const [draggingTemplateId, setDraggingTemplateId] = useState<string | null>(null);
   const canvasBoxRef = useRef<HTMLDivElement>(null);
   const drag = useRef<{
-    kind: "wall" | "vertex" | "room" | "object" | "opening";
+    kind: "wall" | "vertex" | "room" | "object" | "opening" | "zone" | "zoneEdge";
     id: string;
     startMm: Vec2;
     from?: Vec2;
+    edge?: ZoneEdge;
     snapshot: ReturnType<EditorFloorplan["snapshot"]>;
     origObject?: PlanObject;
     origOpening?: StageOpening;
+    origZones?: StageZone[];
     moved: boolean;
   } | null>(null);
 
@@ -184,6 +212,14 @@ export function FloorplanEditorDialog(props: FloorplanEditorDialogProps) {
     selection?.kind === "object" ? (objects.find((o) => o.id === selection.id) ?? null) : null;
   const selectedOpening =
     selection?.kind === "opening" ? (openings.find((o) => o.id === selection.id) ?? null) : null;
+  const selectedZone =
+    selection?.kind === "zone" ? (zones.find((z) => z.id === selection.id) ?? null) : null;
+
+  // audience edge for the zone grid template (#352), derived from the current
+  // (mutable) floorplan + objects on every render; falls back to the seats,
+  // then to the bottom edge, when no stageFront wall exists
+  const stageFrontInfo = resolveStageFront(fromPackageFloorplan(fp, objectsRef.current), dims);
+  const stageFront = stageFrontInfo.front;
 
   // Snapping is on by default (grid, existing vertices, orthogonal wall/room
   // moves); holding Alt bypasses it. A ref, not state: handlers read it at
@@ -312,6 +348,8 @@ export function FloorplanEditorDialog(props: FloorplanEditorDialogProps) {
         } else if (selection.kind === "opening") {
           mutate(() => applyOpenings(openingsRef.current.filter((o) => o.id !== selection.id)));
           setSelection(null);
+        } else if (selection.kind === "zone") {
+          deleteZone(selection.id);
         }
       }
     };
@@ -496,6 +534,22 @@ export function FloorplanEditorDialog(props: FloorplanEditorDialogProps) {
         return;
       }
     }
+    if (selectedZone) {
+      const edge = zoneEdgeNear(selectedZone, p, NODE_TOL_MM);
+      if (edge) {
+        drag.current = {
+          kind: "zoneEdge",
+          id: selectedZone.id,
+          edge,
+          startMm: p,
+          snapshot: fp.snapshot(),
+          origZones: snapshotZones(),
+          moved: false,
+        };
+        setDragging(true);
+        return;
+      }
+    }
     const hitOpening = openingAtPoint(fp.getWalls(), openingsRef.current, p, HIT_TOL_MM + 100);
     if (hitOpening) {
       setSelection({ kind: "opening", id: hitOpening.id });
@@ -550,6 +604,32 @@ export function FloorplanEditorDialog(props: FloorplanEditorDialogProps) {
       setDragging(true);
       return;
     }
+    const hitZone = [...zonesRef.current]
+      .reverse()
+      .find(
+        (z) =>
+          p.x >= z.rect.xMm &&
+          p.x < z.rect.xMm + z.rect.widthMm &&
+          p.y >= z.rect.yMm &&
+          p.y < z.rect.yMm + z.rect.heightMm,
+      );
+    if (hitZone) {
+      setSelection({ kind: "zone", id: hitZone.id });
+      // named zones move by body drag; grid cells are reshaped via their edge
+      // handles only (hybrid linked edges, #352 decision)
+      if (hitZone.kind !== "grid") {
+        drag.current = {
+          kind: "zone",
+          id: hitZone.id,
+          startMm: p,
+          snapshot: fp.snapshot(),
+          origZones: snapshotZones(),
+          moved: false,
+        };
+        setDragging(true);
+      }
+      return;
+    }
     setSelection(null);
   };
 
@@ -592,6 +672,27 @@ export function FloorplanEditorDialog(props: FloorplanEditorDialogProps) {
       applyObjects(objectsRef.current.map((o) => (o.id === d.id ? { ...o, ...next } : o)));
       return;
     }
+    if (d.kind === "zone" && d.origZones) {
+      const dx = p.x - d.startMm.x;
+      const dy = p.y - d.startMm.y;
+      applyZones(
+        snappingRef.current
+          ? moveZone(
+              d.origZones,
+              d.id,
+              snapMmToGrid(dx, DEFAULT_STAGE_GRID_MM),
+              snapMmToGrid(dy, DEFAULT_STAGE_GRID_MM),
+            )
+          : moveZone(d.origZones, d.id, dx, dy),
+      );
+      return;
+    }
+    if (d.kind === "zoneEdge" && d.origZones && d.edge) {
+      const raw = d.edge === "left" || d.edge === "right" ? p.x : p.y;
+      const position = snappingRef.current ? snapMmToGrid(raw, DEFAULT_STAGE_GRID_MM) : raw;
+      applyZones(resizeZoneEdge(d.origZones, d.id, d.edge, position));
+      return;
+    }
     // Wall, vertex and room drags replay from the drag-start snapshot so the
     // delta is always measured from the original geometry.
     fp.restore(d.snapshot);
@@ -622,6 +723,132 @@ export function FloorplanEditorDialog(props: FloorplanEditorDialogProps) {
     }
   };
 
+  /** deep copy of the zones draft, for drag replays (#352) */
+  const snapshotZones = () => zonesRef.current.map((z) => ({ ...z, rect: { ...z.rect } }));
+
+  /** replace the grid cells with a fresh 9-grid template (#352) */
+  const generateZoneTemplate = () => {
+    mutate(() => {
+      const kept = zonesRef.current.filter((z) => z.kind !== "grid");
+      applyZones([...kept, ...generateGridZones(dims, stageFront)]);
+    });
+  };
+
+  /** add a custom zone centered on the stage (#352) */
+  const addZone = () => {
+    const stage = stageFront
+      ? stageRectMm(dims, stageFront)
+      : { xMm: 0, yMm: 0, widthMm: dims.width, heightMm: dims.height };
+    const widthMm = Math.max(500, Math.round(stage.widthMm / 4));
+    const heightMm = Math.max(500, Math.round(stage.heightMm / 4));
+    const zone: StageZone = {
+      id: `zone-${crypto.randomUUID()}`,
+      name: t("floorplanEditor.newZone"),
+      kind: "custom",
+      color: nextZoneColor(zonesRef.current),
+      rect: {
+        xMm: stage.xMm + Math.round((stage.widthMm - widthMm) / 2),
+        yMm: stage.yMm + Math.round((stage.heightMm - heightMm) / 2),
+        widthMm,
+        heightMm,
+      },
+    };
+    mutate(() => applyZones([...zonesRef.current, zone]));
+    setSelection({ kind: "zone", id: zone.id });
+  };
+
+  /** pre-fill a functional zone from the selected room's bounding box (#352) */
+  const zoneFromRoom = () => {
+    if (!selectedRoom || selectedRoom.polygon.length === 0) return;
+    const xs = selectedRoom.polygon.map((p) => p.x);
+    const ys = selectedRoom.polygon.map((p) => p.y);
+    const x0 = Math.min(...xs);
+    const x1 = Math.max(...xs);
+    const y0 = Math.min(...ys);
+    const y1 = Math.max(...ys);
+    const zone: StageZone = {
+      id: `zone-${crypto.randomUUID()}`,
+      name: selectedRoom.data?.name ?? t("floorplanEditor.newZone"),
+      kind: "functional",
+      color: nextZoneColor(zonesRef.current),
+      rect: {
+        xMm: Math.round(x0),
+        yMm: Math.round(y0),
+        widthMm: Math.max(1, Math.round(x1 - x0)),
+        heightMm: Math.max(1, Math.round(y1 - y0)),
+      },
+    };
+    mutate(() => applyZones([...zonesRef.current, zone]));
+    setSelection({ kind: "zone", id: zone.id });
+  };
+
+  const commitZoneName = (id: string, name: string) => {
+    const zone = zonesRef.current.find((z) => z.id === id);
+    const trimmed = name.trim();
+    if (!zone || !trimmed || trimmed === zone.name) return;
+    mutate(() =>
+      applyZones(zonesRef.current.map((z) => (z.id === id ? { ...z, name: trimmed } : z))),
+    );
+  };
+
+  const commitZoneShorthand = (id: string, shorthand: string) => {
+    const zone = zonesRef.current.find((z) => z.id === id);
+    const trimmed = shorthand.trim();
+    if (!zone || trimmed === (zone.shorthand ?? "")) return;
+    mutate(() =>
+      applyZones(
+        zonesRef.current.map((z) =>
+          z.id === id ? { ...z, shorthand: trimmed === "" ? undefined : trimmed } : z,
+        ),
+      ),
+    );
+  };
+
+  const commitZoneFrName = (id: string, frName: string) => {
+    const zone = zonesRef.current.find((z) => z.id === id);
+    const trimmed = frName.trim();
+    if (!zone || trimmed === (zone.frName ?? "")) return;
+    mutate(() =>
+      applyZones(
+        zonesRef.current.map((z) =>
+          z.id === id ? { ...z, frName: trimmed === "" ? undefined : trimmed } : z,
+        ),
+      ),
+    );
+  };
+
+  const deleteZone = (id: string) => {
+    mutate(() => applyZones(zonesRef.current.filter((z) => z.id !== id)));
+    if (selection?.kind === "zone" && selection.id === id) setSelection(null);
+  };
+
+  /** remove every zone (grid cells + named zones) (#352) */
+  const clearZones = () => {
+    if (zonesRef.current.length === 0) return;
+    mutate(() => applyZones([]));
+    if (selection?.kind === "zone") setSelection(null);
+  };
+
+  /**
+   * Designate (or undesignate) the selected wall as the stage front line the
+   * zone grid anchors to (#352). The designation is exclusive: setting it on
+   * one wall clears it from any other.
+   */
+  const toggleStageFront = () => {
+    if (!selectedWall) return;
+    const makeFront = selectedWall.data?.style?.role !== "stageFront";
+    mutate(() => {
+      for (const w of fp.getWalls()) {
+        const isTarget = w.id === selectedWall.id;
+        if (!isTarget && w.data?.style?.role !== "stageFront") continue;
+        const style: Record<string, unknown> = { ...w.data?.style };
+        if (isTarget && makeFront) style.role = "stageFront";
+        else delete style.role;
+        fp.setWallData(w.id, { ...w.data, style });
+      }
+    });
+  };
+
   const handleSave = () => {
     const wallIds = new Set(fp.getWalls().map((w) => w.id));
     const kept = openingsRef.current.filter((o) => wallIds.has(o.wallId));
@@ -632,6 +859,7 @@ export function FloorplanEditorDialog(props: FloorplanEditorDialogProps) {
         floorplan: fromPackageFloorplan(fp, objectsRef.current),
       },
       openings: kept.length > 0 ? kept : undefined,
+      zones: zonesRef.current.length > 0 ? zonesRef.current : undefined,
     });
   };
 
@@ -972,6 +1200,68 @@ export function FloorplanEditorDialog(props: FloorplanEditorDialogProps) {
                         strokeWidth={isSel ? 60 : 0}
                         listening={false}
                       />
+                    );
+                  })}
+                  {/* stage zones (#352): translucent overlays under the walls */}
+                  {zones.map((z) => {
+                    const isSel = selection?.kind === "zone" && selection.id === z.id;
+                    const r = z.rect;
+                    return (
+                      <KonvaGroup key={`zone-${z.id}`}>
+                        <Rect
+                          x={r.xMm}
+                          y={r.yMm}
+                          width={r.widthMm}
+                          height={r.heightMm}
+                          fill={z.color ?? STAGE_COLORS.current}
+                          opacity={isSel ? 0.3 : 0.18}
+                          stroke={z.color ?? STAGE_COLORS.current}
+                          strokeWidth={isSel ? 40 : 20}
+                          dash={[120, 80]}
+                          listening={false}
+                        />
+                        <Text
+                          x={r.xMm}
+                          y={r.yMm}
+                          width={r.widthMm}
+                          height={r.heightMm}
+                          align="center"
+                          verticalAlign="middle"
+                          text={zoneLabel(z, zoneLang)}
+                          fontSize={180}
+                          fill={STAGE_COLORS.current}
+                          listening={false}
+                        />
+                        {isSel
+                          ? (["left", "right", "top", "bottom"] as ZoneEdge[]).map((edge) => {
+                              const hx =
+                                edge === "left"
+                                  ? r.xMm
+                                  : edge === "right"
+                                    ? r.xMm + r.widthMm
+                                    : r.xMm + r.widthMm / 2;
+                              const hy =
+                                edge === "top"
+                                  ? r.yMm
+                                  : edge === "bottom"
+                                    ? r.yMm + r.heightMm
+                                    : r.yMm + r.heightMm / 2;
+                              return (
+                                <Rect
+                                  key={edge}
+                                  x={hx - 60}
+                                  y={hy - 60}
+                                  width={120}
+                                  height={120}
+                                  fill="#ffffff"
+                                  stroke={STAGE_COLORS.current}
+                                  strokeWidth={30}
+                                  listening={false}
+                                />
+                              );
+                            })
+                          : null}
+                      </KonvaGroup>
                     );
                   })}
                   {/* walls */}
@@ -1377,6 +1667,13 @@ export function FloorplanEditorDialog(props: FloorplanEditorDialogProps) {
                     {t("floorplanEditor.delete")}
                   </Button>
                 </div>
+                <div className={styles.toolRow} style={{ marginTop: 4 }}>
+                  <Button onClick={toggleStageFront}>
+                    {selectedWall.data?.style?.role === "stageFront"
+                      ? t("floorplanEditor.unsetStageFront")
+                      : t("floorplanEditor.setStageFront")}
+                  </Button>
+                </div>
                 {/* wall length (#339): shows the live length, edits stretch
                     the wall along its direction (endpoint a stays fixed) */}
                 <label className={styles.field}>
@@ -1478,6 +1775,106 @@ export function FloorplanEditorDialog(props: FloorplanEditorDialogProps) {
                 );
               })}
             </div>
+          </section>
+          {/* stage zones (#352): grid template, zone list, per-zone editing */}
+          <section>
+            <h3>{t("floorplanEditor.zones")}</h3>
+            <div className={styles.toolRow}>
+              <Button
+                onClick={generateZoneTemplate}
+                title={t(`floorplanEditor.gridSource_${stageFrontInfo.source}`)}
+              >
+                {t("floorplanEditor.generateGrid")}
+              </Button>
+              <Button onClick={addZone}>{t("floorplanEditor.addZone")}</Button>
+              <Button onClick={clearZones} disabled={zones.length === 0}>
+                {t("floorplanEditor.clearZones")}
+              </Button>
+            </div>
+            {stageFrontInfo.source !== "wall" ? (
+              <p className={styles.hint}>{t("floorplanEditor.gridOrientationHint")}</p>
+            ) : null}
+            {selectedRoom ? (
+              <div className={styles.toolRow} style={{ marginTop: 4 }}>
+                <Button onClick={zoneFromRoom}>{t("floorplanEditor.zoneFromRoom")}</Button>
+              </div>
+            ) : null}
+            {zones.length > 0 ? (
+              <div className={styles.zoneList}>
+                {zones.map((z) => {
+                  const active = selection?.kind === "zone" && selection.id === z.id;
+                  return (
+                    <div
+                      key={z.id}
+                      className={active ? styles.zoneRowActive : styles.zoneRow}
+                      onClick={() => setSelection({ kind: "zone", id: z.id })}
+                    >
+                      <input
+                        type="color"
+                        value={z.color ?? "#3b82f6"}
+                        title={t("floorplanEditor.zones")}
+                        onClick={(e) => e.stopPropagation()}
+                        onChange={(e) => {
+                          const color = e.target.value;
+                          mutate(() =>
+                            applyZones(
+                              zonesRef.current.map((x) => (x.id === z.id ? { ...x, color } : x)),
+                            ),
+                          );
+                        }}
+                      />
+                      <div className={styles.zoneNames}>
+                        <input
+                          type="text"
+                          key={`${z.id}-name-${z.name}`}
+                          defaultValue={z.name}
+                          title={t("floorplanEditor.zoneNameEn")}
+                          placeholder={t("floorplanEditor.zoneNameEn")}
+                          onClick={(e) => e.stopPropagation()}
+                          onBlur={(e) => commitZoneName(z.id, e.target.value)}
+                          onKeyDown={(e) => {
+                            if (e.key === "Enter") e.currentTarget.blur();
+                          }}
+                        />
+                        <input
+                          type="text"
+                          key={`${z.id}-fr-${z.frName ?? ""}`}
+                          defaultValue={z.frName ?? ""}
+                          title={t("floorplanEditor.zoneNameFr")}
+                          placeholder={t("floorplanEditor.zoneNameFr")}
+                          onClick={(e) => e.stopPropagation()}
+                          onBlur={(e) => commitZoneFrName(z.id, e.target.value)}
+                          onKeyDown={(e) => {
+                            if (e.key === "Enter") e.currentTarget.blur();
+                          }}
+                        />
+                      </div>
+                      <input
+                        type="text"
+                        className={styles.zoneShorthand}
+                        key={`${z.id}-sh-${z.shorthand ?? ""}`}
+                        defaultValue={z.shorthand ?? ""}
+                        placeholder={t("floorplanEditor.zoneShorthand")}
+                        title={t("floorplanEditor.zoneShorthand")}
+                        onClick={(e) => e.stopPropagation()}
+                        onBlur={(e) => commitZoneShorthand(z.id, e.target.value)}
+                        onKeyDown={(e) => {
+                          if (e.key === "Enter") e.currentTarget.blur();
+                        }}
+                      />
+                      <Button
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          deleteZone(z.id);
+                        }}
+                      >
+                        {t("floorplanEditor.delete")}
+                      </Button>
+                    </div>
+                  );
+                })}
+              </div>
+            ) : null}
           </section>
           {selectedRoom ? (
             <section>
