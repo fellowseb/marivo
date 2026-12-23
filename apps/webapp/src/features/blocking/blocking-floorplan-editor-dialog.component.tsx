@@ -47,6 +47,7 @@ import {
   DEFAULT_OPENING_WIDTH_MM,
   DEFAULT_STAGE_GRID_MM,
   WALL_THICKNESS_MM,
+  contentBoundsMm,
   fitScalePxPerMm,
   makeOpening,
   openingAtPoint,
@@ -56,8 +57,11 @@ import {
   snapMmToGrid,
   wallDrawSegments,
   wallLengthMm,
+  type SceneBoundsMm,
   type SnapWall,
 } from "./stage-state.lib";
+import BlockingZoomControls from "./blocking-zoom-controls.component";
+import { REFRAME_VIEW, ZOOM_STEP, zoomBy, zoomedFit, type ZoomView } from "./stage-zoom.lib";
 import styles from "./blocking-floorplan-editor-dialog.module.css";
 
 /**
@@ -96,17 +100,24 @@ export const EDITOR_CANVAS_H = 540;
 /** empty margin (px) kept around the plan drawing inside the editor canvas */
 export const CANVAS_MARGIN_PX = 24;
 
-/** Fit transform: the plan is centered in the canvas with a margin around it. */
-export function editorFit(dims: { width: number; height: number }) {
+/**
+ * Fit transform: the plan is centered in the canvas with a margin around it.
+ * With `bounds` (#360), fits the content bounds instead of the plan rectangle
+ * so items outside the plan dimensions stay visible (reframe).
+ */
+export function editorFit(dims: { width: number; height: number }, bounds?: SceneBoundsMm) {
+  const b = bounds ?? { minX: 0, minY: 0, maxX: dims.width, maxY: dims.height };
+  const w = Math.max(1, b.maxX - b.minX);
+  const h = Math.max(1, b.maxY - b.minY);
   const scale = fitScalePxPerMm(
-    dims,
+    { width: w, height: h },
     EDITOR_CANVAS_W - 2 * CANVAS_MARGIN_PX,
     EDITOR_CANVAS_H - 2 * CANVAS_MARGIN_PX,
   );
   return {
     scale,
-    offsetX: (EDITOR_CANVAS_W - dims.width * scale) / 2,
-    offsetY: (EDITOR_CANVAS_H - dims.height * scale) / 2,
+    offsetX: (EDITOR_CANVAS_W - w * scale) / 2 - b.minX * scale,
+    offsetY: (EDITOR_CANVAS_H - h * scale) / 2 - b.minY * scale,
   };
 }
 
@@ -205,7 +216,18 @@ export function FloorplanEditorDialog(props: FloorplanEditorDialogProps) {
     moved: boolean;
   } | null>(null);
 
-  const { scale, offsetX, offsetY } = editorFit(dims);
+  // user zoom (#360): same controls as the stage viewer, bottom right of the
+  // canvas. The base fit is the plan rectangle until reframe is clicked,
+  // then the content bounds (frozen so wall drags never rescale mid-drag).
+  const [zoomView, setZoomView] = useState<ZoomView>(REFRAME_VIEW);
+  const [fitBounds, setFitBounds] = useState<SceneBoundsMm | null>(null);
+  const baseFit = editorFit(dims, fitBounds ?? undefined);
+  const { scale, offsetX, offsetY } = zoomedFit(
+    baseFit,
+    EDITOR_CANVAS_W,
+    EDITOR_CANVAS_H,
+    zoomView,
+  );
 
   const walls = fp.getWalls();
   const areas = fp.getRooms();
@@ -1260,7 +1282,7 @@ export function FloorplanEditorDialog(props: FloorplanEditorDialogProps) {
                   fill={STAGE_COLORS.floorFill}
                   listening={false}
                 />
-                <KonvaGroup x={offsetX} y={offsetY} scaleX={scale} scaleY={scale}>
+                <KonvaGroup name="world" x={offsetX} y={offsetY} scaleX={scale} scaleY={scale}>
                   {/* snap grid over the visible plane */}
                   {gridLines.map((pts, i) => (
                     <Line
@@ -1728,6 +1750,36 @@ export function FloorplanEditorDialog(props: FloorplanEditorDialogProps) {
                 </KonvaGroup>
               </Layer>
             </Stage>
+            {/* zoom controls (#360): overlaid on the centered stage area,
+                bottom right; pointer-events pass through except the buttons */}
+            <div
+              style={{
+                position: "absolute",
+                left: "50%",
+                top: "50%",
+                width: EDITOR_CANVAS_W,
+                height: EDITOR_CANVAS_H,
+                transform: "translate(-50%, -50%)",
+                pointerEvents: "none",
+                zIndex: 40,
+              }}
+            >
+              <div style={{ position: "absolute", right: 0, bottom: 0, pointerEvents: "auto" }}>
+                <BlockingZoomControls
+                  onZoomIn={() => setZoomView((v) => zoomBy(v, ZOOM_STEP))}
+                  onZoomOut={() => setZoomView((v) => zoomBy(v, 1 / ZOOM_STEP))}
+                  onReframe={() => {
+                    // fit the content bounds so every item (walls, objects,
+                    // elements) is visible; frozen until the next reframe so
+                    // drags never rescale mid-drag (#360)
+                    setFitBounds(
+                      contentBoundsMm(dims, fp.getWalls(), objects, props.state.elements),
+                    );
+                    setZoomView(REFRAME_VIEW);
+                  }}
+                />
+              </div>
+            </div>
             {/* inline wall-length editor (#339): opened by clicking the
                 on-canvas label; positioned over it via the centering calc */}
             {labelEditPx && selectedWall ? (

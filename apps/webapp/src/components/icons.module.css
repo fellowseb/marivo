@@ -352,3 +352,15 @@
 .view2d {
   mask-image: url("/src/assets/icons/view-2d.svg");
 }
+
+.zoomIn {
+  mask-image: url("/src/assets/icons/zoom-in.svg");
+}
+
+.zoomOut {
+  mask-image: url("/src/assets/icons/zoom-out.svg");
+}
+
+.reframe {
+  mask-image: url("/src/assets/icons/reframe.svg");
+}

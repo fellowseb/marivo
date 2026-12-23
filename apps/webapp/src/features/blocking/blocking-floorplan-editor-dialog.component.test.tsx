@@ -11,6 +11,7 @@ import { createEmptyStagePlanState } from "./stage-state.lib";
 import { STAGE_COLORS } from "./blocking.config";
 import type { StagePlanState, StageZone } from "./stage-plan.models";
 import { detectStageFront, generateGridZones } from "./blocking-zones.lib";
+import { contentBoundsMm } from "./stage-state.lib";
 import i18n from "../../i18n/i18n";
 
 // react-konva needs a real canvas; replace it with DOM stubs and capture the
@@ -22,6 +23,7 @@ const lineProps = vi.hoisted(() => ({ current: [] as Record<string, unknown>[] }
 const circleProps = vi.hoisted(() => ({ current: [] as Record<string, unknown>[] }));
 const rectProps = vi.hoisted(() => ({ current: [] as Record<string, unknown>[] }));
 const textProps = vi.hoisted(() => ({ current: [] as Record<string, unknown>[] }));
+const groupProps = vi.hoisted(() => ({ current: [] as Record<string, unknown>[] }));
 vi.mock("react-konva", async () => {
   const React = await import("react");
   const mk = (name: string) => (props: Record<string, unknown>) => {
@@ -30,6 +32,7 @@ vi.mock("react-konva", async () => {
     if (name === "Circle") circleProps.current.push(props);
     if (name === "Rect") rectProps.current.push(props);
     if (name === "Text") textProps.current.push(props);
+    if (name === "Group") groupProps.current.push(props);
     return React.createElement("div", { "data-konva": name }, props.children as React.ReactNode);
   };
   return {
@@ -1269,5 +1272,54 @@ describe("FloorplanEditorDialog zones (#352)", () => {
     expect(saved.zones!.find((z) => z.shorthand === "DSL")!.frName).toBe("avant cour");
     // the English name is untouched
     expect(saved.zones!.find((z) => z.shorthand === "DSL")!.name).toBe("Downstage left");
+  });
+});
+
+describe("FloorplanEditorDialog zoom controls (#360)", () => {
+  afterEach(() => {
+    cleanup();
+    groupProps.current = [];
+  });
+
+  /** props of the world group from the latest render pass */
+  function world() {
+    const worlds = groupProps.current.filter((p) => p.name === "world");
+    expect(worlds.length).toBeGreaterThan(0);
+    return worlds[worlds.length - 1] as { x: number; y: number; scaleX: number };
+  }
+
+  it("renders the three controls and zoom in/out scale the world group", () => {
+    renderDialog();
+    const planFit = editorFit(DIMS);
+    expect(world().scaleX).toBeCloseTo(planFit.scale);
+    expect(world().x).toBeCloseTo(planFit.offsetX);
+
+    fireEvent.click(screen.getByRole("button", { name: "Zoom in" }));
+    expect(world().scaleX).toBeCloseTo(planFit.scale * 1.25);
+
+    fireEvent.click(screen.getByRole("button", { name: "Zoom out" }));
+    expect(world().scaleX).toBeCloseTo(planFit.scale);
+  });
+
+  it("reframe fits the content bounds so out-of-plan items stay visible", () => {
+    const state = baseState();
+    // a wall far outside the 4000x3000 plan dimensions
+    state.plan.floorplan.walls = [
+      { id: "w1", a: { x: -6000, y: 0 }, b: { x: -6000, y: 3000 }, thickness: 100 },
+    ];
+    renderDialog(state);
+    const planFit = editorFit(DIMS);
+    expect(world().scaleX).toBeCloseTo(planFit.scale);
+
+    fireEvent.click(screen.getByRole("button", { name: "Zoom in" }));
+    fireEvent.click(screen.getByRole("button", { name: "Reframe (show all)" }));
+
+    const bounds = contentBoundsMm(DIMS, state.plan.floorplan.walls, [], []);
+    expect(bounds.minX).toBe(-6050);
+    const contentFit = editorFit(DIMS, bounds);
+    expect(contentFit.scale).toBeLessThan(planFit.scale);
+    expect(world().scaleX).toBeCloseTo(contentFit.scale);
+    expect(world().x).toBeCloseTo(contentFit.offsetX);
+    expect(world().y).toBeCloseTo(contentFit.offsetY);
   });
 });

@@ -30,6 +30,7 @@ import {
   removeOpening,
   openingAtPoint,
   resolveWallSnap,
+  sceneBoundsMm,
   wallDrawSegments,
   removeGroup,
   resizeElement,
@@ -569,5 +570,80 @@ describe("openingAtPoint (#330 openings hit-test)", () => {
   it("ignores openings whose host wall no longer exists", () => {
     const orphan = [{ id: "o2", kind: "door" as const, wallId: "gone", offsetMm: 0, widthMm: 900 }];
     expect(openingAtPoint(walls, orphan, { x: 3500, y: 120 }, 150)).toBeNull();
+  });
+});
+
+describe("sceneBoundsMm (#360)", () => {
+  /** empty plan (no default floorplan) for deterministic bounds */
+  function emptyPlan() {
+    const state = createEmptyStagePlanState("Test");
+    state.plan.floorplan = { version: 1, walls: [], areas: [], objects: [] };
+    return state;
+  }
+
+  it("returns the plan rectangle when nothing overflows it", () => {
+    expect(sceneBoundsMm(emptyPlan())).toEqual({ minX: 0, minY: 0, maxX: 7000, maxY: 7000 });
+  });
+
+  it("includes walls outside the plan dimensions, thickness included", () => {
+    const state = emptyPlan();
+    state.plan.floorplan.walls = [
+      { id: "w1", a: { x: -500, y: 1000 }, b: { x: -500, y: 3000 }, thickness: 100 },
+    ];
+    expect(sceneBoundsMm(state)).toEqual({ minX: -550, minY: 0, maxX: 7000, maxY: 7000 });
+  });
+
+  it("includes floorplan objects outside the plan, rotation-aware", () => {
+    const state = emptyPlan();
+    state.plan.floorplan.objects = [
+      {
+        id: "s1",
+        kind: "seat",
+        xMm: 8000,
+        yMm: 1000,
+        widthMm: 400,
+        heightMm: 200,
+        rotationDeg: 90,
+      },
+    ];
+    // 90° around (8000,1000): corners (8000,1000), (8000,1400), (7800,1400), (7800,1000)
+    expect(sceneBoundsMm(state)).toEqual({ minX: 0, minY: 0, maxX: 8000, maxY: 7000 });
+  });
+
+  it("includes placed elements outside the plan with their configuration footprint", () => {
+    const cfg = createConfiguration({
+      name: "Big table",
+      visualId: "prop-table",
+      widthMm: 2000,
+      heightMm: 1000,
+    });
+    const state = createProp(emptyPlan(), "Table", 250, cfg, { xMm: 9000, yMm: 9000 });
+    // center (9000,9000), half extents 1000/500
+    expect(sceneBoundsMm(state)).toEqual({ minX: 0, minY: 0, maxX: 10000, maxY: 9500 });
+  });
+
+  it("accounts for element rotation around the center pose", () => {
+    const cfg = createConfiguration({
+      name: "Table",
+      visualId: "prop-table",
+      widthMm: 800,
+      heightMm: 600,
+    });
+    const state = createProp(emptyPlan(), "Table", 250, cfg, { xMm: 9000, yMm: 9000 });
+    const rotated = {
+      ...state,
+      elements: state.elements.map((e) => ({ ...e, rotationDeg: 90 })),
+    };
+    // 90°: half extents swap -> x 8700..9300, y 8600..9400
+    expect(sceneBoundsMm(rotated)).toEqual({ minX: 0, minY: 0, maxX: 9300, maxY: 9400 });
+  });
+
+  it("excludes off-stage elements", () => {
+    const state = createProp(emptyPlan(), "Table", 250, undefined, { xMm: 9000, yMm: 9000 });
+    const offStage = {
+      ...state,
+      elements: state.elements.map((e) => ({ ...e, onStage: false })),
+    };
+    expect(sceneBoundsMm(offStage)).toEqual({ minX: 0, minY: 0, maxX: 7000, maxY: 7000 });
   });
 });
