@@ -2,6 +2,9 @@ import type { ReactNode } from "react";
 import { Circle, Group as KonvaGroup, Line, Rect } from "react-konva";
 import type { CharacterAccessory } from "./blocking-visuals.lib";
 import { STAGE_COLORS } from "./blocking.config";
+import { emitModel, SEAT_MODEL, type ModelEmission } from "./blocking-models.lib";
+import { projectEmissionTopDown, SCENE_COLORS, type TopDownShape } from "./blocking-3d.lib";
+import { ARMCHAIR_SIZE_MM } from "./stage-state.lib";
 import type { PlanObject } from "./stage-plan.models";
 
 /**
@@ -439,4 +442,86 @@ export function SeatShapeNodes(props: { obj: PlanObject; simplified?: boolean })
       />
     </KonvaGroup>
   );
+}
+
+/**
+ * Top-down projection of a model emission (#339): renders the same shapes
+ * the 3D view projects isometrically, seen from directly above. An optional
+ * highlight stroke draws a bounding-box outline (selection/hover/speaking
+ * feedback from the canvas).
+ */
+export function ProjectedModelNodes(props: {
+  shapes: TopDownShape[];
+  stroke?: string;
+  strokeWidth?: number;
+}): ReactNode {
+  let minX = Infinity;
+  let minY = Infinity;
+  let maxX = -Infinity;
+  let maxY = -Infinity;
+  for (const shape of props.shapes) {
+    if (shape.kind === "polygon") {
+      for (let i = 0; i < shape.points.length; i += 2) {
+        minX = Math.min(minX, shape.points[i]);
+        maxX = Math.max(maxX, shape.points[i]);
+        minY = Math.min(minY, shape.points[i + 1]);
+        maxY = Math.max(maxY, shape.points[i + 1]);
+      }
+    } else {
+      minX = Math.min(minX, shape.x - shape.r);
+      maxX = Math.max(maxX, shape.x + shape.r);
+      minY = Math.min(minY, shape.y - shape.r);
+      maxY = Math.max(maxY, shape.y + shape.r);
+    }
+  }
+  const outline =
+    props.stroke && props.stroke !== "transparent" && props.shapes.length > 0 ? (
+      <Rect
+        x={minX - 60}
+        y={minY - 60}
+        width={maxX - minX + 120}
+        height={maxY - minY + 120}
+        stroke={props.stroke}
+        strokeWidth={props.strokeWidth ?? 40}
+        listening={false}
+      />
+    ) : null;
+  return (
+    <KonvaGroup>
+      {props.shapes.map((shape, i) =>
+        shape.kind === "polygon" ? (
+          <Line key={`${shape.id}-${i}`} points={shape.points} closed fill={shape.fill} />
+        ) : (
+          <Circle
+            key={`${shape.id}-${i}`}
+            x={shape.x}
+            y={shape.y}
+            radius={shape.r}
+            fill={shape.fill}
+          />
+        ),
+      )}
+      {outline}
+    </KonvaGroup>
+  );
+}
+
+/** Emission of the armchair model for a floorplan seat object (#339). */
+export function seatEmission(obj: PlanObject): ModelEmission {
+  return emitModel(SEAT_MODEL, {
+    id: obj.id,
+    cx: obj.xMm + obj.widthMm / 2,
+    cy: obj.yMm + obj.heightMm / 2,
+    widthMm: obj.widthMm,
+    heightMm: obj.heightMm,
+    rotationDeg: obj.rotationDeg ?? 0,
+    refWidthMm: ARMCHAIR_SIZE_MM.width,
+    refHeightMm: ARMCHAIR_SIZE_MM.height,
+    resolveColor: () => SCENE_COLORS.seat,
+  });
+}
+
+/** Projected top-down shapes of a floorplan seat (#339). */
+export function seatTopDownShapes(obj: PlanObject): TopDownShape[] {
+  return projectEmissionTopDown(seatEmission(obj));
 }

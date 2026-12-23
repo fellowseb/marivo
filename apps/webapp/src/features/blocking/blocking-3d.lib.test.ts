@@ -10,12 +10,14 @@ import {
   depthOf,
   emitWallWithOpenings,
   fitProjection,
+  projectEmissionTopDown,
   projectIso,
   projectScene,
   rotatePlanVec,
   shade,
   subdivideLargeFaces,
 } from "./blocking-3d.lib";
+import { emitModel, SEAT_MODEL } from "./blocking-models.lib";
 import { toPackageFloorplan } from "./floorplan-bridge.lib";
 import {
   createEmptyStagePlanState,
@@ -888,5 +890,90 @@ describe("buildScene3d openings (#330)", () => {
     // opening faces take the wall color
     const f = scene.faces.find((face) => face.id.startsWith("wall-back-opening-"))!;
     expect(scene.colorOf(f.id, f.kind)).toEqual(SCENE_COLORS.wall);
+  });
+});
+
+describe("projectEmissionTopDown (#339)", () => {
+  const seatEmission = () =>
+    emitModel(SEAT_MODEL, {
+      id: "seat-1",
+      cx: 1000,
+      cy: 2000,
+      widthMm: 600,
+      heightMm: 450,
+      rotationDeg: 0,
+      refWidthMm: 600,
+      refHeightMm: 450,
+      resolveColor: () => [185, 28, 28],
+    });
+
+  it("keeps only upward faces: a box contributes its top face, not sides/bottom", () => {
+    const emission = emitModel(
+      { primitives: [{ type: "box", w: 800, d: 600, h: 1000, colorParam: "color" }] },
+      {
+        id: "p1",
+        cx: 0,
+        cy: 0,
+        widthMm: 800,
+        heightMm: 600,
+        rotationDeg: 0,
+        refWidthMm: 800,
+        refHeightMm: 600,
+        resolveColor: () => [249, 115, 22],
+      },
+    );
+    // boxPrism emits 6 faces; only the top face has normal.z > 0
+    expect(emission.faces).toHaveLength(6);
+    const shapes = projectEmissionTopDown(emission);
+    expect(shapes).toHaveLength(1);
+    const top = shapes[0];
+    expect(top.kind).toBe("polygon");
+    if (top.kind !== "polygon") return;
+    // top face at z = 1000, footprint 800x600 centered at origin
+    expect(top.z).toBe(1000);
+    expect(top.points).toEqual([-400, -300, 400, -300, 400, 300, -400, 300]);
+    expect(top.fill).toBe(shade({ x: 0, y: 0, z: 1 }, [249, 115, 22]));
+  });
+
+  it("projects sphere billboards as circles", () => {
+    const emission = emitModel(
+      { primitives: [{ type: "sphere", r: 250, z: 1400, colorParam: "color" }] },
+      {
+        id: "c1",
+        cx: 500,
+        cy: 600,
+        widthMm: 600,
+        heightMm: 600,
+        rotationDeg: 0,
+        refWidthMm: 600,
+        refHeightMm: 600,
+        resolveColor: () => [255, 255, 255],
+      },
+    );
+    const shapes = projectEmissionTopDown(emission);
+    expect(shapes).toHaveLength(1);
+    expect(shapes[0]).toMatchObject({ kind: "circle", x: 500, y: 600, r: 250, z: 1650 });
+  });
+
+  it("painter-sorts shapes by height so higher parts draw over lower ones", () => {
+    const shapes = projectEmissionTopDown(seatEmission());
+    // armchair: 4 boxes -> 4 top faces (seat z=450, backrest z=930,
+    // armrests z=590); sorted ascending by mean z
+    expect(shapes.length).toBeGreaterThanOrEqual(4);
+    for (let i = 1; i < shapes.length; i++) {
+      expect(shapes[i].z).toBeGreaterThanOrEqual(shapes[i - 1].z);
+    }
+    // the backrest top (z=930) is the highest shape
+    expect(shapes[shapes.length - 1].z).toBe(930);
+  });
+
+  it("translates polygons to the instance position", () => {
+    const shapes = projectEmissionTopDown(seatEmission());
+    const xs = shapes.flatMap((s) =>
+      s.kind === "polygon" ? s.points.filter((_, i) => i % 2 === 0) : [s.x],
+    );
+    // seat instance centered at (1000, 2000): all x within 1000 ± 300
+    expect(Math.min(...xs)).toBeGreaterThanOrEqual(700);
+    expect(Math.max(...xs)).toBeLessThanOrEqual(1300);
   });
 });
