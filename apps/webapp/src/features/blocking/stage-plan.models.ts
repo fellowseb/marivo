@@ -11,6 +11,8 @@ export type StagePlanState = StagePlan["state"];
 export type StageElement = StagePlanState["elements"][number];
 export type ElementConfiguration = NonNullable<StageElement["configurations"]>[number];
 export type StageGroup = NonNullable<StagePlanState["groups"]>[number];
+/** Stage zone (#352) — directorial overlay rectangle on the mm stage model */
+export type StageZone = NonNullable<StagePlanState["zones"]>[number];
 /** Center-line wall of the persisted floorplan (#330) */
 export type FloorplanWall = StagePlanState["plan"]["floorplan"]["walls"][number];
 /** Derived room of the persisted floorplan (#330) — polygon recomputed client-side */
