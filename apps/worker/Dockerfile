@@ -4,7 +4,7 @@
 #              mounts overlay the source for live reload
 #   production: deps installed to a prefix and copied over, non-root user,
 #              redis TCP healthcheck
-FROM python:3.15.2-slim AS base
+FROM python:3.15.3-slim AS base
 WORKDIR /app
 
 FROM base AS deps
