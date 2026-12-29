@@ -41,6 +41,7 @@ import {
   ITEM_MODELS,
   SEAT_MODEL,
   type Billboard,
+  type ModelEmission,
 } from "./blocking-models.lib";
 import type { ElementConfiguration, StageOpening, StagePlanState } from "./stage-plan.models";
 import type { Pose } from "./blocking.models";
@@ -387,6 +388,54 @@ export function subdivideLargeFaces(
   return `rgb(${r},${g},${b})`;
 }
 
+/** One shape of a top-down projected model emission (#339). */
+export type TopDownShape =
+  | { kind: "polygon"; id: string; points: number[]; fill: string; z: number }
+  | { kind: "circle"; id: string; x: number; y: number; r: number; fill: string; z: number };
+
+/**
+ * Top-down orthographic projection of a model emission (#339): the 2D view
+ * renders the SAME models as the 3D view, just projected along -z. Only
+ * upward-facing faces are visible from directly above (normal.z > 0) — side
+ * faces project to degenerate lines and bottom faces are hidden — so they
+ * become filled polygons; sphere billboards become circles. Faces keep the
+ * 3D flat shading (same light), and shapes are painter-sorted by height,
+ * lowest first, so higher parts (backrest, head) draw over lower ones.
+ */
+export function projectEmissionTopDown(emission: ModelEmission): TopDownShape[] {
+  const shapes: TopDownShape[] = [];
+  for (const face of emission.faces) {
+    if (face.normal.z <= 0.05) continue;
+    const base = emission.colors.get(face.id) ?? [128, 128, 128];
+    const points: number[] = [];
+    let zSum = 0;
+    for (const v of face.vertices) {
+      points.push(v.x, v.y);
+      zSum += v.z;
+    }
+    shapes.push({
+      kind: "polygon",
+      id: face.id,
+      points,
+      fill: shade(face.normal, base),
+      z: zSum / face.vertices.length,
+    });
+  }
+  for (const b of emission.billboards) {
+    const base = emission.circleColors.get(b.id) ?? [128, 128, 128];
+    shapes.push({
+      kind: "circle",
+      id: b.id,
+      x: b.center.x,
+      y: b.center.y,
+      r: b.radius,
+      fill: shade({ x: 0, y: 0, z: 1 }, base),
+      z: b.center.z,
+    });
+  }
+  return shapes.sort((p, q) => p.z - q.z);
+}
+
 export interface FitTransform {
   scale: number;
   offsetX: number;
@@ -484,7 +533,7 @@ export interface Scene3d {
 }
 
 /** kind default colors when neither configuration nor catalog provides one */
-const KIND_DEFAULT_COLORS: Record<string, [number, number, number]> = {
+export const KIND_DEFAULT_COLORS: Record<string, [number, number, number]> = {
   character: SCENE_COLORS.character,
   prop: SCENE_COLORS.prop,
 };
@@ -494,7 +543,7 @@ const KIND_DEFAULT_COLORS: Record<string, [number, number, number]> = {
  * value, then the configuration's legacy color (for the "color" param),
  * then the catalog param default, then the kind default.
  */
-function resolveParamColor(
+export function resolveParamColor(
   param: string,
   cfg: ElementConfiguration | undefined,
   item: VisualLibraryItem,
